@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ -z ${CONTAINERS_STORAGE_CONF:-} && -f .cache/linux-ui-storage.conf ]]; then
+    export CONTAINERS_STORAGE_CONF="$PWD/.cache/linux-ui-storage.conf"
+    export TMPDIR="${TMPDIR:-/tmp}"
+fi
+
+environment="$PWD/e2e/environments/linux"
+upstream="$environment/upstream"
+revision=$(sed -n 's/^ARG ATSPI_REV=//p' "$environment/Dockerfile")
+if [[ ! -e "$upstream" ]]; then
+    clone=$(mktemp -d)
+    trap 'rm -rf -- "$clone"' EXIT
+    git init -q "$clone"
+    git -C "$clone" fetch --depth=1 https://github.com/KDE/selenium-webdriver-at-spi.git "$revision"
+    git -C "$clone" checkout -q --detach FETCH_HEAD
+    mv -T "$clone" "$upstream"
+    trap - EXIT
+fi
+if [[ $(git -C "$upstream" rev-parse HEAD) != "$revision" ]]; then
+    echo "The KWin driver checkout at $upstream must be at $revision" >&2
+    exit 1
+fi
+
+build=(podman build --layers --jobs=1 --memory=2g --cpu-period=100000 --cpu-quota=200000)
+"${build[@]}" --build-arg "TEST_UID=$(id -u)" -t localhost/jam-e2e-wayland "$environment"
+"${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+
+# Build against the runner's libraries so newer hosts can use the same image.
+toolchain=$(rustc --print sysroot)
+zig=$(realpath "${JAM_BOOTSTRAP_CACHE:-$PWD/.cache}/zig")
+stage="$PWD/build/linux-ui-test"
+artifacts="$PWD/e2e/artifacts/linux-terminal"
+mkdir -p "$stage" "$artifacts"
+run=(podman run --rm --userns=keep-id --security-opt label=disable --cpus=2
+     -v "$PWD:/work:ro" -v "$stage:/work/build")
+"${run[@]}" --memory=3g --entrypoint /bin/bash \
+    -v "$toolchain:/opt/rust:ro" -v "$zig:/opt/zig:ro" \
+    -v jam-linux-ui-cargo:/home/tester/.cargo:U -v jam-linux-ui-target:/target:U \
+    -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS=1 \
+    localhost/jam-e2e-terminal-build -ec 'PATH="/opt/rust/bin:/opt/zig:$PATH" python3 scripts/package-linux.py'
+
+status=0
+"${run[@]}" --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
+    -e PYTEST_ADDOPTS='-o cache_dir=/tmp/pytest-terminal-cache' \
+    -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
+    -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-terminal/session \
+    localhost/jam-e2e-wayland bash e2e/environments/linux/run-terminal-milestone.sh "$@" || status=$?
+log="$artifacts/session/appium_artifact_bash_kwin_stdout.log"
+if [[ -f "$log" ]]; then
+    tail -n 12 "$log"
+fi
+exit "$status"

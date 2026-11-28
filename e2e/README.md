@@ -40,7 +40,17 @@ tesseract` on macOS; `tesseract` plus `tesseract-langpack-eng` in the pinned Fed
 image). Pillow is pinned in the Python lockfile. The OCR command follows
 [Tesseract's documented CLI](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage).
 
-On Linux, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
+From a Linux checkout with rootless Podman, rustup, Python 3 and just, run
+`just linux-ui-test` at the repository root. It builds the current source and
+runs the ten shared terminal journeys plus the split/relaunch check in a private
+KWin session. Podman caches the image and Cargo build across runs. Results and
+screenshots go to `e2e/artifacts/linux-terminal/`.
+Pass case IDs to run a focused set, for example `just linux-ui-test TERM-003 CLIP-002`.
+Cases with external service fixtures also need the acceptance fixture bundle.
+To use a separate Podman store for this checkout, put its `storage.conf` at
+`.cache/linux-ui-storage.conf` or set `CONTAINERS_STORAGE_CONF`.
+
+For a manually provisioned Linux runner, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
 and screenshot/input synthesis dependencies. Use its `selenium-webdriver-at-spi-run`
 wrapper to run the command below inside its private Wayland session. The driver
 must have `KWIN_PID` configured; an Xvfb-only session is not equivalent. Follow

@@ -65,6 +65,12 @@ check: test lint format-check
 linux-check:
     ./scripts/linux-check
 
+[doc('Run the Linux desktop terminal journeys in local headless KWin')]
+[group('check')]
+[positional-arguments]
+linux-ui-test *cases: bootstrap
+    bash scripts/linux-ui-test "$@"
+
 [doc('Measure resize performance')]
 [group('check')]
 benchmark-resize: bootstrap
