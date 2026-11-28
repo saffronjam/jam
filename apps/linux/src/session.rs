@@ -9,7 +9,7 @@ use std::{
 };
 
 pub enum Event {
-    Layout(Workspace, Option<String>),
+    Layout(Box<Workspace>, Option<String>),
     Error(String),
 }
 
@@ -35,7 +35,7 @@ impl Session {
                 }
                 let workspace = open_workspace(&directory)?;
                 let id = workspace.id.clone();
-                events.send(Event::Layout(workspace, None))?;
+                events.send(Event::Layout(Box::new(workspace), None))?;
                 for request in requests {
                     let result = dispatch(request, &id);
                     let event = match result {
@@ -122,7 +122,7 @@ fn dispatch(request: Request, workspace: &str) -> Result<Option<Event>> {
                 .into_iter()
                 .find(|w| w.id == workspace)
                 .context("Workspace closed while splitting")?;
-            return Ok(Some(Event::Layout(next, Some(pane))));
+            return Ok(Some(Event::Layout(Box::new(next), Some(pane))));
         }
         _ => bail!("Unexpected terminal action"),
     }
