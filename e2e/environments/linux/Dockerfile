@@ -11,7 +11,7 @@ RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture
       kwin libkscreen at-spi2-core gtk3 gtk4 libadwaita ibus ibus-gtk4 ibus-mozc \
       python3 python3-pip python3-pyatspi python3-gobject python3-lxml python3-numpy python3-pillow \
       xorg-x11-server-Xvfb \
-      ruby ruby-bundled-gems which libcap dbus-daemon dbus-tools pipewire wireplumber \
+      ruby ruby-bundled-gems which libcap procps-ng dbus-daemon dbus-tools pipewire wireplumber \
       mesa-dri-drivers mesa-vulkan-drivers dejavu-sans-fonts vulkan-loader \
       tesseract tesseract-langpack-eng \
     && dnf clean all \
