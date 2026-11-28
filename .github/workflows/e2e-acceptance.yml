@@ -143,7 +143,8 @@ jobs:
               --vm-firmware "$(brew --prefix qemu)/share/qemu/edk2-aarch64-code.fd"
             )
           else
-            mkdir -p build/fixture-server
+            mkdir -p build/fixture-server build/linux
+            tar -xzf .cache/e2e-bundle/linux-desktop.tar.gz -C build/linux
             tar -xzf .cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz -C build/fixture-server
             echo "E2E_CLI=$PWD/build/fixture-server/jam" >> "$GITHUB_ENV"
             echo "E2E_DAEMON=$PWD/build/fixture-server/jamd" >> "$GITHUB_ENV"

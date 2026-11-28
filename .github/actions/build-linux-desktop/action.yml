@@ -1,0 +1,30 @@
+name: Build installed Linux desktop
+description: Build the GTK client with its matching local CLI and server
+inputs:
+  source:
+    description: Source checkout or prepared fixture version
+    default: '.'
+  fixture-services:
+    description: Compile with the supplied private fixture service trust
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      with:
+        toolchain: 1.97.1
+    - shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+        FIXTURE_SERVICES: ${{ inputs.fixture-services }}
+        CARGO_BUILD_JOBS: 2
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+        cd "$SOURCE"
+        export JAM_BOOTSTRAP_CACHE="$GITHUB_WORKSPACE/.cache"
+        python3 scripts/bootstrap.py
+        export PATH="$JAM_BOOTSTRAP_CACHE/zig:$PATH"
+        options=()
+        if [[ "$FIXTURE_SERVICES" == true ]]; then options+=(--fixture-services); fi
+        python3 scripts/package-linux.py --prefix "$GITHUB_WORKSPACE/build/linux" "${options[@]}"
