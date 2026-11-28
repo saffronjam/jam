@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/jam-core", "crates/jam", "crates/jam-render", "crates/jam-native"]
+members = ["crates/jam-core", "crates/jam", "crates/jam-render", "crates/jam-native", "crates/jam-client", "apps/linux"]
 [workspace.package]
 license = "MIT"
 repository = "https://github.com/saffronjam/jam"

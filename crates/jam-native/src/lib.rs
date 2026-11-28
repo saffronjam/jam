@@ -1,12 +1,9 @@
 use anyhow::Context;
+use jam_client::Terminal as View;
 use jam_core::*;
 use jam_render::Renderer;
-mod render_worker;
-use render_worker::{Frame as RenderFrame, RenderWorker};
-mod presentation;
-use presentation::{Presentation, Viewport};
-
 use std::ffi::{CStr, CString, c_char, c_void};
+
 fn json_result(f: impl FnOnce() -> anyhow::Result<serde_json::Value>) -> *mut c_char {
     let v = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
     let v = match v {
@@ -168,7 +165,7 @@ pub unsafe extern "C" fn jam_request_endpoint(
         }
         let mut response = serde_json::to_value(reply)?;
         if let Some(key) = focus_key {
-            *FOCUS.lock().unwrap().entry(key).or_default() += 1;
+            jam_client::observed_focus(&key);
         }
         if !endpoint.is_empty() {
             jam_core::remote::scope(&mut response, &endpoint, true)?;
@@ -257,38 +254,6 @@ pub unsafe extern "C" fn jam_start(path: *const c_char) -> *mut c_char {
     })
 }
 
-static FOCUS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, u64>>> =
-    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
-
-static LAST_FRAMES: std::sync::Mutex<
-    std::collections::VecDeque<(String, std::sync::Arc<jam_core::vt::TerminalFrame>)>,
-> = std::sync::Mutex::new(std::collections::VecDeque::new());
-fn cache_frame(pane: String, frame: std::sync::Arc<jam_core::vt::TerminalFrame>) {
-    let mut frames = LAST_FRAMES.lock().unwrap();
-    frames.retain(|(id, _)| id != &pane);
-    if !frame.cells.is_empty() && frame.cells.len() <= 1_000_000 {
-        frames.push_back((pane, frame));
-    }
-    while frames.len() > 32 || frames.iter().map(|(_, f)| f.cells.len()).sum::<usize>() > 1_000_000
-    {
-        frames.pop_front();
-    }
-}
-struct View {
-    presentation: Presentation,
-    theme_changed: bool,
-    renderer: RenderWorker,
-    theme: Option<([u8; 3], [u8; 3])>,
-    mirror: jam_core::client::Mirror,
-    pane: String,
-    key: String,
-    focus_revision: u64,
-    last_size: (u16, u16),
-    revision: u64,
-    generation: u64,
-    last_blink: std::time::Instant,
-    blink: bool,
-}
 /// # Safety
 /// nsview must be a live NSView retained until jam_view_drop, on the main thread; pane must be NUL-terminated.
 #[unsafe(no_mangle)]
@@ -302,42 +267,7 @@ pub unsafe extern "C" fn jam_view_new(
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> anyhow::Result<View> {
             let pane = unsafe { string(pane) };
             let renderer = unsafe { Renderer::appkit(nsview, width, height) }?;
-            let (endpoint, raw) = pane.split_once('|').unwrap_or(("", &pane));
-            let path = if endpoint.is_empty() {
-                socket()
-            } else {
-                jam_core::remote::local_socket(endpoint)?
-            };
-            let mirror = jam_core::client::Mirror::at(raw.into(), path);
-            let mut presentation = Presentation::default();
-            if let Some((_, frame)) = LAST_FRAMES
-                .lock()
-                .unwrap()
-                .iter()
-                .find(|(id, _)| id == &pane)
-            {
-                let mut display = mirror.display.lock().unwrap();
-                if display.generation == 0 {
-                    display.frame = frame.clone();
-                    display.revision += 1;
-                    presentation.allow_cached_frame();
-                }
-            }
-            Ok(View {
-                presentation,
-                theme_changed: false,
-                renderer: RenderWorker::new(renderer),
-                theme: None,
-                mirror,
-                pane: raw.into(),
-                key: pane.clone(),
-                focus_revision: 0,
-                last_size: (0, 0),
-                revision: 0,
-                generation: 0,
-                last_blink: std::time::Instant::now(),
-                blink: true,
-            })
+            View::with_surface(&pane, renderer)
         }))
         .unwrap_or_else(|_| Err(anyhow::anyhow!("renderer initialization panicked")));
     match result {
@@ -353,8 +283,7 @@ pub unsafe extern "C" fn jam_view_new(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_view_invalidate(ptr: *mut c_void) {
     if let Some(view) = unsafe { ptr.cast::<View>().as_mut() } {
-        view.presentation.invalidate();
-        view.renderer.discard_pending();
+        view.invalidate();
     }
 }
 /// # Safety
@@ -362,7 +291,7 @@ pub unsafe extern "C" fn jam_view_invalidate(ptr: *mut c_void) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_view_set_visible(ptr: *mut c_void, visible: bool) {
     if let Some(view) = unsafe { ptr.cast::<View>().as_ref() } {
-        view.mirror.set_visible(visible);
+        view.mirror().set_visible(visible);
     }
 }
 /// # Safety
@@ -372,11 +301,7 @@ pub unsafe extern "C" fn jam_view_set_colors(ptr: *mut c_void, foreground: u32, 
     if ptr.is_null() {
         return;
     }
-    let rgb = |color: u32| [(color >> 16) as u8, (color >> 8) as u8, color as u8];
-    let view = unsafe { &mut *ptr.cast::<View>() };
-    let theme = Some((rgb(foreground), rgb(background)));
-    view.theme_changed |= view.theme != theme;
-    view.theme = theme;
+    unsafe { &mut *ptr.cast::<View>() }.set_colors(foreground, background);
 }
 /// # Safety
 /// ptr must be a live Jam view handle, called exclusively on AppKit main thread.
@@ -395,81 +320,21 @@ pub unsafe extern "C" fn jam_view_draw(
             anyhow::bail!("invalid view geometry")
         };
         let v = unsafe { &mut *ptr.cast::<View>() };
-        // Settle the PTY at the destination size while the viewport animates.
-        let size = (
-            ((target_width as f32 / (8.4 * scale).round()) as u16).clamp(1, 1000),
-            ((target_height as f32 / (19.0 * scale).round()) as u16).clamp(1, 1000),
-        );
-        let Ok(mut display) = v.mirror.display.try_lock() else {
+        let Some(update) = v.update(
+            width,
+            height,
+            target_width,
+            target_height,
+            scale,
+            owns_geometry,
+        ) else {
             return Ok(serde_json::json!({"unchanged": true}));
         };
-        let generation = display.generation;
-        if generation != v.generation {
-            v.generation = generation;
-            v.last_size = (0, 0);
-        }
-        let focus_revision = *FOCUS.lock().unwrap().get(&v.key).unwrap_or(&0);
-        if focus_revision != v.focus_revision {
-            v.focus_revision = focus_revision;
-            if (display.frame.cols, display.frame.rows) != size {
-                v.last_size = (0, 0);
-            }
-        }
-        let resized = owns_geometry && size != v.last_size;
-        if resized
-            && v.mirror.request(Request::Resize {
-                pane: v.pane.clone(),
-                cols: size.0,
-                rows: size.1,
-            })
-        {
-            v.last_size = size;
-        }
-        let frame = display.frame.clone();
-        let revision = display.revision;
-        let clipboard_text = display.clipboard_text.take();
-        let error = display
-            .error
-            .as_ref()
-            .or(display.resize_error.as_ref())
-            .cloned();
-        drop(display);
-        let result = v.renderer.result();
-        let eligible =
-            v.presentation
-                .ready((frame.cols, frame.rows), size, std::time::Instant::now());
-        if eligible {
-            let viewport = Viewport(width, height, scale);
-            let blink = frame.cursor_visible
-                && frame.cursor_blink
-                && v.last_blink.elapsed() >= std::time::Duration::from_millis(500);
-            if revision != v.revision
-                || blink
-                || resized
-                || v.theme_changed
-                || v.presentation.changed(viewport)
-            {
-                if blink {
-                    v.blink = !v.blink;
-                    v.last_blink = std::time::Instant::now();
-                }
-                let cursor = !frame.cursor_blink || v.blink;
-                v.renderer.submit(RenderFrame {
-                    terminal: frame.clone(),
-                    revision,
-                    viewport,
-                    theme: v.theme,
-                    cursor,
-                });
-                v.presentation.did_present(viewport);
-                v.revision = revision;
-                v.theme_changed = false;
-            }
-        }
+        let frame = update.frame;
         Ok(serde_json::json!({
-            "text":result.text,"error":error.or(result.error),"ready":eligible && result.presented,
+            "text":update.text,"error":update.error,"ready":update.ready,
             "mouse":frame.mouse_tracking,"alternate":frame.alternate,"cols":frame.cols,"rows":frame.rows,
-            "cursor_x":frame.cursor.0,"cursor_y":frame.cursor.1,"clipboard_text":clipboard_text
+            "cursor_x":frame.cursor.0,"cursor_y":frame.cursor.1,"clipboard_text":update.clipboard_text
         }))
     })
 }
@@ -489,19 +354,19 @@ pub unsafe extern "C" fn jam_view_action(
         let v = unsafe { &mut *ptr.cast::<View>() };
         let action = unsafe { string(action) };
         match action.as_str() {
-            "reclaim_size" => v.last_size = (0, 0),
-            "clear_selection" => v.mirror.clear_selection(),
-            "bottom" => v.mirror.bottom(),
-            "scroll" => v.mirror.scroll(y as isize),
+            "reclaim_size" => v.reclaim_size(),
+            "clear_selection" => v.mirror().clear_selection(),
+            "bottom" => v.mirror().bottom(),
+            "scroll" => v.mirror().scroll(y as isize),
             "select" | "extend" => {
-                let cols = v.mirror.display.lock().unwrap().frame.cols.max(1) as usize;
-                v.mirror.select(
+                let cols = v.mirror().display.lock().unwrap().frame.cols.max(1) as usize;
+                v.mirror().select(
                     y.max(0) as usize * cols + x.max(0) as usize,
                     action == "extend",
                 )
             }
             "link" | "text_at" if x >= 0 && y >= 0 => {
-                let display = v.mirror.display.lock().unwrap();
+                let display = v.mirror().display.lock().unwrap();
                 let frame = &display.frame;
                 return Ok(if action == "link" {
                     frame.link_at(x as usize, y as usize)
@@ -510,8 +375,8 @@ pub unsafe extern "C" fn jam_view_action(
                 }
                 .unwrap_or_default());
             }
-            "copy" => return Ok(serde_json::json!({"text":v.mirror.selected_text()})),
-            "clipboard_gesture" => v.mirror.display.lock().unwrap().clipboard_gesture(x != 0),
+            "copy" => return Ok(serde_json::json!({"text":v.mirror().selected_text()})),
+            "clipboard_gesture" => v.mirror().display.lock().unwrap().clipboard_gesture(x != 0),
             _ => anyhow::bail!("unknown view action"),
         };
         Ok(serde_json::json!({"ok":true}))
@@ -522,11 +387,7 @@ pub unsafe extern "C" fn jam_view_action(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_view_drop(p: *mut c_void) {
     if !p.is_null() {
-        let view = unsafe { Box::from_raw(p.cast::<View>()) };
-        if let Ok(display) = view.mirror.display.try_lock() {
-            cache_frame(view.key.clone(), display.frame.clone());
-        }
-        drop(view)
+        drop(unsafe { Box::from_raw(p.cast::<View>()) });
     }
 }
 
@@ -589,21 +450,21 @@ pub unsafe extern "C" fn jam_view_find(ptr: *mut c_void, request: *const c_char)
         let v = unsafe { &mut *ptr.cast::<View>() };
         let r: serde_json::Value = serde_json::from_str(&unsafe { string(request) })?;
         match r["action"].as_str().unwrap_or("poll") {
-            "start" => v.mirror.find(
+            "start" => v.mirror().find(
                 r["id"].as_u64().unwrap_or(0),
                 r["query"].as_str().unwrap_or("").to_string(),
             ),
-            "select" => v.mirror.find_select(
+            "select" => v.mirror().find_select(
                 r["id"].as_u64().unwrap_or(0),
                 r["index"].as_u64().unwrap_or(0) as usize,
             ),
             "cancel" => {
-                v.mirror.search.cancel();
-                v.mirror.clear_selection();
+                v.mirror().search.cancel();
+                v.mirror().clear_selection();
             }
             _ => {}
         }
-        Ok(serde_json::to_value(v.mirror.search.status())?)
+        Ok(serde_json::to_value(v.mirror().search.status())?)
     })
 }
 
@@ -712,29 +573,6 @@ mod tests {
                 .unwrap()
                 .contains("Unknown upgrade action")
         );
-    }
-    #[test]
-    fn recent_frames_are_pane_scoped_and_bounded() {
-        let mut terminal = jam_core::vt::terminal(2, 2).unwrap();
-        terminal.vt_write(b"x");
-        let frame = std::sync::Arc::new(jam_core::vt::frame(&terminal).unwrap());
-        for i in 0..40 {
-            cache_frame(format!("test-pane-{i}"), frame.clone());
-        }
-        let frames = LAST_FRAMES.lock().unwrap();
-        assert_eq!(frames.len(), 32);
-        assert!(frames.iter().all(|(id, _)| id != "test-pane-0"));
-        assert!(
-            frames
-                .iter()
-                .find(|(id, _)| id == "test-pane-39")
-                .unwrap()
-                .1
-                .cells[0]
-                .text
-                .contains('x')
-        );
-        assert!(frames.iter().all(|(id, _)| id != "other-pane"));
     }
 }
 

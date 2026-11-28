@@ -69,7 +69,19 @@ just bundle        # Package the app with its remote servers
 
 Developer binaries and caches stay inside the checkout. Release builds must include both Linux server archives and all dependency notices.
 
-The standalone [desktop acceptance suite](e2e/README.md) drives installed applications through native UI automation on macOS and Linux. Both platforms collect the same scenarios; a missing Linux client remains an ordinary test failure.
+### Linux desktop preview
+
+The x86-64 Linux client opens a local terminal, splits it with Ctrl+Shift+E or Ctrl+Shift+O, and reconnects to its shells when reopened. It reads the same `config.toml` as the macOS client. This milestone supports the `split_right` and `split_down` bindings. GTK handles native input methods and exposes terminal text to assistive technology.
+
+Build in an environment with Rust, a C/C++ toolchain, libclang, pkg-config, GTK 4.14+ and libadwaita 1.5+ development packages. On Fedora Atomic, the build can run in a Fedora toolbox with access to your home directory. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver.
+
+```sh
+python3 scripts/bootstrap.py
+PATH="$PWD/.cache/zig:$PATH" python3 scripts/package-linux.py --prefix "$HOME/.local"
+"$HOME/.local/bin/Jam" --directory "$PWD"
+```
+
+The [desktop acceptance suite](e2e/README.md) drives the installed macOS and Linux applications. The Linux terminal milestone runs ten shared journeys and a split/relaunch check in a private KWin Wayland session. The full catalog continues to report failures for outstanding Linux features.
 
 ## Architecture
 

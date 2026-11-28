@@ -165,7 +165,7 @@ def main():
     # configured worker limit and provider choices outside this test run.
     with tempfile.TemporaryDirectory(prefix='jam-test-policy-') as policy:
         env = dict(os.environ, JAM_STATE_DIR=policy, XDG_CONFIG_HOME=str(Path(policy) / 'config'))
-        packages = ['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam']
+        packages = ['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam-client', '-p', 'jam']
         subprocess.run(['cargo', 'test', '--locked', *packages], cwd=ROOT, env=env, check=True)
     run('python3', '-m', 'unittest', 'discover', '-s', 'scripts/tests', '-v')
     if platform.system() == 'Darwin':
