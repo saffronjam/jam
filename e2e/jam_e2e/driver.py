@@ -588,6 +588,11 @@ class Desktop:
         value = literal(name)
         screen = "[not(ancestor::XCUIElementTypeTouchBar)]" if self.platform == "macos" else ""
         query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value}]"
+        if self.platform == "linux" and role is None:
+            # GTK exposes the text inside a named button as a second accessible.
+            # Sibling controls with the same name must still be ambiguous.
+            query += (f"[not(self::label and ancestor::*[@name={value}]"
+                      "[self::button or self::push_button or self::toggle_button or self::menu_item])]")
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"
         # The active upgrade sheet nests inside the Settings sheet, which can
         # still report its own Cancel button as displayed in the native tree.
