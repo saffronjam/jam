@@ -13,9 +13,16 @@ pub struct Frame {
 
 #[derive(Default)]
 pub struct RenderResult {
+    pub pixels: Option<Pixels>,
     pub text: Option<String>,
     pub presented: bool,
     pub error: Option<String>,
+}
+
+pub struct Pixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
 }
 
 #[derive(Default)]
@@ -28,7 +35,10 @@ struct Queue {
 pub struct RenderWorker(Arc<(Mutex<Queue>, Condvar)>);
 
 impl RenderWorker {
-    pub fn new(factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static) -> Self {
+    pub fn new(
+        factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static,
+        read_pixels: bool,
+    ) -> Self {
         let worker = Self(Arc::default());
         let queue = worker.0.clone();
         std::thread::spawn(move || {
@@ -57,13 +67,19 @@ impl RenderWorker {
                 if let Some((foreground, background)) = frame.theme {
                     renderer.set_theme(foreground, background);
                 }
-                let result = renderer.render_with_cursor(
-                    &frame.terminal,
-                    width,
-                    height,
-                    scale,
-                    frame.cursor,
-                );
+                let result = renderer
+                    .render_with_cursor(&frame.terminal, width, height, scale, frame.cursor)
+                    .and_then(|_| {
+                        if read_pixels {
+                            Ok(Some(Pixels {
+                                width,
+                                height,
+                                rgba: renderer.read_pixels()?,
+                            }))
+                        } else {
+                            Ok(None)
+                        }
+                    });
                 let text = if last_revision != Some(frame.revision) {
                     last_revision = Some(frame.revision);
                     Some(
@@ -91,7 +107,13 @@ impl RenderWorker {
                 };
                 let mut state = lock.lock().unwrap();
                 state.result.presented |= result.is_ok();
-                state.result.error = result.err().map(|error| error.to_string());
+                match result {
+                    Ok(pixels) => {
+                        state.result.pixels = pixels;
+                        state.result.error = None;
+                    }
+                    Err(error) => state.result.error = Some(error.to_string()),
+                }
                 if text.is_some() {
                     state.result.text = text;
                 }
@@ -109,6 +131,7 @@ impl RenderWorker {
     pub fn result(&self) -> RenderResult {
         let mut state = self.0.0.lock().unwrap();
         RenderResult {
+            pixels: state.result.pixels.take(),
             text: state.result.text.take(),
             presented: state.result.presented,
             error: state.result.error.clone(),

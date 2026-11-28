@@ -130,7 +130,7 @@ def main():
         return
     if args.remote:
         parser.error('a remote name is only valid in remote mode')
-    run('cargo', 'test', '--locked', *(['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam']))
+    run('cargo', 'test', '--locked', *(['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam-client', '-p', 'jam']))
     run('python3', '-m', 'unittest', 'discover', '-s', 'scripts/tests', '-v')
     if platform.system() == 'Darwin':
         macos_tests()
