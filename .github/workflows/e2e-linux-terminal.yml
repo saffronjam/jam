@@ -1,0 +1,35 @@
+name: Linux terminal milestone
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: linux-terminal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  terminal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: ./.github/actions/build-linux-desktop
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: KDE/selenium-webdriver-at-spi
+          ref: 4199d3ea3ccdcaa175b5a06ed3ad8f1af498f38a
+          path: e2e/environments/linux/upstream
+          persist-credentials: false
+      - name: Build the isolated Wayland session
+        run: docker build --build-arg TEST_UID="$(id -u)" -t jam-e2e-wayland e2e/environments/linux
+      - name: Run installed terminal journeys and split lifetime check
+        run: |
+          mkdir -p e2e/artifacts/linux-terminal
+          docker run --rm --memory=3g --cpus=2 -v "$PWD:/work" \
+            -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
+            -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-terminal/session \
+            jam-e2e-wayland bash e2e/environments/linux/run-terminal-milestone.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: linux-terminal-milestone
+          path: e2e/artifacts/linux-terminal
+          if-no-files-found: error
