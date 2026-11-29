@@ -1,6 +1,7 @@
 mod presentation;
 mod render_worker;
 mod startup;
+pub mod workspaces;
 
 use jam_core::{Request, socket};
 use jam_render::Renderer;
