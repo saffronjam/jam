@@ -8,9 +8,29 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
+from selenium.common.exceptions import WebDriverException
 from urllib3.exceptions import ProtocolError
 
 from jam_e2e.driver import Desktop
+
+
+def test_linux_snapshot_survives_disappearing_accessible():
+    class Session:
+        reads = 0
+
+        @property
+        def page_source(self):
+            self.reads += 1
+            if self.reads == 1:
+                raise WebDriverException("atspi_error: No such interface "
+                                         "org.a11y.atspi.Accessible on object /dev/jam/a11y/1")
+            return "<application/>"
+
+    desktop = Desktop.__new__(Desktop)
+    desktop.platform = "linux"
+    desktop.session = Session()
+    assert desktop.tree() == "<application/>"
+    assert desktop.session.reads == 2
 
 
 @pytest.mark.parametrize("attach_existing", [False, True], ids=["normal", "automation-only"])

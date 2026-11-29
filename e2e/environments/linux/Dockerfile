@@ -58,6 +58,14 @@ RUN ruby -rfileutils -rlogger -rshellwords -rtmpdir -rnet/http -e 'puts RUBY_VER
     && command -v ibus-daemon \
     && command -v ibus \
     && /opt/atspi/bin/flask --version
+# Native GTK file previews use the desktop's WebKit and GStreamer backends.
+RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates \
+      install -y --setopt=install_weak_deps=False webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav \
+    && dnf clean all
+COPY input-ticks.patch /opt/input-ticks.patch
+RUN git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
+    && cmake --build /opt/atspi-build --parallel 1 \
+    && cmake --install /opt/atspi-build
 USER tester
 WORKDIR /work
 ENTRYPOINT ["jam-e2e-wayland-run"]

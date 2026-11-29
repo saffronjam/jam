@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import ssl
 import subprocess
 import time
@@ -29,7 +30,7 @@ def load_config(path):
     return config
 
 
-def signed_manifest(directory, config, version, protocol, assets):
+def signed_manifest(directory, config, version, protocol, assets, name="manifest"):
     manifest = {
         "schema": 1,
         "version": version,
@@ -38,19 +39,20 @@ def signed_manifest(directory, config, version, protocol, assets):
         "assets": [],
     }
     for artifact in assets:
-        content = Path(artifact["path"]).read_bytes()
+        with Path(artifact["path"]).open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
         manifest["assets"].append(
             {
                 "name": artifact["name"],
                 "platform": artifact["platform"],
                 "arch": artifact["arch"],
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "size": len(content),
+                "sha256": digest,
+                "size": Path(artifact["path"]).stat().st_size,
             }
         )
     data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "manifest.json"
+    path = directory / (name + ".json")
     path.write_bytes(data)
     signature = directory / "signature.bin"
     subprocess.run(
@@ -70,9 +72,12 @@ def signed_manifest(directory, config, version, protocol, assets):
         capture_output=True,
         timeout=15,
     )
-    (directory / "manifest.sig").write_text(signature.read_bytes().hex() + "\n")
+    (directory / (name + ".sig")).write_text(signature.read_bytes().hex() + "\n")
     for asset in assets:
-        (directory / asset["name"]).write_bytes(Path(asset["path"]).read_bytes())
+        source = Path(asset["path"])
+        destination = directory / asset["name"]
+        if source.resolve() != destination.resolve():
+            shutil.copyfile(source, destination)
     return manifest
 
 
@@ -154,20 +159,24 @@ def handler(root, scenario, events):
                 if not file.is_relative_to(root.resolve()) or not file.is_file():
                     self.send_error(404)
                     return
-                data = file.read_bytes()
                 if state.get("asset_error") and file.suffix in (".zip", ".gz"):
                     self.send_error(int(state["asset_error"]))
                     return
                 if state.get("asset_delay") and file.suffix in (".zip", ".gz"):
                     time.sleep(min(15, state["asset_delay"]))
-                if state.get("bad_signature") and file.name == "manifest.sig":
-                    data = b"00" * 64
-                if state.get("bad_checksum") and file.suffix in (".zip", ".gz"):
-                    data = b"x" * len(data)
+                bad_sig = state.get("bad_signature") and file.name in ("manifest.sig", "manifest-linux-desktop.sig")
+                size = 128 if bad_sig else file.stat().st_size
                 self.send_response(200)
-                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Length", str(size))
                 self.end_headers()
-                self.wfile.write(data)
+                if bad_sig:
+                    self.wfile.write(b"00" * 64)
+                else:
+                    corrupt = state.get("bad_checksum") and file.suffix in (".zip", ".gz")
+                    with file.open("rb") as source:
+                        if corrupt and size:
+                            self.wfile.write(bytes([source.read(1)[0] ^ 1]))
+                        shutil.copyfileobj(source, self.wfile)
                 return
             else:
                 self.send_error(404)

@@ -40,6 +40,26 @@ def sign(artifacts, trust, versions, daemon, rollback_version=None):
     )
 
 
+def sign_linux(artifacts, trust, versions, daemon, rollback_version=None):
+    info = json.loads(subprocess.check_output([str(daemon.resolve()), "--build-info"], text=True))
+    config = load_config(trust / "services.json")
+    releases = [(artifacts / ("v" + v), v) for v in versions]
+    if rollback_version:
+        releases.append((artifacts / "rollback" / ("v" + rollback_version), rollback_version))
+    for directory, version in releases:
+        assets = []
+        for platform, arch, name in (
+            ("linux-desktop", "x86_64", f"Jam-v{version}-linux-x86_64.tar.gz"),
+            ("linux", "x86_64", f"jam-v{version}-linux-x86_64.tar.gz"),
+            ("linux", "aarch64", f"jam-v{version}-linux-aarch64.tar.gz"),
+        ):
+            path = directory / name
+            if not path.is_file():
+                raise ValueError("Missing compiled Linux fixture artifact: " + str(path))
+            assets.append({"path": str(path), "name": name, "platform": platform, "arch": arch})
+        signed_manifest(directory, config, version, info["protocol"], assets, "manifest-linux-desktop")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifacts", type=Path, required=True)
@@ -47,8 +67,10 @@ def main():
     parser.add_argument("--versions", nargs=2, required=True)
     parser.add_argument("--daemon", type=Path, required=True)
     parser.add_argument("--rollback-version")
+    parser.add_argument("--linux-desktop", action="store_true")
     args = parser.parse_args()
-    sign(args.artifacts, args.trust, args.versions, args.daemon, args.rollback_version)
+    signer = sign_linux if args.linux_desktop else sign
+    signer(args.artifacts, args.trust, args.versions, args.daemon, args.rollback_version)
 
 
 if __name__ == "__main__":

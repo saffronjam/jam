@@ -127,7 +127,7 @@ def pane_processes(profile):
             else:
                 try:
                     entries = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):
                     continue
                 environment = dict(entry.split(b"=", 1) for entry in entries if b"=" in entry)
                 belongs = environment.get(b"JAM_SOCKET") == str(profile.socket).encode()

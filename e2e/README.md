@@ -46,7 +46,18 @@ runs the ten shared terminal journeys plus the split/relaunch check in a private
 KWin session. Podman caches the image and Cargo build across runs. Results and
 screenshots go to `e2e/artifacts/linux-terminal/`.
 Pass case IDs to run a focused set, for example `just linux-ui-test TERM-003 CLIP-002`.
-Cases with external service fixtures also need the acceptance fixture bundle.
+Use `JAM_UI_FIXTURES=1 just linux-ui-test RESET-001` to run against the local
+TLS service and its private test key. For SSH cases, set `JAM_UI_REMOTE_ARCHIVE`
+to the compiled x86-64 Debian server archive. The runner provisions a separate
+Debian guest with its own filesystem for each case and uses KVM when available.
+Set `JAM_UI_SERVERS` to the matching server package directory for server
+management journeys. The `previous`, `limited` and `legacy` variants use
+`JAM_UI_REMOTE_PREVIOUS_ARCHIVE`, `JAM_UI_REMOTE_LIMITED_ARCHIVE` and
+`JAM_UI_REMOTE_LEGACY_ARCHIVE`. Set `JAM_UI_RELEASES` to the signed fixture
+release directory for update and rollback cases. With the fixtures provisioned,
+`just linux-ui-test --all` runs the complete catalog and reports missing fixtures
+and failing cases. `JAM_UI_SOURCE` selects an immutable checkout for the product
+build when testing matching desktop and server identities.
 To use a separate Podman store for this checkout, put its `storage.conf` at
 `.cache/linux-ui-storage.conf` or set `CONTAINERS_STORAGE_CONF`.
 

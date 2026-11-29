@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import shlex
 import signal
 import socket
@@ -61,6 +62,7 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
     seed.mkdir()
     boot_marker = "jam-e2e-ready-" + uuid.uuid4().hex
     console = root / "fixture-service-vm-console.log"
+    serial_device = "/dev/ttyS0" if Path(qemu).name == "qemu-system-x86_64" else "/dev/ttyAMA0"
     config = {
         "hostname": "jam-fixture",
         "users": [
@@ -95,7 +97,7 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
             ["systemctl", "daemon-reload"],
             ["systemctl", "enable", "--now", "jam-fixture-https.service"],
             ["touch", "/var/lib/jam-fixture-ready"],
-            ["sh", "-c", f"printf '\\n%s\\n' {boot_marker} > /dev/ttyAMA0"],
+            ["sh", "-c", f"printf '\\n%s\\n' {boot_marker} > {serial_device}"],
         ],
     }
     (seed / "user-data").write_text("#cloud-config\n" + json.dumps(config))
@@ -115,15 +117,18 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
         "  StrictHostKeyChecking yes\n  UpdateHostKeys no\n  ConnectTimeout 3\n"
     )
     (ssh / "config").chmod(0o600)
-    # TCG needs neither a privileged helper nor nested virtualization. Both
-    # memory and CPU are bounded; the immutable base image is never written.
+    # The guest only sees its private overlay. x86 Linux can use the user's
+    # KVM device; the ARM guest also works on hosts without virtualization.
+    if Path(qemu).name == "qemu-system-x86_64":
+        kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
+        machine = ["-machine", "q35,accel=" + ("kvm" if kvm else "tcg"),
+                   "-cpu", "host" if kvm else "max"]
+    else:
+        machine = ["-machine", "virt,accel=tcg", "-cpu", "cortex-a72"]
     process = subprocess.Popen(
         [
             str(qemu),
-            "-machine",
-            "virt,accel=tcg",
-            "-cpu",
-            "cortex-a72",
+            *machine,
             "-smp",
             "1",
             "-m",

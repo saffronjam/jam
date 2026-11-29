@@ -4,6 +4,7 @@ import json
 import os
 import plistlib
 import shlex
+import signal
 import socket
 import subprocess
 import time
@@ -18,6 +19,7 @@ from selenium.common.exceptions import (
     InvalidElementStateException,
     NoSuchElementException,
     StaleElementReferenceException,
+    WebDriverException,
 )
 from selenium.webdriver.common.actions.action_builder import ActionBuilder
 from selenium.webdriver.common.actions.key_input import KeyInput
@@ -56,6 +58,7 @@ class Desktop:
         self.saved_binary_clipboard = None
         self.clipboard_owner = self
         self.dialog_active = False
+        self.linux_primary_session = None
         self.composition = None
         self.observations = []
         self.input_sources = []
@@ -68,7 +71,7 @@ class Desktop:
         self.wda_port = None
         self.observed_process = None
 
-    def launch(self, directory=None, externally_owned=False, attach_existing=False):
+    def launch(self, directory=None, externally_owned=False, attach_existing=False, linux_pid=None):
         self.observed_process = None
         options = AppiumOptions()
         arguments = ["--directory", str(directory or self.profile.repo)]
@@ -110,7 +113,7 @@ class Desktop:
                 )
             caps = {
                 "platformName": "linux",
-                "appium:app": shlex.join([str(self.app), *arguments]),
+                "appium:app": str(linux_pid) if linux_pid is not None else shlex.join([str(self.app), *arguments]),
                 "appium:environ": dict(self.profile.env, GDK_BACKEND="wayland"),
                 "timeouts": {"implicit": 15000},
             }
@@ -135,6 +138,9 @@ class Desktop:
             self.session.update_settings({"fetchFullText": True})
 
     def quit(self):
+        if self.linux_primary_session is not None:
+            self.session.quit()
+            self.session, self.linux_primary_session = self.linux_primary_session, None
         if self.session is not None or (self.platform == "macos" and (self.external_app or self.dialog_active)):
             failures = []
             if self.platform == "macos" and self.external_app and not self.dialog_active:
@@ -170,6 +176,17 @@ class Desktop:
                     session.quit()
             except Exception as error:
                 failures.append(error)
+            if self.platform == "linux" and self.app.is_relative_to(self.profile.root):
+                # An updater-launched app belongs to this private installation.
+                # A KDE session attached by PID leaves it running on quit.
+                for pid in self.application_pids():
+                    try:
+                        with os.fdopen(os.pidfd_open(pid), "rb", buffering=0) as handle:
+                            if pid in self.application_pids():
+                                signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                wait(lambda: not self.application_pids(), "private Linux client quit")
             if failures:
                 raise AssertionError("Native client cleanup failed: " + "; ".join(map(str, failures))) from failures[0]
 
@@ -327,6 +344,27 @@ class Desktop:
             self.observations.append({"action": "native_dialog", "title": title,
                                       "pids": sorted(pids)})
         else:
+            if self.linux_primary_session is None:
+                self.dialog_primary = {self.client_pid()}
+            else:
+                self.session.quit()
+                self.session, self.linux_primary_session = self.linux_primary_session, None
+
+            def prompt_process():
+                helpers = self.application_pids() - self.dialog_primary
+                assert len(helpers) <= 1, f"Multiple SSH prompts in the private installation: {helpers}"
+                return next(iter(helpers), None)
+
+            self.dialog_pid = wait(prompt_process, "OpenSSH starts its native prompt", timeout=45)
+            # The KDE driver accepts a PID to attach to an existing accessible
+            # application. Closing that automation session leaves the process alone.
+            options = AppiumOptions().load_capabilities({
+                "platformName": "linux", "appium:app": str(self.dialog_pid),
+                "timeouts": {"implicit": 10000},
+            })
+            prompt = webdriver.Remote(self.endpoint, options=options)
+            self.linux_primary_session, self.session = self.session, prompt
+            assert self.client_pid() == self.dialog_pid
             self.expect(title)
 
     def dialog_window(self):
@@ -361,9 +399,16 @@ class Desktop:
                                       "bounds": bounds, "pid": self.dialog_pid})
             wait(lambda: self.dialog_pid not in self.application_pids(), "acted-on native prompt exits")
         else:
+            assert self.client_pid() == self.dialog_pid
             self.click(title, "button")
+            wait(lambda: self.dialog_pid not in self.application_pids(), "acted-on SSH prompt exits")
 
     def finish_dialogs(self):
+        if self.platform == "linux" and self.linux_primary_session is not None:
+            self.session.quit()
+            self.session, self.linux_primary_session = self.linux_primary_session, None
+            wait(lambda: self.application_pids() == self.dialog_primary, "SSH prompt closes")
+            assert {self.client_pid()} == self.dialog_primary
         if self.platform == "macos":
             wait(lambda: self.application_pids() == self.dialog_primary,
                  "authentication completes with the original client")
@@ -458,12 +503,30 @@ class Desktop:
             # Observe the replacement first, so launchApp cannot conceal a
             # missing automatic relaunch by creating one for the product.
             self.session.execute_script("macos: launchApp", {"path": str(self.app)})
+        else:
+            assert self.app.is_relative_to(self.profile.root), "Expected a private Linux installation"
+            self.session.quit()
+            self.session = None
+            self.launch(linux_pid=next(iter(current)))
+            assert self.client_pid() in current
         assert self.application_pids() == current, "Automation changed the restarted process"
         self.observations.append({"action": "follow_restart", "previous": sorted(previous),
                                   "current": sorted(current)})
 
     def tree(self):
-        return self.session.page_source
+        def snapshot():
+            try:
+                return self.session.page_source
+            except WebDriverException as error:
+                # GTK can remove a child while AT-SPI walks the tree. Repeat
+                # only this observation, before dispatching any pointer input.
+                message = error.msg or ""
+                if (self.platform == "linux" and "atspi_error: No such interface" in message
+                        and "org.a11y.atspi.Accessible" in message and "/a11y/" in message):
+                    raise StaleElementReferenceException(message) from error
+                raise
+
+        return wait(snapshot, "native accessibility tree", timeout=3)
 
     def texts(self):
         root = ElementTree.fromstring(self.tree())
@@ -490,7 +553,10 @@ class Desktop:
         if self.platform == "linux":
             # KDE's XML snapshot omits the AT-SPI Text interface contents.
             # Read visible text widgets through the driver's standard API.
-            for element in self.session.find_elements(By.XPATH, "//text | //entry"):
+            roles = "//text | //entry"
+            if root.find(".//document_web") is not None:
+                roles += " | //document_web//table_cell | //document_web//column_header | //document_web//paragraph"
+            for element in self.session.find_elements(By.XPATH, roles):
                 if element.is_displayed():
                     values.append(self._live_text(element))
         else:
@@ -589,14 +655,16 @@ class Desktop:
         screen = "[not(ancestor::XCUIElementTypeTouchBar)]" if self.platform == "macos" else ""
         query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value}]"
         if self.platform == "linux" and role is None:
-            # GTK exposes the text inside a named button as a second accessible.
+            # GTK exposes the text inside named buttons and rows as a second accessible.
             # Sibling controls with the same name must still be ambiguous.
             query += (f"[not(self::label and ancestor::*[@name={value}]"
-                      "[self::button or self::push_button or self::toggle_button or self::menu_item])]")
+                      "[self::button or self::push_button or self::toggle_button or self::menu_item "
+                      "or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"
         # The active upgrade sheet nests inside the Settings sheet, which can
         # still report its own Cancel button as displayed in the native tree.
-        modal = f"//{sheet}[not(descendant::{sheet})]"
+        modal = (f"//{sheet}[not(descendant::{sheet})]" if self.platform == "macos" else
+                 "//*[self::dialog or self::alert][not(descendant::*[self::dialog or self::alert])]")
 
         matches = [e for e in self.session.find_elements(By.XPATH, modal + query) if e.is_displayed()]
         if not matches:
@@ -630,7 +698,8 @@ class Desktop:
         # Scope to the machine list's direct scroll children; outline rows can
         # legitimately have the same name as the machine or a local workspace.
         if self.platform == "linux":
-            query = f"//*[@accessibility-id={literal('machine.' + name)}]"
+            identity = literal("machine." + name)
+            query = f"//*[@accessibility-id={identity} or @description={identity}]"
         else:
             root = ElementTree.fromstring(self.tree())
             targets = []
@@ -1061,7 +1130,10 @@ class Desktop:
         self.composition = None
 
     def context(self, name, role=None):
-        self._click_element(self.element(name, role), button=2)
+        # A GTK window title can repeat the selected workspace’s name.
+        # Its sidebar row owns the workspace context menu.
+        row = self._find_element(name, "row", None) if self.platform == "linux" and role is None else None
+        self._click_element(row if row is not None else self.element(name, role), button=2)
 
     def middle(self, name):
         self._click_element(self.element(name), button=1)
