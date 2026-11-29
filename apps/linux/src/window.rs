@@ -1081,6 +1081,15 @@ impl Desktop {
         let split = gtk::Paned::new(Orientation::Horizontal);
         let canvas = gtk::Box::new(Orientation::Vertical, 0);
         canvas.add_css_class("jam-pane-canvas");
+        let inset = if matches!(tab.root, Node::Leaf(_)) {
+            6
+        } else {
+            5
+        };
+        widget.set_margin_top(inset);
+        widget.set_margin_bottom(inset);
+        widget.set_margin_start(inset);
+        widget.set_margin_end(inset);
         canvas.append(&widget);
         widget.set_vexpand(true);
         split.set_start_child(Some(&canvas));

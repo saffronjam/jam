@@ -1,7 +1,7 @@
-.jam-pane-canvas { padding: 5px; background-color: #f0f3fa; }
+.jam-pane-canvas { background-color: #f0f3fa; }
 .jam-desktop.dark .jam-pane-canvas { background-color: #10141d; }
 .jam-desktop.warm .jam-pane-canvas { background-color: @window_bg_color; }
-.jam-pane { margin: 1px; border-radius: 10px; border: 1px solid #c9d3e6; background-color: #f8faff; box-shadow: 0 4px 10px alpha(black, .07); }
+.jam-pane { border-radius: 10px; border: 1px solid #c9d3e6; background-color: #f8faff; box-shadow: 0 4px 10px alpha(black, .07); }
 .jam-pane.selected { border-color: #6888bd; }
 .jam-desktop.dark .jam-pane { border-color: #263249; background-color: #0b0e15; }
 .jam-desktop.dark .jam-pane.selected { border-color: #435981; }
@@ -9,11 +9,10 @@
 .jam-desktop.warm .jam-pane.selected { border-color: alpha(#a94f0a, .55); }
 .jam-desktop.warm.dark .jam-pane { background-color: #272422; }
 .jam-desktop.warm.dark .jam-pane.selected { border-color: alpha(#ff9b45, .55); }
-.jam-pane-header { min-height: 33px; padding: 0 12px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
+.jam-pane-header { min-height: 33px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
 .jam-pane-header button image { -gtk-icon-size: 12px; }
 .jam-split-down image { transform: rotate(90deg); }
-.jam-pane-body { padding: 2px; }
 paned.jam-split > separator { background: transparent; box-shadow: none; }
 paned.jam-split.horizontal > separator { min-width: 4px; }
 paned.jam-split.vertical > separator { min-height: 4px; }

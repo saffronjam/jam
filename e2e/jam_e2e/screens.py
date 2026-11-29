@@ -88,7 +88,9 @@ class Jam:
         self.ui.key("ENTER")
         wait(
             lambda: any(
-                marker in self.profile.capture(p["id"]) for p in self.profile.layout()["panes"]
+                # A narrow split can wrap the echoed marker across terminal rows.
+                marker in self.profile.capture(p["id"]).replace("\n", "")
+                for p in self.profile.layout()["panes"]
             ),
             "shell command completion",
         )

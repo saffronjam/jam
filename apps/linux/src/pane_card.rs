@@ -67,12 +67,17 @@ impl PaneCard {
     pub fn new(desktop: &Rc<Desktop>, pane: &Pane, content: &gtk::Widget) -> Self {
         let view: CardFrame = glib::Object::new();
         view.set_overflow(gtk::Overflow::Hidden);
+        view.set_margin_top(1);
+        view.set_margin_bottom(1);
+        view.set_margin_start(1);
+        view.set_margin_end(1);
         view.add_css_class("jam-pane");
         let column = gtk::Box::new(Orientation::Vertical, 0);
         let header = gtk::Box::new(Orientation::Horizontal, 4);
         header.add_css_class("jam-pane-header");
         let handle = gtk::Box::new(Orientation::Horizontal, 8);
         handle.set_hexpand(true);
+        handle.set_margin_start(12);
         let activity = gtk::Label::new(Some("●"));
         handle.append(&activity);
         let title = gtk::Label::builder()
@@ -93,6 +98,7 @@ impl PaneCard {
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
         let close = header_button(&header, "Close terminal", "window-close-symbolic");
+        close.set_margin_end(12);
         for (button, action) in [
             (&split_right, "split_right"),
             (&split_down, "split_down"),
@@ -118,6 +124,10 @@ impl PaneCard {
         body.add_css_class("jam-pane-body");
         body.set_vexpand(true);
         content.set_vexpand(true);
+        content.set_margin_start(2);
+        content.set_margin_end(2);
+        content.set_margin_top(2);
+        content.set_margin_bottom(2);
         body.append(content);
         column.append(&body);
         column.set_parent(&view);

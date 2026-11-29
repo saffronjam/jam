@@ -105,25 +105,32 @@ def test_split_terminals_survive_relaunch(jam, pytestconfig):
 
 def test_workspace_metadata_and_pane_card_layout(jam, pytestconfig):
     from selenium.webdriver.common.by import By
+    from jam_e2e.driver import literal
 
     ui = jam.ui
     with (jam.profile.repo / "tracked.txt").open("a") as tracked:
         tracked.write("additional line\n" * 7)
-    row = ui.element("Fixture", "row")
+    name = jam.profile.layout()["workspaces"][0]["name"]
+    row = f"//list_item[@name={literal(name)}]"
     labels = {}
-    for text in ("Fixture", "main", "+7", "−0"):
+    for text in (name, "main", "+7", "−0"):
         def find_label():
-            return next((label for label in row.find_elements(By.XPATH, f".//label[@name='{text}']")
+            query = f"{row}//label[@name={literal(text)}]"
+            return next((label for label in ui.session.find_elements(By.XPATH, query)
                          if label.is_displayed()), None)
         labels[text] = wait(find_label, f"{text} in workspace row").rect
     def center_y(rect):
         return rect["y"] + rect["height"] / 2
-    assert abs(center_y(labels["+7"]) - center_y(labels["Fixture"])) <= 3
+    assert abs(center_y(labels["+7"]) - center_y(labels[name])) <= 3
     assert abs(center_y(labels["−0"]) - center_y(labels["+7"])) <= 1
-    assert labels["−0"]["x"] > labels["+7"]["x"] > labels["Fixture"]["x"]
-    assert labels["main"]["x"] == labels["Fixture"]["x"]
-    assert center_y(labels["main"]) > center_y(labels["Fixture"])
+    assert labels["−0"]["x"] > labels["+7"]["x"] > labels[name]["x"]
+    assert labels["main"]["x"] == labels[name]["x"]
+    assert center_y(labels["main"]) > center_y(labels[name])
 
+    root = Path(pytestconfig.getoption("--artifacts-dir"))
+    before = {name: ui.element(name, "button").rect for name in ("Split right", "Split down", "Close terminal")}
+    (root / "pane-controls.json").write_text(json.dumps(before, indent=2))
+    ui.session.save_screenshot(str(root / "pane-controls.png"))
     ui.click("Split down", "button")
     jam.count("panes", 2)
     terminals = sorted((ui.element("Terminal", "terminal", index=i).rect for i in range(2)),
@@ -135,5 +142,4 @@ def test_workspace_metadata_and_pane_card_layout(jam, pytestconfig):
         assert 0 < terminal["y"] - center_y(button) < 40
     gap = controls[1]["y"] - (terminals[0]["y"] + terminals[0]["height"])
     assert gap >= 5, "The split must leave a visible gutter between pane cards"
-    root = Path(pytestconfig.getoption("--artifacts-dir"))
     ui.session.save_screenshot(str(root / "workspace-pane-cards.png"))
