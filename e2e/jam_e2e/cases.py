@@ -396,7 +396,7 @@ case(
     "History results follow the selected tab after rapid query replacement",
     ("run", "printf scope-first-tab"),
     ("command", "New Tab"),
-    ("key", "ESCAPE"),
+    ("absent", "Search commands, workspaces, tabs, and panes"),
     ("count", "tabs", 2),
     ("run", "printf scope-second-tab"),
     ("remember_layout",),

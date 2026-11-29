@@ -539,7 +539,7 @@ Fixture: `isolated local installation`.
 
 1. `('run', 'printf scope-first-tab')`
 2. `('command', 'New Tab')`
-3. `('key', 'ESCAPE')`
+3. `('absent', 'Search commands, workspaces, tabs, and panes')`
 4. `('count', 'tabs', 2)`
 5. `('run', 'printf scope-second-tab')`
 6. `('remember_layout',)`
