@@ -2985,6 +2985,7 @@ case(
     ("enabled", "Upgrade and Restart", "button"),
     ("remember_release_downloads",),
     ("click", "Cancel", "button"),
+    ("enabled", "Upgrade available", "button"),
     ("command", "New Tab"),
     ("count", "tabs", 2),
     ("click", "Upgrade available", "button"),

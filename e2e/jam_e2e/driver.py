@@ -543,7 +543,10 @@ class Desktop:
         return self._read_accessibles(lambda: self.session.page_source)
 
     def texts(self):
-        root = ElementTree.fromstring(self.tree())
+        return self._read_accessibles(self._visible_texts)
+
+    def _visible_texts(self):
+        root = ElementTree.fromstring(self.session.page_source)
         values = []
         touchbar = {node for bar in root.iter("XCUIElementTypeTouchBar") for node in bar.iter()}
         for node in root.iter():
@@ -784,6 +787,8 @@ class Desktop:
             bounds = wait(enabled_bounds, f"enabled menu item {name!r} with visible bounds")
             self._click_bounds(actions, bounds)
             return
+        if self.platform == "linux" and role == "button" and index is None:
+            self._reveal_control(name, role)
         # A terminal can accept physical input even when XCTest reports it disabled.
         element = self.element(name, role, index=index, enabled=role in {"menu", "button"})
         if self.platform == "macos" and role == "disclosure":
@@ -850,7 +855,7 @@ class Desktop:
         actions.perform()
 
     def fill(self, name, text):
-        self._reveal_field(name)
+        self._reveal_control(name, "field")
         field = self.element(name, "field")
         self._click_element(field)
         self.chord("cmd+a" if self.platform == "macos" else "ctrl+a")
@@ -864,19 +869,22 @@ class Desktop:
         else:
             self.type(text)
 
-    def _reveal_field(self, name):
-        """Scroll a real field into its viewport before physical input."""
+    def _reveal_control(self, name, role):
+        """Scroll a control into its viewport before physical input."""
         root = ElementTree.fromstring(self.tree())
         parents = {child: parent for parent in root.iter() for child in parent}
-        tags = {"XCUIElementTypeTextField"} if self.platform == "macos" else {"text", "entry"}
-        fields = [node for node in root.iter() if node.tag in tags and name in (
+        if role == "button":
+            tags = {"push_button", "button"}
+        else:
+            tags = {"XCUIElementTypeTextField"} if self.platform == "macos" else {"text", "entry"}
+        matches = [node for node in root.iter() if node.tag in tags and name in (
             node.get("name"), node.get("label"), node.get("description"),
             node.get("identifier"), node.get("accessibility-id"), node.get("placeholderValue"))]
-        if len(fields) != 1:
+        if len(matches) != 1:
             # Ordinary lookup handles not-yet-present and ambiguous controls.
             return
-        field = fields[0]
-        ancestor = parents.get(field)
+        control = matches[0]
+        ancestor = parents.get(control)
         scroll_tag = "XCUIElementTypeScrollView" if self.platform == "macos" else "scroll_pane"
         while ancestor is not None and ancestor.tag != scroll_tag:
             ancestor = parents.get(ancestor)
@@ -884,14 +892,14 @@ class Desktop:
             return
         if self.platform == "macos":
             viewport = {key: float(ancestor.get(key, 0)) for key in ("x", "y", "width", "height")}
-            target = self.element(name, "field")
+            target = self.element(name, role)
         else:
             if "showing" not in ancestor.get("states", "").lower():
                 return
-            target = self.session.find_element(By.XPATH, f"//*[@path={literal(field.attrib['path'])}]")
+            target = self.session.find_element(By.XPATH, f"//*[@path={literal(control.attrib['path'])}]")
             scroller = self.session.find_element(By.XPATH, f"//*[@path={literal(ancestor.attrib['path'])}]")
             viewport = scroller.rect
-        assert viewport["width"] > 0 and viewport["height"] > 0, "The field's scroll view is hidden"
+        assert viewport["width"] > 0 and viewport["height"] > 0, "The control's scroll view is hidden"
 
         def inside():
             bounds = target.rect
@@ -904,7 +912,7 @@ class Desktop:
         center_y = viewport["y"] + viewport["height"] / 2
         distance = bounds["y"] + bounds["height"] / 2 - center_y
         center_x = viewport["x"] + viewport["width"] / 2
-        observation = {"action": "reveal_field", "name": name, "viewport": viewport,
+        observation = {"action": f"reveal_{role}", "name": name, "viewport": viewport,
                        "before": bounds, "distance": distance}
         self.observations.append(observation)
         if self.platform == "macos":
@@ -916,7 +924,7 @@ class Desktop:
             actions.wheel_action.scroll(round(center_x), round(center_y), 0, round(distance), 250)
             actions.perform()
         try:
-            wait(inside, f"field {name!r} inside its scroll viewport")
+            wait(inside, f"{role} {name!r} inside its scroll viewport")
         finally:
             try:
                 observation["after"] = target.rect

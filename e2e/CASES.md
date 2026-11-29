@@ -3644,14 +3644,15 @@ Behaviors: `staged-upgrade`.
 2. `('enabled', 'Upgrade and Restart', 'button')`
 3. `('remember_release_downloads',)`
 4. `('click', 'Cancel', 'button')`
-5. `('command', 'New Tab')`
-6. `('count', 'tabs', 2)`
-7. `('click', 'Upgrade available', 'button')`
-8. `('enabled', 'Upgrade and Restart', 'button')`
-9. `('visible', '2 running terminals')`
-10. `('same_release_downloads',)`
-11. `('click', 'Cancel', 'button')`
-12. `('count', 'panes', 2)`
+5. `('enabled', 'Upgrade available', 'button')`
+6. `('command', 'New Tab')`
+7. `('count', 'tabs', 2)`
+8. `('click', 'Upgrade available', 'button')`
+9. `('enabled', 'Upgrade and Restart', 'button')`
+10. `('visible', '2 running terminals')`
+11. `('same_release_downloads',)`
+12. `('click', 'Cancel', 'button')`
+13. `('count', 'panes', 2)`
 
 ## PREVIEW-010: An older machine explains missing preview support while local integrations remain available
 
