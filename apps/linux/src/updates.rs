@@ -54,6 +54,7 @@ fn save_preference(name: &str, value: &str) -> Result<()> {
 }
 fn details() -> gtk::Expander {
     let details = gtk::Expander::new(Some("Details"));
+    details.set_halign(gtk::Align::Start);
     details.set_visible(false);
     details
 }

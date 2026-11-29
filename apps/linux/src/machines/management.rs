@@ -322,6 +322,7 @@ impl Machine {
                             .heading("Could not complete the server action.")
                             .build();
                         let detail = gtk::Expander::new(Some("Details"));
+                        detail.set_halign(gtk::Align::Start);
                         detail.set_child(Some(
                             &gtk::Label::builder()
                                 .label(format!("{e:#}"))
@@ -391,6 +392,7 @@ fn restore_visible(endpoint: &str, visible: &[String]) -> Result<()> {
         for p in state.panes.iter().filter(|p| {
             visible.contains(&p.id)
                 && p.exited
+                && p.session_generation.is_none()
                 && p.agent_role.is_none()
                 && p.agent_provider.is_none()
         }) {

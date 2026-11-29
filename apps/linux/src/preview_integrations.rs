@@ -85,7 +85,9 @@ pub fn install(group: &adw::PreferencesGroup) {
             });
         }
     ));
-    let pop = gtk::Popover::new();
+    let pop = gtk::Popover::builder()
+        .accessible_role(gtk::AccessibleRole::Menu)
+        .build();
     let items = gtk::Box::new(gtk::Orientation::Vertical, 0);
     for (name, id) in targets {
         let b = gtk::Button::builder()
@@ -93,6 +95,7 @@ pub fn install(group: &adw::PreferencesGroup) {
             .accessible_role(gtk::AccessibleRole::MenuItem)
             .build();
         b.add_css_class("flat");
+        b.update_property(&[gtk::accessible::Property::Label(&name)]);
         b.connect_clicked(glib::clone!(
             #[weak]
             pop,

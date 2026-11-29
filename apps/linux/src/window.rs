@@ -19,11 +19,12 @@ pub(super) struct Desktop {
     progress: crate::progress::Progress,
     rendered: RefCell<Option<(String, Node)>>,
     stopped: RefCell<Vec<String>>,
+    recovering_shells: RefCell<std::collections::HashSet<String>>,
     pub(super) removing: RefCell<std::collections::HashSet<String>>,
     pub(super) pending_coordinators: RefCell<std::collections::HashSet<String>>,
     starting: Cell<bool>,
     hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
-    tab_labels: RefCell<Vec<(String, String, bool)>>,
+    tab_buttons: RefCell<Vec<(String, String, gtk::Button)>>,
     find: Rc<crate::find::FindBar>,
     pub(super) updates: Rc<crate::updates::Updates>,
     pub(super) usage: Rc<crate::usage::Usage>,
@@ -112,11 +113,12 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         sidebar,
         rendered: Default::default(),
         stopped: Default::default(),
+        recovering_shells: Default::default(),
         removing: Default::default(),
         pending_coordinators: Default::default(),
         starting: Default::default(),
         hidden_panes: Default::default(),
-        tab_labels: Default::default(),
+        tab_buttons: Default::default(),
         view,
         tabs,
         toasts,
@@ -365,9 +367,24 @@ fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
 }
 
 impl Desktop {
+    pub(super) fn set_machine_connected(&self, endpoint: &str, connected: bool) {
+        if endpoint.is_empty() {
+            return;
+        }
+        self.creations.set_machine_connected(endpoint, connected);
+        for (id, pane) in self.panes.borrow().iter() {
+            if jam_client::endpoint::of(id) == endpoint {
+                pane.set_sensitive(connected);
+            }
+        }
+    }
+
     pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State, replaced: bool) {
         if replaced {
             self.states.borrow_mut().remove(endpoint);
+            self.recovering_shells
+                .borrow_mut()
+                .retain(|id| jam_client::endpoint::of(id) != endpoint);
         }
         self.merge(endpoint, state);
         if !self.starting.get() {
@@ -530,13 +547,7 @@ impl Desktop {
         let panes = self.panes.borrow();
         ids.iter().filter_map(|id| panes.get(id).cloned()).collect()
     }
-    pub(super) fn visible_ids(&self) -> Vec<String> {
-        let mut ids = Vec::new();
-        if let Some((_, root)) = self.rendered.borrow().as_ref() {
-            root.ids(&mut ids);
-        }
-        ids
-    }
+
     pub(super) fn restore_focus(&self) {
         if let Some(id) = self.current_pane()
             && let Some(pane) = self.panes.borrow().get(&id)
@@ -720,7 +731,7 @@ impl Desktop {
             split.set_end_child(Some(&waiting));
             split.set_position(extent / 2);
         } else {
-            let labels = self.tab_labels.borrow();
+            let labels = self.tab_buttons.borrow();
             let title = (1..)
                 .map(|n| format!("Tab {n}"))
                 .find(|name| !labels.iter().any(|(_, s, _)| s == name))
@@ -736,7 +747,7 @@ impl Desktop {
     fn end_preview(&self) {
         if self.starting.replace(false) {
             self.rendered.take();
-            self.tab_labels.borrow_mut().clear();
+            self.tab_buttons.borrow_mut().clear();
         }
     }
     pub(super) fn navigation(&self) -> Vec<(String, Selection)> {
@@ -886,6 +897,25 @@ impl Desktop {
                 });
             }
         }
+        let mut recovering = self.recovering_shells.borrow_mut();
+        recovering.retain(|id| layout.panes.iter().any(|p| &p.id == id && p.exited));
+        for pane in &layout.panes {
+            // A restored layout has no live PTY generation. A shell the user
+            // exited in this daemon still has one and stays stopped.
+            if pane.exited
+                && pane.session_generation.is_none()
+                && pane.agent_role.is_none()
+                && pane.agent_provider.is_none()
+                && t.root.contains(&pane.id)
+                && self.sidebar.connected(jam_client::endpoint::of(&pane.id))
+                && recovering.insert(pane.id.clone())
+            {
+                self.request(Request::Restart {
+                    pane: pane.id.clone(),
+                });
+            }
+        }
+        drop(recovering);
         let stopped: Vec<_> = layout
             .panes
             .iter()
@@ -923,21 +953,32 @@ impl Desktop {
     }
 
     fn update_strip(self: &Rc<Self>, workspace: Option<&Workspace>) {
-        let labels: Vec<_> = workspace
+        let tabs = workspace.map_or(&[][..], |w| w.tabs.as_slice());
+        let mut buttons = self.tab_buttons.borrow_mut();
+        if !buttons
             .iter()
-            .flat_map(|w| &w.tabs)
-            .map(|t| (t.id.clone(), t.name.clone(), t.id == *self.tab.borrow()))
-            .collect();
-        if *self.tab_labels.borrow() == labels {
-            return;
+            .map(|(id, title, _)| (id, title))
+            .eq(tabs.iter().map(|tab| (&tab.id, &tab.name)))
+        {
+            while let Some(child) = self.tabs.first_child() {
+                self.tabs.remove(&child);
+            }
+            *buttons = tabs
+                .iter()
+                .map(|tab| {
+                    let button = crate::tabs::append(&self.tabs, self, tab);
+                    (tab.id.clone(), tab.name.clone(), button)
+                })
+                .collect();
         }
-        self.tab_labels.replace(labels);
-        while let Some(child) = self.tabs.first_child() {
-            self.tabs.remove(&child);
-        }
-        if let Some(w) = workspace {
-            for tab in &w.tabs {
-                crate::tabs::append(&self.tabs, self, tab, tab.id == *self.tab.borrow());
+        let selected = self.tab.borrow();
+        for (id, _, button) in buttons.iter() {
+            if id == &*selected && !button.has_css_class("raised") {
+                button.remove_css_class("flat");
+                button.add_css_class("raised");
+            } else if id != &*selected && !button.has_css_class("flat") {
+                button.remove_css_class("raised");
+                button.add_css_class("flat");
             }
         }
     }
@@ -988,6 +1029,9 @@ impl Desktop {
             &mut panes,
             &stopped,
         )?;
+        for (id, pane) in panes.iter() {
+            pane.set_sensitive(self.sidebar.connected(jam_client::endpoint::of(id)));
+        }
         let split = gtk::Paned::new(Orientation::Horizontal);
         split.set_start_child(Some(&widget));
         split.set_resize_start_child(true);

@@ -59,11 +59,10 @@ fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
     button.add_controller(drop);
 }
 
-pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, selected: bool) {
+pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button {
     let stack = gtk::Stack::new();
     let button = gtk::Button::with_label(&tab.name);
     button.set_tooltip_text(Some(&tab.name));
-    button.add_css_class(if selected { "raised" } else { "flat" });
     let entry = gtk::Entry::new();
     entry.update_property(&[gtk::accessible::Property::Label("Tab name")]);
     stack.add_named(&button, Some("tab"));
@@ -176,4 +175,5 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, selected: bool
         }
     ));
     entry.add_controller(keys);
+    button
 }

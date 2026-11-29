@@ -239,6 +239,14 @@ impl Sidebar {
     pub fn local_takeover(&self, desktop: &Rc<Desktop>) {
         self.local.confirm_takeover(desktop);
     }
+    pub fn connected(&self, endpoint: &str) -> bool {
+        endpoint.is_empty()
+            || self
+                .remotes
+                .borrow()
+                .get(endpoint)
+                .is_some_and(|m| m.connected())
+    }
     pub fn load_machines(&self, desktop: &Rc<Desktop>) {
         let endpoints = match jam_core::remote::list() {
             Ok(entries) => entries,
@@ -328,6 +336,11 @@ impl Sidebar {
         if *self.rows.borrow() != rows {
             self.badges.borrow_mut().clear();
             while let Some(child) = self.list.first_child() {
+                // The accessibility backend can retain a removed row. Release
+                // the persistent machine view before attaching it to its new row.
+                if let Some(row) = child.downcast_ref::<gtk::ListBoxRow>() {
+                    row.set_child(None::<&gtk::Widget>);
+                }
                 self.list.remove(&child);
             }
             for item in &rows {
@@ -340,6 +353,7 @@ impl Sidebar {
                 {
                     row.set_activatable(false);
                     row.set_selectable(false);
+                    row.update_property(&[gtk::accessible::Property::Label(&machine.name)]);
                     row.set_child(Some(&machine.view));
                     self.list.append(&row);
                     continue;

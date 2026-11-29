@@ -8,7 +8,7 @@ use jam_core::{
     file_preview::{PreviewFile, PreviewRead},
 };
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
     io::Write,
     path::{Path, PathBuf},
     rc::{Rc, Weak},
@@ -242,7 +242,6 @@ pub struct Drawer {
     dialog_parent: RefCell<glib::WeakRef<gtk::Paned>>,
     media: RefCell<Option<tempfile::NamedTempFile>>,
     cancel: RefCell<Arc<AtomicBool>>,
-    raw: Cell<bool>,
 }
 
 impl Drawer {
@@ -280,7 +279,6 @@ impl Drawer {
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
         view.append(&body);
-        let raw = Cell::new(location.line.is_some());
         let drawer = Rc::new(Self {
             view,
             desktop: Rc::downgrade(desktop),
@@ -295,7 +293,6 @@ impl Drawer {
             dialog_parent: Default::default(),
             media: Default::default(),
             cancel: Default::default(),
-            raw,
         });
         close.connect_clicked(glib::clone!(
             #[weak]
@@ -411,9 +408,33 @@ impl Drawer {
             Content::Movie(path, temp) => {
                 self.media.replace(temp);
                 let stream = gtk::MediaFile::for_filename(path);
-                let player = gtk::Video::for_media_stream(Some(&stream));
-                player.set_vexpand(true);
-                self.body.append(&player);
+                let picture = gtk::Picture::for_paintable(&stream);
+                picture.set_vexpand(true);
+                picture.set_content_fit(gtk::ContentFit::Contain);
+                let surface = Rc::new(RefCell::new(None));
+                picture.connect_realize(glib::clone!(
+                    #[strong]
+                    stream,
+                    #[strong]
+                    surface,
+                    move |widget| {
+                        if let Some(native) = widget.native().and_then(|n| n.surface()) {
+                            stream.realize(&native);
+                            surface.replace(Some(native));
+                        }
+                    }
+                ));
+                picture.connect_unrealize(glib::clone!(
+                    #[strong]
+                    stream,
+                    move |_| {
+                        if let Some(native) = surface.take() {
+                            stream.unrealize(&native);
+                        }
+                    }
+                ));
+                self.body.append(&picture);
+                self.body.append(&gtk::MediaControls::new(Some(&stream)));
                 let status = crate::usage::text("");
                 self.body.append(&status);
                 stream.connect_error_notify(move |s| {
@@ -466,38 +487,6 @@ impl Drawer {
                 target,
             } => {
                 let formatted = markdown && size <= MARKDOWN_LIMIT;
-                if formatted {
-                    let modes = gtk::Box::new(Orientation::Horizontal, 4);
-                    for (label, raw) in [("Formatted", false), ("Raw", true)] {
-                        let b = gtk::ToggleButton::with_label(label);
-                        b.set_active(self.raw.get() == raw);
-                        b.connect_clicked(glib::clone!(
-                            #[weak(rename_to=d)]
-                            self,
-                            move |_| {
-                                if d.raw.replace(raw) != raw {
-                                    d.load(None);
-                                }
-                            }
-                        ));
-                        modes.append(&b);
-                    }
-                    self.body.append(&modes);
-                } else if markdown {
-                    self.body.append(&crate::usage::text(
-                        "Markdown over 2 MiB opens in Raw view.",
-                    ));
-                }
-                if formatted && !self.raw.get() {
-                    match crate::markdown::view(&source, &path, &self.pane) {
-                        Ok(view) => {
-                            view.set_vexpand(true);
-                            self.body.append(&view);
-                            return Ok(());
-                        }
-                        Err(e) => self.body.append(&crate::usage::text(&e.to_string())),
-                    }
-                }
                 let view = gtk::TextView::builder()
                     .editable(false)
                     .monospace(true)
@@ -510,7 +499,37 @@ impl Drawer {
                     .child(&view)
                     .vexpand(true)
                     .build();
-                self.body.append(&scroll);
+                if formatted {
+                    match crate::markdown::view(&source, &path, &self.pane) {
+                        Ok(document) => {
+                            let pages = gtk::Stack::builder().vexpand(true).hexpand(true).build();
+                            pages.add_titled(&document, Some("formatted"), "Formatted");
+                            pages.add_titled(&scroll, Some("raw"), "Raw");
+                            pages.set_visible_child_name(if self.location.line.is_some() {
+                                "raw"
+                            } else {
+                                "formatted"
+                            });
+                            let picker = gtk::StackSwitcher::builder()
+                                .stack(&pages)
+                                .halign(gtk::Align::Start)
+                                .build();
+                            self.body.append(&picker);
+                            self.body.append(&pages);
+                        }
+                        Err(error) => {
+                            self.body.append(&crate::usage::text(&error.to_string()));
+                            self.body.append(&scroll);
+                        }
+                    }
+                } else {
+                    if markdown {
+                        self.body.append(&crate::usage::text(
+                            "Markdown over 2 MiB opens in Raw view.",
+                        ));
+                    }
+                    self.body.append(&scroll);
+                }
                 if let Some((line, col)) = target
                     && let Some(mut it) = view.buffer().iter_at_line(line as i32)
                 {

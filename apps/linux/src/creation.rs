@@ -20,9 +20,20 @@ struct Pending {
     status: adw::StatusPage,
     spinner: gtk::Spinner,
     buttons: gtk::Box,
+    retry: gtk::Button,
 }
 
 impl Creations {
+    pub fn set_machine_connected(&self, endpoint: &str, connected: bool) {
+        for pending in self
+            .pending
+            .borrow()
+            .iter()
+            .filter(|p| p.endpoint == endpoint)
+        {
+            pending.retry.set_sensitive(connected);
+        }
+    }
     pub fn selected(&self) -> String {
         self.selected.borrow().clone()
     }
@@ -101,6 +112,7 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
     buttons.set_visible(false);
     let dismiss = gtk::Button::with_label("Dismiss");
     let retry = gtk::Button::with_label("Retry");
+    retry.set_sensitive(desktop.sidebar.connected(&endpoint));
     retry.add_css_class("suggested-action");
     buttons.append(&dismiss);
     buttons.append(&retry);
@@ -114,6 +126,7 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
         status,
         spinner,
         buttons,
+        retry: retry.clone(),
     });
     retry.connect_clicked(glib::clone!(
         #[weak]

@@ -68,7 +68,9 @@ fn toggle(
     check.set_margin_top(9);
     check.set_margin_bottom(9);
     check.connect_toggled(move |c| change(c.is_active()));
-    group.add(&check);
+    let row = adw::PreferencesRow::new();
+    row.set_child(Some(&check));
+    group.add(&row);
 }
 
 fn field(
@@ -81,6 +83,7 @@ fn field(
     let entry = gtk::Entry::builder()
         .text(initial)
         .valign(gtk::Align::Center)
+        .hexpand(true)
         .width_chars(18)
         .build();
     entry.update_property(&[gtk::accessible::Property::Label(title)]);
@@ -311,8 +314,23 @@ pub fn open(
         "Tasks and Agents",
         "Integrations",
     ] {
-        let button = gtk::Button::with_label(name);
-        button.add_css_class("flat");
+        let label = gtk::Label::builder().label(name).xalign(0.).build();
+        let button = gtk::Button::builder().child(&label).build();
+        button.update_property(&[gtk::accessible::Property::Label(name)]);
+        if name != "General" {
+            button.add_css_class("flat");
+        }
+        pages.connect_visible_child_name_notify(glib::clone!(
+            #[weak]
+            button,
+            move |pages| {
+                if pages.visible_child_name().as_deref() == Some(name) {
+                    button.remove_css_class("flat");
+                } else {
+                    button.add_css_class("flat");
+                }
+            }
+        ));
         button.connect_clicked(glib::clone!(
             #[weak]
             pages,

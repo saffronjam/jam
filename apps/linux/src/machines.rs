@@ -82,6 +82,10 @@ impl Machine {
         self.generation.set(self.generation.get().wrapping_add(1));
     }
 
+    pub fn connected(&self) -> bool {
+        !self.offline.get()
+    }
+
     pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
         self.watch_server(desktop);
         self.warning.connect_clicked(glib::clone!(#[weak(rename_to=machine)] self, #[weak] desktop, move |_| {
@@ -164,6 +168,7 @@ impl Machine {
                         move |_, _| {
                             machine.paused.set(true);
                             machine.offline.set(true);
+                            desktop.set_machine_connected(&machine.endpoint, false);
                             machine.interactive.set(false);
                             machine
                                 .generation
@@ -312,26 +317,14 @@ impl Machine {
                             .usage
                             .update(&machine.endpoint, &machine.name, usage);
                         let recovered = machine.offline.replace(false);
+                        if recovered {
+                            desktop.set_machine_connected(&machine.endpoint, true);
+                        }
                         machine.show_server_status();
                         machine.warning.set_visible(!persistent);
                         machine.last_error.take();
                         let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
                         desktop.refresh_state(&machine.endpoint, layout, replaced);
-                        if incarnation.as_ref() != Some(&current) {
-                            let visible = desktop.visible_ids();
-                            for pane in &desktop.layout.borrow().panes {
-                                if visible.contains(&pane.id)
-                                    && pane.exited
-                                    && pane.agent_role.is_none()
-                                    && pane.agent_provider.is_none()
-                                    && jam_client::endpoint::of(&pane.id) == machine.endpoint
-                                {
-                                    desktop.request(Request::Restart {
-                                        pane: pane.id.clone(),
-                                    });
-                                }
-                            }
-                        }
                         if recovered && let Some(dialog) = machine.details.take() {
                             dialog.close();
                         }
@@ -342,7 +335,9 @@ impl Machine {
                     }
                     result => {
                         desktop.usage.update(&machine.endpoint, &machine.name, None);
-                        machine.offline.set(true);
+                        if !machine.offline.replace(true) {
+                            desktop.set_machine_connected(&machine.endpoint, false);
+                        }
                         machine.warning.set_visible(false);
                         let error = match result {
                             Ok(Err(e)) => e.to_string(),

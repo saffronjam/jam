@@ -99,6 +99,8 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 before.unwrap()
             };
             order.splice(index..index, moving);
+            std::mem::drop(layout);
+            desktop.select(crate::session::Selection::Workspace(source));
             desktop.request(Request::ReorderWorkspaces { workspaces: order });
             true
         }

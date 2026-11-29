@@ -272,7 +272,12 @@ fn details(parent: &gtk::Button, source: &Source) {
             dialog.close();
         }
     ));
-    body.append(&done);
+    let footer = gtk::Box::new(Orientation::Horizontal, 0);
+    footer.set_halign(gtk::Align::End);
+    footer.set_margin_end(18);
+    footer.set_margin_bottom(12);
+    footer.append(&done);
+    view.add_bottom_bar(&footer);
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
