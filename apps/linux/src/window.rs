@@ -16,7 +16,7 @@ use std::{
 pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
     title: adw::WindowTitle,
-    progress: crate::progress::Progress,
+    cards: RefCell<HashMap<String, crate::pane_card::PaneCard>>,
     rendered: RefCell<Option<(String, Node)>>,
     stopped: RefCell<Vec<String>>,
     recovering_shells: RefCell<std::collections::HashSet<String>>,
@@ -54,11 +54,11 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let title = adw::WindowTitle::new("Jam", "");
     let header = adw::HeaderBar::new();
     header.set_title_widget(Some(&title));
-    let progress = crate::progress::Progress::new();
-    header.pack_end(&progress.view);
+
     let updates = crate::updates::Updates::new();
     header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
+    view.add_css_class("jam-desktop");
     view.add_top_bar(&header);
     let tabs = gtk::Box::new(Orientation::Horizontal, 2);
     tabs.set_margin_start(6);
@@ -76,8 +76,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let toasts = adw::ToastOverlay::new();
     let sidebar = crate::sidebar::Sidebar::new();
     let columns = adw::OverlaySplitView::builder()
-        .min_sidebar_width(182.)
-        .max_sidebar_width(264.)
+        .min_sidebar_width(196.)
+        .max_sidebar_width(336.)
         .sidebar_width_fraction(0.23)
         .sidebar(&sidebar.view)
         .content(&view)
@@ -102,13 +102,13 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     window.set_content(Some(&toasts));
     let (session, mut events) = Session::open(directory, daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
-    sidebar.view.add_bottom_bar(&usage.view);
+    sidebar.footer.prepend(&usage.view);
     let desktop = Rc::new(Desktop {
         updates,
         usage,
         daemon,
         title,
-        progress,
+        cards: Default::default(),
         find,
         sidebar,
         rendered: Default::default(),
@@ -205,9 +205,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         #[weak]
         desktop,
         move |_| {
-            for p in desktop.panes.borrow().values() {
-                p.apply_colors();
-            }
+            desktop.apply_theme();
         }
     ));
     let observe = RefCell::new(Some(observe));
@@ -436,10 +434,13 @@ impl Desktop {
     fn pane_status(self: &Rc<Self>, id: Option<&str>) {
         let layout = self.layout.borrow();
         let pane = id.and_then(|id| layout.panes.iter().find(|p| p.id == id));
-        self.progress.set(
-            pane.map(|p| p.progress.as_slice()).unwrap_or_default(),
-            Rc::downgrade(self),
-        );
+        for (key, card) in self.cards.borrow().iter() {
+            if Some(key.as_str()) == id {
+                card.view.add_css_class("selected");
+            } else {
+                card.view.remove_css_class("selected");
+            }
+        }
         let subtitle = pane
             .and_then(|p| {
                 let provider = match p.agent_provider.as_deref()? {
@@ -498,6 +499,19 @@ impl Desktop {
             _ => adw::ColorScheme::Default,
         };
         adw::StyleManager::default().set_color_scheme(scheme);
+        self.apply_theme();
+    }
+    fn apply_theme(&self) {
+        for (class, active) in [
+            ("warm", self.session.warm.get()),
+            ("dark", adw::StyleManager::default().is_dark()),
+        ] {
+            if active {
+                self.view.add_css_class(class);
+            } else {
+                self.view.remove_css_class(class);
+            }
+        }
         for p in self.panes.borrow().values() {
             p.apply_colors();
         }
@@ -654,37 +668,54 @@ impl Desktop {
                 crate::removal::close(self, &id)
             }
             "split_right" | "split_down" | "close_pane" => {
-                if let Some(pane) = self.current_pane() {
-                    if self
-                        .layout
-                        .borrow()
-                        .workspaces
-                        .iter()
-                        .filter_map(crate::coordinator::pane)
-                        .any(|id| id == pane)
-                    {
-                        return;
-                    }
-                    if name == "close_pane" {
-                        if let Some((tab, root)) = self.rendered.borrow().as_ref()
-                            && let Some(next) = neighbour(root, &pane)
-                        {
-                            self.focus.borrow_mut().insert(tab.clone(), next);
-                        }
-                        self.request(Request::Close { pane });
-                    } else {
-                        let vertical = name == "split_down";
-                        match self.session.send(Request::Split {
-                            pane: pane.clone(),
-                            vertical,
-                        }) {
-                            Ok(()) => self.preview(Some((&pane, vertical))),
-                            Err(e) => self.error(&e.to_string()),
-                        }
-                    }
+                if let Some(id) = self.current_pane() {
+                    self.pane_action(&id, name);
                 }
             }
             _ => {}
+        }
+    }
+
+    pub(super) fn focus_card(&self, id: &str) {
+        self.focus
+            .borrow_mut()
+            .insert(self.tab.borrow().clone(), id.to_owned());
+        if let Some(pane) = self.panes.borrow().get(id) {
+            pane.grab_focus();
+        }
+    }
+    pub(super) fn pane_action(self: &Rc<Self>, id: &str, name: &str) {
+        if self.starting.get() || self.removing.borrow().contains(&*self.workspace.borrow()) {
+            return;
+        }
+        if self
+            .layout
+            .borrow()
+            .workspaces
+            .iter()
+            .filter_map(crate::coordinator::pane)
+            .any(|coord| coord == id)
+            && name != "close_pane"
+        {
+            return;
+        }
+        let pane = id.to_owned();
+        if name == "close_pane" {
+            if let Some((tab, root)) = self.rendered.borrow().as_ref()
+                && let Some(next) = neighbour(root, &pane)
+            {
+                self.focus.borrow_mut().insert(tab.clone(), next);
+            }
+            self.request(Request::Close { pane });
+        } else {
+            let vertical = name == "split_down";
+            match self.session.send(Request::Split {
+                pane: pane.clone(),
+                vertical,
+            }) {
+                Ok(()) => self.preview(Some((&pane, vertical))),
+                Err(e) => self.error(&e.to_string()),
+            }
         }
     }
 
@@ -703,32 +734,44 @@ impl Desktop {
         spinner.start();
         waiting.append(&spinner);
         waiting.append(&gtk::Label::new(Some("Starting terminal")));
+        let placeholder = gtk::Box::new(Orientation::Vertical, 0);
+        placeholder.add_css_class("jam-pane");
+        placeholder.set_overflow(gtk::Overflow::Hidden);
+        let title = gtk::Label::builder().label("Terminal").xalign(0.).build();
+        title.add_css_class("jam-pane-header");
+        placeholder.append(&title);
+        waiting.set_vexpand(true);
+        placeholder.append(&waiting);
         if let Some((id, vertical)) = split {
-            let panes = self.panes.borrow();
-            let Some(pane) = panes.get(id) else {
+            let cards = self.cards.borrow();
+            let Some(card) = cards.get(id) else {
                 return;
             };
+            let frame = &card.view;
             let split = gtk::Paned::new(if vertical {
                 Orientation::Vertical
             } else {
                 Orientation::Horizontal
             });
+            split.add_css_class("jam-split");
             let extent = if vertical {
-                pane.height()
+                frame.height()
             } else {
-                pane.width()
+                frame.width()
             };
-            if let Some(parent) = pane.parent().and_downcast::<gtk::Paned>() {
-                if parent.start_child().as_ref() == Some(pane.upcast_ref()) {
+            if let Some(parent) = frame.parent().and_downcast::<gtk::Paned>() {
+                if parent.start_child().as_ref() == Some(frame.upcast_ref()) {
                     parent.set_start_child(Some(&split));
                 } else {
                     parent.set_end_child(Some(&split));
                 }
-            } else {
-                self.view.set_content(Some(&split));
+            } else if let Some(canvas) = frame.parent().and_downcast::<gtk::Box>() {
+                canvas.remove(frame);
+                canvas.append(&split);
+                split.set_vexpand(true);
             }
-            split.set_start_child(Some(pane));
-            split.set_end_child(Some(&waiting));
+            split.set_start_child(Some(frame));
+            split.set_end_child(Some(&placeholder));
             split.set_position(extent / 2);
         } else {
             let labels = self.tab_buttons.borrow();
@@ -739,7 +782,7 @@ impl Desktop {
             let button = gtk::Button::with_label(&title);
             button.set_sensitive(false);
             self.tabs.append(&button);
-            self.view.set_content(Some(&waiting));
+            self.view.set_content(Some(&placeholder));
         }
         self.starting.set(true);
         waiting.grab_focus();
@@ -796,6 +839,7 @@ impl Desktop {
             self.sidebar.sync(&layout, "", &self.creations.rows());
             self.workspace.borrow_mut().clear();
             self.tab.borrow_mut().clear();
+            self.cards.borrow_mut().clear();
             self.panes.borrow_mut().clear();
             self.focus.borrow_mut().clear();
             self.title.set_title("Jam");
@@ -926,6 +970,11 @@ impl Desktop {
             self.stopped.replace(stopped);
             self.rendered.take();
         }
+        for pane in &layout.panes {
+            if let Some(card) = self.cards.borrow().get(&pane.id) {
+                card.update(self, pane);
+            }
+        }
         if self
             .rendered
             .borrow()
@@ -993,14 +1042,11 @@ impl Desktop {
         let mut panes = self.panes.borrow_mut();
         self.view.set_content(None::<&gtk::Widget>);
         for pane in panes.values() {
-            if let Some(parent) = pane.parent().and_downcast::<gtk::Paned>() {
-                if parent.start_child().as_ref() == Some(pane.upcast_ref()) {
-                    parent.set_start_child(None::<&gtk::Widget>);
-                } else {
-                    parent.set_end_child(None::<&gtk::Widget>);
-                }
+            if let Some(body) = pane.parent().and_downcast::<gtk::Box>() {
+                body.remove(pane);
             }
         }
+        self.cards.borrow_mut().clear();
         let mut hidden = self.hidden_panes.borrow_mut();
         let state = self.layout.borrow();
         hidden.retain(|(key, _)| state.panes.iter().any(|p| &p.id == key));
@@ -1033,7 +1079,11 @@ impl Desktop {
             pane.set_sensitive(self.sidebar.connected(jam_client::endpoint::of(id)));
         }
         let split = gtk::Paned::new(Orientation::Horizontal);
-        split.set_start_child(Some(&widget));
+        let canvas = gtk::Box::new(Orientation::Vertical, 0);
+        canvas.add_css_class("jam-pane-canvas");
+        canvas.append(&widget);
+        widget.set_vexpand(true);
+        split.set_start_child(Some(&canvas));
         split.set_resize_start_child(true);
         split.set_shrink_start_child(false);
         if let Some(drawer) = self.drawers.borrow().get(&tab.id) {
@@ -1042,6 +1092,9 @@ impl Desktop {
         }
         self.view.set_content(Some(&split));
         if let Some(id) = focus {
+            if let Some(card) = self.cards.borrow().get(&id) {
+                card.view.add_css_class("selected");
+            }
             self.focus.borrow_mut().insert(tab.id.clone(), id.clone());
             if let Some(pane) = panes.get(&id) {
                 pane.grab_focus();
@@ -1077,7 +1130,7 @@ fn build(
     stopped: &[String],
 ) -> anyhow::Result<gtk::Widget> {
     let session = &desktop.session;
-    Ok(match root {
+    let content: gtk::Widget = match root {
         Node::Empty => gtk::Box::new(Orientation::Horizontal, 0).upcast(),
         Node::Leaf(id) if stopped.contains(id) => {
             if let Some(pane) = desktop
@@ -1087,24 +1140,25 @@ fn build(
                 .iter()
                 .find(|p| &p.id == id && p.agent_role.is_some())
             {
-                return Ok(crate::coordinator::stopped(desktop, pane));
+                crate::coordinator::stopped(desktop, pane)
+            } else {
+                let page = adw::StatusPage::builder()
+                    .title("Session stopped")
+                    .description("Start a new shell to continue in this folder.")
+                    .icon_name("media-playback-pause-symbolic")
+                    .build();
+                let restart = gtk::Button::with_label("Start Shell");
+                restart.set_halign(gtk::Align::Center);
+                let session = session.clone();
+                let pane = id.clone();
+                restart.connect_clicked(move |button| {
+                    if let Err(error) = session.send(Request::Restart { pane: pane.clone() }) {
+                        button.set_tooltip_text(Some(&error.to_string()));
+                    }
+                });
+                page.set_child(Some(&restart));
+                page.upcast()
             }
-            let page = adw::StatusPage::builder()
-                .title("Session stopped")
-                .description("Start a new shell to continue in this folder.")
-                .icon_name("media-playback-pause-symbolic")
-                .build();
-            let restart = gtk::Button::with_label("Start Shell");
-            restart.set_halign(gtk::Align::Center);
-            let session = session.clone();
-            let pane = id.clone();
-            restart.connect_clicked(move |button| {
-                if let Err(error) = session.send(Request::Restart { pane: pane.clone() }) {
-                    button.set_tooltip_text(Some(&error.to_string()));
-                }
-            });
-            page.set_child(Some(&restart));
-            page.upcast()
         }
         Node::Leaf(id) => {
             if !panes.contains_key(id) {
@@ -1124,6 +1178,7 @@ fn build(
                 Orientation::Horizontal
             };
             let split = gtk::Paned::new(orientation);
+            split.add_css_class("jam-split");
             path.push(false);
             split.set_start_child(Some(&build(a, tab, path, desktop, panes, stopped)?));
             *path.last_mut().unwrap() = true;
@@ -1145,7 +1200,16 @@ fn build(
             });
             split.upcast()
         }
-    })
+    };
+    if let Node::Leaf(id) = root
+        && let Some(pane) = desktop.layout.borrow().panes.iter().find(|p| &p.id == id)
+    {
+        let card = crate::pane_card::PaneCard::new(desktop, pane, &content);
+        let frame = card.view.clone();
+        desktop.cards.borrow_mut().insert(id.clone(), card);
+        return Ok(frame.upcast());
+    }
+    Ok(content)
 }
 
 fn track_divider(split: &gtk::Paned, tab: &str, path: &[bool], session: &Session) {

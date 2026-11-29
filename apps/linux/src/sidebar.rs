@@ -1,8 +1,10 @@
+mod title;
 use crate::{session::Selection, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, glib};
-use jam_core::{Message, Request, State, worktree::GitSummary};
+use jam_core::{Message, Request, State, Workspace, worktree::GitSummary};
 use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
+use title::WorkspaceTitle;
 
 #[derive(PartialEq)]
 struct Row {
@@ -13,14 +15,25 @@ struct Row {
     coordinator: bool,
 }
 
+fn summary_path(w: &Workspace) -> Option<&str> {
+    if w.parent.is_none()
+        && let Some(ctx) = &w.context
+    {
+        return ctx.repository.as_ref().map(|_| ctx.path.as_str());
+    }
+    w.repository.as_ref().map(|_| w.path.as_str())
+}
+
 pub struct Sidebar {
     local: Rc<crate::machines::Machine>,
     remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
     pub view: adw::ToolbarView,
+    pub footer: gtk::Box,
+    machines: gtk::Box,
     list: gtk::ListBox,
     rows: RefCell<Vec<Row>>,
-    summaries: RefCell<HashMap<String, GitSummary>>,
-    badges: RefCell<HashMap<String, gtk::Box>>,
+    summaries: RefCell<HashMap<String, (String, GitSummary)>>,
+    titles: RefCell<HashMap<String, WorkspaceTitle>>,
 }
 
 impl Sidebar {
@@ -37,17 +50,39 @@ impl Sidebar {
         header.pack_end(&add);
         view.add_top_bar(&header);
         let body = gtk::Box::new(Orientation::Vertical, 4);
-        let machine = gtk::Box::builder()
-            .orientation(Orientation::Horizontal)
-            .spacing(8)
-            .margin_start(14)
-            .margin_end(10)
-            .margin_top(14)
-            .margin_bottom(4)
-            .build();
         let local = crate::machines::Machine::new("", "Local");
-        machine.append(&local.view);
-        body.append(&machine);
+        let footer = gtk::Box::new(Orientation::Vertical, 4);
+        let heading = gtk::Box::new(Orientation::Horizontal, 4);
+        let label = gtk::Label::builder()
+            .label("Machines")
+            .hexpand(true)
+            .xalign(0.)
+            .build();
+        label.add_css_class("caption-heading");
+        heading.append(&label);
+        let add = gtk::Button::builder()
+            .icon_name("list-add-symbolic")
+            .has_frame(false)
+            .tooltip_text("Add Remote")
+            .action_name("win.add_remote")
+            .build();
+        heading.append(&add);
+        heading.set_margin_start(12);
+        heading.set_margin_end(6);
+        footer.append(&heading);
+        let machines = gtk::Box::new(Orientation::Vertical, 2);
+        machines.set_margin_start(8);
+        machines.set_margin_end(8);
+        machines.set_margin_bottom(5);
+        machines.append(&local.view);
+        let machine_scroll = gtk::ScrolledWindow::builder()
+            .child(&machines)
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(146)
+            .build();
+        footer.append(&machine_scroll);
+        view.add_bottom_bar(&footer);
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
         list.add_css_class("navigation-sidebar");
@@ -60,12 +95,14 @@ impl Sidebar {
         view.set_content(Some(&scroll));
         Self {
             local,
+            footer,
+            machines,
             remotes: Default::default(),
             view,
             list,
             rows: Default::default(),
             summaries: Default::default(),
-            badges: Default::default(),
+            titles: Default::default(),
         }
     }
     pub fn connect(&self, desktop: &Rc<Desktop>) {
@@ -82,13 +119,10 @@ impl Sidebar {
                 }
                 let mut groups = HashMap::<(String, String), Vec<String>>::new();
                 for w in &desktop.layout.borrow().workspaces {
-                    if w.repository.is_some()
-                        || w.context.as_ref().is_some_and(|c| c.repository.is_some())
-                    {
-                        let path = w.context.as_ref().map_or(&w.path, |c| &c.path);
+                    if let Some(path) = summary_path(w) {
                         let host = jam_client::endpoint::of(&w.id);
                         groups
-                            .entry((host.to_owned(), path.clone()))
+                            .entry((host.to_owned(), path.to_owned()))
                             .or_default()
                             .push(w.id.clone());
                     }
@@ -116,16 +150,20 @@ impl Sidebar {
                 summaries.retain(|id, _| layout.workspaces.iter().any(|w| &w.id == id));
                 for (path, ids, info) in result {
                     for id in ids {
-                        if !layout.workspaces.iter().any(|w| {
-                            w.id == id && w.context.as_ref().map_or(&w.path, |c| &c.path) == &path
-                        }) || summaries.get(&id) == Some(&info)
+                        if !layout
+                            .workspaces
+                            .iter()
+                            .any(|w| w.id == id && summary_path(w) == Some(path.as_str()))
+                            || summaries.get(&id).is_some_and(|(observed, previous)| {
+                                observed == &path && previous == &info
+                            })
                         {
                             continue;
                         }
-                        if let Some(badges) = desktop.sidebar.badges.borrow().get(&id) {
-                            render_summary(badges, &info);
+                        if let Some(title) = desktop.sidebar.titles.borrow().get(&id) {
+                            title.set_summary(Some(&info));
                         }
-                        summaries.insert(id, info.clone());
+                        summaries.insert(id, (path.clone(), info.clone()));
                     }
                 }
             }
@@ -263,6 +301,7 @@ impl Sidebar {
             .collect();
         for id in deleted {
             if let Some(machine) = machines.remove(&id) {
+                self.machines.remove(&machine.view);
                 machine.invalidate();
             }
             desktop.usage.remove(&id);
@@ -278,7 +317,9 @@ impl Sidebar {
             }
             let machine = crate::machines::Machine::new(&endpoint.id, &endpoint.name);
             machine.connect(desktop);
+            self.machines.append(&machine.view);
             if let Some(old) = machines.insert(endpoint.id, machine) {
+                self.machines.remove(&old.view);
                 old.invalidate();
             }
         }
@@ -291,10 +332,21 @@ impl Sidebar {
     }
 
     pub fn sync(&self, state: &State, selected: &str, pending: &[(String, String)]) {
+        self.summaries.borrow_mut().retain(|id, (path, _)| {
+            let valid = state
+                .workspaces
+                .iter()
+                .any(|w| &w.id == id && summary_path(w) == Some(path.as_str()));
+            if !valid && let Some(title) = self.titles.borrow().get(id) {
+                title.set_summary(None);
+            }
+            valid
+        });
         let mut rows = Vec::new();
         let remotes = self.remotes.borrow();
         for endpoint in std::iter::once("").chain(remotes.keys().map(String::as_str)) {
-            if let Some(machine) = remotes.get(endpoint) {
+            if !remotes.is_empty() {
+                let machine = remotes.get(endpoint).unwrap_or(&self.local);
                 rows.push(Row {
                     id: format!("machine:{endpoint}"),
                     name: machine.name.clone(),
@@ -311,7 +363,12 @@ impl Sidebar {
                 rows.push(Row {
                     id: w.id.clone(),
                     name: w.name.clone(),
-                    branch: w.branch.clone(),
+                    branch: match &w.context {
+                        Some(ctx) if w.parent.is_none() || ctx.repository == w.repository => {
+                            ctx.branch.clone()
+                        }
+                        _ => w.branch.clone(),
+                    },
                     child: w.parent.is_some(),
                     coordinator: false,
                 });
@@ -334,7 +391,7 @@ impl Sidebar {
             coordinator: false,
         }));
         if *self.rows.borrow() != rows {
-            self.badges.borrow_mut().clear();
+            self.titles.borrow_mut().clear();
             while let Some(child) = self.list.first_child() {
                 // The accessibility backend can retain a removed row. Release
                 // the persistent machine view before attaching it to its new row.
@@ -346,15 +403,17 @@ impl Sidebar {
             for item in &rows {
                 let row = gtk::ListBoxRow::new();
                 row.set_widget_name(&item.id);
-                if let Some(machine) = item
-                    .id
-                    .strip_prefix("machine:")
-                    .and_then(|id| remotes.get(id))
-                {
+                if let Some(machine) = item.id.strip_prefix("machine:").and_then(|id| {
+                    if id.is_empty() {
+                        Some(&self.local)
+                    } else {
+                        remotes.get(id)
+                    }
+                }) {
                     row.set_activatable(false);
                     row.set_selectable(false);
                     row.update_property(&[gtk::accessible::Property::Label(&machine.name)]);
-                    row.set_child(Some(&machine.view));
+                    row.set_child(Some(&machine.group_heading()));
                     self.list.append(&row);
                     continue;
                 }
@@ -375,12 +434,16 @@ impl Sidebar {
                     "folder-symbolic"
                 }));
                 let labels = gtk::Box::new(Orientation::Vertical, 2);
-                let label = gtk::Label::builder()
-                    .label(&item.name)
-                    .xalign(0.)
-                    .ellipsize(gtk::pango::EllipsizeMode::End)
-                    .build();
-                labels.append(&label);
+                labels.set_hexpand(true);
+                let title = WorkspaceTitle::new(&item.name);
+                title.set_summary(
+                    self.summaries
+                        .borrow()
+                        .get(&item.id)
+                        .map(|(_, summary)| summary),
+                );
+                labels.append(&title);
+                self.titles.borrow_mut().insert(item.id.clone(), title);
                 if let Some(branch) = &item.branch {
                     let sub = gtk::Label::builder()
                         .label(branch)
@@ -391,15 +454,6 @@ impl Sidebar {
                     sub.add_css_class("dim-label");
                     labels.append(&sub);
                 }
-                let badges = gtk::Box::new(Orientation::Horizontal, 5);
-                badges.add_css_class("caption");
-                if let Some(summary) = self.summaries.borrow().get(&item.id) {
-                    render_summary(&badges, summary);
-                }
-                self.badges
-                    .borrow_mut()
-                    .insert(item.id.clone(), badges.clone());
-                labels.append(&badges);
                 line.append(&labels);
                 row.set_child(Some(&line));
                 self.list.append(&row);
@@ -414,36 +468,4 @@ impl Sidebar {
             .and_then(|i| self.list.row_at_index(i as i32));
         self.list.select_row(selection.as_ref());
     }
-}
-
-fn render_summary(badges: &gtk::Box, summary: &GitSummary) {
-    while let Some(child) = badges.first_child() {
-        badges.remove(&child);
-    }
-    for (value, sign, class) in [
-        (summary.added, "+", "success"),
-        (summary.removed, "−", "error"),
-    ] {
-        if value > 0 {
-            let label = gtk::Label::new(Some(&format!("{sign}{value}")));
-            label.add_css_class(class);
-            badges.append(&label);
-        }
-    }
-    if let Some(review) = &summary.review {
-        let sign = if review.provider == jam_core::reviews::Provider::Github {
-            "#"
-        } else {
-            "!"
-        };
-        let name = format!("{sign}{}", review.number);
-        if glib::Uri::parse(&review.url, glib::UriFlags::NONE)
-            .is_ok_and(|u| matches!(u.scheme().as_str(), "https" | "http") && u.host().is_some())
-        {
-            let link = gtk::LinkButton::with_label(&review.url, &name);
-            link.set_tooltip_text(Some(&review.title));
-            badges.append(&link);
-        }
-    }
-    badges.set_visible(badges.first_child().is_some());
 }

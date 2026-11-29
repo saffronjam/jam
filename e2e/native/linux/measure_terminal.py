@@ -231,7 +231,7 @@ def main(bindir, output):
         received[1].save(output / name)
 
     def start_colors(marker):
-        wait(lambda: any(n.get_name() == "Terminal" and
+        wait(lambda: any(n.get_role() == Atspi.Role.TEXT and n.get_name() == "Terminal" and
                          n.get_state_set().contains(Atspi.StateType.FOCUSED)
                          for n in widgets(app.pid)), "focused terminal")
         desktop.type_command(f"python3 colors.py {marker}")
@@ -284,7 +284,7 @@ def main(bindir, output):
             x -= 1
         while y and image.getpixel((x, y-1)) == color:
             y -= 1
-        terminal = next(n for n in widgets(app.pid) if n.get_name() == "Terminal"
+        terminal = next(n for n in widgets(app.pid) if n.get_role() == Atspi.Role.TEXT and n.get_name() == "Terminal"
                         and n.get_state_set().contains(Atspi.StateType.SHOWING))
         bounds = terminal.get_extents(Atspi.CoordType.WINDOW)
         origin = x - bounds.x, y - bounds.y
@@ -318,7 +318,7 @@ def main(bindir, output):
                 panes.extend(new)
         wait(lambda: sum(n.get_role() == Atspi.Role.TEXT and
                          n.get_state_set().contains(Atspi.StateType.SHOWING) and
-                         n.get_name() == "Terminal" for n in widgets(app.pid)) == 16,
+                         n.get_role() == Atspi.Role.TEXT and n.get_name() == "Terminal" for n in widgets(app.pid)) == 16,
              "sixteen visible native terminals")
         results["sixteen_idle_panes"] = idle(app.pid)
         snapshot("sixteen-panes.png")

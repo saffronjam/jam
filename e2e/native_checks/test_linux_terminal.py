@@ -101,3 +101,39 @@ def test_split_terminals_survive_relaunch(jam, pytestconfig):
         wait(lambda: f"reattached-{index}" in jam.profile.capture(owner), "same live PTY after relaunch")
         assert marker in jam.profile.capture(owner)
     assert jam.pids() == original
+
+
+def test_workspace_metadata_and_pane_card_layout(jam, pytestconfig):
+    from selenium.webdriver.common.by import By
+
+    ui = jam.ui
+    with (jam.profile.repo / "tracked.txt").open("a") as tracked:
+        tracked.write("additional line\n" * 7)
+    row = ui.element("Fixture", "row")
+    labels = {}
+    for text in ("Fixture", "main", "+7", "−0"):
+        def find_label():
+            return next((label for label in row.find_elements(By.XPATH, f".//label[@name='{text}']")
+                         if label.is_displayed()), None)
+        labels[text] = wait(find_label, f"{text} in workspace row").rect
+    def center_y(rect):
+        return rect["y"] + rect["height"] / 2
+    assert abs(center_y(labels["+7"]) - center_y(labels["Fixture"])) <= 3
+    assert abs(center_y(labels["−0"]) - center_y(labels["+7"])) <= 1
+    assert labels["−0"]["x"] > labels["+7"]["x"] > labels["Fixture"]["x"]
+    assert labels["main"]["x"] == labels["Fixture"]["x"]
+    assert center_y(labels["main"]) > center_y(labels["Fixture"])
+
+    ui.click("Split down", "button")
+    jam.count("panes", 2)
+    terminals = sorted((ui.element("Terminal", "terminal", index=i).rect for i in range(2)),
+                       key=lambda r: r["y"])
+    controls = sorted((ui.element("Close terminal", "button", index=i).rect for i in range(2)),
+                      key=lambda r: r["y"])
+    for terminal, button in zip(terminals, controls):
+        assert button["y"] + button["height"] <= terminal["y"]
+        assert 0 < terminal["y"] - center_y(button) < 40
+    gap = controls[1]["y"] - (terminals[0]["y"] + terminals[0]["height"])
+    assert gap >= 5, "The split must leave a visible gutter between pane cards"
+    root = Path(pytestconfig.getoption("--artifacts-dir"))
+    ui.session.save_screenshot(str(root / "workspace-pane-cards.png"))

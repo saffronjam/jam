@@ -82,6 +82,26 @@ impl Machine {
         self.generation.set(self.generation.get().wrapping_add(1));
     }
 
+    pub fn group_heading(&self) -> gtk::Box {
+        let line = gtk::Box::new(Orientation::Horizontal, 6);
+        line.add_css_class("jam-machine-heading");
+        let name = gtk::Label::builder()
+            .label(&self.name)
+            .xalign(0.)
+            .hexpand(true)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .build();
+        let status = gtk::Label::new(None);
+        status.add_css_class("caption");
+        self.status
+            .bind_property("label", &status, "label")
+            .sync_create()
+            .build();
+        line.append(&name);
+        line.append(&status);
+        line
+    }
+
     pub fn connected(&self) -> bool {
         !self.offline.get()
     }

@@ -62,6 +62,7 @@ fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
 pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button {
     let stack = gtk::Stack::new();
     let button = gtk::Button::with_label(&tab.name);
+    button.add_css_class("jam-tab");
     button.set_tooltip_text(Some(&tab.name));
     let entry = gtk::Entry::new();
     entry.update_property(&[gtk::accessible::Property::Label("Tab name")]);
