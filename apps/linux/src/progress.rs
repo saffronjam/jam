@@ -13,7 +13,7 @@ impl Progress {
             steps: Default::default(),
         }
     }
-    pub fn set(&self, steps: &[ProgressStep]) {
+    pub fn set(&self, steps: &[ProgressStep], desktop: std::rc::Weak<crate::window::Desktop>) {
         if self.steps.borrow().as_slice() == steps {
             return;
         }
@@ -34,6 +34,7 @@ impl Progress {
                 .build();
             button.set_child(Some(&label));
             button.add_css_class("flat");
+            button.set_focus_on_click(false);
             button.set_tooltip_text(Some("Task progress"));
             button.update_property(&[
                 gtk::accessible::Property::Label("Task progress"),
@@ -53,7 +54,13 @@ impl Progress {
                 }
                 pop.set_child(Some(&rows));
                 pop.set_parent(button);
-                pop.connect_closed(|p| p.unparent());
+                let desktop = desktop.clone();
+                pop.connect_closed(move |p| {
+                    p.unparent();
+                    if let Some(d) = desktop.upgrade() {
+                        d.restore_focus();
+                    }
+                });
                 pop.popup();
             });
             self.view.append(&button);

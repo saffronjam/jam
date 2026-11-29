@@ -10,6 +10,7 @@ struct Row {
     name: String,
     branch: Option<String>,
     child: bool,
+    coordinator: bool,
 }
 
 pub struct Sidebar {
@@ -45,7 +46,7 @@ impl Sidebar {
             .margin_bottom(4)
             .build();
         let local = crate::machines::Machine::new("", "Local");
-        machine.append(&local.button);
+        machine.append(&local.view);
         body.append(&machine);
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
@@ -68,6 +69,7 @@ impl Sidebar {
         }
     }
     pub fn connect(&self, desktop: &Rc<Desktop>) {
+        crate::workspace_drag::install(&self.list, desktop);
         self.local.connect(desktop);
         self.load_machines(desktop);
         let weak = Rc::downgrade(desktop);
@@ -78,21 +80,28 @@ impl Sidebar {
                 if !desktop.sidebar.view.is_mapped() {
                     continue;
                 }
-                let mut groups = HashMap::<String, Vec<String>>::new();
+                let mut groups = HashMap::<(String, String), Vec<String>>::new();
                 for w in &desktop.layout.borrow().workspaces {
                     if w.repository.is_some()
                         || w.context.as_ref().is_some_and(|c| c.repository.is_some())
                     {
                         let path = w.context.as_ref().map_or(&w.path, |c| &c.path);
-                        groups.entry(path.clone()).or_default().push(w.id.clone());
+                        let host = jam_client::endpoint::of(&w.id);
+                        groups
+                            .entry((host.to_owned(), path.clone()))
+                            .or_default()
+                            .push(w.id.clone());
                     }
                 }
                 let Ok(result) = gtk::gio::spawn_blocking(move || {
                     let mut results = Vec::new();
-                    for (path, ids) in groups {
-                        if let Ok(Message::GitSummary(info)) = jam_core::call(Request::GitSummary {
-                            workspace: ids[0].clone(),
-                        }) {
+                    for ((host, path), ids) in groups {
+                        if let Ok(Message::GitSummary(info)) = jam_client::endpoint::call(
+                            &host,
+                            Request::GitSummary {
+                                workspace: ids[0].clone(),
+                            },
+                        ) {
                             results.push((path, ids, info));
                         }
                     }
@@ -168,6 +177,23 @@ impl Sidebar {
                         items.push((label, action));
                     }
                 }
+                if workspace.coordinator.is_none()
+                    && workspace.parent.is_none()
+                    && ["claude", "codex"]
+                        .iter()
+                        .any(|p| desktop.provider_enabled(p))
+                {
+                    let add = gtk::gio::SimpleAction::new("add_coordinator", None);
+                    add.set_enabled(!desktop.pending_coordinators.borrow().contains(&id));
+                    add.connect_activate(glib::clone!(
+                        #[weak]
+                        desktop,
+                        #[strong]
+                        id,
+                        move |_, _| crate::coordinator::chooser(&desktop, &id)
+                    ));
+                    items.push(("Add Coordinator", add));
+                }
                 let close = gtk::gio::SimpleAction::new("close", None);
                 close.connect_activate(glib::clone!(
                     #[weak]
@@ -195,9 +221,23 @@ impl Sidebar {
             #[weak]
             desktop,
             move |_, row| {
-                desktop.select(Selection::Workspace(row.widget_name().to_string()));
+                let id = row.widget_name().to_string();
+                let coordinator = desktop
+                    .sidebar
+                    .rows
+                    .borrow()
+                    .iter()
+                    .any(|r| r.id == id && r.coordinator);
+                desktop.select(if coordinator {
+                    Selection::Pane(id)
+                } else {
+                    Selection::Workspace(id)
+                });
             }
         ));
+    }
+    pub fn local_takeover(&self, desktop: &Rc<Desktop>) {
+        self.local.confirm_takeover(desktop);
     }
     pub fn load_machines(&self, desktop: &Rc<Desktop>) {
         let endpoints = match jam_core::remote::list() {
@@ -214,8 +254,12 @@ impl Sidebar {
             .cloned()
             .collect();
         for id in deleted {
-            machines.remove(&id);
-            desktop.merge(&id, State::default());
+            if let Some(machine) = machines.remove(&id) {
+                machine.invalidate();
+            }
+            desktop.usage.remove(&id);
+            desktop.updates.require(&id, None);
+            desktop.forget_state(&id);
         }
         for endpoint in endpoints {
             if machines
@@ -226,7 +270,9 @@ impl Sidebar {
             }
             let machine = crate::machines::Machine::new(&endpoint.id, &endpoint.name);
             machine.connect(desktop);
-            machines.insert(endpoint.id, machine);
+            if let Some(old) = machines.insert(endpoint.id, machine) {
+                old.invalidate();
+            }
         }
         drop(machines);
         self.sync(
@@ -246,26 +292,38 @@ impl Sidebar {
                     name: machine.name.clone(),
                     branch: None,
                     child: false,
+                    coordinator: false,
                 });
             }
-            rows.extend(
-                state
-                    .workspaces
-                    .iter()
-                    .filter(|w| jam_client::endpoint::of(&w.id) == endpoint)
-                    .map(|w| Row {
-                        id: w.id.clone(),
-                        name: w.name.clone(),
-                        branch: w.branch.clone(),
-                        child: w.parent.is_some(),
-                    }),
-            );
+            for w in state
+                .workspaces
+                .iter()
+                .filter(|w| jam_client::endpoint::of(&w.id) == endpoint)
+            {
+                rows.push(Row {
+                    id: w.id.clone(),
+                    name: w.name.clone(),
+                    branch: w.branch.clone(),
+                    child: w.parent.is_some(),
+                    coordinator: false,
+                });
+                if let Some(id) = crate::coordinator::pane(w) {
+                    rows.push(Row {
+                        id: id.into(),
+                        name: "Coordinator".into(),
+                        branch: None,
+                        child: true,
+                        coordinator: true,
+                    });
+                }
+            }
         }
         rows.extend(pending.iter().map(|(id, name)| Row {
             id: id.clone(),
             name: name.clone(),
             branch: None,
             child: false,
+            coordinator: false,
         }));
         if *self.rows.borrow() != rows {
             self.badges.borrow_mut().clear();
@@ -282,7 +340,7 @@ impl Sidebar {
                 {
                     row.set_activatable(false);
                     row.set_selectable(false);
-                    row.set_child(Some(&machine.button));
+                    row.set_child(Some(&machine.view));
                     self.list.append(&row);
                     continue;
                 }
@@ -295,7 +353,9 @@ impl Sidebar {
                     .margin_start(if item.child { 20 } else { 5 })
                     .margin_end(6)
                     .build();
-                line.append(&gtk::Image::from_icon_name(if item.child {
+                line.append(&gtk::Image::from_icon_name(if item.coordinator {
+                    "system-users-symbolic"
+                } else if item.child {
                     "folder-open-symbolic"
                 } else {
                     "folder-symbolic"

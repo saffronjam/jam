@@ -70,6 +70,10 @@ impl Creations {
 
 pub fn begin(desktop: &Rc<Desktop>, name: &str, request: Request) {
     let endpoint = jam_client::endpoint::of(&desktop.workspace.borrow()).to_owned();
+    begin_on(desktop, endpoint, name, request);
+}
+
+fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Request) {
     let request = match jam_client::endpoint::unscoped(&endpoint, request) {
         Ok(request) => request,
         Err(e) => {
@@ -232,6 +236,164 @@ fn field(label: &str) -> gtk::Entry {
         .build();
     entry.update_property(&[gtk::accessible::Property::Label(label)]);
     entry
+}
+
+pub fn open_remote_directory(desktop: &Rc<Desktop>, endpoint: String) {
+    let (dialog, fields, open) = form("Open Remote Workspace", "Open");
+    let navigation = gtk::Box::new(Orientation::Horizontal, 6);
+    let path = field("Path");
+    path.set_text("~");
+    path.set_hexpand(true);
+    path.set_activates_default(false);
+    let go = gtk::Button::with_label("Go");
+    navigation.append(&path);
+    navigation.append(&go);
+    fields.append(&navigation);
+    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
+    fields.append(&status);
+    let folders = gtk::Box::new(Orientation::Vertical, 2);
+    fields.append(
+        &gtk::ScrolledWindow::builder()
+            .child(&folders)
+            .height_request(240)
+            .build(),
+    );
+    let generation = Rc::new(std::cell::Cell::new(0_u64));
+    open.set_sensitive(false);
+    path.connect_changed(glib::clone!(
+        #[weak]
+        open,
+        #[strong]
+        generation,
+        move |_| {
+            generation.set(generation.get().wrapping_add(1));
+            open.set_sensitive(false);
+        }
+    ));
+    path.connect_activate(glib::clone!(
+        #[weak]
+        go,
+        move |_| go.emit_clicked()
+    ));
+    go.connect_clicked(glib::clone!(
+        #[weak]
+        open,
+        #[weak]
+        path,
+        #[strong]
+        generation,
+        #[strong]
+        endpoint,
+        #[weak]
+        folders,
+        #[weak]
+        status,
+        move |go| {
+            let requested = path.text().to_string();
+            let token = generation.get().wrapping_add(1);
+            generation.set(token);
+            open.set_sensitive(false);
+            while let Some(row) = folders.first_child() {
+                folders.remove(&row);
+            }
+            status.set_label("Reading directories…");
+            glib::spawn_future_local(glib::clone!(
+                #[weak]
+                go,
+                #[weak]
+                open,
+                #[weak]
+                path,
+                #[strong]
+                generation,
+                #[strong]
+                endpoint,
+                #[weak]
+                folders,
+                #[weak]
+                status,
+                async move {
+                    let result = gio::spawn_blocking(move || {
+                        jam_client::endpoint::call(
+                            &endpoint,
+                            Request::Directory { path: requested },
+                        )
+                    })
+                    .await;
+                    if generation.get() != token {
+                        return;
+                    }
+                    let (current, directories) = match result {
+                        Ok(Ok(Message::Directory { path, directories })) => (path, directories),
+                        Ok(Err(e)) => {
+                            status.set_label(&e.to_string());
+                            return;
+                        }
+                        _ => {
+                            status.set_label("Could not read directories on this machine.");
+                            return;
+                        }
+                    };
+                    path.set_text(&current);
+                    open.set_sensitive(true);
+                    status.set_label("");
+                    let parent = std::path::Path::new(&current).parent();
+                    let children = directories.into_iter().map(|name| {
+                        let target = std::path::Path::new(&current).join(&name);
+                        (name, target)
+                    });
+                    for (name, location) in parent
+                        .map(|p| ("..".to_owned(), p.to_owned()))
+                        .into_iter()
+                        .chain(children)
+                    {
+                        let row = gtk::Button::builder().label(name).has_frame(false).build();
+                        row.connect_clicked(glib::clone!(
+                            #[weak]
+                            path,
+                            #[weak]
+                            go,
+                            move |_| {
+                                path.set_text(&location.to_string_lossy());
+                                go.emit_clicked();
+                            }
+                        ));
+                        folders.append(&row);
+                    }
+                }
+            ));
+        }
+    ));
+    open.connect_clicked(glib::clone!(
+        #[weak]
+        desktop,
+        #[weak]
+        dialog,
+        #[weak]
+        path,
+        move |_| {
+            let path = path.text().to_string();
+            let name = std::path::Path::new(&path)
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or(&path)
+                .to_owned();
+            dialog.close();
+            begin_on(
+                &desktop,
+                endpoint.clone(),
+                &name,
+                Request::CreateWorkspace {
+                    path,
+                    name: String::new(),
+                },
+            );
+        }
+    ));
+    dialog.connect_closed(move |_| generation.set(generation.get().wrapping_add(1)));
+    dialog.set_focus(Some(&path));
+    dialog.present(Some(&desktop.view));
+    go.emit_clicked();
 }
 
 pub fn new_worktree(desktop: &Rc<Desktop>) {

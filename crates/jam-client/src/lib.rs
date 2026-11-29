@@ -1,7 +1,9 @@
 pub mod endpoint;
+pub mod links;
 mod presentation;
 mod render_worker;
 mod startup;
+pub mod usage;
 pub mod workspaces;
 
 use jam_core::{Request, socket};

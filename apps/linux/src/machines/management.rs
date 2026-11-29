@@ -1,0 +1,401 @@
+use super::{Desktop, Machine};
+use adw::prelude::*;
+use anyhow::{Context, Result};
+use gtk::{gio, glib};
+use jam_core::{Message, Request, input, server_control};
+use serde_json::{Value, json};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+#[derive(Default)]
+pub(super) struct Control {
+    info: RefCell<Value>,
+    pub(super) busy: Cell<bool>,
+    scheduled: Cell<bool>,
+    checked: Cell<Option<Instant>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Action {
+    Update,
+    Restart,
+    Takeover,
+}
+
+impl Machine {
+    pub(super) fn show_server_status(&self) {
+        if self.control.busy.get() || self.paused.get() {
+            return;
+        }
+        let status = self.control.info.borrow();
+        let label = match status["state"].as_str() {
+            Some("client_update_required") => "Update Jam required",
+            Some("unsupported" | "takeover_required" | "recovery_required") => "Takeover required",
+            _ if self.offline.get() && self.endpoint.is_empty() => "Not responding",
+            _ if self.offline.get() => "Server unavailable",
+            Some("update_available") => "Update available",
+            _ if self.endpoint.is_empty() => "",
+            _ => "Connected",
+        };
+        self.status.set_label(label);
+    }
+
+    pub(super) fn watch_server(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+        let weak = Rc::downgrade(self);
+        let window = Rc::downgrade(desktop);
+        glib::spawn_future_local(async move {
+            loop {
+                glib::timeout_future(Duration::from_secs(1)).await;
+                let (Some(machine), Some(desktop)) = (weak.upgrade(), window.upgrade()) else {
+                    break;
+                };
+                let control = &machine.control;
+                let interval = Duration::from_secs(if control.scheduled.get() { 4 } else { 15 });
+                if !desktop.view.is_mapped()
+                    || machine.paused.get()
+                    || control.busy.get()
+                    || control
+                        .checked
+                        .get()
+                        .is_some_and(|date| date.elapsed() < interval)
+                {
+                    continue;
+                }
+                let generation = machine.generation.get();
+                let request = machine.control_request(&desktop, "status");
+                let result = gio::spawn_blocking(move || server_control::manage(&request)).await;
+                if machine.generation.get() != generation || machine.paused.get() {
+                    continue;
+                }
+                let info = match result {
+                    Ok(Ok(info)) => info,
+                    _ => json!({"state":"inspection_failed"}),
+                };
+                control.checked.set(Some(Instant::now()));
+                let schedule = control.scheduled.get()
+                    && info["state"] == "update_available"
+                    && info["compatible"] == true
+                    && info["available_build"].is_string()
+                    && info["terminals"] == 0;
+                if info["state"] == "connected" && info["available_build"].is_string() {
+                    control.scheduled.set(false);
+                }
+                desktop
+                    .updates
+                    .require(&machine.endpoint, info["minimum_version"].as_str());
+                control.info.replace(info);
+                machine.show_server_status();
+                if schedule {
+                    machine.perform(&desktop, Action::Update, None, false);
+                }
+            }
+        });
+    }
+
+    pub(super) fn server_menu(
+        self: &Rc<Self>,
+        desktop: &Rc<Desktop>,
+        items: &mut Vec<(&'static str, gio::SimpleAction)>,
+    ) {
+        let status = self.control.info.borrow();
+        let manageable = !self.offline.get()
+            && !self.control.busy.get()
+            && !self.paused.get()
+            && status["management_available"] != false
+            && matches!(
+                status["state"].as_str(),
+                None | Some("connected" | "update_available")
+            );
+        let mut action = |name, label, kind, enabled| {
+            let button = gio::SimpleAction::new(name, None);
+            button.set_enabled(enabled);
+            button.connect_activate(glib::clone!(
+                #[weak(rename_to=m)]
+                self,
+                #[weak]
+                desktop,
+                move |_, _| m.confirm(&desktop, kind)
+            ));
+            items.push((label, button));
+        };
+        action(
+            "update_server",
+            "Update Server…",
+            Action::Update,
+            manageable && status["update_available"] == true,
+        );
+        action("restart", "Restart Server…", Action::Restart, manageable);
+        if status["can_takeover"] == true && !self.paused.get() {
+            action(
+                "takeover",
+                "Take Over Server…",
+                Action::Takeover,
+                !self.control.busy.get(),
+            );
+        }
+        if status["state"] == "client_update_required" {
+            let update = gio::SimpleAction::new("update_jam", None);
+            update.connect_activate(glib::clone!(
+                #[weak]
+                desktop,
+                move |_, _| {
+                    desktop.updates.check();
+                    desktop.command("settings");
+                }
+            ));
+            items.push(("Update Jam…", update));
+        }
+        if self.control.scheduled.get() {
+            let cancel = gio::SimpleAction::new("cancel_update", None);
+            cancel.connect_activate(glib::clone!(
+                #[weak(rename_to=m)]
+                self,
+                move |_, _| m.control.scheduled.set(false)
+            ));
+            items.push(("Cancel Scheduled Update", cancel));
+        }
+    }
+
+    pub(crate) fn confirm_takeover(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+        self.confirm(desktop, Action::Takeover);
+    }
+    fn confirm(self: &Rc<Self>, desktop: &Rc<Desktop>, kind: Action) {
+        if self.control.busy.get() {
+            return;
+        }
+        let title = match kind {
+            Action::Update => format!("Update Server — {}", self.name),
+            Action::Restart => format!("Restart Server — {}", self.name),
+            Action::Takeover => format!("Take over the server on {}?", self.name),
+        };
+        let dialog = adw::AlertDialog::builder().heading(title).build();
+        dialog.add_response("cancel", "Cancel");
+        dialog.set_close_response("cancel");
+        dialog.set_default_response(Some("cancel"));
+        let info = self.control.info.borrow().clone();
+        let count = info["terminals"].as_u64().unwrap_or_else(|| {
+            desktop
+                .layout
+                .borrow()
+                .panes
+                .iter()
+                .filter(|p| !p.exited && jam_client::endpoint::of(&p.id) == self.endpoint)
+                .count() as u64
+        });
+        let button = match kind {
+            Action::Update if count > 0 => "Update and Restart",
+            Action::Update => "Update",
+            Action::Restart => "Restart Server",
+            Action::Takeover if info["state"] == "recovery_required" => "Recover and Reconnect",
+            Action::Takeover => "Take Over and Reconnect",
+        };
+        if kind == Action::Takeover {
+            let reason = match info["state"].as_str() {
+                Some("recovery_required") => {
+                    "Finish the interrupted server operation and reconnect."
+                }
+                Some("takeover_required") => "The server belongs to another Jam installation.",
+                _ => "The server uses an unsupported version.",
+            };
+            dialog.set_body(&format!("{reason} Running terminals will stop. Saved workspaces and layouts will be preserved."));
+        } else {
+            dialog.set_body(&format!("{count} running terminal{}. Restarting stops its sessions and preserves the workspace layout.", if count == 1 { "" } else { "s" }));
+        }
+        if kind == Action::Update && count > 0 {
+            dialog.add_response("schedule", "Update When Sessions End");
+            dialog.connect_response(
+                Some("schedule"),
+                glib::clone!(
+                    #[weak(rename_to=m)]
+                    self,
+                    move |_, _| {
+                        m.control.scheduled.set(true);
+                        m.control.checked.set(None);
+                    }
+                ),
+            );
+        }
+        dialog.add_response("apply", button);
+        dialog.set_response_appearance("apply", adw::ResponseAppearance::Destructive);
+        let token = Rc::new(RefCell::new(None));
+        if kind == Action::Takeover {
+            dialog.set_response_enabled("apply", false);
+            let mut req = self.control_request(desktop, "prepare_takeover");
+            req["askpass"] = json!(std::env::current_exe().ok());
+            glib::spawn_future_local(glib::clone!(
+                #[weak]
+                dialog,
+                #[strong]
+                token,
+                async move {
+                    match gio::spawn_blocking(move || server_control::manage(&req)).await {
+                        Ok(Ok(value)) if value["token"].is_string() => {
+                            token.replace(value["token"].as_str().map(str::to_owned));
+                            dialog.set_response_enabled("apply", true);
+                        }
+                        Ok(Err(e)) => dialog.set_body(&e.to_string()),
+                        _ => dialog.set_body("Could not inspect the server."),
+                    }
+                }
+            ));
+        }
+        dialog.connect_response(
+            Some("apply"),
+            glib::clone!(
+                #[weak(rename_to=m)]
+                self,
+                #[weak]
+                desktop,
+                move |_, _| {
+                    m.perform(&desktop, kind, token.take(), true);
+                }
+            ),
+        );
+        dialog.present(Some(&desktop.view));
+    }
+
+    fn perform(
+        self: &Rc<Self>,
+        desktop: &Rc<Desktop>,
+        kind: Action,
+        token: Option<String>,
+        interactive: bool,
+    ) {
+        if self.control.busy.replace(true) {
+            return;
+        }
+        self.generation.set(self.generation.get().wrapping_add(1));
+        self.control.scheduled.set(false);
+        self.status.set_label("Preparing…");
+        let mut request = self.control_request(
+            desktop,
+            if kind == Action::Takeover {
+                "takeover"
+            } else {
+                "begin_operation"
+            },
+        );
+        request["kind"] = json!(if kind == Action::Update {
+            "update"
+        } else {
+            "restart"
+        });
+        request["force"] = json!(interactive);
+        request["token"] = json!(token);
+        if interactive {
+            request["askpass"] = json!(std::env::current_exe().ok());
+        }
+        let endpoint = self.endpoint.clone();
+        let visible = desktop
+            .visible_panes()
+            .iter()
+            .map(|p| p.id())
+            .filter(|id| jam_client::endpoint::of(id) == endpoint)
+            .collect::<Vec<_>>();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to=m)]
+            self,
+            #[weak]
+            desktop,
+            async move {
+                let result = run_operation(request, &m.status).await;
+                m.control.busy.set(false);
+                m.control.checked.set(None);
+                m.generation.set(m.generation.get().wrapping_add(1));
+                match result {
+                    Ok(deferred) if deferred => m.control.scheduled.set(true),
+                    Ok(_) => {
+                        m.paused.set(false);
+                        let result =
+                            gio::spawn_blocking(move || restore_visible(&endpoint, &visible)).await;
+                        match result {
+                            Ok(Ok(())) => desktop.request(Request::State),
+                            Ok(Err(e)) => desktop.error(&e.to_string()),
+                            Err(_) => desktop.error("Could not refresh server state."),
+                        }
+                    }
+                    Err(e) => {
+                        let dialog = adw::AlertDialog::builder()
+                            .heading("Could not complete the server action.")
+                            .build();
+                        let detail = gtk::Expander::new(Some("Details"));
+                        detail.set_child(Some(
+                            &gtk::Label::builder()
+                                .label(format!("{e:#}"))
+                                .selectable(true)
+                                .wrap(true)
+                                .build(),
+                        ));
+                        dialog.set_extra_child(Some(&detail));
+                        dialog.add_response("cancel", "Cancel");
+                        dialog.add_response("retry", "Try Again");
+                        dialog.set_close_response("cancel");
+                        dialog.connect_response(
+                            Some("retry"),
+                            glib::clone!(
+                                #[weak]
+                                m,
+                                #[weak]
+                                desktop,
+                                move |_, _| m.confirm(&desktop, kind)
+                            ),
+                        );
+                        dialog.present(Some(&desktop.view));
+                    }
+                }
+                m.show_server_status();
+            }
+        ));
+    }
+}
+
+async fn run_operation(mut request: Value, status: &gtk::Label) -> Result<bool> {
+    let start = request.clone();
+    let operation = gio::spawn_blocking(move || server_control::manage(&start))
+        .await
+        .map_err(|_| anyhow::anyhow!("Server worker stopped"))??;
+    request["id"] = json!(
+        operation["id"]
+            .as_str()
+            .context("Missing server operation")?
+    );
+    request["action"] = json!("operation");
+    loop {
+        // Reading an operation only observes an in-process result.
+        let reply = server_control::manage(&request)?;
+        if reply["done"] == true {
+            if let Some(failure) = reply["failure"]["details"].as_str() {
+                anyhow::bail!("{failure}");
+            }
+            return Ok(reply["deferred"] == true);
+        }
+        status.set_label(match reply["phase"].as_str() {
+            Some("connecting") => "Connecting…",
+            Some("restoring") => "Restoring…",
+            Some("installing") => "Installing…",
+            _ => "Preparing…",
+        });
+        glib::timeout_future(Duration::from_millis(250)).await;
+    }
+}
+
+fn restore_visible(endpoint: &str, visible: &[String]) -> Result<()> {
+    use jam_client::endpoint;
+    if let Message::HostInfo { incarnation, .. } = endpoint::call(endpoint, Request::HostInfo)? {
+        input::observe_server(&endpoint::path(endpoint)?, &incarnation);
+    }
+    if let Message::State(state) = endpoint::call(endpoint, Request::State)? {
+        for p in state.panes.iter().filter(|p| {
+            visible.contains(&p.id)
+                && p.exited
+                && p.agent_role.is_none()
+                && p.agent_provider.is_none()
+        }) {
+            endpoint::call(endpoint, Request::Restart { pane: p.id.clone() })?;
+        }
+    }
+    Ok(())
+}

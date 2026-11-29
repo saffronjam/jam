@@ -38,7 +38,7 @@ pub struct Session {
 
 impl Session {
     pub fn open(
-        directory: PathBuf,
+        directory: Option<PathBuf>,
         daemon: PathBuf,
     ) -> (Self, futures_channel::mpsc::UnboundedReceiver<Event>) {
         let (tx, requests) = mpsc::sync_channel(1024);
@@ -58,7 +58,15 @@ impl Session {
                 call(Request::Configure {
                     settings: host_settings,
                 })?;
-                events.unbounded_send(open_workspace(&directory)?)?;
+                let initial = match directory {
+                    Some(ref path) => open_workspace(path)?,
+                    None => Event::Layout(
+                        String::new(),
+                        Box::new(state(call(Request::State)?)?),
+                        Selection::Keep,
+                    ),
+                };
+                events.unbounded_send(initial)?;
                 for action in requests {
                     let creating = matches!(
                         &action,
@@ -166,6 +174,11 @@ fn open_workspace(directory: &Path) -> Result<Event> {
 fn dispatch(request: Request) -> Result<Option<Event>> {
     use jam_client::endpoint;
     let host = match &request {
+        Request::ReorderWorkspaces { workspaces } => workspaces
+            .first()
+            .map(|id| endpoint::of(id))
+            .unwrap_or_default()
+            .into(),
         Request::Key { pane, .. }
         | Request::Send { pane, .. }
         | Request::Paste { pane, .. }
@@ -205,6 +218,16 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
                 .find(|w| w.id == workspace)
                 .and_then(|w| w.tabs.last())
                 .context("New tab missing from workspace")?;
+            Selection::Tab(tab.id.clone())
+        }
+        Request::EditPreviewFile { pane, .. } => {
+            let tab = layout
+                .panes
+                .iter()
+                .find(|p| p.id == pane)
+                .and_then(|p| layout.workspaces.iter().find(|w| w.id == p.workspace))
+                .and_then(|w| w.tabs.last())
+                .context("Editor tab missing")?;
             Selection::Tab(tab.id.clone())
         }
         Request::Split { pane, .. } => {

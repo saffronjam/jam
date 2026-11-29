@@ -264,6 +264,7 @@ fn coordination(group: &adw::PreferencesGroup, draft: &Draft) {
 pub fn open(
     parent: &adw::ApplicationWindow,
     workspace: &str,
+    updates: &Rc<crate::updates::Updates>,
     saved: impl Fn(Config, bool) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
@@ -308,6 +309,7 @@ pub fn open(
         "Appearance",
         "Keyboard",
         "Tasks and Agents",
+        "Integrations",
     ] {
         let button = gtk::Button::with_label(name);
         button.add_css_class("flat");
@@ -319,10 +321,14 @@ pub fn open(
         nav.append(&button);
         let group = page(&pages, name);
         match name {
-            "General" => general(&group, &draft),
+            "General" => {
+                general(&group, &draft);
+                updates.settings(&group);
+            }
             "Agents" => agents(&group, &draft),
             "Coordination" => coordination(&group, &draft),
             "Tasks and Agents" => crate::tasks::install(&group, workspace),
+            "Integrations" => crate::preview_integrations::install(&group),
             "Appearance" => {
                 segment(
                     &group,

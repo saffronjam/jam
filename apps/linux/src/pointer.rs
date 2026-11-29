@@ -62,6 +62,12 @@ pub fn install(pane: &TerminalPane) {
                 };
                 pane.grab_focus();
                 pane.send(Request::Acknowledge { pane: pane.id() });
+                if button == 0
+                    && mods.contains(gdk::ModifierType::CONTROL_MASK)
+                    && pane.open_target(x, y)
+                {
+                    return glib::Propagation::Stop;
+                }
                 let report = pane.mouse_tracking() && !mods.contains(gdk::ModifierType::SHIFT_MASK);
                 if !report && button != 0 {
                     return glib::Propagation::Proceed;

@@ -3,16 +3,22 @@ use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
 use std::{cell::Cell, rc::Rc, time::Duration};
+mod management;
 
 pub struct Machine {
-    pub button: gtk::Button,
+    pub view: gtk::Box,
+    button: gtk::Button,
     pub name: String,
     endpoint: String,
     status: gtk::Label,
     offline: Cell<bool>,
+    paused: Cell<bool>,
+    generation: Cell<u64>,
+    interactive: Cell<bool>,
     warning: gtk::Button,
     last_error: std::cell::RefCell<String>,
     details: std::cell::RefCell<Option<adw::AlertDialog>>,
+    control: management::Control,
 }
 
 impl Machine {
@@ -51,21 +57,33 @@ impl Machine {
         warning.update_property(&[gtk::accessible::Property::Label(&format!(
             "Session persistence warning for {name}"
         ))]);
-        row.append(&warning);
         button.set_child(Some(&row));
+        let view = gtk::Box::new(Orientation::Horizontal, 2);
+        view.append(&button);
+        view.append(&warning);
         Rc::new(Self {
+            view,
             button,
             name: name.into(),
             endpoint: endpoint.into(),
             status,
-            offline: Cell::new(false),
+            offline: Cell::new(!endpoint.is_empty()),
+            paused: Cell::default(),
+            generation: Cell::default(),
+            interactive: Cell::default(),
             warning,
             last_error: Default::default(),
             details: Default::default(),
+            control: Default::default(),
         })
     }
 
+    pub fn invalidate(&self) {
+        self.generation.set(self.generation.get().wrapping_add(1));
+    }
+
     pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+        self.watch_server(desktop);
         self.warning.connect_clicked(glib::clone!(#[weak(rename_to=machine)] self, #[weak] desktop, move |_| {
             let dialog = adw::AlertDialog::builder().heading("Keep sessions running after disconnect").body("Enable session persistence on this machine to keep terminals running after logout.").build();
             dialog.add_response("cancel","Cancel");
@@ -120,6 +138,85 @@ impl Machine {
                     offline.set_enabled(false);
                     items.push(("Offline", offline));
                 }
+                if !machine.endpoint.is_empty() {
+                    let reconnect = gio::SimpleAction::new("reconnect", None);
+                    reconnect.set_enabled(machine.offline.get());
+                    reconnect.connect_activate(glib::clone!(
+                        #[weak]
+                        machine,
+                        move |_, _| {
+                            machine
+                                .generation
+                                .set(machine.generation.get().wrapping_add(1));
+                            machine.paused.set(false);
+                            machine.interactive.set(true);
+                            machine.status.set_label("Connecting…");
+                        }
+                    ));
+                    items.push(("Reconnect", reconnect));
+                    let disconnect = gio::SimpleAction::new("disconnect", None);
+                    disconnect.set_enabled(!machine.offline.get());
+                    disconnect.connect_activate(glib::clone!(
+                        #[weak]
+                        machine,
+                        #[weak]
+                        desktop,
+                        move |_, _| {
+                            machine.paused.set(true);
+                            machine.offline.set(true);
+                            machine.interactive.set(false);
+                            machine
+                                .generation
+                                .set(machine.generation.get().wrapping_add(1));
+                            machine.warning.set_visible(false);
+                            machine.status.set_label("Disconnected");
+                            desktop.usage.update(&machine.endpoint, &machine.name, None);
+                            let id = machine.endpoint.clone();
+                            gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
+                        }
+                    ));
+                    items.push(("Disconnect", disconnect));
+                    let edit = gio::SimpleAction::new("edit", None);
+                    edit.connect_activate(glib::clone!(
+                        #[weak]
+                        machine,
+                        #[weak]
+                        desktop,
+                        move |_, _| editor(&desktop, Some(&machine))
+                    ));
+                    items.push(("Edit Remote…", edit));
+                    let remove = gio::SimpleAction::new("remove", None);
+                    remove.connect_activate(glib::clone!(
+                        #[weak]
+                        machine,
+                        #[weak]
+                        desktop,
+                        move |_, _| {
+                            match jam_core::remote::remove(&machine.endpoint) {
+                                Ok(()) => {
+                                    machine.paused.set(true);
+                                    machine
+                                        .generation
+                                        .set(machine.generation.get().wrapping_add(1));
+                                    let id = machine.endpoint.clone();
+                                    gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
+                                    desktop.sidebar.load_machines(&desktop);
+                                    desktop.select(Selection::Keep);
+                                }
+                                Err(e) => desktop.error(&e.to_string()),
+                            }
+                        }
+                    ));
+                    items.push(("Remove Remote", remove));
+                } else {
+                    let add = gio::SimpleAction::new("add_remote", None);
+                    add.connect_activate(glib::clone!(
+                        #[weak]
+                        desktop,
+                        move |_, _| editor(&desktop, None)
+                    ));
+                    items.push(("Add Remote…", add));
+                }
                 let inspect = gio::SimpleAction::new("inspect", None);
                 inspect.connect_activate(glib::clone!(
                     #[weak]
@@ -129,16 +226,7 @@ impl Machine {
                     move |_, _| machine.inspect(&desktop)
                 ));
                 items.push(("Server Details…", inspect));
-                let restart = gio::SimpleAction::new("restart", None);
-                restart.set_enabled(!machine.offline.get());
-                restart.connect_activate(glib::clone!(
-                    #[weak]
-                    machine,
-                    #[weak]
-                    desktop,
-                    move |_, _| machine.confirm_restart(&desktop)
-                ));
-                items.push(("Restart Server…", restart));
+                machine.server_menu(&desktop, &mut items);
                 crate::menu::popup(&machine.button, x, y, &items);
                 gesture.set_state(gtk::EventSequenceState::Claimed);
             }
@@ -148,12 +236,13 @@ impl Machine {
         let machine = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let mut incarnation = None;
+            let mut last_config = None;
             loop {
                 glib::timeout_future(Duration::from_secs(3)).await;
                 let (Some(machine), Some(desktop)) = (machine.upgrade(), weak.upgrade()) else {
                     break;
                 };
-                if !desktop.view.is_mapped() {
+                if !desktop.view.is_mapped() || machine.paused.get() || machine.control.busy.get() {
                     continue;
                 }
                 let endpoint = machine.endpoint.clone();
@@ -163,36 +252,86 @@ impl Machine {
                     .and_then(|bin| bin.parent())
                     .map(|p| p.join("share/jam/servers"))
                     .unwrap_or_default();
+                let generation = machine.generation.get();
+                let interactive = machine.interactive.replace(false);
+                let config = desktop.host_settings();
+                let settings_changed = last_config.as_ref() != Some(&config);
+                let next_config = config.clone();
+                let previous_incarnation = incarnation.clone();
                 let probe = gio::spawn_blocking(move || {
                     let (socket, persistent) = if endpoint.is_empty() {
                         (jam_core::socket(), true)
                     } else {
-                        jam_core::remote::ensure(&endpoint, &artifacts)?
+                        let connect = || jam_core::remote::ensure(&endpoint, &artifacts);
+                        if interactive {
+                            let helper = std::env::current_exe()?
+                                .into_os_string()
+                                .into_string()
+                                .map_err(|_| {
+                                    anyhow::anyhow!("SSH prompt executable path is not UTF-8")
+                                })?;
+                            jam_core::remote::interactive(Some(helper), connect)?
+                        } else {
+                            connect()?
+                        }
                     };
                     let reply = jam_core::call_at(&socket, Request::HostInfo)?;
                     if let Message::HostInfo { incarnation, .. } = reply {
                         input::observe_server(&socket, &incarnation);
+                        if !endpoint.is_empty()
+                            && (previous_incarnation.as_ref() != Some(&incarnation)
+                                || settings_changed)
+                        {
+                            jam_client::endpoint::call(
+                                &endpoint,
+                                Request::Configure { settings: config },
+                            )?;
+                        }
                         let layout = match jam_client::endpoint::call(&endpoint, Request::State)? {
                             Message::State(state) => state,
                             _ => anyhow::bail!("Could not read workspaces"),
                         };
-                        anyhow::Ok((incarnation, layout, persistent))
+                        let usage = match jam_client::endpoint::call(&endpoint, Request::AgentUsage)
+                        {
+                            Ok(Message::AgentUsage(reports)) => Some(reports),
+                            _ => None,
+                        };
+                        anyhow::Ok((incarnation, layout, persistent, usage))
                     } else {
                         anyhow::bail!("Could not read server identity")
                     }
                 })
                 .await;
+                if generation != machine.generation.get() {
+                    continue;
+                }
                 match probe {
-                    Ok(Ok((current, layout, persistent))) => {
+                    Ok(Ok((current, layout, persistent, usage))) => {
+                        last_config = Some(next_config);
+                        desktop
+                            .usage
+                            .update(&machine.endpoint, &machine.name, usage);
                         let recovered = machine.offline.replace(false);
-                        machine.status.set_label(if machine.endpoint.is_empty() {
-                            ""
-                        } else {
-                            "Connected"
-                        });
+                        machine.show_server_status();
                         machine.warning.set_visible(!persistent);
                         machine.last_error.take();
-                        desktop.refresh_state(&machine.endpoint, layout);
+                        let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
+                        desktop.refresh_state(&machine.endpoint, layout, replaced);
+                        if incarnation.as_ref() != Some(&current) {
+                            let visible = desktop.visible_ids();
+                            for pane in &desktop.layout.borrow().panes {
+                                if visible.contains(&pane.id)
+                                    && pane.exited
+                                    && pane.agent_role.is_none()
+                                    && pane.agent_provider.is_none()
+                                    && jam_client::endpoint::of(&pane.id) == machine.endpoint
+                                {
+                                    desktop.request(Request::Restart {
+                                        pane: pane.id.clone(),
+                                    });
+                                }
+                            }
+                        }
                         if recovered && let Some(dialog) = machine.details.take() {
                             dialog.close();
                         }
@@ -202,21 +341,15 @@ impl Machine {
                         incarnation = Some(current);
                     }
                     result => {
+                        desktop.usage.update(&machine.endpoint, &machine.name, None);
                         machine.offline.set(true);
                         machine.warning.set_visible(false);
                         let error = match result {
                             Ok(Err(e)) => e.to_string(),
                             _ => "Server unavailable".into(),
                         };
-                        let status = if machine.endpoint.is_empty() {
-                            "Not responding"
-                        } else if error.to_lowercase().contains("incompatible") {
-                            "Takeover required"
-                        } else {
-                            "Server unavailable"
-                        };
-                        machine.status.set_label(status);
                         machine.last_error.replace(error);
+                        machine.show_server_status();
                     }
                 }
             }
@@ -296,91 +429,72 @@ impl Machine {
             .parent()
             .and_then(|p| p.parent())
             .map(|p| p.join("share/jam/servers"));
-        serde_json::json!({"action":action, "endpoint": self.endpoint, "daemon":desktop.daemon, "artifacts":artifacts, "force":true})
+        serde_json::json!({"action":action, "endpoint": self.endpoint, "daemon":desktop.daemon, "artifacts":artifacts})
     }
-    fn confirm_restart(self: &Rc<Self>, desktop: &Rc<Desktop>) {
-        let total = desktop
-            .layout
-            .borrow()
-            .panes
-            .iter()
-            .filter(|p| {
-                !p.exited
-                    && p.id.split_once('|').map_or("", |(endpoint, _)| endpoint) == self.endpoint
-            })
-            .count();
-        let body = format!(
-            "{total} running terminal{}. Restarting this server stops its sessions.",
-            if total == 1 { "" } else { "s" }
-        );
-        let dialog = adw::AlertDialog::builder()
-            .heading(format!("Restart Server — {}", self.name))
-            .body(body)
-            .build();
-        dialog.add_response("cancel", "Cancel");
-        dialog.add_response("restart", "Restart Server");
-        dialog.set_default_response(Some("cancel"));
-        dialog.set_close_response("cancel");
-        dialog.set_response_appearance("restart", adw::ResponseAppearance::Destructive);
-        let request = self.control_request(desktop, "restart");
-        let endpoint = self.endpoint.clone();
-        let visible: Vec<_> = desktop
-            .visible_panes()
-            .iter()
-            .map(|p| p.id())
-            .filter(|id| jam_client::endpoint::of(id) == endpoint)
-            .collect();
-        dialog.connect_response(
-            Some("restart"),
-            glib::clone!(
-                #[weak]
-                desktop,
-                move |_, _| {
-                    let request = request.clone();
-                    let visible = visible.clone();
-                    let endpoint = endpoint.clone();
-                    let weak = Rc::downgrade(&desktop);
-                    glib::spawn_future_local(async move {
-                        let result = gio::spawn_blocking(move || -> anyhow::Result<()> {
-                            jam_core::server_control::manage(&request)?;
-                            if let Message::HostInfo { incarnation, .. } =
-                                jam_client::endpoint::call(&endpoint, Request::HostInfo)?
-                            {
-                                input::observe_server(
-                                    &jam_client::endpoint::path(&endpoint)?,
-                                    &incarnation,
-                                );
-                            }
-                            if let Message::State(state) =
-                                jam_client::endpoint::call(&endpoint, Request::State)?
-                            {
-                                for p in state.panes.iter().filter(|p| {
-                                    visible.contains(&p.id) && p.exited && p.agent_role.is_none()
-                                }) {
-                                    jam_client::endpoint::call(
-                                        &endpoint,
-                                        Request::Restart { pane: p.id.clone() },
-                                    )?;
-                                }
-                            }
-                            Ok(())
-                        })
-                        .await;
-                        let Some(desktop) = weak.upgrade() else {
-                            return;
-                        };
-                        match result {
-                            Ok(Ok(_)) => {
-                                desktop.request(Request::State);
-                                desktop.select(Selection::Keep);
-                            }
-                            Ok(Err(e)) => desktop.error(&e.to_string()),
-                            Err(_) => desktop.error("Could not restart server"),
-                        }
-                    });
+}
+
+pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
+    let dialog = adw::AlertDialog::builder()
+        .heading(if machine.is_some() {
+            "Edit Remote"
+        } else {
+            "Add Remote"
+        })
+        .build();
+    let body = gtk::Box::new(Orientation::Vertical, 8);
+    let name = adw::EntryRow::builder().title("Name").build();
+    let address = adw::EntryRow::builder().title("SSH destination").build();
+    let error = gtk::Label::builder().wrap(true).xalign(0.).build();
+    error.add_css_class("error");
+    let group = adw::PreferencesGroup::new();
+    group.add(&name);
+    group.add(&address);
+    if let Some(m) = machine {
+        name.set_text(&m.name);
+        match jam_core::remote::list() {
+            Ok(entries) => {
+                if let Some(remote) = entries.iter().find(|r| r.id == m.endpoint) {
+                    address.set_text(&remote.destination);
                 }
-            ),
-        );
-        dialog.present(Some(&desktop.view));
+            }
+            Err(e) => {
+                desktop.error(&e.to_string());
+                return;
+            }
+        }
+        address.set_editable(false);
     }
+    body.append(&group);
+    body.append(&error);
+    // Keep field values and validation feedback visible when saving fails.
+    let save = gtk::Button::with_label(if machine.is_some() { "Save" } else { "Add" });
+    save.add_css_class("suggested-action");
+    body.append(&save);
+    let id = machine.map(|m| m.endpoint.clone());
+    save.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        #[weak]
+        desktop,
+        move |_| {
+            let label = name.text().trim().to_owned();
+            let result = if let Some(id) = &id {
+                jam_core::remote::rename(id, label)
+            } else {
+                jam_core::remote::add(label, address.text().trim().into()).map(|_| ())
+            };
+            match result {
+                Ok(()) => {
+                    dialog.close();
+                    desktop.sidebar.load_machines(&desktop);
+                    desktop.select(Selection::Keep);
+                }
+                Err(e) => error.set_label(&e.to_string()),
+            }
+        }
+    ));
+    dialog.set_extra_child(Some(&body));
+    dialog.add_response("cancel", "Cancel");
+    dialog.set_close_response("cancel");
+    dialog.present(Some(&desktop.view));
 }

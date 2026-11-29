@@ -10,6 +10,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("close_pane", "Close Pane"),
     ("new_workspace", "New Workspace"),
     ("open_workspace", "Open Workspace"),
+    ("add_remote", "Add Remote…"),
     ("new_worktree", "New Worktree"),
     ("open_worktree", "Open Worktree"),
     ("close_workspace", "Close Workspace"),

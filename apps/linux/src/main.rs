@@ -1,12 +1,17 @@
 //! Jam's Wayland desktop client.
+mod askpass;
 mod clipboard;
+mod coordinator;
 mod creation;
 mod find;
 mod integrations;
 mod machines;
+mod markdown;
 mod menu;
 mod palette;
 mod pointer;
+mod preview;
+mod preview_integrations;
 mod progress;
 mod removal;
 mod session;
@@ -15,17 +20,22 @@ mod sidebar;
 mod tabs;
 mod tasks;
 mod terminal;
+mod updates;
+mod usage;
+mod usage_resets;
 mod window;
+mod workspace_drag;
 
 use adw::prelude::*;
 use anyhow::{Context, Result, bail};
 use gtk::gio;
 use std::path::PathBuf;
 
-fn launch_directory() -> Result<PathBuf> {
+fn launch_directory() -> Result<Option<PathBuf>> {
     let mut args = std::env::args_os().skip(1);
     let path = match args.next() {
         None => std::env::current_dir()?,
+        Some(flag) if flag == "--restore-session" && args.next().is_none() => return Ok(None),
         Some(flag) if flag == "--directory" => {
             PathBuf::from(args.next().context("--directory requires a path")?)
         }
@@ -35,10 +45,13 @@ fn launch_directory() -> Result<PathBuf> {
         args.next().is_none() && path.is_dir(),
         "Expected a workspace directory"
     );
-    Ok(path.canonicalize()?)
+    Ok(Some(path.canonicalize()?))
 }
 
 fn main() -> Result<()> {
+    if let Some(accepted) = askpass::handle()? {
+        std::process::exit(if accepted { 0 } else { 1 });
+    }
     let directory = launch_directory()?;
     let daemon = match std::env::var_os("JAM_DAEMON") {
         Some(path) => PathBuf::from(path),

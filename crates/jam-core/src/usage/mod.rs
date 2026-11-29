@@ -79,14 +79,14 @@ fn unix_now() -> i64 {
         .as_secs() as i64
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Window {
     pub key: String,
     pub label: String,
     pub percent: Option<f64>,
     pub resets_at: Option<i64>,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Extra {
     pub label: String,
     pub unit: String,
@@ -94,7 +94,7 @@ pub struct Extra {
     pub limit: Option<f64>,
     pub balance: Option<f64>,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     pub provider: Provider,
     pub profile_key: String,

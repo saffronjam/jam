@@ -7,15 +7,15 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ResetCredits {
-    available: u64,
-    credits: Option<Vec<ResetCredit>>,
+    pub available: u64,
+    pub credits: Option<Vec<ResetCredit>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct ResetCredit {
-    credit_id: String,
-    title: Option<String>,
-    expires_at: Option<i64>,
+pub struct ResetCredit {
+    pub credit_id: String,
+    pub title: Option<String>,
+    pub expires_at: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

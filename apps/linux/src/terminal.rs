@@ -205,6 +205,62 @@ impl TerminalPane {
             (19. * scale).round() as u32,
         )
     }
+    pub(super) fn open_target(&self, x: f64, y: f64) -> bool {
+        use jam_client::links;
+        let (scale, w, h) = self.cell_geometry();
+        let hit = self
+            .with_mirror(|m| {
+                m.display.lock().unwrap().frame.link_at(
+                    (x * scale as f64 / w as f64) as usize,
+                    (y * scale as f64 / h as f64) as usize,
+                )
+            })
+            .flatten();
+        let Some(hit) = hit else {
+            return false;
+        };
+        let candidate = hit["url"]
+            .as_str()
+            .or_else(|| links::token_at(hit["line"].as_str()?, hit["offset"].as_u64()? as usize));
+        let Some(token) = candidate else {
+            return false;
+        };
+        if let Ok(uri) = glib::Uri::parse(token, glib::UriFlags::NONE) {
+            if matches!(uri.scheme().as_str(), "http" | "https") && uri.host().is_some() {
+                gtk::UriLauncher::new(token).launch(
+                    self.root().and_downcast::<gtk::Window>().as_ref(),
+                    None::<&gtk::gio::Cancellable>,
+                    |_| {},
+                );
+                return true;
+            }
+            if uri.scheme().as_str() != "file" && (token.contains("://") || hit["url"].is_string())
+            {
+                return false;
+            }
+        }
+        let file = token
+            .strip_prefix("file://")
+            .and_then(|_| glib::filename_from_uri(token).ok())
+            .and_then(|(p, host)| host.is_none().then_some(p))
+            .and_then(|p| p.into_os_string().into_string().ok());
+        let Some(location) = links::file(file.as_deref().unwrap_or(token)) else {
+            return false;
+        };
+        self.activate_action(
+            "win.preview-file",
+            Some(
+                &(
+                    self.id(),
+                    location.path,
+                    location.line.unwrap_or(0),
+                    location.column.unwrap_or(0),
+                )
+                    .to_variant(),
+            ),
+        )
+        .is_ok()
+    }
     pub(super) fn mouse_tracking(&self) -> bool {
         self.with_mirror(|m| m.display.lock().unwrap().frame.mouse_tracking)
             .unwrap_or(false)

@@ -20,10 +20,13 @@ pub(super) struct Desktop {
     rendered: RefCell<Option<(String, Node)>>,
     stopped: RefCell<Vec<String>>,
     pub(super) removing: RefCell<std::collections::HashSet<String>>,
+    pub(super) pending_coordinators: RefCell<std::collections::HashSet<String>>,
     starting: Cell<bool>,
     hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
     tab_labels: RefCell<Vec<(String, String, bool)>>,
     find: Rc<crate::find::FindBar>,
+    pub(super) updates: Rc<crate::updates::Updates>,
+    pub(super) usage: Rc<crate::usage::Usage>,
     pub(super) sidebar: crate::sidebar::Sidebar,
     pub(super) view: adw::ToolbarView,
     pub(super) creations: crate::creation::Creations,
@@ -34,12 +37,13 @@ pub(super) struct Desktop {
     pub(super) layout: RefCell<State>,
     states: RefCell<std::collections::BTreeMap<String, State>>,
     pub(super) workspace: RefCell<String>,
+    drawers: RefCell<HashMap<String, Rc<crate::preview::Drawer>>>,
     tab: RefCell<String>,
     focus: RefCell<HashMap<String, String>>,
     panes: RefCell<HashMap<String, TerminalPane>>,
 }
 
-pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
+pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Jam")
@@ -51,6 +55,8 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
     header.set_title_widget(Some(&title));
     let progress = crate::progress::Progress::new();
     header.pack_end(&progress.view);
+    let updates = crate::updates::Updates::new();
+    header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
     let tabs = gtk::Box::new(Orientation::Horizontal, 2);
@@ -94,7 +100,11 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
     toasts.set_child(Some(&columns));
     window.set_content(Some(&toasts));
     let (session, mut events) = Session::open(directory, daemon.clone());
+    let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
+    sidebar.view.add_bottom_bar(&usage.view);
     let desktop = Rc::new(Desktop {
+        updates,
+        usage,
         daemon,
         title,
         progress,
@@ -103,6 +113,7 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
         rendered: Default::default(),
         stopped: Default::default(),
         removing: Default::default(),
+        pending_coordinators: Default::default(),
         starting: Default::default(),
         hidden_panes: Default::default(),
         tab_labels: Default::default(),
@@ -115,10 +126,15 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
         layout: Default::default(),
         states: Default::default(),
         workspace: Default::default(),
+        drawers: Default::default(),
         tab: Default::default(),
         focus: Default::default(),
         panes: Default::default(),
     });
+    desktop.updates.connect(
+        &desktop,
+        desktop.session.config.borrow().automatic_check_updates,
+    );
     desktop.sidebar.connect(&desktop);
     let settings = gtk::Button::builder()
         .icon_name("preferences-system-symbolic")
@@ -142,6 +158,34 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
         }
     ));
     window.add_action(&focus);
+    let preview = gio::SimpleAction::new(
+        "preview-file",
+        Some(&<(String, String, u64, u64)>::static_variant_type()),
+    );
+    preview.connect_activate(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, args| {
+            let Some((pane, path, line, column)) =
+                args.and_then(|v| v.get::<(String, String, u64, u64)>())
+            else {
+                return;
+            };
+            let tab = desktop.tab.borrow().clone();
+            if let Some(split) = desktop.view.content().and_downcast::<gtk::Paned>() {
+                let location = jam_client::links::Location {
+                    path,
+                    line: (line > 0).then_some(line),
+                    column: (column > 0).then_some(column),
+                };
+                let drawer = crate::preview::Drawer::new(&desktop, tab.clone(), pane, location);
+                drawer.attach(&split);
+                desktop.drawers.borrow_mut().insert(tab, drawer);
+                split.set_position((split.width() as f32 * 0.56) as i32);
+            }
+        }
+    ));
+    window.add_action(&preview);
     let copied = gio::SimpleAction::new("copied", None);
     copied.connect_activate(glib::clone!(
         #[weak]
@@ -321,7 +365,10 @@ fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
 }
 
 impl Desktop {
-    pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State) {
+    pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State, replaced: bool) {
+        if replaced {
+            self.states.borrow_mut().remove(endpoint);
+        }
         self.merge(endpoint, state);
         if !self.starting.get() {
             self.select(Selection::Keep);
@@ -329,7 +376,21 @@ impl Desktop {
     }
     pub(super) fn merge(&self, endpoint: &str, layout: State) {
         let mut states = self.states.borrow_mut();
+        if states
+            .get(endpoint)
+            .is_some_and(|last| last.revision > layout.revision)
+        {
+            return;
+        }
         states.insert(endpoint.into(), layout);
+        self.combine(&states);
+    }
+    pub(super) fn forget_state(&self, endpoint: &str) {
+        let mut states = self.states.borrow_mut();
+        states.remove(endpoint);
+        self.combine(&states);
+    }
+    fn combine(&self, states: &std::collections::BTreeMap<String, State>) {
         let mut combined = State::default();
         for state in states.values() {
             combined.workspaces.extend_from_slice(&state.workspaces);
@@ -347,13 +408,21 @@ impl Desktop {
                 .map(|p| p.id.clone())
                 .collect(),
         );
+        self.drawers.borrow_mut().retain(|id, _| {
+            combined.workspaces.iter().any(|w| {
+                w.tabs.iter().any(|t| &t.id == id)
+                    || crate::coordinator::pane(w) == Some(id.as_str())
+            })
+        });
         self.layout.replace(combined);
     }
-    fn pane_status(&self, id: Option<&str>) {
+    fn pane_status(self: &Rc<Self>, id: Option<&str>) {
         let layout = self.layout.borrow();
         let pane = id.and_then(|id| layout.panes.iter().find(|p| p.id == id));
-        self.progress
-            .set(pane.map(|p| p.progress.as_slice()).unwrap_or_default());
+        self.progress.set(
+            pane.map(|p| p.progress.as_slice()).unwrap_or_default(),
+            Rc::downgrade(self),
+        );
         let subtitle = pane
             .and_then(|p| {
                 let provider = match p.agent_provider.as_deref()? {
@@ -372,6 +441,26 @@ impl Desktop {
             })
             .unwrap_or_default();
         self.title.set_subtitle(&subtitle);
+    }
+    pub(super) fn host_settings(&self) -> jam_core::config::HostSettings {
+        self.session.config.borrow().clone().into()
+    }
+    pub(super) fn close_preview(&self, tab: &str) {
+        self.drawers.borrow_mut().remove(tab);
+        if *self.tab.borrow() == tab
+            && let Some(split) = self.view.content().and_downcast::<gtk::Paned>()
+        {
+            split.set_end_child(None::<&gtk::Widget>);
+            self.restore_focus();
+        }
+    }
+    pub(super) fn provider_enabled(&self, id: &str) -> bool {
+        self.session
+            .config
+            .borrow()
+            .enabled_agents
+            .iter()
+            .any(|p| p == id)
     }
     pub(super) fn deletion_enabled(&self) -> bool {
         self.session.config.borrow().allow_workspace_deletion
@@ -400,6 +489,8 @@ impl Desktop {
         self.request(Request::Configure {
             settings: config.clone().into(),
         });
+        self.updates.configure(config.automatic_check_updates);
+        self.usage.configure(config.enabled_agents.clone());
         self.session.config.replace(config);
         self.session.warm.set(warm);
         self.apply_appearance();
@@ -428,9 +519,23 @@ impl Desktop {
             .find(|t| t.id == *self.tab.borrow())
         {
             tab.root.ids(&mut ids);
+        } else if layout
+            .workspaces
+            .iter()
+            .filter_map(crate::coordinator::pane)
+            .any(|id| id == *self.tab.borrow())
+        {
+            ids.push(self.tab.borrow().clone());
         }
         let panes = self.panes.borrow();
         ids.iter().filter_map(|id| panes.get(id).cloned()).collect()
+    }
+    pub(super) fn visible_ids(&self) -> Vec<String> {
+        let mut ids = Vec::new();
+        if let Some((_, root)) = self.rendered.borrow().as_ref() {
+            root.ids(&mut ids);
+        }
+        ids
     }
     pub(super) fn restore_focus(&self) {
         if let Some(id) = self.current_pane()
@@ -450,6 +555,7 @@ impl Desktop {
                     if let Err(e) = crate::settings::open(
                         &window,
                         &self.workspace.borrow(),
+                        &self.updates,
                         move |cfg, warm| {
                             if let Some(d) = weak.upgrade() {
                                 d.apply_config(cfg, warm);
@@ -472,6 +578,11 @@ impl Desktop {
                 }
             }
             "open_workspace" => {
+                let endpoint = jam_client::endpoint::of(&self.workspace.borrow()).to_owned();
+                if !endpoint.is_empty() {
+                    crate::creation::open_remote_directory(self, endpoint);
+                    return;
+                }
                 if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
                     let chooser = gtk::FileDialog::builder()
                         .title("Open Workspace")
@@ -525,6 +636,7 @@ impl Desktop {
             }
             "new_worktree" => crate::creation::new_worktree(self),
             "open_worktree" => crate::creation::open_worktree(self),
+            "add_remote" => crate::machines::editor(self, None),
             "agent_integrations" => crate::integrations::open(&self.view),
             "close_workspace" => {
                 let id = self.workspace.borrow().clone();
@@ -532,6 +644,16 @@ impl Desktop {
             }
             "split_right" | "split_down" | "close_pane" => {
                 if let Some(pane) = self.current_pane() {
+                    if self
+                        .layout
+                        .borrow()
+                        .workspaces
+                        .iter()
+                        .filter_map(crate::coordinator::pane)
+                        .any(|id| id == pane)
+                    {
+                        return;
+                    }
                     if name == "close_pane" {
                         if let Some((tab, root)) = self.rendered.borrow().as_ref()
                             && let Some(next) = neighbour(root, &pane)
@@ -622,6 +744,9 @@ impl Desktop {
         let mut rows = Vec::new();
         for w in &layout.workspaces {
             rows.push((w.name.clone(), Selection::Workspace(w.id.clone())));
+            if let Some(id) = crate::coordinator::pane(w) {
+                rows.push(("Coordinator".into(), Selection::Pane(id.into())));
+            }
             for t in &w.tabs {
                 rows.push((t.name.clone(), Selection::Tab(t.id.clone())));
             }
@@ -648,7 +773,10 @@ impl Desktop {
             .find(|w| match &target {
                 Selection::Workspace(id) => &w.id == id,
                 Selection::Tab(id) => w.tabs.iter().any(|t| &t.id == id),
-                Selection::Pane(id) => w.tabs.iter().any(|t| t.root.contains(id)),
+                Selection::Pane(id) => {
+                    crate::coordinator::pane(w) == Some(id.as_str())
+                        || w.tabs.iter().any(|t| t.root.contains(id))
+                }
                 Selection::Keep => w.id == current,
             })
             .or_else(|| layout.workspaces.first());
@@ -668,7 +796,24 @@ impl Desktop {
             self.view.set_content(Some(&button));
             return;
         };
-        self.sidebar.sync(&layout, &w.id, &self.creations.rows());
+        let coordinator = crate::coordinator::pane(w)
+            .filter(|pane| match &target {
+                Selection::Pane(id) => id == pane,
+                Selection::Keep => self.tab.borrow().as_str() == *pane,
+                _ => false,
+            })
+            .map(|id| Tab {
+                id: id.into(),
+                name: "Coordinator".into(),
+                agent_role: Some("coordinator".into()),
+                root: Node::Leaf(id.into()),
+            });
+        let selected_row = coordinator
+            .as_ref()
+            .map_or(w.id.as_str(), |t| t.id.as_str());
+        self.sidebar
+            .sync(&layout, selected_row, &self.creations.rows());
+        self.usage.select(jam_client::endpoint::of(&w.id));
         self.title.set_title(&w.name);
         self.workspace.replace(w.id.clone());
         if self.removing.borrow().contains(&w.id) {
@@ -682,18 +827,19 @@ impl Desktop {
             return;
         }
         let current_tab = self.tab.borrow().clone();
-        let tab = w
-            .tabs
-            .iter()
-            .find(|t| match &target {
-                Selection::Tab(id) => &t.id == id,
-                Selection::Pane(id) => t.root.contains(id),
-                Selection::Workspace(_) => {
-                    w.active_pane.as_ref().is_some_and(|p| t.root.contains(p))
-                }
-                Selection::Keep => t.id == current_tab,
-            })
-            .or_else(|| w.tabs.first());
+        let tab = coordinator.as_ref().or_else(|| {
+            w.tabs
+                .iter()
+                .find(|t| match &target {
+                    Selection::Tab(id) => &t.id == id,
+                    Selection::Pane(id) => t.root.contains(id),
+                    Selection::Workspace(_) => {
+                        w.active_pane.as_ref().is_some_and(|p| t.root.contains(p))
+                    }
+                    Selection::Keep => t.id == current_tab,
+                })
+                .or_else(|| w.tabs.first())
+        });
         self.tab
             .replace(tab.map(|t| t.id.clone()).unwrap_or_default());
         self.update_strip(Some(w));
@@ -702,13 +848,14 @@ impl Desktop {
             .borrow()
             .get(&*self.tab.borrow())
             .cloned()
+            .or_else(|| coordinator.as_ref().map(|t| t.id.clone()))
             .or_else(|| w.active_pane.clone());
         self.pane_status(focused.as_deref());
         self.focus.borrow_mut().retain(|id, _| {
-            layout
-                .workspaces
-                .iter()
-                .any(|ws| ws.tabs.iter().any(|t| &t.id == id))
+            layout.workspaces.iter().any(|ws| {
+                crate::coordinator::pane(ws) == Some(id.as_str())
+                    || ws.tabs.iter().any(|t| &t.id == id)
+            })
         });
         let Some(t) = tab else {
             self.rendered.take();
@@ -717,10 +864,32 @@ impl Desktop {
             self.panes.borrow_mut().clear();
             return;
         };
+        if !matches!(target, Selection::Keep)
+            && self
+                .view
+                .root()
+                .and_downcast::<gtk::Window>()
+                .is_some_and(|window| window.is_active())
+        {
+            let mut ids = Vec::new();
+            t.root.ids(&mut ids);
+            let selected = match &target {
+                Selection::Pane(id) => Some(id),
+                _ => focused
+                    .as_ref()
+                    .filter(|id| t.root.contains(id))
+                    .or(ids.first()),
+            };
+            if let Some(id) = selected {
+                self.request(Request::Acknowledge {
+                    pane: id.to_owned(),
+                });
+            }
+        }
         let stopped: Vec<_> = layout
             .panes
             .iter()
-            .filter(|p| p.exited && t.root.contains(&p.id))
+            .filter(|p| (p.exited || p.status == "recovery_failed") && t.root.contains(&p.id))
             .map(|p| p.id.clone())
             .collect();
         if *self.stopped.borrow() != stopped {
@@ -773,7 +942,7 @@ impl Desktop {
         }
     }
 
-    fn show(&self, tab: &Tab, preferred: Option<&String>) -> anyhow::Result<()> {
+    fn show(self: &Rc<Self>, tab: &Tab, preferred: Option<&String>) -> anyhow::Result<()> {
         let mut ids = Vec::new();
         tab.root.ids(&mut ids);
         let focus = preferred
@@ -815,11 +984,19 @@ impl Desktop {
             &tab.root,
             &tab.id,
             &mut Vec::new(),
-            &self.session,
+            self,
             &mut panes,
             &stopped,
         )?;
-        self.view.set_content(Some(&widget));
+        let split = gtk::Paned::new(Orientation::Horizontal);
+        split.set_start_child(Some(&widget));
+        split.set_resize_start_child(true);
+        split.set_shrink_start_child(false);
+        if let Some(drawer) = self.drawers.borrow().get(&tab.id) {
+            drawer.attach(&split);
+            split.set_position((self.view.width() as f32 * 0.56) as i32);
+        }
+        self.view.set_content(Some(&split));
         if let Some(id) = focus {
             self.focus.borrow_mut().insert(tab.id.clone(), id.clone());
             if let Some(pane) = panes.get(&id) {
@@ -851,13 +1028,23 @@ fn build(
     root: &Node,
     tab: &str,
     path: &mut Vec<bool>,
-    session: &Session,
+    desktop: &Rc<Desktop>,
     panes: &mut HashMap<String, TerminalPane>,
     stopped: &[String],
 ) -> anyhow::Result<gtk::Widget> {
+    let session = &desktop.session;
     Ok(match root {
         Node::Empty => gtk::Box::new(Orientation::Horizontal, 0).upcast(),
         Node::Leaf(id) if stopped.contains(id) => {
+            if let Some(pane) = desktop
+                .layout
+                .borrow()
+                .panes
+                .iter()
+                .find(|p| &p.id == id && p.agent_role.is_some())
+            {
+                return Ok(crate::coordinator::stopped(desktop, pane));
+            }
             let page = adw::StatusPage::builder()
                 .title("Session stopped")
                 .description("Start a new shell to continue in this folder.")
@@ -894,9 +1081,9 @@ fn build(
             };
             let split = gtk::Paned::new(orientation);
             path.push(false);
-            split.set_start_child(Some(&build(a, tab, path, session, panes, stopped)?));
+            split.set_start_child(Some(&build(a, tab, path, desktop, panes, stopped)?));
             *path.last_mut().unwrap() = true;
-            split.set_end_child(Some(&build(b, tab, path, session, panes, stopped)?));
+            split.set_end_child(Some(&build(b, tab, path, desktop, panes, stopped)?));
             path.pop();
             track_divider(&split, tab, path, session);
             let ratio = ratio.clamp(0.05, 0.95);
