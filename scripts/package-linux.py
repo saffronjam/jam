@@ -9,6 +9,7 @@ import platform
 import shutil
 import subprocess
 import tarfile
+import tempfile
 
 from linux_desktop import desktop_entry
 
@@ -25,7 +26,11 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
     bindir = prefix / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
     for name in ("Jam", "jam", "jamd"):
-        shutil.copy2(target / "release" / name, bindir / name)
+        # A running desktop or daemon may still have the old executable mapped.
+        with tempfile.TemporaryDirectory(dir=bindir) as stage:
+            staged = Path(stage) / name
+            shutil.copy2(target / "release" / name, staged)
+            os.replace(staged, bindir / name)
     info = json.loads(subprocess.check_output([bindir / "jamd", "--build-info"], text=True))
     resources = prefix / "share/jam"
     resources.mkdir(parents=True, exist_ok=True)

@@ -17,8 +17,15 @@ bootstrap:
 
 [doc('Build macOS app')]
 [group('build')]
+[macos]
 build: bootstrap
     python3 scripts/macos_toolchain.py -- just _build-macos
+
+[doc('Build Linux app')]
+[group('build')]
+[linux]
+build: bootstrap
+    bash scripts/build-linux-desktop
 
 [private]
 _build-macos:
@@ -30,8 +37,15 @@ _build-macos:
 
 [doc('Build and launch')]
 [group('dev')]
+[macos]
 dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
+
+[doc('Build and launch the Linux app')]
+[group('dev')]
+[linux]
+dev: build
+    exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]
 [group('dev')]

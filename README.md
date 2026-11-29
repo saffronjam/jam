@@ -59,7 +59,7 @@ Install Python 3.11 or later, Xcode 26.5 (or Command Line Tools with macOS SDK 2
 Local and CI builds share the SDK pin in [`scripts/macos-toolchain.json`](scripts/macos-toolchain.json). Both check and release workflows select that Xcode explicitly. Builds verify the SDK before compiling and check the app executable before packaging, so an older SDK cannot silently restore the legacy sidebar and colors. The deployment target remains macOS 14; the build SDK does not raise the minimum supported OS.
 
 ```sh
-just dev           # Build and launch the macOS app
+just dev           # Build and launch the native app on macOS or Linux
 just test core     # Rust, Swift logic, offscreen Markdown, installer and snapshot checks
 just test mac-ui   # Foreground macOS window and input checks
 just check         # Full local checks, including native UI tests
@@ -73,7 +73,7 @@ Developer binaries and caches stay inside the checkout. Release builds must incl
 
 The native x86-64 client uses GTK 4 and libadwaita on Wayland. It opens local and SSH workspaces, tabs, split panes and Git worktrees. It reads the same `config.toml` as the macOS client. Ctrl+Shift+P opens the command palette. Ctrl+Shift+E and Ctrl+Shift+O split the terminal. Settings → Keyboard changes the bindings.
 
-Build in an environment with Rust, a C/C++ toolchain, libclang, pkg-config, GTK 4.14+ and libadwaita 1.5+ development packages. On Fedora Atomic, the build can run in a Fedora toolbox with access to your home directory. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
+Run `just dev` to build the Linux client and open the current directory. With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, `just dev` can also build with rootless Podman and launch the result on the host. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
 
 ```sh
 python3 scripts/bootstrap.py
