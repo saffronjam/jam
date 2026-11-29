@@ -63,21 +63,41 @@ impl Terminal {
         pane: &str,
         factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static,
     ) -> anyhow::Result<Self> {
-        Self::new(pane, RenderWorker::new(factory, false))
+        let notify: jam_core::client::FrameNotifier = std::sync::Arc::new(|| {});
+        Self::new(
+            pane,
+            RenderWorker::new(factory, false, notify.clone()),
+            notify,
+        )
     }
 
     pub fn offscreen(pane: &str) -> anyhow::Result<Self> {
-        Self::new(pane, RenderWorker::new(|| Renderer::headless(1, 1), true))
+        Self::offscreen_with_notifier(pane, std::sync::Arc::new(|| {}))
     }
 
-    fn new(pane: &str, renderer: RenderWorker) -> anyhow::Result<Self> {
+    pub fn offscreen_with_notifier(
+        pane: &str,
+        notify: jam_core::client::FrameNotifier,
+    ) -> anyhow::Result<Self> {
+        Self::new(
+            pane,
+            RenderWorker::new(|| Renderer::headless(1, 1), true, notify.clone()),
+            notify,
+        )
+    }
+
+    fn new(
+        pane: &str,
+        renderer: RenderWorker,
+        notify: jam_core::client::FrameNotifier,
+    ) -> anyhow::Result<Self> {
         let (endpoint, raw) = pane.split_once('|').unwrap_or(("", pane));
         let path = if endpoint.is_empty() {
             socket()
         } else {
             jam_core::remote::local_socket(endpoint)?
         };
-        let mirror = jam_core::client::Mirror::at(raw.into(), path);
+        let mirror = jam_core::client::Mirror::at_with_notifier(raw.into(), path, notify);
         let mut presentation = Presentation::default();
         if let Some((_, frame)) = LAST_FRAMES
             .lock()

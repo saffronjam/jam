@@ -125,6 +125,8 @@ fn observe_clipboard_writes(
     })?;
     Ok(())
 }
+pub type FrameNotifier = Arc<dyn Fn() + Send + Sync>;
+
 pub struct Mirror {
     tx: Sender<Event>,
     pub display: Arc<Mutex<Display>>,
@@ -140,6 +142,10 @@ impl Mirror {
         Self::at(pane, socket())
     }
     pub fn at(pane: String, path: std::path::PathBuf) -> Self {
+        Self::at_with_notifier(pane, path, Arc::new(|| {}))
+    }
+
+    pub fn at_with_notifier(pane: String, path: std::path::PathBuf, notify: FrameNotifier) -> Self {
         let (tx, rx) = bounded(256);
         let (resize, resize_rx) = bounded::<Request>(1);
         let drop_old = resize_rx.clone();
@@ -425,6 +431,8 @@ impl Mirror {
                                 f.selection = d.selection;
                                 d.frame = Arc::new(f);
                                 d.revision += 1;
+                                drop(d);
+                                notify();
                             }
                             Err(e) => shared.lock().unwrap().error = Some(e.to_string()),
                         }

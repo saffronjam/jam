@@ -38,6 +38,7 @@ impl RenderWorker {
     pub fn new(
         factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static,
         read_pixels: bool,
+        notify: jam_core::client::FrameNotifier,
     ) -> Self {
         let worker = Self(Arc::default());
         let queue = worker.0.clone();
@@ -47,6 +48,7 @@ impl RenderWorker {
                 Ok(renderer) => renderer,
                 Err(error) => {
                     lock.lock().unwrap().result.error = Some(error.to_string());
+                    notify();
                     return;
                 }
             };
@@ -117,6 +119,8 @@ impl RenderWorker {
                 if text.is_some() {
                     state.result.text = text;
                 }
+                drop(state);
+                notify();
             }
         });
         worker

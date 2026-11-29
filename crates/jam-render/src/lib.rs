@@ -157,6 +157,7 @@ pub struct Renderer {
     presented: u64,
     surface: Option<wgpu::Surface<'static>>,
     output: Option<wgpu::Texture>,
+    readback: Mutex<Option<wgpu::Buffer>>,
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
@@ -311,6 +312,7 @@ impl Renderer {
             presented: 0,
             surface,
             output: None,
+            readback: Mutex::default(),
             device,
             queue,
             config,
@@ -686,8 +688,13 @@ impl Renderer {
         } else {
             None
         };
-        let texture = if output.is_none() {
-            Some(self.device.create_texture(&wgpu::TextureDescriptor {
+        if output.is_none()
+            && self
+                .output
+                .as_ref()
+                .is_none_or(|t| t.width() != width || t.height() != height)
+        {
+            self.output = Some(self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("terminal readback"),
                 size: wgpu::Extent3d {
                     width,
@@ -700,14 +707,12 @@ impl Renderer {
                 format: self.config.format,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
                 view_formats: &[],
-            }))
-        } else {
-            None
-        };
+            }));
+        }
         let view = output
             .as_ref()
             .map(|o| &o.texture)
-            .or(texture.as_ref())
+            .or(self.output.as_ref())
             .unwrap()
             .create_view(&Default::default());
         let linear = background.map(|v| {
@@ -751,8 +756,6 @@ impl Renderer {
         if let Some(output) = output {
             self.queue.present(output);
             self.presented += 1;
-        } else {
-            self.output = texture;
         }
         drop(submission);
         self.atlas.trim();
@@ -769,12 +772,17 @@ impl Renderer {
         let width = self.config.width;
         let height = self.config.height;
         let stride = (width * 4).div_ceil(256) * 256;
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("pixel readback"),
-            size: (stride * height) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
+        let size = u64::from(stride) * u64::from(height);
+        let mut readback = self.readback.lock().unwrap();
+        if readback.as_ref().is_none_or(|b| b.size() != size) {
+            *readback = Some(self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("pixel readback"),
+                size,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            }));
+        }
+        let buffer = readback.as_ref().unwrap();
         let mut enc = self.device.create_command_encoder(&Default::default());
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo {
@@ -784,7 +792,7 @@ impl Renderer {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
+                buffer,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(stride),

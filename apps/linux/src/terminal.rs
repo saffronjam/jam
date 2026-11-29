@@ -71,7 +71,17 @@ glib::wrapper! {
 
 impl TerminalPane {
     pub fn new(id: &str, session: Session) -> anyhow::Result<Self> {
-        let terminal = Terminal::offscreen(id)?;
+        // Coalesce PTY and render-worker notifications. A finished frame can reach
+        // this compositor refresh even when it missed the widget’s previous tick.
+        use futures_util::StreamExt;
+        let (wake, mut frames) = futures_channel::mpsc::channel(0);
+        let wake = std::sync::Mutex::new(wake);
+        let terminal = Terminal::offscreen_with_notifier(
+            id,
+            std::sync::Arc::new(move || {
+                let _ = wake.lock().unwrap().try_send(());
+            }),
+        )?;
         let obj: Self = glib::Object::builder()
             .property("editable", false)
             .property("cursor-visible", false)
@@ -87,6 +97,15 @@ impl TerminalPane {
         obj.apply_colors();
         obj.connect_input();
         crate::pointer::install(&obj);
+        let weak = obj.downgrade();
+        glib::spawn_future_local(async move {
+            while frames.next().await.is_some() {
+                let Some(pane) = weak.upgrade() else { break };
+                if pane.is_mapped() {
+                    pane.refresh();
+                }
+            }
+        });
         obj.add_tick_callback(|pane, _| {
             pane.refresh();
             glib::ControlFlow::Continue
