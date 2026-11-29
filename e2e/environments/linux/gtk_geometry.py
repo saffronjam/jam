@@ -86,7 +86,9 @@ def element_position(element):
     x, y = component.getPosition(pyatspi.XY_WINDOW)
     window = element
     while window.parent and window.parent.getRole() != pyatspi.ROLE_APPLICATION:
-        if window.getRole() == pyatspi.ROLE_MENU:
+        # GtkMenuButton can expose its GtkPopover as a panel. Its children
+        # use the same popup-local coordinate system as a context menu.
+        if window.getRole() in (pyatspi.ROLE_MENU, pyatspi.ROLE_PANEL):
             popup = window.queryComponent()
             if popup.getLayer() == pyatspi.LAYER_POPUP:
                 # A Wayland popup is a separate native surface. GTK reports
