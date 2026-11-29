@@ -2,7 +2,10 @@
 
 import argparse
 import json
+import os
 import subprocess
+import tarfile
+import tempfile
 from pathlib import Path
 
 from services import load_config, signed_manifest
@@ -57,6 +60,20 @@ def sign_linux(artifacts, trust, versions, daemon, rollback_version=None):
             if not path.is_file():
                 raise ValueError("Missing compiled Linux fixture artifact: " + str(path))
             assets.append({"path": str(path), "name": name, "platform": platform, "arch": arch})
+        if directory.parent.name == "rollback":
+            # Cargo can reuse a healthy same-version binary when variants
+            # share a target directory. Verify the actual packaged executable.
+            with tempfile.TemporaryDirectory(prefix="jam-rollback-check-") as temporary:
+                root = Path(temporary)
+                broken = root / "jamd"
+                with tarfile.open(assets[0]["path"], "r:gz") as archive:
+                    broken.write_bytes(archive.extractfile("Jam/bin/jamd").read())
+                broken.chmod(0o700)
+                env = {**os.environ, "HOME": temporary, "JAM_STATE_DIR": str(root / "state"),
+                       "JAM_SOCKET": str(root / "jam.sock")}
+                result = subprocess.run([broken], env=env, capture_output=True, timeout=5)
+                if result.returncode == 0 or b"E2E candidate daemon startup failure" not in result.stderr:
+                    raise ValueError("Rollback fixture must contain the failing candidate daemon")
         signed_manifest(directory, config, version, info["protocol"], assets, "manifest-linux-desktop")
 
 

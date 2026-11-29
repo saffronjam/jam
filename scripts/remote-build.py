@@ -14,9 +14,8 @@ os.environ['PATH'] = str(pathlib.Path(os.environ['JAM_BOOTSTRAP_CACHE']) / 'zig'
 subprocess.run(['cargo', 'build', '--locked', '--release', '-p', 'jam', *features], cwd=root, check=True)
 arch = os.environ.get('CARGO_BUILD_TARGET', platform.machine()).split('-')[0]
 if arch != platform.machine():
-    loader = {'x86_64':'ld-linux-x86-64.so.2', 'aarch64':'ld-linux-aarch64.so.1'}[arch]
-    prefix = pathlib.Path('/usr') / (arch + '-linux-gnu') / 'lib'
-    runner = str(prefix / loader) + ' --library-path ' + str(prefix)
+    prefix = pathlib.Path('/usr') / (arch + '-linux-gnu')
+    runner = f'qemu-{arch} -L {prefix}'
     os.environ['CARGO_TARGET_' + os.environ['CARGO_BUILD_TARGET'].upper().replace('-', '_') + '_RUNNER'] = runner
 fixture = root / 'build/remote' / (arch + '.snapshot')
 fixture.parent.mkdir(parents=True, exist_ok=True)

@@ -71,6 +71,12 @@ linux-check:
 linux-ui-test *cases: bootstrap
     bash scripts/linux-ui-test "$@"
 
+[doc('Build signed fixtures from HEAD and run the complete Linux desktop suite locally')]
+[group('check')]
+[positional-arguments]
+linux-ui-parity *cases: bootstrap
+    bash scripts/linux-ui-test --with-release-fixtures "$@"
+
 [doc('Measure resize performance')]
 [group('check')]
 benchmark-resize: bootstrap

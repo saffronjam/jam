@@ -34,12 +34,31 @@ zig=$(realpath "${JAM_BOOTSTRAP_CACHE:-$PWD/.cache}/zig")
 stage="$PWD/build/linux-ui-test"
 artifacts="$PWD/e2e/artifacts/linux-terminal"
 mkdir -p "$stage" "$artifacts"
+exec 9>"$stage/runner.lock"
+flock 9
 fixture_build=()
 fixture_run=()
 package=()
 server_bundle=()
 release_args=()
 release_mount=()
+prepare_releases=false
+if [[ ${1:-} == --with-release-fixtures ]]; then
+    shift
+    if (( $# == 0 )); then set -- --all; fi
+    JAM_UI_FIXTURES=1
+    prepare_releases=true
+fi
+if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI_RELEASES:-} ]]; then
+    trust="$stage/e2e-trust"
+    if ! openssl x509 -checkend 3600 -noout -in "$trust/localhost.pem" >/dev/null 2>&1; then
+        python3 e2e/fixtures/prepare_trust.py "$trust" >/dev/null
+    fi
+fi
+if [[ $prepare_releases == true ]]; then
+    source scripts/e2e/linux-parity-fixtures
+    prepare_linux_parity_fixtures
+fi
 if [[ -n ${JAM_UI_RELEASES:-} ]]; then
     releases=$(realpath -e "$JAM_UI_RELEASES")
     release_mount=(-v "$releases:/mnt/releases:ro")
@@ -50,10 +69,6 @@ if [[ -n ${JAM_UI_SERVERS:-} ]]; then
     package+=(--servers /mnt/servers)
 fi
 if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI_RELEASES:-} ]]; then
-    trust="$stage/e2e-trust"
-    if ! openssl x509 -checkend 3600 -noout -in "$trust/localhost.pem" >/dev/null 2>&1; then
-        python3 e2e/fixtures/prepare_trust.py "$trust" >/dev/null
-    fi
     if [[ -z ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
         host_args=()
         if [[ -n ${JAM_UI_RELEASES:-} ]]; then host_args=(--releases "$releases"); fi
@@ -67,14 +82,23 @@ if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI
 fi
 run=(podman run --rm --security-opt label=disable --cpus=2
      -v "$PWD:/work:ro" -v "$stage:/work/build")
-source_tree=$(realpath -e "${JAM_UI_SOURCE:-$PWD}")
-podman run --rm --security-opt label=disable --cpus=2 --user=0 --memory=3g --entrypoint /bin/bash \
-    -v "$source_tree:/work:ro" -v "$stage:/work/build" \
-    -v "$toolchain:/opt/rust:ro" -v "$zig:/opt/zig:ro" \
-    -v jam-linux-ui-cargo:/home/tester/.cargo:U -v jam-linux-ui-target:/target:U \
-    -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS=1 \
-    "${fixture_build[@]}" "${server_bundle[@]}" localhost/jam-e2e-terminal-build \
-    -ec 'PATH="/opt/rust/bin:/opt/zig:$PATH" python3 scripts/package-linux.py "$@"' bash "${package[@]}"
+if [[ -n ${JAM_UI_INSTALLATION:-} ]]; then
+    installation=$(realpath -e "$JAM_UI_INSTALLATION")
+    for binary in Jam jam jamd; do test -x "$installation/bin/$binary"; done
+    run+=(-v "$installation:/work/build/linux:ro")
+else
+    source_tree=$(realpath -e "${JAM_UI_SOURCE:-$PWD}")
+    # Cargo uses both source paths and mtimes in its fingerprints. Two archived
+    # revisions can have identical mtimes even when their daemon sources differ.
+    source_mount="/src/$(printf '%s' "$source_tree" | sha256sum | cut -c1-20)"
+    podman run --rm --security-opt label=disable --cpus=2 --user=0 --memory=3g --entrypoint /bin/bash \
+        -v "$source_tree:$source_mount:ro" -w "$source_mount" -v "$stage:$source_mount/build" -v "$stage:/work/build" \
+        -v "$toolchain:/opt/rust:ro" -v "$zig:/opt/zig:ro" \
+        -v jam-linux-ui-cargo:/home/tester/.cargo:U -v jam-linux-ui-target:/target:U \
+        -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS=1 \
+        "${fixture_build[@]}" "${server_bundle[@]}" localhost/jam-e2e-terminal-build \
+        -ec 'PATH="/opt/rust/bin:/opt/zig:$PATH" python3 scripts/package-linux.py "$@"' bash "${package[@]}"
+fi
 
 seat=localhost/jam-e2e-wayland
 if [[ ${JAM_UI_VM:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then

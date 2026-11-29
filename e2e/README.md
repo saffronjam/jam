@@ -61,6 +61,14 @@ build when testing matching desktop and server identities.
 To use a separate Podman store for this checkout, put its `storage.conf` at
 `.cache/linux-ui-storage.conf` or set `CONTAINERS_STORAGE_CONF`.
 
+On x86-64 Linux, `just linux-ui-parity` builds signed baseline, upgrade and
+rollback releases from the current Git commit, prepares the SSH guest, and runs
+all 349 journeys. Pass case IDs to reuse those fixtures for a focused run.
+It uses rootless Podman, the pinned Rust toolchain, Python 3.11+, OpenSSL and
+curl. The first run compiles both Linux server architectures and downloads the
+published legacy server. Subsequent runs reuse completed builds for the same
+commit and signing identity. `just linux-ui-test` tests working-tree edits.
+
 To measure an installed build on a physical Linux GPU, run
 `e2e/native/linux/measure-terminal /path/to/bin /path/to/results`. It uses
 Mutter, PipeWire, WirePlumber, GStreamer, AT-SPI, Python GI and Pillow. Pass
