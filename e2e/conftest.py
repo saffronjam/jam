@@ -421,7 +421,7 @@ def jam(request, case):
                 failures.append("Native evidence retention:\n" + traceback.format_exc())
             callbacks = [profile.release_checkout, profile.resume_daemon, client.close_clients,
                          ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
-                         ui.quit, profile.stop]
+                         lambda: ui.quit(cleanup_installation=True), profile.stop]
             if resources:
                 callbacks.append(resources.stop)
             callbacks.append(profile.release_native_home)

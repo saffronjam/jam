@@ -14,7 +14,11 @@ from urllib3.exceptions import ProtocolError
 from jam_e2e.driver import Desktop
 
 
-def test_linux_snapshot_survives_disappearing_accessible():
+@pytest.mark.parametrize("message", [
+    "atspi_error: No such interface org.a11y.atspi.Accessible on object /dev/jam/a11y/1",
+    "atspi_error: Object does not exist at path /dev/jam/a11y/1",
+])
+def test_linux_snapshot_survives_disappearing_accessible(message):
     class Session:
         reads = 0
 
@@ -22,8 +26,7 @@ def test_linux_snapshot_survives_disappearing_accessible():
         def page_source(self):
             self.reads += 1
             if self.reads == 1:
-                raise WebDriverException("atspi_error: No such interface "
-                                         "org.a11y.atspi.Accessible on object /dev/jam/a11y/1")
+                raise WebDriverException(message)
             return "<application/>"
 
     desktop = Desktop.__new__(Desktop)

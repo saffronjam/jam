@@ -74,7 +74,9 @@ impl Updates {
             .tooltip_text("Upgrade options")
             .build();
         options.update_property(&[gtk::accessible::Property::Label("Upgrade options")]);
-        let popover = gtk::Popover::new();
+        let popover = gtk::Popover::builder()
+            .accessible_role(gtk::AccessibleRole::Menu)
+            .build();
         let skip = gtk::Button::builder()
             .label("Skip This Version")
             .accessible_role(gtk::AccessibleRole::MenuItem)

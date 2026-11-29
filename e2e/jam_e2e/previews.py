@@ -111,8 +111,20 @@ def set_playback(ui, playing):
         ui.click("play/pause", "toggle")
         wait(lambda: checked() == playing, "native playback control changed state")
     else:
-        ui.click("Play" if playing else "Pause", "button")
-        ui.element("Pause" if playing else "Play", "button")
+        def pause_button():
+            # GtkMediaControls uses a pause icon. Some GTK versions expose
+            # its accessible name as "Stop". Both toggle the same stream.
+            for name in ("Pause", "Stop"):
+                button = ui._find_element(name, "button", None)
+                if button is not None and button.is_enabled():
+                    return button
+
+        if playing:
+            ui.click("Play", "button")
+            wait(pause_button, "movie is playing")
+        else:
+            ui._click_element(wait(pause_button, "movie pause control"))
+            ui.element("Play", "button")
 
 
 def check_integrations(ui, expected):

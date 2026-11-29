@@ -59,6 +59,7 @@ class Desktop:
         self.clipboard_owner = self
         self.dialog_active = False
         self.linux_primary_session = None
+        self.attached_linux_pid = None
         self.composition = None
         self.observations = []
         self.input_sources = []
@@ -124,6 +125,7 @@ class Desktop:
             init_args_for_pool_manager={"init_args_for_pool_manager": {"retries": False}},
         )
         self.session = webdriver.Remote(self.endpoint, options=options, client_config=config)
+        self.attached_linux_pid = linux_pid
         # Initial WDA compilation has its own larger budget. An unavailable
         # driver must not leave diagnostics and teardown waiting indefinitely.
         config.timeout = 30
@@ -137,11 +139,12 @@ class Desktop:
             self.session.implicitly_wait(0)
             self.session.update_settings({"fetchFullText": True})
 
-    def quit(self):
+    def quit(self, *, cleanup_installation=False):
         if self.linux_primary_session is not None:
             self.session.quit()
             self.session, self.linux_primary_session = self.linux_primary_session, None
-        if self.session is not None or (self.platform == "macos" and (self.external_app or self.dialog_active)):
+        if (self.session is not None or (cleanup_installation and self.platform == "linux")
+                or (self.platform == "macos" and (self.external_app or self.dialog_active))):
             failures = []
             if self.platform == "macos" and self.external_app and not self.dialog_active:
                 try:
@@ -177,16 +180,23 @@ class Desktop:
             except Exception as error:
                 failures.append(error)
             if self.platform == "linux" and self.app.is_relative_to(self.profile.root):
-                # An updater-launched app belongs to this private installation.
-                # A KDE session attached by PID leaves it running on quit.
-                for pid in self.application_pids():
+                # WebDriver owns ordinary launches. A PID attachment leaves
+                # the relaunched client running. Sibling clients share its path.
+                owned = set()
+                if cleanup_installation:
+                    owned = self.application_pids()
+                elif self.attached_linux_pid is not None:
+                    owned.add(self.attached_linux_pid)
+                for pid in owned:
                     try:
                         with os.fdopen(os.pidfd_open(pid), "rb", buffering=0) as handle:
                             if pid in self.application_pids():
                                 signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
                     except ProcessLookupError:
                         pass
-                wait(lambda: not self.application_pids(), "private Linux client quit")
+                if owned:
+                    wait(lambda: owned.isdisjoint(self.application_pids()), "owned Linux client quit")
+                self.attached_linux_pid = None
             if failures:
                 raise AssertionError("Native client cleanup failed: " + "; ".join(map(str, failures))) from failures[0]
 
@@ -513,20 +523,24 @@ class Desktop:
         self.observations.append({"action": "follow_restart", "previous": sorted(previous),
                                   "current": sorted(current)})
 
-    def tree(self):
-        def snapshot():
+    def _read_accessibles(self, read):
+        deadline = time.monotonic() + 3
+        while True:
             try:
-                return self.session.page_source
+                return read()
             except WebDriverException as error:
-                # GTK can remove a child while AT-SPI walks the tree. Repeat
-                # only this observation, before dispatching any pointer input.
                 message = error.msg or ""
-                if (self.platform == "linux" and "atspi_error: No such interface" in message
-                        and "org.a11y.atspi.Accessible" in message and "/a11y/" in message):
-                    raise StaleElementReferenceException(message) from error
-                raise
+                gone = ("atspi_error: Object does not exist at path" in message or
+                        ("atspi_error: No such interface" in message and
+                         "org.a11y.atspi.Accessible" in message))
+                if self.platform != "linux" or not gone or "/a11y/" not in message or time.monotonic() >= deadline:
+                    raise
+                # Source and XPath both walk a live tree. Read its replacement
+                # before returning a target for any subsequent input.
+                time.sleep(.05)
 
-        return wait(snapshot, "native accessibility tree", timeout=3)
+    def tree(self):
+        return self._read_accessibles(lambda: self.session.page_source)
 
     def texts(self):
         root = ElementTree.fromstring(self.tree())
@@ -612,10 +626,14 @@ class Desktop:
 
         def visible_count():
             root = ElementTree.fromstring(self.tree())
-            elements = {node for sheet in root.iter(modal) for node in sheet.iter()
-                        if heading in (node.get(key) for key in ("name", "label", "value", "title"))}
-            assert len(elements) <= 1, f"Duplicate sheet heading {heading!r}"
-            return len(elements) == 1
+            def owns_heading(node):
+                if heading in (node.get(key) for key in ("name", "label", "value", "title")):
+                    return True
+                return any(owns_heading(child) for child in node if child.tag != modal)
+
+            sheets = [sheet for sheet in root.iter(modal) if owns_heading(sheet)]
+            assert len(sheets) <= 1, f"Duplicate sheet heading {heading!r}"
+            return len(sheets) == 1
 
         wait(visible_count, f"one native sheet with heading {heading!r}")
 
@@ -629,11 +647,17 @@ class Desktop:
         return wait(find, f"{state} target {name!r} ({role})", timeout)
 
     def _find_element(self, name, role, index):
+        return self._read_accessibles(lambda: self._query_element(name, role, index))
+
+    def _query_element(self, name, role, index):
         if role == "machine":
             matches = self.machine_elements(name)
             assert len(matches) <= 1, f"Ambiguous machine row {name!r}"
             return matches[0] if matches else None
         roles = {
+            # SwiftUI's segmented selector and GTK's stack switcher expose
+            # their choices differently. GTK also names the content panel.
+            "preview_mode": ("*", "page_tab"),
             "button": ("XCUIElementTypeButton", "*[self::push_button or self::button]"),
             "picker": ("XCUIElementTypePopUpButton", "combo_box"),
             "progress": ("XCUIElementTypeProgressIndicator", "progress_bar"),
@@ -660,6 +684,8 @@ class Desktop:
             query += (f"[not(self::label and ancestor::*[@name={value}]"
                       "[self::button or self::push_button or self::toggle_button or self::menu_item "
                       "or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
+            # GtkMenuButton wraps a toggle carrying the same accessible name.
+            query += f"[not(self::toggle_button and parent::*[self::button or self::push_button][@name={value}])]"
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"
         # The active upgrade sheet nests inside the Settings sheet, which can
         # still report its own Cancel button as displayed in the native tree.
@@ -667,6 +693,14 @@ class Desktop:
                  "//*[self::dialog or self::alert][not(descendant::*[self::dialog or self::alert])]")
 
         matches = [e for e in self.session.find_elements(By.XPATH, modal + query) if e.is_displayed()]
+        if self.platform == "linux" and len(matches) > 1:
+            # Adwaita presents successive dialogs as siblings under the window.
+            # The front dialog owns keyboard focus even when its predecessor
+            # still reports showing during the transition.
+            focused = modal + "[descendant-or-self::*[contains(concat(', ', @states, ', '), ', focused, ')]]"
+            front = [e for e in self.session.find_elements(By.XPATH, focused + query) if e.is_displayed()]
+            if front:
+                matches = front
         if not matches:
             matches = [e for e in self.session.find_elements(By.XPATH, query) if e.is_displayed()]
         if not matches:
@@ -761,6 +795,16 @@ class Desktop:
                 "y": bounds["y"] + bounds["height"] * .5,
             })
             wait(lambda: element.get_attribute("value") == "1", f"expanded {name}")
+        elif self.platform == "linux" and role == "disclosure":
+            # Adwaita transforms its alert content. Wayland's AT-SPI rectangle
+            # can be offset from the rendered disclosure header.
+            from .dialogs import screen_target
+
+            point = screen_target(self, name, prefix="dialog-disclosure", region=self.window_rect)
+            actions = self._actions()
+            actions.pointer_action.move_to_location(round(point["x"]), round(point["y"]))
+            actions.pointer_action.click()
+            actions.perform()
         else:
             self._click_element(element)
 

@@ -3447,10 +3447,10 @@ Behaviors: `file-previews`.
 1. `('open_file_preview', 'markdown')`
 2. `('visible', 'Fixture heading')`
 3. `('visible', 'Pear')`
-4. `('click', 'Raw')`
+4. `('click', 'Raw', 'preview_mode')`
 5. `('visible', '| Fruit | Pear |')`
 6. `('visible', 'North --> South')`
-7. `('click', 'Formatted')`
+7. `('click', 'Formatted', 'preview_mode')`
 8. `('visible', 'Fixture heading')`
 9. `('absent', '| Fruit | Pear |')`
 
