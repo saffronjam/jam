@@ -71,9 +71,9 @@ Developer binaries and caches stay inside the checkout. Release builds must incl
 
 ### Linux desktop preview
 
-The x86-64 Linux client opens a local terminal, splits it with Ctrl+Shift+E or Ctrl+Shift+O, and reconnects to its shells when reopened. It reads the same `config.toml` as the macOS client. This milestone supports the `split_right` and `split_down` bindings. GTK handles native input methods and exposes terminal text to assistive technology.
+The native x86-64 client uses GTK 4 and libadwaita on Wayland. It opens local and SSH workspaces, tabs, split panes and Git worktrees. It reads the same `config.toml` as the macOS client. Ctrl+Shift+P opens the command palette. Ctrl+Shift+E and Ctrl+Shift+O split the terminal. Settings → Keyboard changes the bindings.
 
-Build in an environment with Rust, a C/C++ toolchain, libclang, pkg-config, GTK 4.14+ and libadwaita 1.5+ development packages. On Fedora Atomic, the build can run in a Fedora toolbox with access to your home directory. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver.
+Build in an environment with Rust, a C/C++ toolchain, libclang, pkg-config, GTK 4.14+ and libadwaita 1.5+ development packages. On Fedora Atomic, the build can run in a Fedora toolbox with access to your home directory. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
 
 ```sh
 python3 scripts/bootstrap.py
@@ -81,11 +81,11 @@ PATH="$PWD/.cache/zig:$PATH" python3 scripts/package-linux.py --prefix "$HOME/.l
 "$HOME/.local/bin/Jam" --directory "$PWD"
 ```
 
-The [desktop acceptance suite](e2e/README.md) drives the installed macOS and Linux applications. The Linux terminal milestone runs ten shared journeys and a split/relaunch check in a private KWin Wayland session. The full catalog continues to report failures for outstanding Linux features.
+Run `just linux-ui-test` to exercise the installed terminal in a private KWin session with rootless Podman. Pass individual case IDs to reproduce a journey locally. The full parity run includes a real SSH guest and signed update fixtures. [Desktop acceptance suite](e2e/README.md)
 
 ## Architecture
 
-A Rust daemon owns terminal sessions. A shared renderer draws terminal contents; Swift provides the macOS interface. The CLI and app use the same daemon protocol.
+A Rust daemon owns terminal sessions. The SwiftUI and GTK clients use the shared Rust terminal renderer. Both desktop clients and the CLI talk to the daemon through the same protocol.
 
 [Architecture](docs/architecture.md) · [Protocol](docs/protocol.md) · [Dependency licenses](docs/dependencies.md)
 

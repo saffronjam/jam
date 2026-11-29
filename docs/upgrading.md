@@ -4,6 +4,27 @@ The app bundle, CLI, and local daemon are distributed together. The app also car
 
 ## Command line
 
+### Linux desktop
+
+The managed x86-64 installation lives under `$XDG_DATA_HOME/jam/desktop`,
+which defaults to `~/.local/share/jam/desktop`. Its launcher and icon live in
+the same XDG data directory. For a release containing Linux desktop assets,
+download the desktop archive, `manifest-linux-desktop.json` and
+`manifest-linux-desktop.sig` into one directory. Run the installer from a
+trusted Jam source checkout, replacing X.Y.Z with the release version.
+
+```sh
+python3 scripts/install-linux.py ~/Downloads/Jam-vX.Y.Z-linux-x86_64.tar.gz
+"${XDG_DATA_HOME:-$HOME/.local/share}/jam/desktop/bin/jam" upgrade --check
+```
+
+The installer verifies the manifest with the release public key and installs
+under your own account. Open **Settings → General** for update controls.
+An installation compiled with `scripts/package-linux.py --prefix` is a
+development build. Rebuild that prefix to update it.
+
+### macOS
+
 After placing `Jam.app` in `~/Applications`, install its CLI:
 
 ```sh
@@ -11,6 +32,8 @@ After placing `Jam.app` in `~/Applications`, install its CLI:
 ```
 
 Ensure `~/.local/bin` is on your shell's PATH. The symlink continues to work when Jam replaces its app bundle. Installation refuses to replace an unrelated existing command.
+
+### Checking and applying an update
 
 ```sh
 jam upgrade --check         # Read-only release check

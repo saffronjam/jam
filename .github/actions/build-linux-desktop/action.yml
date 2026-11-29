@@ -7,6 +7,9 @@ inputs:
   fixture-services:
     description: Compile with the supplied private fixture service trust
     default: 'false'
+  release:
+    description: Package the desktop with the server archives in build/remote
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -17,6 +20,7 @@ runs:
       env:
         SOURCE: ${{ inputs.source }}
         FIXTURE_SERVICES: ${{ inputs.fixture-services }}
+        RELEASE: ${{ inputs.release }}
         CARGO_BUILD_JOBS: 2
       run: |
         sudo apt-get update -qq
@@ -27,4 +31,7 @@ runs:
         export PATH="$JAM_BOOTSTRAP_CACHE/zig:$PATH"
         options=()
         if [[ "$FIXTURE_SERVICES" == true ]]; then options+=(--fixture-services); fi
+        if [[ "$RELEASE" == true ]]; then
+          options+=(--servers "$GITHUB_WORKSPACE/build/remote" --release-dir "$GITHUB_WORKSPACE/build/release")
+        fi
         python3 scripts/package-linux.py --prefix "$GITHUB_WORKSPACE/build/linux" "${options[@]}"

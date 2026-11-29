@@ -60,6 +60,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
         marker = {"platform": "linux-desktop", "arch": "x86_64", "version": info["release_version"]}
         (resources / "release.json").write_text(json.dumps(marker) + "\n")
         shutil.copy2(root / "LICENSE", resources / "LICENSE")
+        subprocess.run(["python3", "scripts/release/notices.py"], check=True, cwd=root)
         shutil.copy2(root / "build/DEPENDENCIES.txt", resources / "DEPENDENCIES.txt")
         release_dir.mkdir(parents=True, exist_ok=True)
         target = release_dir / f'Jam-v{marker["version"]}-linux-x86_64.tar.gz'
