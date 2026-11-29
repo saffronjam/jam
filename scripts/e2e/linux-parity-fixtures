@@ -1,7 +1,7 @@
 # Sourced by scripts/linux-ui-test after its desktop builder and TLS trust exist.
 # The release versions model a real upgrade, independently of the version on main.
 prepare_linux_parity_fixtures() {
-    local revision trust_key root variant version source container_source output arch release legacy temporary
+    local revision trust_key root variant version source container_source trust_mount output arch release legacy temporary
     revision=$(git rev-parse HEAD)
     printf 'Building Linux parity fixtures from %s\n' "$revision"
     trust_key=$(cat "$trust/ca.pem" "$trust/update-public-key.hex" | sha256sum | cut -c1-16)
@@ -33,11 +33,14 @@ prepare_linux_parity_fixtures() {
                 mv "$temporary/tree" "$source"
                 rmdir "$temporary"
             fi
+            # Cargo watches the trust paths. Give each fixture its own path so a
+            # shared target cannot carry a sibling release's build ID into this one.
+            trust_mount="/trust/$revision-$trust_key/$variant"
             mounts=(--rm --user=0 --security-opt label=disable --memory=3g --cpus=2 \
-                -v "$source:$container_source:ro" -v "$output:$container_source/build" -v "$trust:/trust:ro" -w "$container_source" \
+                -v "$source:$container_source:ro" -v "$output:$container_source/build" -v "$trust:$trust_mount:ro" -w "$container_source" \
                 -v "$(dirname "$zig"):/bootstrap:ro" -e JAM_BOOTSTRAP_CACHE=/bootstrap \
-                -e JAM_FIXTURE_ORIGIN=https://localhost:49651 -e JAM_FIXTURE_CA_FILE=/trust/ca.pem \
-                -e JAM_FIXTURE_UPDATE_KEY_FILE=/trust/update-public-key.hex -e CARGO_BUILD_JOBS=1)
+                -e JAM_FIXTURE_ORIGIN=https://localhost:49651 -e JAM_FIXTURE_CA_FILE="$trust_mount/ca.pem" \
+                -e JAM_FIXTURE_UPDATE_KEY_FILE="$trust_mount/update-public-key.hex" -e CARGO_BUILD_JOBS=1)
             for arch in "${arches[@]}"; do
                 if [[ ! -f "$output/$arch.complete" ]]; then
                     if [[ $server_builder_ready == false ]]; then

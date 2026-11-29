@@ -505,9 +505,7 @@ pub(super) fn shortcut_chord(key: gdk::Key, state: gdk::ModifierType) -> Option<
     if state.intersects(gdk::ModifierType::SUPER_MASK | gdk::ModifierType::META_MASK) {
         return None;
     }
-    let Some(c) = key.to_unicode() else {
-        return None;
-    };
+    let c = key.to_unicode()?;
     let mut parts = Vec::new();
     for (flag, name) in [
         (gdk::ModifierType::CONTROL_MASK, "ctrl"),

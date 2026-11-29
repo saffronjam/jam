@@ -23,6 +23,10 @@ pub enum Event {
     CreateFailed(String),
 }
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "The bounded input queue keeps requests inline to avoid allocating on every keystroke"
+)]
 enum Action {
     Request(Request),
     Paste(String, Receiver<Result<Option<crate::clipboard::Content>>>),
