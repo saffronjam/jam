@@ -90,7 +90,7 @@ pub struct Pane {
     #[serde(default)]
     pub workspace: String,
 }
-#[derive(Clone, Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq)]
 pub enum Node {
     Empty,
     Leaf(String),

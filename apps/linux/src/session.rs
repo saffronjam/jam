@@ -2,69 +2,125 @@
 use anyhow::{Context, Result, bail};
 use jam_core::{Message, Request, State, Workspace, call, input, socket};
 use std::{
-    collections::BTreeMap,
+    cell::{Cell, RefCell},
+    collections::HashSet,
     path::{Path, PathBuf},
     rc::Rc,
     sync::mpsc::{self, Receiver, SyncSender},
 };
 
+#[derive(Clone)]
+pub enum Selection {
+    Keep,
+    Workspace(String),
+    Tab(String),
+    Pane(String),
+}
+
 pub enum Event {
-    Layout(Box<Workspace>, Option<String>),
+    Layout(String, Box<State>, Selection),
     Error(String),
+    CreateFailed(String),
+}
+
+enum Action {
+    Request(Request),
+    Paste(String, Receiver<Result<Option<crate::clipboard::Content>>>),
 }
 
 #[derive(Clone)]
 pub struct Session {
-    requests: SyncSender<Request>,
-    pub bindings: Rc<BTreeMap<String, Vec<String>>>,
+    requests: SyncSender<Action>,
+    pub config: Rc<RefCell<jam_core::config::Config>>,
+    pub agent_panes: Rc<RefCell<HashSet<String>>>,
+    pub warm: Rc<Cell<bool>>,
 }
 
 impl Session {
-    pub fn open(directory: PathBuf, daemon: PathBuf) -> (Self, Receiver<Event>) {
+    pub fn open(
+        directory: PathBuf,
+        daemon: PathBuf,
+    ) -> (Self, futures_channel::mpsc::UnboundedReceiver<Event>) {
         let (tx, requests) = mpsc::sync_channel(1024);
-        let (events, rx) = mpsc::channel();
+        let (events, rx) = futures_channel::mpsc::unbounded();
         let config = jam_core::config::load().unwrap_or_else(|error| {
-            let _ = events.send(Event::Error(format!("Could not load shortcuts: {error}")));
+            let _ =
+                events.unbounded_send(Event::Error(format!("Could not load settings: {error}")));
             jam_core::config::Config::default()
         });
+        let host_settings = config.clone().into();
         std::thread::spawn(move || {
             let run = || -> Result<()> {
                 jam_client::start(&daemon)?;
                 if let Message::HostInfo { incarnation, .. } = call(Request::HostInfo)? {
                     input::observe_server(&socket(), &incarnation);
                 }
-                let workspace = open_workspace(&directory)?;
-                let id = workspace.id.clone();
-                events.send(Event::Layout(Box::new(workspace), None))?;
-                for request in requests {
-                    let result = dispatch(request, &id);
+                call(Request::Configure {
+                    settings: host_settings,
+                })?;
+                events.unbounded_send(open_workspace(&directory)?)?;
+                for action in requests {
+                    let creating = matches!(
+                        &action,
+                        Action::Request(Request::NewTab { .. } | Request::Split { .. })
+                    );
+                    let result = match action {
+                        Action::Request(request) => dispatch(request),
+                        Action::Paste(pane, text) => (|| {
+                            if let Some(content) = text
+                                .recv_timeout(std::time::Duration::from_secs(5))
+                                .context("Clipboard read timed out or was cancelled")??
+                            {
+                                crate::clipboard::paste(pane, content)?;
+                            }
+                            Ok(None)
+                        })(),
+                    };
                     let event = match result {
                         Ok(Some(event)) => event,
                         Ok(None) => continue,
+                        Err(e) if creating => Event::CreateFailed(format!("{e:#}")),
                         Err(e) => Event::Error(format!("{e:#}")),
                     };
-                    if events.send(event).is_err() {
+                    if events.unbounded_send(event).is_err() {
                         break;
                     }
                 }
                 Ok(())
             };
             if let Err(error) = run() {
-                let _ = events.send(Event::Error(format!("{error:#}")));
+                let _ = events.unbounded_send(Event::Error(format!("{error:#}")));
             }
         });
         (
             Self {
                 requests: tx,
-                bindings: Rc::new(config.bindings),
+                config: Rc::new(RefCell::new(config)),
+                agent_panes: Default::default(),
+                warm: Rc::new(Cell::new(crate::settings::warm_theme())),
             },
             rx,
         )
     }
 
     pub fn send(&self, request: Request) -> Result<()> {
+        self.enqueue(Action::Request(request))
+    }
+
+    pub fn paste(&self, pane: String, clipboard: gtk::gdk::Clipboard) -> Result<()> {
+        // Reserve the input position before asking the Wayland owner for text.
+        // A Return typed during the transfer must reach the PTY after the paste.
+        let (tx, rx) = mpsc::channel();
+        self.enqueue(Action::Paste(pane, rx))?;
+        gtk::glib::spawn_future_local(async move {
+            let _ = tx.send(crate::clipboard::read(clipboard).await);
+        });
+        Ok(())
+    }
+
+    fn enqueue(&self, action: Action) -> Result<()> {
         self.requests
-            .try_send(request)
+            .try_send(action)
             .map_err(|e| anyhow::anyhow!("Could not deliver terminal action: {e}"))
     }
 }
@@ -77,54 +133,113 @@ fn state(reply: Message) -> Result<State> {
     }
 }
 
-fn open_workspace(directory: &Path) -> Result<Workspace> {
+fn open_workspace(directory: &Path) -> Result<Event> {
     let at_directory = |w: &Workspace| {
         Path::new(&w.path) == directory
             || std::fs::canonicalize(&w.path).is_ok_and(|p| p == directory)
     };
-    if let Some(w) = state(call(Request::State)?)?
-        .workspaces
-        .into_iter()
-        .find(at_directory)
-    {
-        return Ok(w);
+    let mut layout = state(call(Request::State)?)?;
+    if !layout.workspaces.iter().any(at_directory) {
+        let path = directory
+            .to_str()
+            .context("Workspace path must be UTF-8")?
+            .into();
+        layout = state(call(Request::CreateWorkspace {
+            path,
+            name: String::new(),
+        })?)?;
     }
-    let path = directory
-        .to_str()
-        .context("Workspace path must be UTF-8")?
-        .into();
-    state(call(Request::CreateWorkspace {
-        path,
-        name: String::new(),
-    })?)?
-    .workspaces
-    .into_iter()
-    .find(at_directory)
-    .context("Could not open the launch directory")
+    let id = layout
+        .workspaces
+        .iter()
+        .find(|w| at_directory(w))
+        .context("Could not open the launch directory")?
+        .id
+        .clone();
+    Ok(Event::Layout(
+        String::new(),
+        Box::new(layout),
+        Selection::Workspace(id),
+    ))
 }
 
-fn dispatch(request: Request, workspace: &str) -> Result<Option<Event>> {
-    match request {
-        Request::Key { .. } | Request::Send { .. } => {
-            input::send(&socket(), request)?;
+fn dispatch(request: Request) -> Result<Option<Event>> {
+    use jam_client::endpoint;
+    let host = match &request {
+        Request::Key { pane, .. }
+        | Request::Send { pane, .. }
+        | Request::Paste { pane, .. }
+        | Request::Mouse { pane, .. }
+        | Request::FocusPane { pane }
+        | Request::Acknowledge { pane } => endpoint::of(pane).to_owned(),
+        _ => {
+            jam_core::remote::request_endpoint(&serde_json::to_value(&request)?).unwrap_or_default()
         }
-        Request::FocusPane { ref pane } => {
+    };
+    match &request {
+        Request::Key { .. }
+        | Request::Send { .. }
+        | Request::Paste { .. }
+        | Request::Mouse { .. } => {
+            endpoint::call(&host, request)?;
+            return Ok(None);
+        }
+        Request::Configure { .. } | Request::Acknowledge { .. } => {
+            endpoint::call(&host, request)?;
+            return Ok(None);
+        }
+        Request::FocusPane { pane } => {
             let pane = pane.clone();
-            if let Message::Error(e) = call(request)? {
-                bail!("{e}");
-            }
+            endpoint::call(&host, request)?;
             jam_client::observed_focus(&pane);
+            return Ok(None);
         }
-        Request::Split { ref pane, .. } => {
-            let pane = pane.clone();
-            let next = state(call(request)?)?
-                .workspaces
-                .into_iter()
-                .find(|w| w.id == workspace)
-                .context("Workspace closed while splitting")?;
-            return Ok(Some(Event::Layout(Box::new(next), Some(pane))));
-        }
-        _ => bail!("Unexpected terminal action"),
+        _ => {}
     }
-    Ok(None)
+    let layout = state(endpoint::call(&host, request.clone())?)?;
+    let selection = match request {
+        Request::NewTab { workspace } => {
+            let tab = layout
+                .workspaces
+                .iter()
+                .find(|w| w.id == workspace)
+                .and_then(|w| w.tabs.last())
+                .context("New tab missing from workspace")?;
+            Selection::Tab(tab.id.clone())
+        }
+        Request::Split { pane, .. } => {
+            let tab = layout
+                .workspaces
+                .iter()
+                .flat_map(|w| &w.tabs)
+                .find(|t| t.root.contains(&pane))
+                .context("Split terminal missing")?;
+            let mut ids = Vec::new();
+            tab.root.ids(&mut ids);
+            let new = ids
+                .windows(2)
+                .find(|pair| pair[0] == pane)
+                .context("New split terminal missing")?;
+            Selection::Pane(new[1].clone())
+        }
+        Request::CreateWorkspace { path, .. } => Selection::Workspace(
+            layout
+                .workspaces
+                .iter()
+                .find(|w| w.path == path)
+                .context("Opened workspace missing")?
+                .id
+                .clone(),
+        ),
+        Request::NewWorkspace { .. } => Selection::Workspace(
+            layout
+                .workspaces
+                .last()
+                .context("New workspace missing")?
+                .id
+                .clone(),
+        ),
+        _ => Selection::Keep,
+    };
+    Ok(Some(Event::Layout(host, Box::new(layout), selection)))
 }

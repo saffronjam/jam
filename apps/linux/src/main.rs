@@ -1,5 +1,19 @@
 //! Jam's Wayland desktop client.
+mod clipboard;
+mod creation;
+mod find;
+mod integrations;
+mod machines;
+mod menu;
+mod palette;
+mod pointer;
+mod progress;
+mod removal;
 mod session;
+mod settings;
+mod sidebar;
+mod tabs;
+mod tasks;
 mod terminal;
 mod window;
 

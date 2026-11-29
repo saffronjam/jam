@@ -1579,11 +1579,14 @@ name = "jam-linux"
 version = "0.0.14"
 dependencies = [
  "anyhow",
+ "futures-channel",
+ "futures-util",
  "gtk4",
  "jam-client",
  "jam-core",
  "libadwaita",
  "libghostty-vt",
+ "serde_json",
 ]
 
 [[package]]

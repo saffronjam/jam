@@ -3,6 +3,7 @@ use gtk::{gdk, glib, graphene, prelude::*, subclass::prelude::*};
 use jam_client::Terminal;
 use jam_core::Request;
 use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashMap;
 
 mod imp {
     use super::*;
@@ -11,6 +12,8 @@ mod imp {
         pub(super) terminal: RefCell<Option<Terminal>>,
         pub(super) texture: RefCell<Option<gdk::Texture>>,
         pub(super) preedit: RefCell<String>,
+        pub(super) filtering: Cell<Option<(gdk::Key, u32, gdk::ModifierType)>>,
+        pub(super) pressed: RefCell<HashMap<u32, (gdk::Key, gdk::ModifierType)>>,
         pub(super) cursor: Cell<(i32, i32)>,
         pub(super) im: gtk::IMMulticontext,
         pub(super) session: OnceCell<Session>,
@@ -81,12 +84,28 @@ impl TerminalPane {
         imp.id.set(id.to_owned()).unwrap();
         imp.session.set(session).ok().unwrap();
         obj.update_property(&[gtk::accessible::Property::Label("Terminal")]);
+        obj.apply_colors();
         obj.connect_input();
+        crate::pointer::install(&obj);
         obj.add_tick_callback(|pane, _| {
             pane.refresh();
             glib::ControlFlow::Continue
         });
         Ok(obj)
+    }
+
+    pub fn apply_colors(&self) {
+        let dark = adw::StyleManager::default().is_dark();
+        let warm = self.imp().session.get().unwrap().warm.get();
+        let (fg, bg) = match (dark, warm) {
+            (true, false) => (0xe4e8f0, 0x0b0e15),
+            (true, true) => (0xece6df, 0x272422),
+            (false, false) => (0x202737, 0xf8faff),
+            (false, true) => (0x302b27, 0xf3eee9),
+        };
+        if let Some(terminal) = self.imp().terminal.borrow_mut().as_mut() {
+            terminal.set_colors(fg, bg);
+        }
     }
 
     fn refresh(&self) {
@@ -130,6 +149,9 @@ impl TerminalPane {
         if let Some(error) = update.error {
             self.set_tooltip_text(Some(&error));
         }
+        if let Some(text) = update.clipboard_text {
+            self.clipboard().set_text(&text);
+        }
         let x = (update.frame.cursor.0 as f32 * (8.4 * scale).round() / scale) as i32;
         let y = (update.frame.cursor.1 as f32 * (19.0 * scale).round() / scale) as i32;
         if imp.cursor.replace((x, y)) != (x, y) {
@@ -138,11 +160,66 @@ impl TerminalPane {
         }
     }
 
-    fn id(&self) -> String {
+    pub(super) fn with_mirror<T>(
+        &self,
+        f: impl FnOnce(&jam_core::client::Mirror) -> T,
+    ) -> Option<T> {
+        self.imp().terminal.borrow().as_ref().map(|t| f(t.mirror()))
+    }
+    pub(super) fn copy_on_select(&self) -> bool {
+        self.imp()
+            .session
+            .get()
+            .unwrap()
+            .config
+            .borrow()
+            .copy_on_select
+    }
+    pub(super) fn cell_geometry(&self) -> (f32, u32, u32) {
+        let scale = self
+            .native()
+            .and_then(|n| n.surface())
+            .map_or(1., |s| s.scale() as f32);
+        (
+            scale,
+            (8.4 * scale).round() as u32,
+            (19. * scale).round() as u32,
+        )
+    }
+    pub(super) fn mouse_tracking(&self) -> bool {
+        self.with_mirror(|m| m.display.lock().unwrap().frame.mouse_tracking)
+            .unwrap_or(false)
+    }
+    pub(super) fn select_cell(&self, x: f64, y: f64, extend: bool) {
+        let (scale, w, h) = self.cell_geometry();
+        self.with_mirror(|m| {
+            let index = {
+                let d = m.display.lock().unwrap();
+                let cols = usize::from(d.frame.cols.max(1));
+                let row = ((y as f32 * scale / h as f32) as usize)
+                    .min(usize::from(d.frame.rows.saturating_sub(1)));
+                row * cols + ((x as f32 * scale / w as f32) as usize).min(cols - 1)
+            };
+            m.select(index, extend);
+        });
+    }
+    pub(super) fn copy_selection(&self, automatic: bool) {
+        if let Some(text) = self
+            .with_mirror(|m| m.selected_text())
+            .filter(|t| !t.is_empty())
+        {
+            self.clipboard().set_text(&text);
+            if automatic {
+                let _ = self.activate_action("win.copied", None);
+            }
+        }
+    }
+
+    pub(super) fn id(&self) -> String {
         self.imp().id.get().unwrap().clone()
     }
 
-    fn send(&self, request: Request) {
+    pub(super) fn send(&self, request: Request) {
         if let Err(e) = self.imp().session.get().unwrap().send(request) {
             eprintln!("Jam: {e}");
             self.set_tooltip_text(Some(&e.to_string()));
@@ -156,6 +233,12 @@ impl TerminalPane {
             #[weak(rename_to=pane)]
             self,
             move |_, text| {
+                if let Some((key, code, mods)) = pane.imp().filtering.take()
+                    && key.to_unicode().is_some_and(|c| text.chars().eq([c]))
+                {
+                    pane.key_down(key, code, mods);
+                    return;
+                }
                 if !text.is_empty() {
                     pane.send(Request::Send {
                         pane: pane.id(),
@@ -183,7 +266,9 @@ impl TerminalPane {
                 if let Some(terminal) = pane.imp().terminal.borrow_mut().as_mut() {
                     terminal.reclaim_size();
                 }
-                pane.send(Request::FocusPane { pane: pane.id() });
+                let id = pane.id();
+                let _ = pane.activate_action("win.focus-pane", Some(&id.to_variant()));
+                pane.send(Request::FocusPane { pane: id });
             }
         ));
         focus.connect_leave(glib::clone!(
@@ -192,6 +277,8 @@ impl TerminalPane {
             move |_| {
                 pane.imp().im.reset();
                 pane.imp().im.focus_out();
+                pane.imp().pressed.borrow_mut().clear();
+                pane.with_mirror(|m| m.display.lock().unwrap().clipboard_gesture(false));
             }
         ));
         self.add_controller(focus);
@@ -206,24 +293,27 @@ impl TerminalPane {
                 if pane.shortcut(key, state) {
                     return glib::Propagation::Stop;
                 }
-                if controller
-                    .current_event()
-                    .is_some_and(|event| pane.imp().im.filter_keypress(event))
-                {
-                    return glib::Propagation::Stop;
+                if pane.imp().preedit.borrow().is_empty() {
+                    pane.imp().filtering.set(Some((key, code, state)));
                 }
-                pane.key(key, code, state, false);
+                let handled = controller
+                    .current_event()
+                    .is_some_and(|event| pane.imp().im.filter_keypress(event));
+                pane.imp().filtering.set(None);
+                if !handled {
+                    pane.key_down(key, code, state);
+                }
                 glib::Propagation::Stop
             }
         ));
         keys.connect_key_released(glib::clone!(
             #[weak(rename_to=pane)]
             self,
-            move |controller, key, code, state| {
-                if !controller
-                    .current_event()
-                    .is_some_and(|event| pane.imp().im.filter_keypress(event))
-                {
+            move |controller, _, code, _| {
+                if let Some(event) = controller.current_event() {
+                    pane.imp().im.filter_keypress(event);
+                }
+                if let Some((key, state)) = pane.imp().pressed.borrow_mut().remove(&code) {
                     pane.key(key, code, state, true);
                 }
             }
@@ -237,51 +327,39 @@ impl TerminalPane {
         {
             return false;
         }
-        let Some(c) = key.to_unicode() else {
+        let Some(chord) = shortcut_chord(key, state) else {
             return false;
         };
-        let mut parts = Vec::new();
-        for (flag, name) in [
-            (gdk::ModifierType::CONTROL_MASK, "ctrl"),
-            (gdk::ModifierType::SHIFT_MASK, "shift"),
-            (gdk::ModifierType::ALT_MASK, "alt"),
-        ] {
-            if state.contains(flag) {
-                parts.push(name);
-            }
+        let config = self.imp().session.get().unwrap().config.borrow();
+        if let Some(action) = bound_action(&config, &chord) {
+            drop(config);
+            return self.activate_action(&format!("win.{action}"), None).is_ok();
         }
-        if parts.is_empty() {
-            return false;
+        if chord == "ctrl+shift+c" {
+            self.copy_selection(false);
+            return true;
         }
-        let chord = format!("{}+{}", parts.join("+"), c.to_ascii_lowercase());
-        let bindings = &self.imp().session.get().unwrap().bindings;
-        for (action, vertical) in [("split_right", false), ("split_down", true)] {
-            if bindings
-                .get(action)
-                .is_some_and(|keys| keys.contains(&chord))
-            {
-                self.send(Request::Split {
-                    pane: self.id(),
-                    vertical,
-                });
-                return true;
+        let session = self.imp().session.get().unwrap();
+        if chord == "ctrl+shift+v"
+            || (chord == "ctrl+v"
+                && session.agent_panes.borrow().contains(&self.id())
+                && crate::clipboard::has_image(&self.clipboard()))
+        {
+            if let Err(error) = session.paste(self.id(), self.clipboard()) {
+                self.set_tooltip_text(Some(&error.to_string()));
             }
+            return true;
         }
         false
     }
 
+    fn key_down(&self, key: gdk::Key, code: u32, state: gdk::ModifierType) {
+        self.imp().pressed.borrow_mut().insert(code, (key, state));
+        self.key(key, code, state, false);
+    }
+
     fn key(&self, key: gdk::Key, code: u32, state: gdk::ModifierType, release: bool) {
-        let mut mods = 0;
-        for (flag, bit) in [
-            (gdk::ModifierType::SHIFT_MASK, 1),
-            (gdk::ModifierType::CONTROL_MASK, 2),
-            (gdk::ModifierType::ALT_MASK, 4),
-            (gdk::ModifierType::SUPER_MASK, 8),
-        ] {
-            if state.contains(flag) {
-                mods |= bit;
-            }
-        }
+        let mods = modifiers(state);
         let text = key
             .to_unicode()
             .filter(|c| !c.is_control())
@@ -295,6 +373,70 @@ impl TerminalPane {
             release,
         });
     }
+}
+
+pub(super) fn shortcut_chord(key: gdk::Key, state: gdk::ModifierType) -> Option<String> {
+    if state.intersects(gdk::ModifierType::SUPER_MASK | gdk::ModifierType::META_MASK) {
+        return None;
+    }
+    let Some(c) = key.to_unicode() else {
+        return None;
+    };
+    let mut parts = Vec::new();
+    for (flag, name) in [
+        (gdk::ModifierType::CONTROL_MASK, "ctrl"),
+        (gdk::ModifierType::SHIFT_MASK, "shift"),
+        (gdk::ModifierType::ALT_MASK, "alt"),
+    ] {
+        if state.contains(flag) {
+            parts.push(name);
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some(format!("{}+{}", parts.join("+"), c.to_ascii_lowercase()))
+}
+
+pub(super) fn bound_action(config: &jam_core::config::Config, chord: &str) -> Option<String> {
+    let bindings = &config.bindings;
+    if let Some((action, _)) = bindings
+        .iter()
+        .find(|(_, keys)| keys.iter().any(|key| key == chord))
+    {
+        return Some(action.to_string());
+    }
+    // These actions have only a Command default in the shared file.
+    // The Linux equivalent applies while the original default is intact.
+    let fallback = match chord {
+        "ctrl+o" => Some(("open_workspace", "cmd+o")),
+        "ctrl+g" => Some(("find_next", "cmd+g")),
+        "ctrl+shift+g" => Some(("find_previous", "cmd+shift+g")),
+        _ => None,
+    };
+    if let Some((action, original)) = fallback
+        && bindings
+            .get(action)
+            .is_some_and(|chords| chords.as_slice() == [original])
+    {
+        return Some(action.to_string());
+    }
+    None
+}
+
+pub(super) fn modifiers(state: gdk::ModifierType) -> u16 {
+    let mut mods = 0;
+    for (flag, bit) in [
+        (gdk::ModifierType::SHIFT_MASK, 1),
+        (gdk::ModifierType::CONTROL_MASK, 2),
+        (gdk::ModifierType::ALT_MASK, 4),
+        (gdk::ModifierType::SUPER_MASK, 8),
+    ] {
+        if state.contains(flag) {
+            mods |= bit;
+        }
+    }
+    mods
 }
 
 // Wayland GDK reports XKB keycodes (Linux evdev code plus eight). Ghostty's

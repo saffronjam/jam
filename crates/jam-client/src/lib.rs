@@ -1,3 +1,4 @@
+pub mod endpoint;
 mod presentation;
 mod render_worker;
 mod startup;

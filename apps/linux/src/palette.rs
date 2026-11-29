@@ -1,0 +1,188 @@
+use crate::{session::Selection, window::Desktop};
+use adw::prelude::*;
+use gtk::{Orientation, glib};
+use std::{cell::RefCell, rc::Rc};
+
+pub const COMMANDS: &[(&str, &str)] = &[
+    ("new_tab", "New Tab"),
+    ("split_right", "Split Right"),
+    ("split_down", "Split Down"),
+    ("close_pane", "Close Pane"),
+    ("new_workspace", "New Workspace"),
+    ("open_workspace", "Open Workspace"),
+    ("new_worktree", "New Worktree"),
+    ("open_worktree", "Open Worktree"),
+    ("close_workspace", "Close Workspace"),
+    ("agent_integrations", "Agent Integrations"),
+    ("settings", "Settings"),
+    ("find", "Find in Tab History"),
+    ("find_next", "Find Next"),
+    ("find_previous", "Find Previous"),
+];
+
+pub fn install(
+    desktop: &Rc<Desktop>,
+    window: &adw::ApplicationWindow,
+    header: &adw::HeaderBar,
+) -> gtk::gio::SimpleAction {
+    let pop = adw::Dialog::builder()
+        .title("Command Palette")
+        .content_width(450)
+        .content_height(358)
+        .build();
+    let button = gtk::Button::builder()
+        .icon_name("system-search-symbolic")
+        .tooltip_text("Command Palette")
+        .action_name("win.palette")
+        .build();
+    header.pack_start(&button);
+    let content = gtk::Box::new(Orientation::Vertical, 8);
+    content.set_margin_top(16);
+    content.set_margin_bottom(16);
+    content.set_margin_start(16);
+    content.set_margin_end(16);
+    let hint = "Search commands, workspaces, tabs, and panes";
+    let field = gtk::Entry::builder()
+        .placeholder_text(hint)
+        .width_chars(36)
+        .build();
+    field.update_property(&[gtk::accessible::Property::Label(hint)]);
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    list.set_selection_mode(gtk::SelectionMode::Single);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .max_content_height(320)
+        .propagate_natural_height(true)
+        .child(&list)
+        .build();
+    content.append(&field);
+    content.append(&scroll);
+    pop.set_child(Some(&content));
+    pop.set_focus(Some(&field));
+    let weak = Rc::downgrade(desktop);
+    let choices = Rc::new(RefCell::new(Vec::new()));
+    let fill = {
+        let choices = choices.clone();
+        let list = list.clone();
+
+        move |query: &str| {
+            choices.borrow_mut().clear();
+            while let Some(child) = list.first_child() {
+                list.remove(&child);
+            }
+            let Some(desktop) = weak.upgrade() else {
+                return;
+            };
+            let query = query.trim().to_lowercase();
+            for (title, choice) in COMMANDS
+                .iter()
+                .map(|(id, title)| (title.to_string(), Choice::Command(id)))
+                .chain(
+                    desktop
+                        .navigation()
+                        .into_iter()
+                        .map(|(name, target)| (name, Choice::Destination(target))),
+                )
+            {
+                if !title.to_lowercase().contains(&query) {
+                    continue;
+                }
+                let row = gtk::ListBoxRow::new();
+                let label = gtk::Label::builder()
+                    .label(&title)
+                    .xalign(0.0)
+                    .margin_start(12)
+                    .margin_end(12)
+                    .margin_top(7)
+                    .margin_bottom(7)
+                    .build();
+                row.set_child(Some(&label));
+                choices.borrow_mut().push(choice);
+                list.append(&row);
+            }
+            list.select_row(list.row_at_index(0).as_ref());
+        }
+    };
+    let fill = Rc::new(fill);
+    field.connect_changed(glib::clone!(
+        #[strong]
+        fill,
+        move |e| fill(&e.text())
+    ));
+    let weak = Rc::downgrade(desktop);
+    list.connect_row_activated(glib::clone!(
+        #[weak]
+        pop,
+        move |_, row| {
+            let Some(desktop) = weak.upgrade() else {
+                return;
+            };
+            if let Some(choice) = choices.borrow().get(row.index() as usize) {
+                pop.close();
+                match choice {
+                    Choice::Command(action) => desktop.command(action),
+                    Choice::Destination(target) => desktop.select(target.clone()),
+                }
+            }
+        }
+    ));
+    field.connect_activate(glib::clone!(
+        #[weak]
+        list,
+        move |_| {
+            if let Some(row) = list.selected_row() {
+                row.emit_activate();
+            }
+        }
+    ));
+    let keys = gtk::EventControllerKey::new();
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        list,
+        #[weak]
+        pop,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, _| {
+            match key {
+                gtk::gdk::Key::Escape => {
+                    pop.close();
+                }
+                gtk::gdk::Key::Down | gtk::gdk::Key::Up => {
+                    let delta = if key == gtk::gdk::Key::Down { 1 } else { -1 };
+                    let index = list.selected_row().map_or(0, |r| r.index());
+                    if let Some(row) = list.row_at_index(index + delta) {
+                        list.select_row(Some(&row));
+                    }
+                }
+                _ => return glib::Propagation::Proceed,
+            }
+            glib::Propagation::Stop
+        }
+    ));
+    field.add_controller(keys);
+    let weak = Rc::downgrade(desktop);
+    pop.connect_closed(move |_| {
+        if let Some(desktop) = weak.upgrade() {
+            desktop.restore_focus();
+        }
+    });
+    let action = gtk::gio::SimpleAction::new("palette", None);
+    action.connect_activate(glib::clone!(
+        #[weak]
+        window,
+        move |_, _| {
+            field.set_text("");
+            fill("");
+            pop.present(Some(&window));
+            field.grab_focus();
+        }
+    ));
+    action
+}
+
+enum Choice {
+    Command(&'static str),
+    Destination(Selection),
+}

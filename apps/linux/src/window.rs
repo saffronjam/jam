@@ -1,11 +1,43 @@
 use crate::{
-    session::{Event, Session},
+    session::{Event, Selection, Session},
     terminal::TerminalPane,
 };
 use adw::prelude::*;
-use gtk::{Orientation, glib};
-use jam_core::{Node, Workspace};
-use std::{cell::RefCell, collections::HashMap, path::PathBuf, time::Duration};
+use futures_util::StreamExt;
+use gtk::{Orientation, gio, glib};
+use jam_core::{Node, Request, State, Tab, Workspace};
+use std::{
+    cell::{Cell, RefCell},
+    collections::{HashMap, VecDeque},
+    path::PathBuf,
+    rc::Rc,
+};
+
+pub(super) struct Desktop {
+    pub(super) daemon: PathBuf,
+    title: adw::WindowTitle,
+    progress: crate::progress::Progress,
+    rendered: RefCell<Option<(String, Node)>>,
+    stopped: RefCell<Vec<String>>,
+    pub(super) removing: RefCell<std::collections::HashSet<String>>,
+    starting: Cell<bool>,
+    hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
+    tab_labels: RefCell<Vec<(String, String, bool)>>,
+    find: Rc<crate::find::FindBar>,
+    pub(super) sidebar: crate::sidebar::Sidebar,
+    pub(super) view: adw::ToolbarView,
+    pub(super) creations: crate::creation::Creations,
+    tabs: gtk::Box,
+    toasts: adw::ToastOverlay,
+    config_error: adw::Banner,
+    session: Session,
+    pub(super) layout: RefCell<State>,
+    states: RefCell<std::collections::BTreeMap<String, State>>,
+    pub(super) workspace: RefCell<String>,
+    tab: RefCell<String>,
+    focus: RefCell<HashMap<String, String>>,
+    panes: RefCell<HashMap<String, TerminalPane>>,
+}
 
 pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
     let window = adw::ApplicationWindow::builder()
@@ -17,106 +49,832 @@ pub fn open(app: &adw::Application, directory: PathBuf, daemon: PathBuf) {
     let title = adw::WindowTitle::new("Jam", "");
     let header = adw::HeaderBar::new();
     header.set_title_widget(Some(&title));
+    let progress = crate::progress::Progress::new();
+    header.pack_end(&progress.view);
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
+    let tabs = gtk::Box::new(Orientation::Horizontal, 2);
+    tabs.set_margin_start(6);
+    tabs.set_margin_end(6);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .child(&tabs)
+        .build();
+    view.add_top_bar(&scroll);
+    let find = crate::find::FindBar::new();
+    view.add_top_bar(&find.bar);
+    let config_error = adw::Banner::new("Could not load settings");
+    view.add_top_bar(&config_error);
     let toasts = adw::ToastOverlay::new();
-    toasts.set_child(Some(&view));
+    let sidebar = crate::sidebar::Sidebar::new();
+    let columns = adw::OverlaySplitView::builder()
+        .min_sidebar_width(182.)
+        .max_sidebar_width(264.)
+        .sidebar_width_fraction(0.23)
+        .sidebar(&sidebar.view)
+        .content(&view)
+        .build();
+    let toggle = gtk::ToggleButton::builder()
+        .icon_name("sidebar-show-symbolic")
+        .tooltip_text("Show Sidebar")
+        .build();
+    columns
+        .bind_property("show-sidebar", &toggle, "active")
+        .bidirectional()
+        .sync_create()
+        .build();
+    header.pack_start(&toggle);
+    // Collapse to an overlay on small windows; keep the terminal reachable.
+    let breakpoint =
+        adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 620sp").unwrap());
+    breakpoint.add_setter(&columns, "collapsed", Some(&true.to_value()));
+    breakpoint.add_setter(&columns, "show-sidebar", Some(&false.to_value()));
+    window.add_breakpoint(breakpoint);
+    toasts.set_child(Some(&columns));
     window.set_content(Some(&toasts));
-    let (session, events) = Session::open(directory, daemon);
-    let panes = RefCell::new(HashMap::new());
-    let window_ref = window.downgrade();
-    glib::timeout_add_local(Duration::from_millis(20), move || {
-        if window_ref.upgrade().is_none() {
-            return glib::ControlFlow::Break;
+    let (session, mut events) = Session::open(directory, daemon.clone());
+    let desktop = Rc::new(Desktop {
+        daemon,
+        title,
+        progress,
+        find,
+        sidebar,
+        rendered: Default::default(),
+        stopped: Default::default(),
+        removing: Default::default(),
+        starting: Default::default(),
+        hidden_panes: Default::default(),
+        tab_labels: Default::default(),
+        view,
+        tabs,
+        toasts,
+        config_error,
+        session,
+        creations: Default::default(),
+        layout: Default::default(),
+        states: Default::default(),
+        workspace: Default::default(),
+        tab: Default::default(),
+        focus: Default::default(),
+        panes: Default::default(),
+    });
+    desktop.sidebar.connect(&desktop);
+    let settings = gtk::Button::builder()
+        .icon_name("preferences-system-symbolic")
+        .tooltip_text("Settings")
+        .action_name("win.settings")
+        .build();
+    settings.update_property(&[gtk::accessible::Property::Description("settings.open")]);
+    header.pack_end(&settings);
+    let focus = gio::SimpleAction::new("focus-pane", Some(glib::VariantTy::STRING));
+    focus.connect_activate(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, value| {
+            if let Some(id) = value.and_then(|v| v.str()) {
+                desktop
+                    .focus
+                    .borrow_mut()
+                    .insert(desktop.tab.borrow().clone(), id.to_owned());
+                desktop.pane_status(Some(id));
+            }
         }
-        for event in events.try_iter() {
-            match event {
-                Event::Error(error) => {
-                    eprintln!("Jam: {error}");
-                    toasts.add_toast(adw::Toast::new(&error));
-                }
-                Event::Layout(workspace, split) => {
-                    title.set_title(&workspace.name);
-                    if let Err(error) = show(
-                        &view,
-                        &session,
-                        &workspace,
-                        split.as_deref(),
-                        &mut panes.borrow_mut(),
-                    ) {
-                        toasts.add_toast(adw::Toast::new(&error.to_string()));
+    ));
+    window.add_action(&focus);
+    let copied = gio::SimpleAction::new("copied", None);
+    copied.connect_activate(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, _| {
+            let toast = adw::Toast::new("Copied to clipboard");
+            toast.set_timeout(1);
+            desktop.toasts.add_toast(toast);
+        }
+    ));
+    window.add_action(&copied);
+    desktop.apply_appearance();
+    let manager = adw::StyleManager::default();
+    let observe = manager.connect_dark_notify(glib::clone!(
+        #[weak]
+        desktop,
+        move |_| {
+            for p in desktop.panes.borrow().values() {
+                p.apply_colors();
+            }
+        }
+    ));
+    let observe = RefCell::new(Some(observe));
+    window.connect_destroy(move |_| {
+        if let Some(id) = observe.take() {
+            manager.disconnect(id);
+        }
+    });
+    let path = jam_core::config::path();
+    let monitor = path.parent().and_then(|dir| {
+        std::fs::create_dir_all(dir).ok()?;
+        gio::File::for_path(dir)
+            .monitor_directory(
+                gio::FileMonitorFlags::WATCH_MOVES,
+                None::<&gio::Cancellable>,
+            )
+            .ok()
+    });
+    if let Some(monitor) = &monitor {
+        monitor.connect_changed(glib::clone!(
+            #[weak]
+            desktop,
+            move |_, file, target, _| {
+                if std::iter::once(file)
+                    .chain(target)
+                    .filter_map(|f| f.path())
+                    .any(|p| p == path)
+                {
+                    match jam_core::config::load() {
+                        Ok(config) => desktop.apply_config(config, crate::settings::warm_theme()),
+                        Err(e) => desktop.error(&format!("Could not load settings: {e}")),
                     }
                 }
             }
+        ));
+    }
+    let close_find = gio::SimpleAction::new("close-find", None);
+    close_find.connect_activate(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, _| {
+            desktop.find.close();
+            desktop.restore_focus();
         }
-        glib::ControlFlow::Continue
+    ));
+    window.add_action(&close_find);
+    let new_tab = gtk::Button::builder()
+        .icon_name("tab-new-symbolic")
+        .tooltip_text("New Tab")
+        .action_name("win.new_tab")
+        .build();
+    header.pack_end(&new_tab);
+    let palette = crate::palette::install(&desktop, &window, &header);
+    for (name, _) in crate::palette::COMMANDS {
+        let action = gio::SimpleAction::new(name, None);
+        let weak = Rc::downgrade(&desktop);
+        action.connect_activate(move |_, _| {
+            if let Some(desktop) = weak.upgrade() {
+                desktop.command(name);
+            }
+        });
+        window.add_action(&action);
+    }
+    window.add_action(&palette);
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        window,
+        #[weak]
+        desktop,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, state| {
+            let focus = gtk::prelude::RootExt::focus(&window);
+            if window.visible_dialog().is_some()
+                || focus.is_some_and(|w| {
+                    w.is::<gtk::Editable>()
+                        || w.is::<TerminalPane>()
+                        || w.ancestor(gtk::Popover::static_type()).is_some()
+                })
+            {
+                return glib::Propagation::Proceed;
+            }
+            let Some(chord) = crate::terminal::shortcut_chord(key, state) else {
+                return glib::Propagation::Proceed;
+            };
+            let action = crate::terminal::bound_action(&desktop.session.config.borrow(), &chord);
+            if let Some(action) = action
+                && gtk::prelude::WidgetExt::activate_action(&window, &format!("win.{action}"), None)
+                    .is_ok()
+            {
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        }
+    ));
+    window.add_controller(keys);
+    let updates = glib::spawn_future_local(async move {
+        let mut layout_monitor = None;
+        while let Some(event) = events.next().await {
+            match event {
+                Event::Error(error) => desktop.error(&error),
+                Event::CreateFailed(error) => {
+                    desktop.end_preview();
+                    desktop.select(Selection::Keep);
+                    desktop.error(&error);
+                }
+                Event::Layout(endpoint, layout, target) => {
+                    if layout_monitor.is_none() {
+                        layout_monitor = watch_layout(&desktop);
+                    }
+                    desktop.merge(&endpoint, *layout);
+                    if desktop.starting.get() {
+                        if matches!(target, Selection::Keep) {
+                            continue;
+                        }
+                        desktop.end_preview();
+                    }
+                    desktop.select(target);
+                }
+            }
+        }
+        drop(monitor);
     });
+    window.connect_destroy(move |_| updates.abort());
     window.present();
 }
 
-fn show(
-    view: &adw::ToolbarView,
-    session: &Session,
-    workspace: &Workspace,
-    split: Option<&str>,
-    panes: &mut HashMap<String, TerminalPane>,
-) -> anyhow::Result<()> {
-    let active = split.or(workspace.active_pane.as_deref());
-    let tab = workspace
-        .tabs
-        .iter()
-        .find(|t| active.is_some_and(|p| t.root.contains(p)))
-        .or_else(|| {
-            workspace
-                .tabs
+fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
+    let dir = jam_core::state_dir();
+    let path = dir.join("layout.json");
+    let remotes = dir.join("remotes.json");
+    let monitor = gio::File::for_path(dir)
+        .monitor_directory(
+            gio::FileMonitorFlags::WATCH_MOVES,
+            None::<&gio::Cancellable>,
+        )
+        .ok()?;
+    monitor.connect_changed(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, file, target, _| {
+            let paths: Vec<_> = std::iter::once(file)
+                .chain(target)
+                .filter_map(|f| f.path())
+                .collect();
+            if paths.contains(&remotes) {
+                desktop.sidebar.load_machines(&desktop);
+            }
+            if paths.contains(&path) {
+                desktop.request(Request::State);
+            }
+        }
+    ));
+    Some(monitor)
+}
+
+impl Desktop {
+    pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State) {
+        self.merge(endpoint, state);
+        if !self.starting.get() {
+            self.select(Selection::Keep);
+        }
+    }
+    pub(super) fn merge(&self, endpoint: &str, layout: State) {
+        let mut states = self.states.borrow_mut();
+        states.insert(endpoint.into(), layout);
+        let mut combined = State::default();
+        for state in states.values() {
+            combined.workspaces.extend_from_slice(&state.workspaces);
+            combined.panes.extend_from_slice(&state.panes);
+        }
+        if let Some(local) = states.get("") {
+            combined.revision = local.revision;
+            combined.workspace_model = local.workspace_model;
+        }
+        self.session.agent_panes.replace(
+            combined
+                .panes
                 .iter()
-                .find(|t| !matches!(t.root, Node::Empty))
+                .filter(|p| p.agent_provider.is_some() || p.agent_role.is_some())
+                .map(|p| p.id.clone())
+                .collect(),
+        );
+        self.layout.replace(combined);
+    }
+    fn pane_status(&self, id: Option<&str>) {
+        let layout = self.layout.borrow();
+        let pane = id.and_then(|id| layout.panes.iter().find(|p| p.id == id));
+        self.progress
+            .set(pane.map(|p| p.progress.as_slice()).unwrap_or_default());
+        let subtitle = pane
+            .and_then(|p| {
+                let provider = match p.agent_provider.as_deref()? {
+                    "claude" => "Claude",
+                    "codex" => "Codex",
+                    other => other,
+                };
+                Some(match p.agent_role.as_deref() {
+                    Some(role) => format!(
+                        "{provider} · {}{}",
+                        role.get(..1).unwrap_or("").to_uppercase(),
+                        role.get(1..).unwrap_or("")
+                    ),
+                    None => provider.to_owned(),
+                })
+            })
+            .unwrap_or_default();
+        self.title.set_subtitle(&subtitle);
+    }
+    pub(super) fn deletion_enabled(&self) -> bool {
+        self.session.config.borrow().allow_workspace_deletion
+    }
+    pub(super) fn error(&self, error: &str) {
+        eprintln!("Jam: {error}");
+        if error.starts_with("Could not load settings") {
+            self.config_error.set_tooltip_text(Some(error));
+            self.config_error.set_revealed(true);
+        } else {
+            self.toasts.add_toast(adw::Toast::new(error));
+        }
+    }
+    fn apply_appearance(&self) {
+        let scheme = match self.session.config.borrow().appearance.as_str() {
+            "dark" => adw::ColorScheme::ForceDark,
+            "light" => adw::ColorScheme::ForceLight,
+            _ => adw::ColorScheme::Default,
+        };
+        adw::StyleManager::default().set_color_scheme(scheme);
+        for p in self.panes.borrow().values() {
+            p.apply_colors();
+        }
+    }
+    fn apply_config(&self, config: jam_core::config::Config, warm: bool) {
+        self.request(Request::Configure {
+            settings: config.clone().into(),
         });
-    let Some(tab) = tab else {
-        view.set_content(Some(&gtk::Label::new(Some("No open terminal"))));
-        panes.clear();
-        return Ok(());
-    };
-    let mut ids = Vec::new();
-    tab.root.ids(&mut ids);
-    let target = if split.is_some() {
-        ids.iter()
-            .find(|p| !panes.contains_key(*p))
-            .map(String::as_str)
-    } else {
-        active
-    };
-    let focus = target
-        .or_else(|| ids.first().map(String::as_str))
-        .map(str::to_owned);
-    // Detach leaves through their owning GTK containers so existing mirrors and
-    // input contexts survive reparenting into a new split.
-    view.set_content(None::<&gtk::Widget>);
-    for pane in panes.values() {
-        if let Some(parent) = pane.parent().and_downcast::<gtk::Paned>() {
-            if parent.start_child().as_ref() == Some(pane.upcast_ref()) {
-                parent.set_start_child(None::<&gtk::Widget>);
+        self.session.config.replace(config);
+        self.session.warm.set(warm);
+        self.apply_appearance();
+        self.config_error.set_revealed(false);
+    }
+    pub(super) fn request(&self, request: Request) {
+        if let Err(e) = self.session.send(request) {
+            self.error(&e.to_string());
+        }
+    }
+    fn current_pane(&self) -> Option<String> {
+        self.panes
+            .borrow()
+            .iter()
+            .find(|(_, p)| p.has_focus())
+            .map(|(id, _)| id.clone())
+            .or_else(|| self.focus.borrow().get(&*self.tab.borrow()).cloned())
+    }
+    pub(super) fn visible_panes(&self) -> Vec<TerminalPane> {
+        let layout = self.layout.borrow();
+        let mut ids = Vec::new();
+        if let Some(tab) = layout
+            .workspaces
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .find(|t| t.id == *self.tab.borrow())
+        {
+            tab.root.ids(&mut ids);
+        }
+        let panes = self.panes.borrow();
+        ids.iter().filter_map(|id| panes.get(id).cloned()).collect()
+    }
+    pub(super) fn restore_focus(&self) {
+        if let Some(id) = self.current_pane()
+            && let Some(pane) = self.panes.borrow().get(&id)
+        {
+            pane.grab_focus();
+        }
+    }
+    pub(super) fn command(self: &Rc<Self>, name: &str) {
+        match name {
+            "find" => self.find.open(self),
+            "find_next" => self.find.step(1),
+            "find_previous" => self.find.step(-1),
+            "settings" => {
+                if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
+                    let weak = Rc::downgrade(self);
+                    if let Err(e) = crate::settings::open(
+                        &window,
+                        &self.workspace.borrow(),
+                        move |cfg, warm| {
+                            if let Some(d) = weak.upgrade() {
+                                d.apply_config(cfg, warm);
+                            }
+                        },
+                    ) {
+                        self.error(&format!("Could not load settings: {e}"));
+                    }
+                }
+            }
+            "new_tab" => {
+                if !self.workspace.borrow().is_empty() {
+                    let request = Request::NewTab {
+                        workspace: self.workspace.borrow().clone(),
+                    };
+                    match self.session.send(request) {
+                        Ok(()) => self.preview(None),
+                        Err(e) => self.error(&e.to_string()),
+                    }
+                }
+            }
+            "open_workspace" => {
+                if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
+                    let chooser = gtk::FileDialog::builder()
+                        .title("Open Workspace")
+                        .accept_label("Open Workspace")
+                        .build();
+                    let weak = Rc::downgrade(self);
+                    chooser.select_folder(
+                        Some(&window),
+                        None::<&gio::Cancellable>,
+                        move |result| {
+                            let Some(desktop) = weak.upgrade() else {
+                                return;
+                            };
+                            match result {
+                                Ok(file) => {
+                                    if let Some(path) = file
+                                        .path()
+                                        .and_then(|p| p.into_os_string().into_string().ok())
+                                    {
+                                        let name = std::path::Path::new(&path)
+                                            .file_name()
+                                            .map(|s| s.to_string_lossy().into_owned())
+                                            .unwrap_or_else(|| path.clone());
+                                        crate::creation::begin(
+                                            &desktop,
+                                            &name,
+                                            Request::CreateWorkspace {
+                                                path,
+                                                name: String::new(),
+                                            },
+                                        );
+                                    }
+                                }
+                                Err(e) if !e.matches(gtk::DialogError::Dismissed) => {
+                                    desktop.error(&e.to_string())
+                                }
+                                _ => {}
+                            }
+                        },
+                    );
+                }
+            }
+            "new_workspace" => {
+                crate::creation::begin(
+                    self,
+                    "New Workspace",
+                    Request::NewWorkspace {
+                        path: String::new(),
+                    },
+                );
+            }
+            "new_worktree" => crate::creation::new_worktree(self),
+            "open_worktree" => crate::creation::open_worktree(self),
+            "agent_integrations" => crate::integrations::open(&self.view),
+            "close_workspace" => {
+                let id = self.workspace.borrow().clone();
+                crate::removal::close(self, &id)
+            }
+            "split_right" | "split_down" | "close_pane" => {
+                if let Some(pane) = self.current_pane() {
+                    if name == "close_pane" {
+                        if let Some((tab, root)) = self.rendered.borrow().as_ref()
+                            && let Some(next) = neighbour(root, &pane)
+                        {
+                            self.focus.borrow_mut().insert(tab.clone(), next);
+                        }
+                        self.request(Request::Close { pane });
+                    } else {
+                        let vertical = name == "split_down";
+                        match self.session.send(Request::Split {
+                            pane: pane.clone(),
+                            vertical,
+                        }) {
+                            Ok(()) => self.preview(Some((&pane, vertical))),
+                            Err(e) => self.error(&e.to_string()),
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn preview(&self, split: Option<(&str, bool)>) {
+        if self.starting.get() {
+            return;
+        }
+        let waiting = gtk::Box::builder()
+            .orientation(Orientation::Vertical)
+            .spacing(8)
+            .valign(gtk::Align::Center)
+            .halign(gtk::Align::Center)
+            .focusable(true)
+            .build();
+        let spinner = gtk::Spinner::new();
+        spinner.start();
+        waiting.append(&spinner);
+        waiting.append(&gtk::Label::new(Some("Starting terminal")));
+        if let Some((id, vertical)) = split {
+            let panes = self.panes.borrow();
+            let Some(pane) = panes.get(id) else {
+                return;
+            };
+            let split = gtk::Paned::new(if vertical {
+                Orientation::Vertical
             } else {
-                parent.set_end_child(None::<&gtk::Widget>);
+                Orientation::Horizontal
+            });
+            let extent = if vertical {
+                pane.height()
+            } else {
+                pane.width()
+            };
+            if let Some(parent) = pane.parent().and_downcast::<gtk::Paned>() {
+                if parent.start_child().as_ref() == Some(pane.upcast_ref()) {
+                    parent.set_start_child(Some(&split));
+                } else {
+                    parent.set_end_child(Some(&split));
+                }
+            } else {
+                self.view.set_content(Some(&split));
+            }
+            split.set_start_child(Some(pane));
+            split.set_end_child(Some(&waiting));
+            split.set_position(extent / 2);
+        } else {
+            let labels = self.tab_labels.borrow();
+            let title = (1..)
+                .map(|n| format!("Tab {n}"))
+                .find(|name| !labels.iter().any(|(_, s, _)| s == name))
+                .unwrap();
+            let button = gtk::Button::with_label(&title);
+            button.set_sensitive(false);
+            self.tabs.append(&button);
+            self.view.set_content(Some(&waiting));
+        }
+        self.starting.set(true);
+        waiting.grab_focus();
+    }
+    fn end_preview(&self) {
+        if self.starting.replace(false) {
+            self.rendered.take();
+            self.tab_labels.borrow_mut().clear();
+        }
+    }
+    pub(super) fn navigation(&self) -> Vec<(String, Selection)> {
+        let layout = self.layout.borrow();
+        let mut rows = Vec::new();
+        for w in &layout.workspaces {
+            rows.push((w.name.clone(), Selection::Workspace(w.id.clone())));
+            for t in &w.tabs {
+                rows.push((t.name.clone(), Selection::Tab(t.id.clone())));
+            }
+        }
+        rows
+    }
+
+    pub(super) fn select(self: &Rc<Self>, target: Selection) {
+        if self.creations.select(&target) {
+            self.rendered.take();
+            self.sidebar.sync(
+                &self.layout.borrow(),
+                &self.creations.selected(),
+                &self.creations.rows(),
+            );
+            self.creations.present(self);
+            return;
+        }
+        let layout = self.layout.borrow();
+        let current = self.workspace.borrow().clone();
+        let workspace = layout
+            .workspaces
+            .iter()
+            .find(|w| match &target {
+                Selection::Workspace(id) => &w.id == id,
+                Selection::Tab(id) => w.tabs.iter().any(|t| &t.id == id),
+                Selection::Pane(id) => w.tabs.iter().any(|t| t.root.contains(id)),
+                Selection::Keep => w.id == current,
+            })
+            .or_else(|| layout.workspaces.first());
+        let Some(w) = workspace else {
+            self.rendered.take();
+            self.sidebar.sync(&layout, "", &self.creations.rows());
+            self.workspace.borrow_mut().clear();
+            self.tab.borrow_mut().clear();
+            self.panes.borrow_mut().clear();
+            self.focus.borrow_mut().clear();
+            self.title.set_title("Jam");
+            self.update_strip(None);
+            let button = gtk::Button::with_label("New Workspace");
+            button.set_action_name(Some("win.new_workspace"));
+            button.set_halign(gtk::Align::Center);
+            button.set_valign(gtk::Align::Center);
+            self.view.set_content(Some(&button));
+            return;
+        };
+        self.sidebar.sync(&layout, &w.id, &self.creations.rows());
+        self.title.set_title(&w.name);
+        self.workspace.replace(w.id.clone());
+        if self.removing.borrow().contains(&w.id) {
+            self.rendered.take();
+            self.update_strip(None);
+            let page = adw::StatusPage::builder()
+                .title("Closing workspace")
+                .description(&w.name)
+                .build();
+            self.view.set_content(Some(&page));
+            return;
+        }
+        let current_tab = self.tab.borrow().clone();
+        let tab = w
+            .tabs
+            .iter()
+            .find(|t| match &target {
+                Selection::Tab(id) => &t.id == id,
+                Selection::Pane(id) => t.root.contains(id),
+                Selection::Workspace(_) => {
+                    w.active_pane.as_ref().is_some_and(|p| t.root.contains(p))
+                }
+                Selection::Keep => t.id == current_tab,
+            })
+            .or_else(|| w.tabs.first());
+        self.tab
+            .replace(tab.map(|t| t.id.clone()).unwrap_or_default());
+        self.update_strip(Some(w));
+        let focused = self
+            .focus
+            .borrow()
+            .get(&*self.tab.borrow())
+            .cloned()
+            .or_else(|| w.active_pane.clone());
+        self.pane_status(focused.as_deref());
+        self.focus.borrow_mut().retain(|id, _| {
+            layout
+                .workspaces
+                .iter()
+                .any(|ws| ws.tabs.iter().any(|t| &t.id == id))
+        });
+        let Some(t) = tab else {
+            self.rendered.take();
+            self.view
+                .set_content(Some(&gtk::Label::new(Some("No open terminal"))));
+            self.panes.borrow_mut().clear();
+            return;
+        };
+        let stopped: Vec<_> = layout
+            .panes
+            .iter()
+            .filter(|p| p.exited && t.root.contains(&p.id))
+            .map(|p| p.id.clone())
+            .collect();
+        if *self.stopped.borrow() != stopped {
+            self.stopped.replace(stopped);
+            self.rendered.take();
+        }
+        if self
+            .rendered
+            .borrow()
+            .as_ref()
+            .is_some_and(|(id, root)| id == &t.id && root == &t.root)
+        {
+            if !matches!(target, Selection::Keep) {
+                if let Selection::Pane(id) = target {
+                    self.focus.borrow_mut().insert(t.id.clone(), id);
+                }
+                self.restore_focus();
+            }
+            return;
+        }
+        let preferred = match target {
+            Selection::Pane(id) => Some(id),
+            _ => self.focus.borrow().get(&t.id).cloned(),
+        };
+        if let Err(e) = self.show(t, preferred.as_ref().or(w.active_pane.as_ref())) {
+            self.error(&e.to_string());
+            return;
+        }
+        self.rendered.replace(Some((t.id.clone(), t.root.clone())));
+        self.find.set_scope(self.visible_panes());
+    }
+
+    fn update_strip(self: &Rc<Self>, workspace: Option<&Workspace>) {
+        let labels: Vec<_> = workspace
+            .iter()
+            .flat_map(|w| &w.tabs)
+            .map(|t| (t.id.clone(), t.name.clone(), t.id == *self.tab.borrow()))
+            .collect();
+        if *self.tab_labels.borrow() == labels {
+            return;
+        }
+        self.tab_labels.replace(labels);
+        while let Some(child) = self.tabs.first_child() {
+            self.tabs.remove(&child);
+        }
+        if let Some(w) = workspace {
+            for tab in &w.tabs {
+                crate::tabs::append(&self.tabs, self, tab, tab.id == *self.tab.borrow());
             }
         }
     }
-    panes.retain(|id, _| ids.contains(id));
-    let widget = build(&tab.root, session, panes)?;
-    view.set_content(Some(&widget));
-    if let Some(pane) = focus.as_ref().and_then(|id| panes.get(id)) {
-        pane.grab_focus();
+
+    fn show(&self, tab: &Tab, preferred: Option<&String>) -> anyhow::Result<()> {
+        let mut ids = Vec::new();
+        tab.root.ids(&mut ids);
+        let focus = preferred
+            .filter(|p| ids.contains(p))
+            .or_else(|| ids.first())
+            .cloned();
+        let mut panes = self.panes.borrow_mut();
+        self.view.set_content(None::<&gtk::Widget>);
+        for pane in panes.values() {
+            if let Some(parent) = pane.parent().and_downcast::<gtk::Paned>() {
+                if parent.start_child().as_ref() == Some(pane.upcast_ref()) {
+                    parent.set_start_child(None::<&gtk::Widget>);
+                } else {
+                    parent.set_end_child(None::<&gtk::Widget>);
+                }
+            }
+        }
+        let mut hidden = self.hidden_panes.borrow_mut();
+        let state = self.layout.borrow();
+        hidden.retain(|(key, _)| state.panes.iter().any(|p| &p.id == key));
+        let stopped = self.stopped.borrow();
+        for (key, pane) in panes.extract_if(|key, _| !ids.contains(key) || stopped.contains(key)) {
+            if state.panes.iter().any(|p| p.id == key && !p.exited) {
+                hidden.push_back((key, pane));
+            }
+        }
+        for id in &ids {
+            if let Some(i) = hidden.iter().position(|(key, _)| key == id)
+                && let Some((key, pane)) = hidden.remove(i)
+            {
+                pane.apply_colors();
+                panes.insert(key, pane);
+            }
+        }
+        while hidden.len() > 2 {
+            hidden.pop_front();
+        }
+        let widget = build(
+            &tab.root,
+            &tab.id,
+            &mut Vec::new(),
+            &self.session,
+            &mut panes,
+            &stopped,
+        )?;
+        self.view.set_content(Some(&widget));
+        if let Some(id) = focus {
+            self.focus.borrow_mut().insert(tab.id.clone(), id.clone());
+            if let Some(pane) = panes.get(&id) {
+                pane.grab_focus();
+            }
+        }
+        Ok(())
     }
-    Ok(())
+}
+fn neighbour(root: &Node, pane: &str) -> Option<String> {
+    let Node::Split { a, b, .. } = root else {
+        return None;
+    };
+    let (side, other) = if a.contains(pane) {
+        (a, b)
+    } else if b.contains(pane) {
+        (b, a)
+    } else {
+        return None;
+    };
+    neighbour(side, pane).or_else(|| {
+        let mut ids = Vec::new();
+        other.ids(&mut ids);
+        ids.into_iter().next()
+    })
 }
 
 fn build(
     root: &Node,
+    tab: &str,
+    path: &mut Vec<bool>,
     session: &Session,
     panes: &mut HashMap<String, TerminalPane>,
+    stopped: &[String],
 ) -> anyhow::Result<gtk::Widget> {
     Ok(match root {
         Node::Empty => gtk::Box::new(Orientation::Horizontal, 0).upcast(),
+        Node::Leaf(id) if stopped.contains(id) => {
+            let page = adw::StatusPage::builder()
+                .title("Session stopped")
+                .description("Start a new shell to continue in this folder.")
+                .icon_name("media-playback-pause-symbolic")
+                .build();
+            let restart = gtk::Button::with_label("Start Shell");
+            restart.set_halign(gtk::Align::Center);
+            let session = session.clone();
+            let pane = id.clone();
+            restart.connect_clicked(move |button| {
+                if let Err(error) = session.send(Request::Restart { pane: pane.clone() }) {
+                    button.set_tooltip_text(Some(&error.to_string()));
+                }
+            });
+            page.set_child(Some(&restart));
+            page.upcast()
+        }
         Node::Leaf(id) => {
             if !panes.contains_key(id) {
                 panes.insert(id.clone(), TerminalPane::new(id, session.clone())?);
@@ -135,8 +893,12 @@ fn build(
                 Orientation::Horizontal
             };
             let split = gtk::Paned::new(orientation);
-            split.set_start_child(Some(&build(a, session, panes)?));
-            split.set_end_child(Some(&build(b, session, panes)?));
+            path.push(false);
+            split.set_start_child(Some(&build(a, tab, path, session, panes, stopped)?));
+            *path.last_mut().unwrap() = true;
+            split.set_end_child(Some(&build(b, tab, path, session, panes, stopped)?));
+            path.pop();
+            track_divider(&split, tab, path, session);
             let ratio = ratio.clamp(0.05, 0.95);
             split.add_tick_callback(move |w, _| {
                 let extent = if orientation == Orientation::Vertical {
@@ -153,4 +915,53 @@ fn build(
             split.upcast()
         }
     })
+}
+
+fn track_divider(split: &gtk::Paned, tab: &str, path: &[bool], session: &Session) {
+    let initial = Cell::new(None);
+    let session = session.clone();
+    let tab = tab.to_owned();
+    let path = path.to_owned();
+    let events = gtk::EventControllerLegacy::new();
+    events.set_propagation_phase(gtk::PropagationPhase::Capture);
+    events.connect_event(glib::clone!(
+        #[weak]
+        split,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, event| {
+            use gtk::gdk::EventType;
+            match event.event_type() {
+                EventType::ButtonPress | EventType::TouchBegin => {
+                    initial.set(Some(split.position()))
+                }
+                EventType::ButtonRelease | EventType::TouchEnd => {
+                    if initial
+                        .take()
+                        .is_some_and(|start| start != split.position())
+                    {
+                        let extent = if split.orientation() == Orientation::Vertical {
+                            split.height()
+                        } else {
+                            split.width()
+                        };
+                        if extent > 1 {
+                            let ratio = (split.position() as f32 / extent as f32).clamp(0.1, 0.9);
+                            if let Err(e) = session.send(Request::Ratio {
+                                tab: tab.clone(),
+                                path: path.clone(),
+                                ratio,
+                            }) {
+                                split.set_tooltip_text(Some(&e.to_string()));
+                            }
+                        }
+                    }
+                }
+                EventType::TouchCancel => initial.set(None),
+                _ => {}
+            }
+            glib::Propagation::Proceed
+        }
+    ));
+    split.add_controller(events);
 }
