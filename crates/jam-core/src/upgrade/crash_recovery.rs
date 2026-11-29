@@ -132,7 +132,8 @@ pub fn launch_recovery(path: &Path) -> Result<PathBuf> {
         .append(true)
         .mode(0o600)
         .open(directory.join("recovery.log"))?;
-    let mut command = if cfg!(target_os = "linux") {
+    let service = cfg!(target_os = "linux") && !desktop::desktop_release(&journal.staged.release);
+    let mut command = if service {
         let mut command = Command::new("systemd-run");
         command
             .args(["--user", "--collect", "--quiet", "--unit"])
@@ -168,7 +169,7 @@ pub fn launch_recovery(path: &Path) -> Result<PathBuf> {
         });
     }
     let mut child = command.spawn()?;
-    if cfg!(target_os = "linux") && !child.wait()?.success() {
+    if service && !child.wait()?.success() {
         bail!("Could not start detached recovery service");
     }
     Ok(path.into())
@@ -213,10 +214,8 @@ pub(super) fn daemon_present(socket: &Path) -> Result<bool> {
         }
     }
 }
-#[cfg(target_os = "macos")]
 fn installed_version(path: &Path) -> Result<semver::Version> {
-    let marker: serde_json::Value =
-        serde_json::from_slice(&fs::read(path.join("Contents/Resources/release.json"))?)?;
+    let marker: serde_json::Value = serde_json::from_slice(&fs::read(path.join(desktop::MARKER))?)?;
     Ok(semver::Version::parse(
         marker["version"]
             .as_str()
@@ -289,8 +288,21 @@ pub fn recover(path: &Path) -> Result<()> {
     }
     result
 }
-#[cfg(target_os = "macos")]
 fn recover_local(
+    path: &Path,
+    journal: &mut Journal,
+    permit: &Permit,
+    state: &Path,
+    socket: &Path,
+) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if !desktop::desktop_release(&journal.staged.release) {
+        return recover_server(path, journal, permit, state, socket);
+    }
+    recover_desktop(path, journal, permit, state, socket)
+}
+
+fn recover_desktop(
     path: &Path,
     journal: &mut Journal,
     permit: &Permit,
@@ -319,7 +331,7 @@ fn recover_local(
         );
     }
     if !journal.plan.independent_server && daemon_present(socket)? {
-        let expected = destination.join("Contents/MacOS/jamd");
+        let expected = destination.join(desktop::DAEMON);
         let crate::Message::HostInfo {
             release_version,
             build,
@@ -352,12 +364,7 @@ fn recover_local(
                 bail!("Another transaction owns local startup. Left unchanged");
             }
             save_journal(path, journal, "local_verified")?;
-            local_restore(
-                path,
-                journal,
-                &destination.join("Contents/Resources/bin/jam"),
-                false,
-            )?;
+            local_restore(path, journal, &destination.join(desktop::CLI), false)?;
             return finish(
                 path,
                 journal,
@@ -406,11 +413,7 @@ fn recover_local(
             bail!("Another Jam app started after recovery confirmation. Left unchanged");
         }
         for pid in pids {
-            if process_path(pid).as_ref() == Some(&destination.join("Contents/MacOS/Jam")) {
-                unsafe {
-                    libc::kill(pid, libc::SIGTERM);
-                }
-            }
+            desktop::stop_app(pid, &destination.join(desktop::APP))?;
         }
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while !app_pids(&destination)?.is_empty() {
@@ -449,7 +452,7 @@ fn recover_local(
         local_restore(
             path,
             journal,
-            &destination.join("Contents/Resources/bin/jam"),
+            &destination.join(desktop::CLI),
             preserve_intent,
         )?;
     }
@@ -463,8 +466,8 @@ fn recover_local(
     }
     Ok(())
 }
-#[cfg(not(target_os = "macos"))]
-fn recover_local(
+#[cfg(target_os = "linux")]
+fn recover_server(
     path: &Path,
     journal: &mut Journal,
     _permit: &Permit,
@@ -545,7 +548,6 @@ fn recover_local(
         "Local server recovered. Remote updates require fresh confirmation.",
     )
 }
-#[cfg(target_os = "macos")]
 pub(super) fn preserve_interrupted_state(path: &Path, state: &Path) -> Result<()> {
     let backup = path.parent().unwrap().join("interrupted-state");
     if backup.join("complete.json").exists() {

@@ -28,6 +28,7 @@ shell-words = "1"
 base64 = "0.22"
 sha2 = "0.10"
 time = { version = "0.3", features = ["parsing"] }
+tempfile = "3"
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10"

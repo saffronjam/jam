@@ -64,22 +64,44 @@ def prepare(version, key):
             raise ValueError(f'Empty release asset: {asset["name"]}')
         asset.update(sha256=hashlib.sha256(data).hexdigest(), size=len(data))
     manifest = {'schema': 1, 'version': version, 'protocol': protocols.pop(), 'min_macos': '14.0', 'assets': assets}
-    path = output / 'manifest.json'
-    path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     public = subprocess.check_output(['openssl', 'pkey', '-in', str(key), '-pubout', '-outform', 'DER'])
     trusted = bytes.fromhex((ROOT / 'assets/update-public-key.hex').read_text().strip())
     if public != bytes.fromhex('302a300506032b6570032100') + trusted:
         raise ValueError('Release signing key does not match embedded updater trust key')
+    sign(output, 'manifest', manifest, key)
+    desktop_name = f'Jam-v{version}-linux-x86_64.tar.gz'
+    desktop = output / desktop_name
+    if desktop.is_file():
+        with tarfile.open(desktop, 'r:gz') as archive:
+            marker = json.load(archive.extractfile('Jam/share/jam/release.json'))
+            if marker != {'version': version, 'platform': 'linux-desktop', 'arch': 'x86_64'}:
+                raise ValueError('Linux desktop release marker differs from this release')
+            for arch in ('aarch64', 'x86_64'):
+                embedded = hashlib.file_digest(archive.extractfile(f'Jam/share/jam/servers/{arch}.tar.gz'), 'sha256').hexdigest()
+                if embedded != next(a['sha256'] for a in assets if a['platform'] == 'linux' and a['arch'] == arch):
+                    raise ValueError(f'Bundled {arch} server differs from the release')
+        with desktop.open('rb') as file:
+            asset = {'name': desktop_name, 'platform': 'linux-desktop', 'arch': 'x86_64',
+                     'sha256': hashlib.file_digest(file, 'sha256').hexdigest(), 'size': desktop.stat().st_size}
+        # Earlier clients reject unknown platforms in their signed asset list.
+        sign(output, 'manifest-linux-desktop', {
+            **manifest, 'assets': [asset] + [a for a in assets if a['platform'] == 'linux']
+        }, key)
+        assets = [*assets, asset]
+    (output / 'SHA256SUMS').write_text(''.join(f'{a["sha256"]}  {a["name"]}\n' for a in assets))
+
+def sign(output, name, manifest, key):
+    path = output / (name + '.json')
+    path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     signature = output / '.signature'
     try:
         subprocess.run(['openssl', 'pkeyutl', '-sign', '-rawin', '-inkey', str(key), '-in', str(path), '-out', str(signature)], check=True)
         data = signature.read_bytes()
         if len(data) != 64:
             raise ValueError('Invalid Ed25519 signature length')
-        (output / 'manifest.sig').write_text(data.hex() + '\n')
+        (output / (name + '.sig')).write_text(data.hex() + '\n')
     finally:
         signature.unlink(missing_ok=True)
-    (output / 'SHA256SUMS').write_text(''.join(f'{a["sha256"]}  {a["name"]}\n' for a in assets))
 
 
 if __name__ == '__main__':

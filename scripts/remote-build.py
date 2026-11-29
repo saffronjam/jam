@@ -7,7 +7,7 @@ args = parser.parse_args()
 features = ['--features', 'jam-core/fixture-services'] if args.fixture_services else []
 root = pathlib.Path(__file__).resolve().parent.parent
 import os
-os.environ['JAM_BOOTSTRAP_CACHE'] = str(root / '.cache' / ('remote-' + platform.machine()))
+os.environ.setdefault('JAM_BOOTSTRAP_CACHE', str(root / '.cache' / ('remote-' + platform.machine())))
 subprocess.run(['python3', 'scripts/bootstrap.py'], cwd=root, check=True)
 import os
 os.environ['PATH'] = str(pathlib.Path(os.environ['JAM_BOOTSTRAP_CACHE']) / 'zig') + ':' + os.environ['PATH']
