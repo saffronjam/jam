@@ -61,6 +61,14 @@ build when testing matching desktop and server identities.
 To use a separate Podman store for this checkout, put its `storage.conf` at
 `.cache/linux-ui-storage.conf` or set `CONTAINERS_STORAGE_CONF`.
 
+To measure an installed build on a physical Linux GPU, run
+`e2e/native/linux/measure-terminal /path/to/bin /path/to/results`. It uses
+Mutter, PipeWire, WirePlumber, GStreamer, AT-SPI, Python GI and Pillow. Pass
+`--kwin` before the paths to run Jam on KWin nested inside the capture desktop.
+The probe measures 80 keystrokes and 80 warm tab clicks against actual
+composited pixels and records idle CPU and RSS with one and sixteen visible
+panes. The results directory contains the individual timings and screenshots.
+
 For a manually provisioned Linux runner, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
 and screenshot/input synthesis dependencies. Use its `selenium-webdriver-at-spi-run`
 wrapper to run the command below inside its private Wayland session. The driver

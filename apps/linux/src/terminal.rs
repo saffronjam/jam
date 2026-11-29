@@ -76,8 +76,18 @@ impl TerminalPane {
         use futures_util::StreamExt;
         let (wake, mut frames) = futures_channel::mpsc::channel(0);
         let wake = std::sync::Mutex::new(wake);
-        let terminal = Terminal::offscreen_with_notifier(
+        let modifiers = gdk::Display::default().map_or_else(Vec::new, |display| {
+            let formats = display.dmabuf_formats();
+            (0..formats.n_formats())
+                .map(|i| formats.format(i))
+                .filter_map(|(format, modifier)| {
+                    (format == jam_client::TERMINAL_FOURCC).then_some(modifier)
+                })
+                .collect()
+        });
+        let terminal = Terminal::with_dmabuf(
             id,
+            modifiers,
             std::sync::Arc::new(move || {
                 let _ = wake.lock().unwrap().try_send(());
             }),
@@ -151,6 +161,24 @@ impl TerminalPane {
             .as_mut()
             .and_then(|t| t.update(w, h, w, h, scale, owns));
         let Some(update) = update else { return };
+        if let Some(frame) = update.dmabuf {
+            match shared_texture(&self.display(), frame) {
+                Ok(texture) => {
+                    static FIRST: std::sync::Once = std::sync::Once::new();
+                    FIRST.call_once(|| {
+                        glib::g_debug!("Jam", "Presenting terminal frames using Vulkan DMA-BUF")
+                    });
+                    imp.texture.replace(Some(texture));
+                    self.queue_draw();
+                }
+                Err(error) => {
+                    glib::g_debug!("Jam", "GDK declined the shared terminal texture: {error}");
+                    if let Some(terminal) = imp.terminal.borrow_mut().as_mut() {
+                        terminal.use_memory_texture();
+                    }
+                }
+            }
+        }
         if let Some(pixels) = update.pixels {
             let texture = gdk::MemoryTexture::new(
                 pixels.width as i32,
@@ -165,8 +193,8 @@ impl TerminalPane {
         if let Some(text) = update.text {
             self.buffer().set_text(&text);
         }
-        if let Some(error) = update.error {
-            self.set_tooltip_text(Some(&error));
+        if self.tooltip_text().as_deref() != update.error.as_deref() {
+            self.set_tooltip_text(update.error.as_deref());
         }
         if let Some(text) = update.clipboard_text {
             self.clipboard().set_text(&text);
@@ -447,6 +475,29 @@ impl TerminalPane {
             mods,
             release,
         });
+    }
+}
+
+fn shared_texture(
+    display: &gdk::Display,
+    frame: jam_client::Dmabuf,
+) -> Result<gdk::Texture, glib::Error> {
+    use std::os::fd::AsRawFd;
+    let builder = gdk::DmabufTextureBuilder::new()
+        .set_display(display)
+        .set_width(frame.width)
+        .set_height(frame.height)
+        .set_fourcc(jam_client::TERMINAL_FOURCC)
+        .set_modifier(frame.modifier)
+        .set_n_planes(1)
+        .set_stride(0, frame.stride)
+        .set_offset(0, frame.offset);
+    // GDK borrows the fd. Attach its owner to this immutable texture so it
+    // remains valid even if GSK retains the frame after the widget is gone.
+    unsafe {
+        let texture = builder.set_fd(0, frame.fd.as_raw_fd()).build()?;
+        texture.set_data("jam-dmabuf-fd", frame.fd);
+        Ok(texture)
     }
 }
 

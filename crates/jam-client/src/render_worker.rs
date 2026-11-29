@@ -13,7 +13,7 @@ pub struct Frame {
 
 #[derive(Default)]
 pub struct RenderResult {
-    pub pixels: Option<Pixels>,
+    pub image: Option<Image>,
     pub text: Option<String>,
     pub presented: bool,
     pub error: Option<String>,
@@ -25,11 +25,26 @@ pub struct Pixels {
     pub rgba: Vec<u8>,
 }
 
+pub enum Image {
+    Rgba(Pixels),
+    #[cfg(target_os = "linux")]
+    Dmabuf(jam_render::dmabuf::Dmabuf),
+}
+
+pub enum Output {
+    Surface,
+    Pixels,
+    #[cfg(target_os = "linux")]
+    Dmabuf(Vec<u64>),
+}
+
 #[derive(Default)]
 struct Queue {
     frame: Option<Frame>,
     result: RenderResult,
     stopped: bool,
+    #[cfg(target_os = "linux")]
+    disable_export: bool,
 }
 
 pub struct RenderWorker(Arc<(Mutex<Queue>, Condvar)>);
@@ -37,7 +52,7 @@ pub struct RenderWorker(Arc<(Mutex<Queue>, Condvar)>);
 impl RenderWorker {
     pub fn new(
         factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static,
-        read_pixels: bool,
+        output: Output,
         notify: jam_core::client::FrameNotifier,
     ) -> Self {
         let worker = Self(Arc::default());
@@ -53,6 +68,11 @@ impl RenderWorker {
                 }
             };
             let mut last_revision = None;
+            #[cfg(target_os = "linux")]
+            let mut modifiers = match &output {
+                Output::Dmabuf(supported) => renderer.dmabuf_modifiers(supported).ok(),
+                _ => None,
+            };
             loop {
                 let frame = {
                     let mut state = signal
@@ -63,6 +83,10 @@ impl RenderWorker {
                     if state.stopped {
                         return;
                     }
+                    #[cfg(target_os = "linux")]
+                    if state.disable_export {
+                        modifiers = None;
+                    }
                     state.frame.take().unwrap()
                 };
                 let Viewport(width, height, scale) = frame.viewport;
@@ -72,12 +96,22 @@ impl RenderWorker {
                 let result = renderer
                     .render_with_cursor(&frame.terminal, width, height, scale, frame.cursor)
                     .and_then(|_| {
-                        if read_pixels {
-                            Ok(Some(Pixels {
+                        #[cfg(target_os = "linux")]
+                        if let Some(supported) = &modifiers {
+                            match renderer.export_dmabuf(supported) {
+                                Ok(image) => return Ok(Some(Image::Dmabuf(image))),
+                                Err(error) => {
+                                    eprintln!("Jam: cannot export terminal texture: {error}");
+                                    modifiers = None;
+                                }
+                            }
+                        }
+                        if !matches!(output, Output::Surface) {
+                            Ok(Some(Image::Rgba(Pixels {
                                 width,
                                 height,
                                 rgba: renderer.read_pixels()?,
-                            }))
+                            })))
                         } else {
                             Ok(None)
                         }
@@ -110,8 +144,8 @@ impl RenderWorker {
                 let mut state = lock.lock().unwrap();
                 state.result.presented |= result.is_ok();
                 match result {
-                    Ok(pixels) => {
-                        state.result.pixels = pixels;
+                    Ok(image) => {
+                        state.result.image = image;
                         state.result.error = None;
                     }
                     Err(error) => state.result.error = Some(error.to_string()),
@@ -135,7 +169,7 @@ impl RenderWorker {
     pub fn result(&self) -> RenderResult {
         let mut state = self.0.0.lock().unwrap();
         RenderResult {
-            pixels: state.result.pixels.take(),
+            image: state.result.image.take(),
             text: state.result.text.take(),
             presented: state.result.presented,
             error: state.result.error.clone(),
@@ -144,6 +178,10 @@ impl RenderWorker {
 
     pub fn discard_pending(&self) {
         self.0.0.lock().unwrap().frame = None;
+    }
+    #[cfg(target_os = "linux")]
+    pub fn disable_export(&self) {
+        self.0.0.lock().unwrap().disable_export = true;
     }
 }
 

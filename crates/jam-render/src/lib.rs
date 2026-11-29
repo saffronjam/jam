@@ -1,4 +1,6 @@
 use anyhow::{Context, Result};
+#[cfg(target_os = "linux")]
+pub mod dmabuf;
 use glyphon::*;
 use jam_core::vt::{Cell, ColorSource, DEFAULT_BACKGROUND, DEFAULT_FOREGROUND, TerminalFrame};
 use raw_window_handle::{
@@ -234,8 +236,16 @@ impl Renderer {
                     compatible_surface: surface.as_ref(),
                     ..Default::default()
                 }))?;
-            let (device, queue) =
-                pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
+            #[cfg(target_os = "linux")]
+            let native = dmabuf::open_device(&adapter);
+            #[cfg(not(target_os = "linux"))]
+            let native = None;
+            let (device, queue) = match native {
+                Some(device) => device,
+                None => {
+                    pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?
+                }
+            };
             *cached = Some((adapter, device, queue));
         }
         let (adapter, device, queue) = cached.as_ref().unwrap().clone();

@@ -8,9 +8,11 @@ pub mod workspaces;
 
 use jam_core::{Request, socket};
 use jam_render::Renderer;
+#[cfg(target_os = "linux")]
+pub use jam_render::dmabuf::{Dmabuf, FOURCC as TERMINAL_FOURCC};
 use presentation::{Presentation, Viewport};
 pub use render_worker::Pixels;
-use render_worker::{Frame as RenderFrame, RenderWorker};
+use render_worker::{Frame as RenderFrame, Image, Output, RenderWorker};
 pub use startup::start;
 
 pub fn observed_focus(key: &str) {
@@ -21,6 +23,8 @@ pub fn observed_focus(key: &str) {
 pub struct Update {
     pub text: Option<String>,
     pub pixels: Option<Pixels>,
+    #[cfg(target_os = "linux")]
+    pub dmabuf: Option<Dmabuf>,
     pub error: Option<String>,
     pub clipboard_text: Option<String>,
     pub frame: std::sync::Arc<jam_core::vt::TerminalFrame>,
@@ -68,7 +72,7 @@ impl Terminal {
         let notify: jam_core::client::FrameNotifier = std::sync::Arc::new(|| {});
         Self::new(
             pane,
-            RenderWorker::new(factory, false, notify.clone()),
+            RenderWorker::new(factory, Output::Surface, notify.clone()),
             notify,
         )
     }
@@ -83,9 +87,33 @@ impl Terminal {
     ) -> anyhow::Result<Self> {
         Self::new(
             pane,
-            RenderWorker::new(|| Renderer::headless(1, 1), true, notify.clone()),
+            RenderWorker::new(|| Renderer::headless(1, 1), Output::Pixels, notify.clone()),
             notify,
         )
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn with_dmabuf(
+        pane: &str,
+        modifiers: Vec<u64>,
+        notify: jam_core::client::FrameNotifier,
+    ) -> anyhow::Result<Self> {
+        let output = if modifiers.is_empty() {
+            Output::Pixels
+        } else {
+            Output::Dmabuf(modifiers)
+        };
+        Self::new(
+            pane,
+            RenderWorker::new(|| Renderer::headless(1, 1), output, notify.clone()),
+            notify,
+        )
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn use_memory_texture(&mut self) {
+        self.renderer.disable_export();
+        self.invalidate();
     }
 
     fn new(
@@ -228,9 +256,20 @@ impl Terminal {
                 self.theme_changed = false;
             }
         }
+        let mut pixels = None;
+        #[cfg(target_os = "linux")]
+        let mut dmabuf = None;
+        match result.image {
+            Some(Image::Rgba(p)) => pixels = Some(p),
+            #[cfg(target_os = "linux")]
+            Some(Image::Dmabuf(frame)) => dmabuf = Some(frame),
+            None => {}
+        }
         Some(Update {
             text: result.text,
-            pixels: result.pixels,
+            pixels,
+            #[cfg(target_os = "linux")]
+            dmabuf,
             error: error.or(result.error),
             ready: eligible && result.presented,
             frame,
