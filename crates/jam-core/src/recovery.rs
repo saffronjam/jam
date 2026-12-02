@@ -10,7 +10,7 @@ pub fn stopping() {
 }
 
 const CONTINUE: &str = "Continue the interrupted work from this conversation. Check current files, task state, and results before proceeding. Do not repeat actions whose outcome is uncertain.";
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

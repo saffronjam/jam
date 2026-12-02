@@ -59,7 +59,12 @@ if len(expected) > 1:
     sys.exit('Multiple expected server builds')
 if takeover is not None:
     options.add('--allow-unversioned')
-if options - {'--restart-active', '--defer-if-busy', '--allow-unversioned', '--server-stopped'}:
+stopped_builds = [v.removeprefix('--expect-stopped=') for v in options if v.startswith('--expect-stopped=')]
+options = {v for v in options if not v.startswith('--expect-stopped=')}
+if len(stopped_builds) > 1:
+    sys.exit('Multiple stopped-server approvals')
+stopped_build = json.loads(base64.b64decode(stopped_builds[0], validate=True)) if stopped_builds else None
+if options - {'--restart-active', '--defer-if-busy', '--allow-unversioned', '--server-stopped', '--expect-empty'}:
     sys.exit('Unknown server install option')
 force = '--restart-active' in options
 stopped_mode = '--server-stopped' in options
@@ -190,7 +195,16 @@ private_directory(transactions)
 
 with (base / '.install.lock').open('w') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
+    if stopped_build is not None:
+        socket_is_absent()
+        if json.loads((base / 'current/manifest.json').read_text()) != stopped_build:
+            sys.exit('Stopped installation changed. Inspect again')
+    if '--expect-empty' in options:
+        socket_is_absent()
+        if (base / 'current').is_symlink() or (base / 'current').exists() or unit.exists():
+            sys.exit('Installation changed. Inspect the machine again')
     recovery_restart = False
+    confirmed_recovery = False
     if takeover is not None and 'recovery_remote' in takeover:
         import runpy
         inspected = runpy.run_path(str(source / 'server-inspect.py'))['inspect']()
@@ -212,8 +226,7 @@ with (base / '.install.lock').open('w') as lock:
         if any(checked_version(v) > checked_version(manifest.get('release_version')) for v in versions):
             sys.exit('Newer Jam server is installed. Update Jam before recovery')
         if saved['phase'] in VERIFIED_PHASES:
-            if (state / '.upgrade-boot.json').exists():
-                subprocess.run([str(base / 'current/jam'), 'daemon', 'commit-upgrade', identifier], check=True, timeout=15)
+            confirmed_recovery = True
             commit_values = [identifier]
         else:
             if inspected['running']:
@@ -259,6 +272,14 @@ with (base / '.install.lock').open('w') as lock:
         if commit_values:
             if receipt['phase'] not in VERIFIED_PHASES or active != new:
                 sys.exit('Transaction is not verified or activation changed')
+            if confirmed_recovery:
+                if not inspected['running']:
+                    socket_is_absent()
+                    if not unit.is_file() or unit.read_text() != content:
+                        sys.exit('Jam service changed after this transaction')
+                    subprocess.run(['systemctl', '--user', 'start', 'jamd.service'], check=True, timeout=15)
+                if boot.exists():
+                    subprocess.run([str(new / 'jam'), 'daemon', 'commit-upgrade', receipt_id], check=True, timeout=15)
             if boot.exists():
                 sys.exit('Transaction boot gate remains held. Verify and commit the new server first')
             inspect = [str(new / 'jamd'), '--build-info'] if stopped_mode else [str(new / 'jam'), '--json', 'daemon', 'info']
@@ -284,6 +305,10 @@ with (base / '.install.lock').open('w') as lock:
                 link.replace(current)
             elif active == new:
                 current.unlink()
+            if old is None and receipt.get('unit_existed') is False and unit.is_file() and unit.read_text() == content:
+                subprocess.run(['systemctl', '--user', 'disable', 'jamd.service'], check=True)
+                unit.unlink()
+                subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
             sync_directory(base)
             receipt['phase'] = 'rolled_back'
         atomic_json(receipt_path, receipt)
@@ -315,6 +340,8 @@ with (base / '.install.lock').open('w') as lock:
         return tuple(map(int, match.groups()))
     candidate = release(manifest.get('release_version'))
     previous_manifest = base / 'current/manifest.json'
+    if approval is not None and not previous_manifest.is_file():
+        sys.exit('The approved installation is missing. Inspect again')
     if previous_manifest.exists():
         installed = json.loads(previous_manifest.read_text()).get('release_version')
         if installed is None and '--allow-unversioned' not in options:
@@ -375,7 +402,7 @@ with (base / '.install.lock').open('w') as lock:
         checkpoint = base / ('checkpoint-' + transaction_id)
     receipt = {'schema': 1, 'id': transaction_id, 'old_build': old.name if old else None,
                'new_build': build.name, 'checkpoint': str(checkpoint), 'state': str(state),
-               'phase': 'prepared', 'was_running': not stopped_mode, 'unit_existed': unit_existed}
+               'phase': 'prepared', 'was_running': old is not None and not stopped_mode and stopped_build is None, 'unit_existed': unit_existed}
 
     def phase(value):
         receipt['phase'] = value
@@ -412,6 +439,8 @@ with (base / '.install.lock').open('w') as lock:
             if stopped_old:
                 restore_checkpoint()
                 subprocess.run(['systemctl', '--user', 'restart', 'jamd.service'], check=True)
+            elif activated and stopped_build is not None:
+                restore_checkpoint()
             elif admission_acquired:
                 subprocess.run([str(old / 'jam'), 'daemon', 'abort-upgrade', fields['token']], check=True)
         elif activated:
@@ -429,7 +458,7 @@ with (base / '.install.lock').open('w') as lock:
 
     try:
         temporary_unit.write_text(content)
-        if upgrading and stopped_mode:
+        if upgrading and (stopped_mode or stopped_build is not None):
             save_checkpoint()
         elif upgrading:
             if approval is not None:
@@ -495,7 +524,7 @@ with (base / '.install.lock').open('w') as lock:
         start_attempted = not stopped_mode
         subprocess.run(enable + ['jamd.service'], check=True)
         if upgrading and not stopped_mode:
-            subprocess.run(['systemctl', '--user', 'restart', 'jamd.service'], check=True)
+            subprocess.run(['systemctl', '--user', 'start' if stopped_build is not None else 'restart', 'jamd.service'], check=True)
         phase('started' if not stopped_mode else 'activated')
         if manifest.get('server_build') and stopped_mode:
             info = json.loads(subprocess.check_output([str(build / 'jamd'), '--build-info'], text=True, timeout=10))

@@ -4,6 +4,10 @@ import SwiftUI
 enum JamTheme: String, CaseIterable, Identifiable {
   case midnight, warm
 
+  static var saved: Self {
+    JamDefaults.shared.string(forKey: "theme").flatMap(Self.init) ?? .midnight
+  }
+
   var id: String { rawValue }
   var title: String { self == .midnight ? "Midnight" : "Warm" }
 
@@ -33,6 +37,18 @@ enum JamTheme: String, CaseIterable, Identifiable {
     }
     return focused ? Self.midnightFocusedBorder : Self.midnightBorder
   }
+
+  // Ordered by the semantic token classes emitted by PreviewSyntax.
+  var syntaxColors: [NSColor] {
+    [
+      .labelColor, .secondaryLabelColor, accent, Self.syntaxString, Self.syntaxNumber,
+      Self.syntaxFunction, Self.syntaxType,
+    ]
+  }
+  private static let syntaxString = adaptive(dark: 0x9ecda5, light: 0x306434)
+  private static let syntaxNumber = adaptive(dark: 0xe9bb83, light: 0x854c10)
+  private static let syntaxFunction = adaptive(dark: 0xd0b0e8, light: 0x70409a)
+  private static let syntaxType = adaptive(dark: 0x82c9cb, light: 0x21666a)
 
   private static let midnightBackground = adaptive(dark: 0x10141d, light: 0xf0f3fa)
   private static let midnightTerminal = adaptive(dark: 0x0b0e15, light: 0xf8faff)
@@ -84,7 +100,8 @@ extension EnvironmentValues {
 extension View {
   func jamTheme(_ theme: JamTheme) -> some View {
     let accent = Color(nsColor: theme.accent)
-    return environment(\.jamTheme, theme).tint(accent).accentColor(accent)
+    return environment(\.jamTheme, theme).tint(accent)
+      .accentColor(accent)
   }
 
   func jamSheet<Content: View>(
@@ -94,17 +111,19 @@ extension View {
   }
 
   func jamSheet<Item: Identifiable, Content: View>(
-    item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Content
+    item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+    @ViewBuilder content: @escaping (Item) -> Content
   ) -> some View {
-    sheet(item: item) { item in content(item).modifier(JamSheetSurface()) }
+    sheet(item: item, onDismiss: onDismiss) { item in content(item).modifier(JamSheetSurface()) }
   }
 }
 
-private struct JamSheetSurface: ViewModifier {
+struct JamSheetSurface: ViewModifier {
   @Environment(\.jamTheme) private var theme
 
   func body(content: Content) -> some View {
     content
+      .background(NativeContextMenus(theme: theme))
       .textFieldStyle(JamSheetFieldStyle())
       .presentationBackground(Color(nsColor: theme.background))
   }
@@ -117,13 +136,22 @@ private struct JamSheetFieldStyle: TextFieldStyle {
 }
 
 private struct JamSheetFieldBorder: ViewModifier {
-  @Environment(\.jamTheme) private var theme
   @FocusState private var focused: Bool
 
   func body(content: Content) -> some View {
-    let border = RoundedRectangle(cornerRadius: 6)
-    return content.focused($focused)
+    content.focused($focused)
       .padding(.horizontal, 7).padding(.vertical, 4)
+      .modifier(JamFieldSurface(focused: focused))
+  }
+}
+
+struct JamFieldSurface: ViewModifier {
+  @Environment(\.jamTheme) private var theme
+  let focused: Bool
+
+  func body(content: Content) -> some View {
+    let border = RoundedRectangle(cornerRadius: 6)
+    content
       .background(Color(nsColor: theme.terminalBackground), in: border)
       .overlay {
         border.strokeBorder(

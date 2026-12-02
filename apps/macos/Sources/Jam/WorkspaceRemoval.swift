@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 
 enum WorkspaceRemovalAction: Equatable {
   case close(group: Bool)
@@ -19,6 +19,65 @@ enum WorkspaceRemovalAction: Equatable {
   }
 }
 
+struct WorkspaceRemovalConfirmation: Identifiable {
+  let id = UUID()
+  let workspace: Workspace
+  let action: WorkspaceRemovalAction
+
+  var title: String {
+    switch action {
+    case .close(let group): group ? "Close project and its open worktrees?" : "Close workspace?"
+    case .delete(let force): force ? "Force delete checkout?" : "Delete checkout?"
+    }
+  }
+
+  var button: String {
+    switch action {
+    case .close: "Close"
+    case .delete(let force): force ? "Force Delete" : "Delete"
+    }
+  }
+}
+
+struct WorkspaceDialogs: ViewModifier {
+  @ObservedObject var store: Store
+
+  func body(content: Content) -> some View {
+    content
+      .jamSheet(item: $store.directoryLocation) { location in
+        WorkspaceDirectoryPicker(endpoint: location.endpoint).environmentObject(store)
+      }
+      .jamSheet(item: $store.removalConfirmation, onDismiss: store.finishRemovalConfirmation) {
+        request in
+        VStack(alignment: .leading, spacing: 14) {
+          Text(request.title).font(.headline)
+          switch request.action {
+          case .close:
+            Text(request.workspace.name).textSelection(.enabled)
+            Text("Running terminals will stop. Checkout files and branches will be preserved.")
+          case .delete(let force):
+            Text(request.workspace.path).textSelection(.enabled)
+            Text("This stops its terminals and deletes checkout files. Branches are preserved.")
+            if force {
+              Text("Uncommitted and untracked files will be permanently lost.")
+            }
+          }
+          HStack {
+            Spacer()
+            Button("Cancel") { store.removalConfirmation = nil }.keyboardShortcut(.defaultAction)
+            Button(request.button, role: .destructive) {
+              store.confirmedRemoval = request
+              store.removalConfirmation = nil
+            }
+          }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(24).frame(width: 440)
+        .onExitCommand { store.removalConfirmation = nil }
+      }
+  }
+}
+
 struct WorkspaceRemoval {
   let token = UUID()
   let action: WorkspaceRemovalAction
@@ -26,6 +85,23 @@ struct WorkspaceRemoval {
 }
 
 extension Store {
+  func presentRemovalConfirmation(_ workspace: Workspace, action: WorkspaceRemovalAction) {
+    guard removalConfirmation == nil, confirmedRemoval == nil else { return }
+    removalConfirmation = WorkspaceRemovalConfirmation(workspace: workspace, action: action)
+  }
+
+  // A checkout with local changes may immediately need the force-delete sheet.
+  // Finish dismissing the first confirmation before starting its operation.
+  func finishRemovalConfirmation() {
+    guard let request = confirmedRemoval else { return }
+    confirmedRemoval = nil
+    guard let workspace = workspaces.first(where: { $0.id == request.workspace.id }),
+      workspace.path == request.workspace.path, !isWorkspacePending(workspace.id)
+    else { return }
+    if case .delete = request.action, config?.allowWorkspaceDeletion == false { return }
+    beginWorkspaceRemoval(workspace, action: request.action)
+  }
+
   var currentRemoval: WorkspaceRemoval? {
     guard !workspaceRemovals.isEmpty else { return nil }
     return current.flatMap { workspaceRemovals[$0.id] }

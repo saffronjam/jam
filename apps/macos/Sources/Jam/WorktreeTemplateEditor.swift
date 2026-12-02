@@ -25,6 +25,7 @@ struct WorktreePathPreview {
 
 final class TemplateEditorController: ObservableObject {
   weak var editor: NSTextView?
+  @Published var focused = false
   func insert(_ variable: String) {
     guard let editor, let window = editor.window else { return }
     window.makeFirstResponder(editor)
@@ -32,23 +33,38 @@ final class TemplateEditorController: ObservableObject {
   }
 }
 
+private final class TemplateTextView: NSTextView {
+  weak var controller: TemplateEditorController?
+  override func becomeFirstResponder() -> Bool {
+    let accepted = super.becomeFirstResponder()
+    if accepted { controller?.focused = true }
+    return accepted
+  }
+  override func resignFirstResponder() -> Bool {
+    let accepted = super.resignFirstResponder()
+    if accepted { controller?.focused = false }
+    return accepted
+  }
+}
+
 /// A real native text editor; coloring never replaces the editable text or caret.
 struct TemplateTextInput: NSViewRepresentable {
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.jamTheme) private var theme
   @Binding var text: String
   let controller: TemplateEditorController
-  func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+  func makeCoordinator() -> Coordinator { Coordinator(text: $text, theme: theme) }
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = NSScrollView()
     scroll.hasHorizontalScroller = false
     scroll.hasVerticalScroller = false
     scroll.horizontalScrollElasticity = .none
     scroll.verticalScrollElasticity = .none
-    scroll.drawsBackground = true
-    scroll.backgroundColor = .textBackgroundColor
-    scroll.wantsLayer = true
-    scroll.layer?.cornerRadius = 6
-    let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 32))
+    scroll.drawsBackground = false
+    let editor = TemplateTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 32))
+    editor.drawsBackground = false
+    editor.controller = controller
+    editor.insertionPointColor = theme.accent
     editor.delegate = context.coordinator
     editor.isEditable = isEnabled
     editor.isRichText = false
@@ -80,17 +96,26 @@ struct TemplateTextInput: NSViewRepresentable {
     context.coordinator.text = $text
     editor.isEditable = isEnabled
     controller.editor = editor
+    let themeChanged = context.coordinator.theme != theme
+    context.coordinator.theme = theme
+    editor.insertionPointColor = theme.accent
     if editor.string != text {
       editor.string = text
       if editor.window?.firstResponder !== editor {
         editor.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
       }
       context.coordinator.highlight(editor)
+    } else if themeChanged && !editor.hasMarkedText() {
+      context.coordinator.highlight(editor)
     }
   }
   final class Coordinator: NSObject, NSTextViewDelegate {
     var text: Binding<String>
-    init(text: Binding<String>) { self.text = text }
+    var theme: JamTheme
+    init(text: Binding<String>, theme: JamTheme) {
+      self.text = text
+      self.theme = theme
+    }
     func textDidChange(_ notification: Notification) {
       guard let editor = notification.object as? NSTextView else { return }
       text.wrappedValue = editor.string
@@ -123,7 +148,7 @@ struct TemplateTextInput: NSViewRepresentable {
           storage.addAttribute(
             .foregroundColor,
             value: ["repo", "worktree", "wt"].contains(name)
-              ? NSColor.systemBlue : NSColor.systemRed,
+              ? theme.accent : NSColor.systemRed,
             range: match.range(at: 1))
         }
       }
@@ -140,13 +165,14 @@ struct TemplateTextInput: NSViewRepresentable {
 
 struct WorktreeTemplateEditor: View {
   @Binding var template: String
+  @Environment(\.jamTheme) private var theme
   @StateObject private var controller = TemplateEditorController()
   private var preview: WorktreePathPreview { WorktreePathPreview(template: template) }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("Path template")
       TemplateTextInput(text: $template, controller: controller).frame(height: 32)
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.15)))
+        .modifier(JamFieldSurface(focused: controller.focused))
       HStack(spacing: 6) {
         Text("Insert").font(.caption).foregroundStyle(.secondary)
         ForEach(["repo", "worktree"], id: \.self) { variable in
@@ -154,7 +180,7 @@ struct WorktreeTemplateEditor: View {
             controller.insert(variable)
           } label: {
             Text("{{\(variable)}}").font(.system(.caption, design: .monospaced))
-              .foregroundStyle(.blue)
+              .foregroundStyle(Color(nsColor: theme.accent))
           }.help(
             variable == "repo" ? "Repository folder name" : "Worktree name, derived from its branch"
           )

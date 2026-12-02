@@ -86,7 +86,65 @@ pub fn identify(path: &Path) -> Option<(String, String, String)> {
     let c = repo.checkouts.iter().find(|c| c.path == root.trim())?;
     Some((repo.common_dir, repo.main_path, c.branch.clone()))
 }
-pub fn create(source: &Path, branch: &str, base: &str, path: Option<&str>) -> Result<PathBuf> {
+#[derive(Copy, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BranchMode {
+    New,
+    Existing,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Branch {
+    pub name: String,
+    pub reference: String,
+    pub remote: bool,
+    pub checkout: Option<String>,
+}
+
+pub fn branches(source: &Path) -> Result<Vec<Branch>> {
+    let output = git(
+        source,
+        &[
+            "for-each-ref",
+            "--sort=refname",
+            "--format=%(refname)%00%(worktreepath)%00%(symref)%00",
+            "refs/heads",
+            "refs/remotes",
+        ],
+    )?;
+    let mut branches = Vec::new();
+    let mut fields = output.split_terminator('\0');
+    while let (Some(reference), Some(checkout), Some(symref)) =
+        (fields.next(), fields.next(), fields.next())
+    {
+        if !symref.is_empty() {
+            continue;
+        }
+        let reference = reference.trim_start_matches('\n');
+        let (name, remote) = if let Some(name) = reference.strip_prefix("refs/heads/") {
+            (name, false)
+        } else if let Some(name) = reference.strip_prefix("refs/remotes/") {
+            (name, true)
+        } else {
+            continue;
+        };
+        branches.push(Branch {
+            reference: reference.to_owned(),
+            name: name.to_owned(),
+            remote,
+            checkout: (!checkout.is_empty()).then(|| checkout.to_owned()),
+        });
+    }
+    Ok(branches)
+}
+
+pub fn create(
+    source: &Path,
+    branch: &str,
+    base: &str,
+    path: Option<&str>,
+    mode: Option<BranchMode>,
+) -> Result<PathBuf> {
     git(source, &["check-ref-format", "--branch", branch])?;
     if git(source, &["rev-parse", "--verify", "HEAD"]).is_err() {
         bail!("Create an initial commit before adding a worktree")
@@ -111,7 +169,6 @@ pub fn create(source: &Path, branch: &str, base: &str, path: Option<&str>) -> Re
     if target.exists() {
         bail!("Checkout path already exists. Use Open Worktree")
     }
-    std::fs::create_dir_all(target.parent().context("Checkout parent")?)?;
     let target_text = target.to_str().context("Checkout path must be UTF-8")?;
     let exists = Command::new("git")
         .arg("-C")
@@ -124,8 +181,27 @@ pub fn create(source: &Path, branch: &str, base: &str, path: Option<&str>) -> Re
         ])
         .status()?
         .success();
+    if mode == Some(BranchMode::Existing) && !exists {
+        bail!("Local branch '{branch}' no longer exists")
+    }
+    if mode == Some(BranchMode::New) && exists {
+        bail!("Branch '{branch}' already exists. Select Existing branch to use it.")
+    }
+    std::fs::create_dir_all(target.parent().context("Checkout parent")?)?;
     if exists {
-        git(source, &["worktree", "add", "--", target_text, branch])?;
+        git(
+            source,
+            &[
+                "-c",
+                "checkout.guess=false",
+                "worktree",
+                "add",
+                "--no-guess-remote",
+                "--",
+                target_text,
+                branch,
+            ],
+        )?;
     } else {
         git(
             source,
@@ -286,7 +362,14 @@ mod tests {
         std::fs::write(p.join("untracked.txt"), "one\ntwo\nthree\n").unwrap();
         assert_eq!(diff_summary(p).unwrap().added, 3);
         let target = p.join("checkout with spaces");
-        create(p, "feature/test", "HEAD", target.to_str()).unwrap();
+        create(
+            p,
+            "feature/test",
+            "HEAD",
+            target.to_str(),
+            Some(BranchMode::New),
+        )
+        .unwrap();
         assert_eq!(inspect(p).unwrap().checkouts.len(), 2);
         git(p, &["worktree", "lock", target.to_str().unwrap()]).unwrap();
         assert!(remove(&target, true).is_err());
@@ -298,5 +381,49 @@ mod tests {
         assert!(!target.exists());
         assert!(git(p, &["rev-parse", "--verify", "refs/heads/feature/test"]).is_ok());
         assert!(remove(p, true).is_err());
+        let refs = branches(p).unwrap();
+        assert!(
+            refs.iter()
+                .any(|b| b.name == "main" && b.checkout.is_some())
+        );
+        assert!(
+            refs.iter()
+                .any(|b| b.name == "feature/test" && b.checkout.is_none())
+        );
+        assert!(
+            create(
+                p,
+                "feature/test",
+                "main",
+                target.to_str(),
+                Some(BranchMode::New)
+            )
+            .is_err()
+        );
+        assert!(
+            create(
+                p,
+                "missing",
+                "",
+                target.to_str(),
+                Some(BranchMode::Existing)
+            )
+            .is_err()
+        );
+        assert!(create(p, "main", "", target.to_str(), Some(BranchMode::Existing)).is_err());
+        create(
+            p,
+            "feature/test",
+            "",
+            target.to_str(),
+            Some(BranchMode::Existing),
+        )
+        .unwrap();
+        assert_eq!(
+            git(&target, &["symbolic-ref", "--short", "HEAD"])
+                .unwrap()
+                .trim(),
+            "feature/test"
+        );
     }
 }

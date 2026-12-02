@@ -19,6 +19,7 @@ struct RemoteMachine: Identifiable, Decodable {
   let id: String
   let name: String
   let destination: String
+  var os: MachineOS? = nil
 }
 func remoteCommand(_ command: [String: String]) -> [String: Any] {
   guard let data = try? JSONSerialization.data(withJSONObject: command) else { return [:] }
@@ -26,6 +27,9 @@ func remoteCommand(_ command: [String: String]) -> [String: Any] {
   return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
 }
 extension Store {
+  func remoteOS(_ endpoint: String) -> MachineOS? {
+    remotes.first { $0.id == endpoint }?.os
+  }
   private func recordRemoteResult(_ id: String, error: String?, connecting: Bool) {
     if let error {
       // One warning per failure episode even if SSH varies its error on each retry.
@@ -238,142 +242,4 @@ extension Store {
       }
     }
   }
-}
-struct RemoteForm: View {
-  let remote: RemoteMachine?
-  init(remote: RemoteMachine? = nil) {
-    self.remote = remote
-    _name = State(initialValue: remote?.name ?? "")
-    _destination = State(initialValue: remote?.destination ?? "")
-  }
-  @EnvironmentObject var store: Store
-  @Environment(\.dismiss) var dismiss
-  @State private var name = ""
-  @State private var destination = ""
-  @State private var busy = false
-  @State private var error = ""
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text(remote == nil ? "Add Remote" : "Edit Remote").font(.headline)
-      TextField("Name", text: $name)
-      TextField("SSH destination, e.g. dev@dev-server", text: $destination).disabled(remote != nil)
-      Text("Uses your SSH configuration and agent. New host keys require confirmation.").font(
-        .caption
-      )
-      .foregroundStyle(.secondary)
-      if !error.isEmpty { ErrorNotice(message: error) }
-      HStack {
-        if busy { ProgressView().controlSize(.small) }
-        Spacer()
-        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button(remote == nil ? "Add" : "Save") {
-          busy = true
-          DispatchQueue.global().async {
-            let result = remoteCommand([
-              "action": remote == nil ? "add" : "rename", "id": remote?.id ?? "", "name": name,
-              "destination": destination,
-            ])
-            DispatchQueue.main.async {
-              busy = false
-              if let message = result["error"] as? String {
-                error = message
-              } else {
-                store.reloadRemotes()
-                if let id = result["id"] as? String { store.connectRemote(id) }
-                dismiss()
-              }
-            }
-          }
-        }.disabled(busy || name.isEmpty || destination.isEmpty).keyboardShortcut(.defaultAction)
-      }
-    }.padding(24).frame(width: 420)
-  }
-}
-struct RemoteDirectoryPicker: View {
-  let endpoint: String
-  @EnvironmentObject var store: Store
-  @Environment(\.dismiss) var dismiss
-  @State private var path = "~"
-  @State private var directories: [String] = []
-  @State private var busy = false
-  @State private var error = ""
-  @State private var generation = UUID()
-  func load() {
-    busy = true
-    let token = UUID()
-    generation = token
-    let requested = path
-    DispatchQueue.global().async {
-      let reply = rpc(["Directory": ["path": requested]], endpoint: endpoint)
-      DispatchQueue.main.async {
-        guard generation == token else { return }
-        busy = false
-        if let message = reply["error"] as? String {
-          error = message
-          return
-        }
-        if let value = reply["Directory"] as? [String: Any] {
-          path = value["path"] as? String ?? requested
-          directories = value["directories"] as? [String] ?? []
-          error = ""
-        }
-      }
-    }
-  }
-  var body: some View {
-    VStack(spacing: 12) {
-      Text("Open Remote Workspace").font(.headline)
-      HStack {
-        TextField("Path", text: $path).onSubmit(load)
-        Button("Go", action: load)
-      }
-      if busy { ProgressView() }
-      if !error.isEmpty { ErrorNotice(message: error) }
-      List {
-        Button("..") {
-          path = (path as NSString).deletingLastPathComponent
-          load()
-        }
-        ForEach(directories, id: \.self) { name in
-          Button(name) {
-            path = (path as NSString).appendingPathComponent(name)
-            load()
-          }
-        }
-      }
-      HStack {
-        Spacer()
-        Button("Cancel") {
-          generation = UUID()
-          dismiss()
-        }.keyboardShortcut(.cancelAction)
-        Button("Open") {
-          store.beginCreation(.open(path))
-          dismiss()
-        }.disabled(busy || !error.isEmpty).keyboardShortcut(.defaultAction)
-      }
-    }.padding(20).frame(width: 480, height: 420).onAppear(perform: load)
-  }
-}
-
-/// OpenSSH starts the same executable as a short-lived, native prompt helper.
-func handleSSHAskpass() {
-  guard ProcessInfo.processInfo.environment["SSH_ASKPASS_REQUIRE"] == "force",
-    CommandLine.arguments.count == 2
-  else { return }
-  let prompt = CommandLine.arguments[1]
-  NSApplication.shared.setActivationPolicy(.accessory)
-  NSApplication.shared.activate(ignoringOtherApps: true)
-  let alert = NSAlert()
-  alert.messageText = "SSH Authentication"
-  alert.informativeText = prompt
-  let confirmation = prompt.contains("yes/no")
-  let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 24))
-  if !confirmation { alert.accessoryView = field }
-  alert.addButton(withTitle: confirmation ? "Trust Host" : "Continue")
-  alert.addButton(withTitle: "Cancel")
-  alert.window.initialFirstResponder = confirmation ? nil : field
-  guard alert.runModal() == .alertFirstButtonReturn else { exit(1) }
-  print(confirmation ? "yes" : field.stringValue)
-  exit(0)
 }

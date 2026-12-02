@@ -145,6 +145,7 @@ fn managed_planner_and_helpers_connect_independently_before_probing() {
             id: endpoint.clone(),
             name: "Fixture remote".into(),
             destination: "fixture-only".into(),
+            os: None,
         }])
         .unwrap(),
     )

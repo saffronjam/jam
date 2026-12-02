@@ -1,6 +1,9 @@
 //! Saved SSH endpoints. OpenSSH owns authentication, channel multiplexing and encryption.
+mod machine;
 use crate::*;
 use anyhow::{Context, Result, bail};
+pub(crate) use machine::saved_status;
+pub use machine::{MachineOS, machine_command};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
@@ -15,6 +18,8 @@ pub struct Remote {
     pub id: String,
     pub name: String,
     pub destination: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub os: Option<MachineOS>,
 }
 fn registry_lock() -> Result<fs::File> {
     use fs2::FileExt;
@@ -53,6 +58,7 @@ pub fn add(name: String, destination: String) -> Result<Remote> {
         id: id(),
         name,
         destination,
+        os: None,
     };
     entries.push(remote.clone());
     save(&entries)?;
@@ -207,6 +213,7 @@ pub fn local_socket(id: &str) -> Result<PathBuf> {
     Ok(local_directory()?.join(format!("{endpoint}.sock")))
 }
 pub fn disconnect(id: &str) {
+    machine::forget_host(id);
     tunnels().lock().unwrap().remove(id);
 }
 pub fn connect(id: &str) -> Result<PathBuf> {
@@ -214,6 +221,10 @@ pub fn connect(id: &str) -> Result<PathBuf> {
         .into_iter()
         .find(|r| r.id == id)
         .context("Unknown remote")?;
+    connect_machine(&remote, None)
+}
+fn connect_machine(remote: &Remote, target: Option<&str>) -> Result<PathBuf> {
+    let id = remote.id.as_str();
     let path = local_socket(id)?;
     static LOCKS: OnceLock<Mutex<HashMap<String, std::sync::Arc<Mutex<()>>>>> = OnceLock::new();
     let lock = LOCKS
@@ -231,18 +242,21 @@ pub fn connect(id: &str) -> Result<PathBuf> {
         return Ok(path);
     }
     active.remove(id);
+    machine::forget_host(id);
     drop(active);
-    let output = ssh(&remote.destination)?
-        .arg(&remote.destination)
-        .arg("printf '%s\\n' \"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/jam-$(id -u)/jamd.sock\"")
-        .output()?;
-    if !output.status.success() {
-        bail!(
+    let target = if let Some(target) = target {
+        target.to_owned()
+    } else {
+        let output = ssh(&remote.destination)?.arg(&remote.destination).arg(
+            r#"if [ "$(uname -s)" = Darwin ]; then d=${XDG_RUNTIME_DIR:-$(getconf DARWIN_USER_TEMP_DIR)}; else d=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; fi; printf '%s\n' "${JAM_SOCKET:-${d%/}/jam-$(id -u)/jamd.sock}""#
+        ).output()?;
+        anyhow::ensure!(
+            output.status.success(),
             "SSH connection failed: {}",
             String::from_utf8_lossy(&output.stderr).trim()
-        )
-    }
-    let target = String::from_utf8(output.stdout)?.trim().to_owned();
+        );
+        String::from_utf8(output.stdout)?.trim().to_owned()
+    };
     if !target.starts_with('/') || target.contains(['\n', '\r', ':']) {
         bail!("Invalid remote socket path")
     }
@@ -345,6 +359,31 @@ fn install_unlocked(
         .into_iter()
         .find(|r| r.id == id)
         .context("Unknown remote")?;
+    if machine::platform_key(&machine::inspect_host(&remote.destination)?)? == "macos-aarch64" {
+        return machine::mac_install(&remote, archive, force, approval);
+    }
+    linux_install(
+        &remote.destination,
+        archive,
+        force,
+        expected,
+        approval,
+        LinuxGuard::Existing,
+    )
+}
+enum LinuxGuard<'a> {
+    Existing,
+    Empty,
+    Stopped(&'a serde_json::Value),
+}
+fn linux_install(
+    destination: &str,
+    archive: &std::path::Path,
+    force: bool,
+    expected: Option<&str>,
+    approval: Option<&serde_json::Value>,
+    guard: LinuxGuard,
+) -> Result<bool> {
     let mode = if force {
         "--restart-active"
     } else {
@@ -367,7 +406,18 @@ fn install_unlocked(
     } else {
         String::new()
     };
-    let output = ssh(&remote.destination)?.arg(&remote.destination).arg(format!("set -eu; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -xz -C \"$d\"; python3 \"$d/install.py\" \"$d\" {mode}{expected}{approved}")).stdin(fs::File::open(archive)?).output()?;
+    let guard = match guard {
+        LinuxGuard::Existing => String::new(),
+        LinuxGuard::Empty => " --expect-empty".into(),
+        LinuxGuard::Stopped(manifest) => {
+            use base64::Engine;
+            format!(
+                " --expect-stopped={}",
+                base64::engine::general_purpose::STANDARD.encode(serde_json::to_vec(manifest)?)
+            )
+        }
+    };
+    let output = ssh(destination)?.arg(destination).arg(format!("set -eu; d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT; tar -xz -C \"$d\"; python3 \"$d/install.py\" \"$d\" {mode}{expected}{approved}{guard}")).stdin(fs::File::open(archive)?).output()?;
     if output.status.code() == Some(75) {
         return Ok(false);
     }
@@ -382,30 +432,11 @@ fn install_unlocked(
 }
 /// Inspect a managed server without depending on its wire protocol.
 pub fn inspect_server(id: &str) -> Result<serde_json::Value> {
-    use std::io::Write;
     let remote = list()?
         .into_iter()
         .find(|r| r.id == id)
         .context("Unknown remote")?;
-    let mut child = ssh(&remote.destination)?
-        .arg(&remote.destination)
-        .arg("python3 -")
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()?;
-    child
-        .stdin
-        .take()
-        .context("Missing inspection input")?
-        .write_all(include_bytes!("../../../scripts/server-inspect.py"))?;
-    let output = child.wait_with_output()?;
-    anyhow::ensure!(
-        output.status.success(),
-        "Could not inspect server: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    Ok(serde_json::from_slice(&output.stdout)?)
+    machine::inspect_host(&remote.destination)
 }
 
 pub fn take_over(
@@ -425,25 +456,22 @@ pub fn take_over(
 }
 
 pub fn server_arch(id: &str) -> Result<String> {
+    machine::platform_key(&inspect_server(id)?)
+}
+
+pub(crate) fn restart_mac(id: &str, archive: &std::path::Path) -> Result<()> {
     let remote = list()?
         .into_iter()
         .find(|r| r.id == id)
         .context("Unknown remote")?;
-    let output = ssh(&remote.destination)?
-        .arg(&remote.destination)
-        .arg("uname -m")
-        .output()?;
-    if !output.status.success() {
-        bail!(
-            "Could not inspect remote: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
-    let arch = String::from_utf8(output.stdout)?.trim().to_owned();
-    if !["aarch64", "x86_64"].contains(&arch.as_str()) {
-        bail!("Unsupported server architecture");
-    }
-    Ok(arch)
+    let host = machine::inspect_host(&remote.destination)?;
+    let path = connect_machine(&remote, host["socket"].as_str())?;
+    let approval = crate::upgrade::session_approval(&path)?;
+    machine::mac_apply(
+        &remote.destination,
+        archive,
+        &serde_json::json!({"host":host,"kind":"restart","approval":approval}),
+    )
 }
 pub fn restart_server(id: &str) -> Result<()> {
     let lock = lifecycle_lock(id);
@@ -527,16 +555,15 @@ mod tests {
             return;
         }
         if role == "password" {
-            let artifacts = directory.join("artifacts");
-            let (socket, persistent) = interactive(Some("native-askpass".into()), || {
-                ensure(&endpoint, &artifacts)
-            })
-            .unwrap();
-            assert!(persistent);
-            assert_eq!(
-                ensure(&endpoint, &artifacts).unwrap(),
-                (socket.clone(), true)
-            );
+            let socket = local_socket(&endpoint).unwrap();
+            let (host, persistent) =
+                interactive(Some("native-askpass".into()), || attached(&endpoint)).unwrap();
+            assert_eq!(persistent, Some(true));
+            assert!(matches!(host, Message::HostInfo { .. }));
+            assert!(matches!(
+                attached(&endpoint).unwrap(),
+                (Message::HostInfo { .. }, Some(true))
+            ));
             assert_eq!(
                 fs::read_to_string(directory.join("ssh-calls"))
                     .unwrap()
@@ -550,7 +577,7 @@ mod tests {
                 directory.join("host-frame"),
             )
             .unwrap();
-            let error = ensure(&endpoint, &artifacts).unwrap_err();
+            let error = attached(&endpoint).unwrap_err();
             assert!(
                 error
                     .downcast_ref::<crate::release_version::UpgradeRequired>()
@@ -565,7 +592,7 @@ mod tests {
             );
 
             fs::write(directory.join("drop-host-reply"), "drop").unwrap();
-            let error = ensure(&endpoint, &artifacts).unwrap_err();
+            let error = attached(&endpoint).unwrap_err();
             assert!(error.to_string().contains("Permission denied"), "{error:#}");
             assert!(
                 !socket.exists(),
@@ -574,7 +601,7 @@ mod tests {
 
             disconnect(&endpoint);
             assert!(!socket.exists());
-            let error = ensure(&endpoint, &artifacts).unwrap_err();
+            let error = attached(&endpoint).unwrap_err();
             assert!(error.to_string().contains("Permission denied"), "{error:#}");
             return;
         }
@@ -624,6 +651,7 @@ mod tests {
                 id: endpoint.clone(),
                 name: "fixture".into(),
                 destination: "fixture-host".into(),
+                os: None,
             }])
             .unwrap(),
         )
@@ -752,6 +780,7 @@ finally:
                 id: endpoint.clone(),
                 name: "fixture".into(),
                 destination: "fixture-host".into(),
+                os: None,
             }])
             .unwrap(),
         )
@@ -790,9 +819,9 @@ if os.environ.get('SSH_ASKPASS_REQUIRE') != 'force':
     print('Permission denied', file=sys.stderr)
     sys.exit(255)
 if '-L' not in sys.argv:
-    if 'uname -s' in sys.argv[-1]:
-        release = json.dumps({'release_version': os.environ['JAM_TUNNEL_TEST_RELEASE']})
-        print('Linux\naarch64\ninstalled\nyes\n' + release + '\n' + release)
+    if sys.argv[-1] == 'sh -s':
+        sys.stdin.read()
+        print('Linux\naarch64\n' + json.dumps({'installed':True, 'persistent':True, 'installed_version':os.environ['JAM_TUNNEL_TEST_RELEASE']}))
     else:
         print('/tmp/jam-transport-fixture-target.sock')
     sys.exit(0)
@@ -942,115 +971,31 @@ pub fn request_endpoint(value: &serde_json::Value) -> Option<String> {
     }
 }
 
-/// Setup is attempted only after SSH succeeds and the daemon socket is absent.
-static PERSISTENCE: std::sync::LazyLock<Mutex<HashMap<String, bool>>> =
-    std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
-pub fn ensure(id: &str, artifacts: &std::path::Path) -> Result<(PathBuf, bool)> {
-    let lock = lifecycle_lock(id);
-    let _guard = lock.lock().unwrap();
-    let remote = list()?
-        .into_iter()
-        .find(|r| r.id == id)
-        .context("Unknown remote")?;
-
-    // A password-authenticated tunnel is already usable by background refresh.
-    // Repeating the SSH setup inspection in batch mode would reject that host.
-    let persistent = PERSISTENCE.lock().unwrap().get(id).copied();
-    if let Some(persistent) = persistent {
-        let path = {
-            let mut active = tunnels().lock().unwrap();
-            if let Some(tunnel) = active.get_mut(id)
-                && tunnel.is_alive()?
-            {
-                Some(tunnel.socket.clone())
-            } else {
-                None
-            }
-        };
-        if let Some(path) = path {
-            match call_at(&path, Request::HostInfo) {
-                Ok(Message::HostInfo {
-                    release_version, ..
-                }) => {
-                    crate::release_version::require_client_at_least(
-                        release_version.as_deref(),
-                        crate::RELEASE_VERSION,
-                    )?;
-                    return Ok((path, persistent));
-                }
-                Ok(_) => bail!("Unexpected remote host information"),
-                Err(_) => disconnect(id),
-            }
-        }
-    }
-
-    let script = "set -eu; uname -s; uname -m; s=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/jam-$(id -u)/jamd.sock\"; if test -S \"$s\"; then echo installed; else echo missing; fi; loginctl show-user \"$(id -u)\" -p Linger --value; p=\"${XDG_DATA_HOME:-$HOME/.local/share}/jam/servers/current/jamd\"; if test -x \"$p\"; then \"$p\" --build-info; else echo null; fi; m=\"${s%/*}/release.json\"; if test -f \"$m\"; then cat \"$m\"; echo; else echo null; fi";
-    let output = ssh(&remote.destination)?
-        .arg(&remote.destination)
-        .arg(script)
-        .output()?;
-    if !output.status.success() {
-        bail!(
-            "SSH setup check: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        );
-    }
-    let text = String::from_utf8(output.stdout)?;
-    let fields: Vec<_> = text.lines().collect();
-    if fields.len() != 6 || fields[0] != "Linux" || !["x86_64", "aarch64"].contains(&fields[1]) {
-        bail!("This remote requires Linux x86_64 or aarch64 with systemd");
-    }
-    let installed: serde_json::Value = serde_json::from_str(fields[4])
-        .context("Invalid remote release metadata. Server left unchanged")?;
-    if !installed.is_null() {
-        crate::release_version::require_client_at_least(
-            installed["release_version"].as_str(),
-            crate::RELEASE_VERSION,
-        )?;
-    } else if fields[2] != "missing" {
-        anyhow::bail!("Running server has no release metadata. Explicit migration is required");
-    }
-    let running: serde_json::Value = serde_json::from_str(fields[5])
-        .context("Invalid running server metadata. Server left unchanged")?;
-    if !running.is_null() {
-        crate::release_version::require_client_at_least(
-            running["release_version"].as_str(),
-            crate::RELEASE_VERSION,
-        )?;
-    }
-    if fields[2] == "missing" {
-        let archive = artifacts.join(format!("{}.tar.gz", fields[1]));
-        if !archive.is_file() {
-            bail!(
-                "Missing {} server artifact. Run just remote-build and rebuild the app",
-                fields[1]
-            );
-        }
-        if let Err(error) = install_unlocked(id, &archive, false, None, None).and_then(|done| {
-            if done {
-                Ok(())
-            } else {
-                bail!("Running sessions prevent the server update")
-            }
-        }) && !error
-            .to_string()
-            .contains("Server installed. Persistence needs:")
-        {
-            return Err(error);
-        }
-    }
-    let persistent = fields[3] == "yes";
+/// Polling may attach but must never install or restart a daemon.
+pub fn attached(id: &str) -> Result<(Message, Option<bool>)> {
     let path = connect(id)?;
-    let mut probe = std::os::unix::net::UnixStream::connect(&path)?;
-    probe.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
-    if !matches!(read_frame::<Message>(&mut probe)?, Message::Hello(ref version) if version == VERSION)
-    {
-        bail!(
-            "Server protocol differs from this client. Explicitly upgrade the older component. Server left unchanged"
-        );
-    }
-    PERSISTENCE.lock().unwrap().insert(id.into(), persistent);
-    Ok((path, persistent))
+    let mut persistent = machine::check_host_release(id)?;
+    let host = match call_at(&path, Request::HostInfo) {
+        Ok(host) => host,
+        Err(_) => {
+            disconnect(id);
+            let path = connect(id)?;
+            persistent = machine::check_host_release(id)?;
+            call_at(&path, Request::HostInfo)?
+        }
+    };
+    let Message::HostInfo {
+        ref release_version,
+        ..
+    } = host
+    else {
+        bail!("Unexpected host information");
+    };
+    crate::release_version::require_client_at_least(
+        release_version.as_deref(),
+        crate::RELEASE_VERSION,
+    )?;
+    Ok((host, persistent))
 }
 
 #[cfg(test)]
@@ -1150,7 +1095,7 @@ pub fn enable_persistence(id: &str) -> Result<()> {
             String::from_utf8_lossy(&result.stderr).trim()
         );
     }
-    PERSISTENCE.lock().unwrap().insert(id.into(), true);
+    machine::forget_host(id);
     Ok(())
 }
 

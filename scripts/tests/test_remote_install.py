@@ -63,6 +63,39 @@ class InstallTests(unittest.TestCase):
         self.install(options=['--restart-active'], on_run=inspect)
         self.assertEqual([hold['resume_panes'] for hold in committed], [[live]])
 
+    def test_empty_confirmation_refuses_an_installation_created_since_inspection(self):
+        self.install(options=['--expect-empty'])
+        self.build('b')
+        self.calls.clear()
+        with self.assertRaisesRegex(SystemExit, 'Installation changed'):
+            self.install(options=['--expect-empty'])
+        self.assertFalse(self.calls)
+        self.assertEqual((self.root / 'data/jam/servers/current').resolve().name, 'a' * 24)
+
+    def test_stopped_confirmation_pins_the_installation_and_restores_state_on_failure(self):
+        self.install()
+        current = self.root / 'data/jam/servers/current'
+        prior = json.loads((current / 'manifest.json').read_text())
+        def confirm(manifest):
+            return '--expect-stopped=' + base64.b64encode(json.dumps(manifest).encode()).decode()
+        self.build('b')
+        self.calls.clear()
+        with self.assertRaisesRegex(SystemExit, 'Stopped installation changed'):
+            self.install(options=['--restart-active', confirm(dict(prior, build='c' * 24))])
+        self.assertFalse(self.calls)
+        layout = self.root / '.local/state/jam/layout.json'
+        layout.write_text('{"panes":[]}')
+        def migrate(args):
+            if 'start' in args:
+                layout.write_text('migrated')
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.install(options=['--restart-active', confirm(prior)], fail_operation='start', on_run=migrate)
+        self.assertEqual(layout.read_text(), '{"panes":[]}')
+        self.assertEqual(current.resolve().name, 'a' * 24)
+        self.assertFalse(any('restart' in call or 'prepare-upgrade' in call for call in self.calls))
+        self.install(options=['--restart-active', confirm(prior)])
+        self.assertEqual(current.resolve().name, 'b' * 24)
+
     def test_stopped_server_upgrade_preserves_stopped_state(self):
         self.install()
         self.build('b')
@@ -439,6 +472,28 @@ with patch.dict(os.environ, {'HOME':str(root), 'XDG_DATA_HOME':str(root/'data'),
         self.assertEqual((state / 'layout.json').read_text(), 'verified new state')
         self.assertEqual(json.loads(path.read_text())['phase'], 'committed')
         self.assertFalse((state / '.upgrade-boot.json').exists())
+
+    def test_remote_recovery_starts_a_verified_server_stopped_after_lost_commit(self):
+        manifest = self.source / 'manifest.json'
+        manifest.write_text(json.dumps(dict(json.loads(manifest.read_text()), server_build='verified')))
+        info = {'HostInfo': {'build': 'verified'}}
+        with self.assertRaisesRegex(RuntimeError, 'Verified server retained'):
+            self.install(fail_operation='commit-upgrade', response=info)
+        path, receipt = self.latest_receipt()
+        recovery = {'id': receipt['id'], 'phase': receipt['phase']}
+        detected = {'identity': None, 'recovery': recovery, 'running': False}
+        (self.source / 'server-inspect.py').write_text('def inspect():\n    return ' + repr(detected))
+        approval = {'takeover': {'recovery_remote': receipt['id'], 'phase': receipt['phase'], 'live': None}}
+        option = '--takeover-state=' + base64.b64encode(json.dumps(approval).encode()).decode()
+        def commit(args):
+            if 'commit-upgrade' in args:
+                (self.root / '.local/state/jam/.upgrade-boot.json').unlink()
+        self.calls.clear()
+        with self.assertRaises(SystemExit) as result:
+            self.install(options=[option], on_run=commit, response=info)
+        self.assertEqual(result.exception.code, 0)
+        self.assertEqual(self.calls[0], ['systemctl', '--user', 'start', 'jamd.service'])
+        self.assertEqual(json.loads(path.read_text())['phase'], 'committed')
 
     def test_recovery_rejects_unowned_style_receipt_and_corrupt_cached_build(self):
         self.install()

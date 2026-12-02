@@ -455,7 +455,7 @@ fn coordinator_launch_registration_and_permission_preserving_restart() {
             .unwrap()
             .contains(message["id"].as_str().unwrap())
     );
-    f.wait(|| f.coord(json!({"action":"inbox","agent":agent}))[0]["state"] == "transport_accepted");
+    f.wait(|| f.coord(json!({"action":"inbox","agent":agent}))[0]["state"] == "notification_sent");
     f.coord(json!({"action":"ack","agent":agent,"message":message["id"]}));
     assert!(
         f.coord(json!({"action":"inbox","agent":agent}))

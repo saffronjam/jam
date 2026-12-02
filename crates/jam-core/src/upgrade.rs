@@ -59,6 +59,8 @@ pub struct Target {
 pub struct Plan {
     pub installation: PathBuf,
     pub local_running: bool,
+    #[serde(default)]
+    pub independent_server: bool,
     pub targets: Vec<Target>,
     pub offline: Vec<String>,
     pub app_pids: Vec<i32>,
@@ -478,6 +480,20 @@ pub fn stage(release: &Release) -> Result<Staged> {
         )?;
         verify_file(&remote_archive, remote_asset)?;
     }
+    if platform() != "macos"
+        && crate::remote::list()?
+            .iter()
+            .any(|r| r.os.as_ref().is_none_or(|os| os.platform == "macos"))
+    {
+        let mac = release
+            .assets
+            .iter()
+            .find(|a| a.platform == "macos" && a.arch == "aarch64")
+            .context("Missing Mac release archive")?;
+        let path = directory.join(&mac.name);
+        fs::write(&path, get(&format!("{base}/{}", mac.name), mac.size)?)?;
+        verify_file(&path, mac)?;
+    }
     let staged = Staged {
         directory,
         release: release.clone(),
@@ -591,6 +607,12 @@ fn control(path: &Path, request: crate::Request) -> Result<()> {
         crate::Message::Error(error) => bail!("{error}"),
         _ => bail!("Unexpected upgrade admission response"),
     }
+}
+pub(crate) fn session_approval(path: &Path) -> Result<serde_json::Value> {
+    Ok(serde_json::to_value(admission(
+        &state_target("", "", path)?,
+        &crate::id(),
+    ))?)
 }
 fn admission(target: &Target, token: &str) -> crate::Request {
     crate::Request::PrepareUpgradeApproved {
@@ -775,7 +797,14 @@ pub fn plan(staged: &Staged) -> Result<Plan> {
     check_space(staged, &installation)?;
     let mut targets = vec![];
     let mut offline = vec![];
-    let local_running = std::os::unix::net::UnixStream::connect(crate::socket()).is_ok();
+    let running = std::os::unix::net::UnixStream::connect(crate::socket()).is_ok();
+    let standalone = crate::state_dir().join("servers/current/jamd");
+    let independent_server = cfg!(target_os = "macos")
+        && standalone.is_file()
+        && (!running
+            || crate::protocol::local_daemon_executable(&crate::socket())?
+                == fs::canonicalize(standalone)?);
+    let local_running = running && !independent_server;
     if local_running {
         let local = state_target("", "Local", &crate::socket())?;
         let expected = if cfg!(target_os = "macos") {
@@ -803,6 +832,7 @@ pub fn plan(staged: &Staged) -> Result<Plan> {
     Ok(Plan {
         installation,
         local_running,
+        independent_server,
         targets,
         offline,
         app_pids,
@@ -1238,49 +1268,61 @@ fn rollback_files_at(
         {
             bail!("Cannot verify previous application. Installed app and state were retained");
         }
-        if !path
-            .parent()
-            .context("Missing transaction directory")?
-            .join("checkpoint/complete.json")
-            .is_file()
+        if !journal.plan.independent_server
+            && !path
+                .parent()
+                .context("Missing transaction directory")?
+                .join("checkpoint/complete.json")
+                .is_file()
         {
             bail!("State checkpoint is incomplete. Installed app and state were retained");
         }
-        validated_checkpoint_files(&path.parent().unwrap().join("checkpoint"))?;
+        if !journal.plan.independent_server {
+            validated_checkpoint_files(&path.parent().unwrap().join("checkpoint"))?;
+        }
         if !app_pids(&destination)?.is_empty() {
             bail!("Jam reopened during the upgrade. Its app and sessions were left unchanged");
         }
-        stop_owned_rollback_daemon(
-            socket,
-            &destination,
-            state,
-            &journal.token,
-            &journal.staged.release.version,
-        )?;
-        crash_recovery::preserve_interrupted_state(path, state)?;
+        if !journal.plan.independent_server {
+            stop_owned_rollback_daemon(
+                socket,
+                &destination,
+                state,
+                &journal.token,
+                &journal.staged.release.version,
+            )?;
+            crash_recovery::preserve_interrupted_state(path, state)?;
+        }
         // This durable intent must precede both namespace exchange and state
         // restoration. Recovery can finish either side of an interrupted swap.
         save_journal(path, journal, "recovering_previous")?;
-        if !app_pids(&destination)?.is_empty() || crash_recovery::daemon_present(socket)? {
+        if !app_pids(&destination)?.is_empty()
+            || (!journal.plan.independent_server && crash_recovery::daemon_present(socket)?)
+        {
             bail!("Jam restarted during rollback. Existing app and sessions were left unchanged");
         }
         exchange(&destination, &previous)?;
         after_exchange()?;
-        restore_checkpoint_at(path, state)?;
+        if !journal.plan.independent_server {
+            restore_checkpoint_at(path, state)?;
+        }
         save_journal(path, journal, "previous_restored")?;
     } else if journal.phase == "recovering_previous" {
-        if crash_recovery::daemon_present(socket)? {
+        if !journal.plan.independent_server && crash_recovery::daemon_present(socket)? {
             bail!("A daemon started during rollback. Existing sessions were left unchanged");
         }
-        if !path
-            .parent()
-            .context("Missing transaction directory")?
-            .join("checkpoint/complete.json")
-            .is_file()
+        if !journal.plan.independent_server
+            && !path
+                .parent()
+                .context("Missing transaction directory")?
+                .join("checkpoint/complete.json")
+                .is_file()
         {
             bail!("State checkpoint is incomplete. Retained application and state");
         }
-        restore_checkpoint_at(path, state)?;
+        if !journal.plan.independent_server {
+            restore_checkpoint_at(path, state)?;
+        }
         save_journal(path, journal, "previous_restored")?;
     }
     Ok(())
@@ -1395,7 +1437,9 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
                 )?;
                 wait_stopped(&crate::socket())?;
             }
-            checkpoint(path)?;
+            if !journal.plan.independent_server {
+                checkpoint(path)?;
+            }
             if journal.plan.local_running {
                 write_json(
                     &crate::state_dir().join(crate::server::UPGRADE_BOOT_FILE),
@@ -1633,8 +1677,42 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
     };
     save_journal(path, &mut journal, phase)
 }
+/// The Mac server is covered by the signed app ZIP hash, including when a
+/// Linux client coordinates the rollout. Extract just that member.
+fn mac_remote_payload(staged: &Staged) -> Result<PathBuf> {
+    let asset = staged
+        .release
+        .assets
+        .iter()
+        .find(|a| a.platform == "macos" && a.arch == "aarch64")
+        .context("Missing Mac release archive")?;
+    let archive = staged.directory.join(&asset.name);
+    verify_file(&archive, asset)?;
+    let member = "Jam.app/Contents/Resources/remote/macos-aarch64.tar.gz";
+    let path = staged
+        .directory
+        .join(format!("mac-server-{}.tar.gz", crate::id()));
+    let file = fs::File::create_new(&path)?;
+    let mut extract = if cfg!(target_os = "macos") {
+        let mut cmd = Command::new("/usr/bin/unzip");
+        cmd.arg("-p").arg(&archive).arg(member);
+        cmd
+    } else {
+        let mut cmd = Command::new("python3");
+        cmd.args(["-c", "import shutil, sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); shutil.copyfileobj(z.open(sys.argv[2]), sys.stdout.buffer)"])
+            .arg(&archive).arg(member);
+        cmd
+    };
+    if let Err(error) = run(extract.stdout(file)) {
+        let _ = fs::remove_file(&path);
+        return Err(error.context("Could not extract the Mac server from the release"));
+    }
+    Ok(path)
+}
+
 fn restore_remotes(journal: &Journal) -> Vec<String> {
     let mut pending = vec![];
+    let mut mac_payload: Option<PathBuf> = None;
     for target in &journal.plan.targets {
         if target.endpoint.is_empty() {
             continue;
@@ -1653,21 +1731,29 @@ fn restore_remotes(journal: &Journal) -> Vec<String> {
             }
             revalidate_target(&mut target, &current)?;
             let arch = crate::remote::server_arch(&target.endpoint)?;
-            let archive = journal
-                .staged
-                .directory
-                .join(format!("remote-{arch}.tar.gz"));
-            let asset = journal
-                .staged
-                .release
-                .assets
-                .iter()
-                .find(|a| a.platform == "linux" && a.arch == arch)
-                .context("Missing remote release artifact")?;
-            if !archive.is_file() {
-                bail!("Remote artifact was not staged. Run the upgrade again");
-            }
-            verify_file(&archive, asset)?;
+            let archive = if arch == "macos-aarch64" {
+                if mac_payload.is_none() {
+                    mac_payload = Some(mac_remote_payload(&journal.staged)?);
+                }
+                mac_payload.as_ref().unwrap().clone()
+            } else {
+                let archive = journal
+                    .staged
+                    .directory
+                    .join(format!("remote-{arch}.tar.gz"));
+                let asset = journal
+                    .staged
+                    .release
+                    .assets
+                    .iter()
+                    .find(|a| a.platform == "linux" && a.arch == arch)
+                    .context("Missing remote release artifact")?;
+                if !archive.is_file() {
+                    bail!("Remote artifact was not staged. Run the upgrade again");
+                }
+                verify_file(&archive, asset)?;
+                archive
+            };
             crate::remote::install_release(
                 &target.endpoint,
                 &archive,
@@ -1683,6 +1769,9 @@ fn restore_remotes(journal: &Journal) -> Vec<String> {
         if let Err(error) = result {
             pending.push(format!("{}: {error:#}", target.name));
         }
+    }
+    if let Some(path) = mac_payload {
+        let _ = fs::remove_file(path);
     }
     if !journal.plan.offline.is_empty() {
         pending.push(format!(
@@ -1706,11 +1795,11 @@ pub fn cli(check_only: bool, yes: bool, json: bool) -> Result<()> {
             println!("{}", serde_json::to_string(&result)?);
         } else if let Some(release) = &result.release {
             println!(
-                "Jam {} is available (installed {})",
+                "{} is available (installed {})",
                 release.version, result.current
             );
         } else {
-            println!("Jam {} is up to date", result.current);
+            println!("{} is up to date", result.current);
         }
         return Ok(());
     }
@@ -1850,6 +1939,7 @@ mod tests {
         let plan = Plan {
             installation: crate::state_dir().join("untouched"),
             local_running: false,
+            independent_server: false,
             targets: vec![],
             offline: vec![],
             app_pids: vec![],

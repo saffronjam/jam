@@ -34,7 +34,7 @@ def open_file(jam, recipe, remote=False):
             "\n```mermaid\ngraph LR\nNorth --> South\n```\n"
         )
     elif recipe == "large":
-        (profile.repo / filename).write_bytes(b"First page\n" + b"other line\n" * 200_000 + b"Last page\n")
+        (profile.repo / filename).write_bytes(b"First page\n" + (b"x" * 100 + b"\n") * 3200 + b"Later source marker\n" + b"other line\n" * 200_000)
     elif recipe == "image":
         Image.new("RGB", (180, 100), "#fb00fb").save(profile.repo / filename)
     else:
@@ -131,3 +131,17 @@ def check_integrations(ui, expected):
         return len(rows) == 6
 
     wait(ready, f"all six preview integrations report {expected}")
+
+def scroll_source_to(ui, marker, direction):
+    source = ui.element("File source", "terminal")
+    ui._click_element(source)
+    def reached():
+        if ui.has(marker):
+            return True
+        # Move to the edge of the buffered text. Normal scrolling loads the next chunk.
+        if ui.platform == "macos":
+            ui.chord("cmd+" + direction)
+        else:
+            ui.chord("ctrl+" + ("end" if direction == "down" else "home"))
+        return False
+    wait(reached, f"source scroll reaches {marker}", timeout=60)

@@ -7,7 +7,6 @@ import shlex
 import socket
 import subprocess
 import time
-import unicodedata
 from itertools import groupby
 from pathlib import Path
 from xml.etree import ElementTree
@@ -432,33 +431,7 @@ class Desktop:
 
     def choose_directory(self, path):
         if self.platform == "macos":
-            self.element("Open Workspace", "button")
-            self.chord("cmd+shift+g")
-
-            def go_to_folder_sheet():
-                root = ElementTree.fromstring(self.tree())
-                return next((sheet for sheet in root.iter("XCUIElementTypeSheet")
-                             if sheet.get("identifier") == "GoToWindow"), None)
-
-            def suggested_directory_selected():
-                sheet = go_to_folder_sheet()
-                if sheet is None:
-                    return False
-                directory = unicodedata.normalize("NFC", path.name)
-                return any(
-                    cell.get("selected") == "true"
-                    and any(unicodedata.normalize("NFC", label.get("value", "")) == directory
-                            for label in cell.iter("XCUIElementTypeStaticText"))
-                    for cell in sheet.iter("XCUIElementTypeCell")
-                )
-
-            wait(lambda: go_to_folder_sheet() is not None, "native Go to Folder field")
-            self.clipboard(str(path))
-            self.chord("cmd+a")
-            self.chord("cmd+v")
-            wait(suggested_directory_selected, "selected native folder completion")
-            self.key("ENTER")
-            wait(lambda: go_to_folder_sheet() is None, "native Go to Folder sheet to close")
+            self.fill("Folder path", str(path))
             self.click("Open Workspace", "button")
         else:
             self.chord("ctrl+l")
@@ -633,6 +606,10 @@ class Desktop:
                 for e in self.session.find_elements(By.XPATH, f"//{tag}{screen}[@value={value}]")
                 if e.is_displayed()
             ]
+        if self.platform == "macos" and role == "menu":
+            themed = self.session.find_elements(By.XPATH,
+                f"//XCUIElementTypeButton[@identifier={literal('context-menu.' + name)}]")
+            matches = [element for element in themed if element.is_displayed()] or matches
         if self.platform == "macos" and role == "menu" and len(matches) > 1:
             # Closed menu-bar actions are still in XCTest's tree with
             # zero-area bounds. Choose only the real open menu.

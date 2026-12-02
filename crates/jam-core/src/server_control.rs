@@ -8,7 +8,28 @@ impl std::fmt::Display for OwnershipConflict {
 impl std::error::Error for OwnershipConflict {}
 
 // Explicit server lifecycle actions. Status probes never install or stop a server.
+#[cfg(target_os = "macos")]
+mod mac_host;
 mod takeover;
+#[cfg(target_os = "macos")]
+pub use mac_host::apply_payload;
+fn activate_managed(daemon: &Path, state: &Path) -> Result<()> {
+    #[cfg(target_os = "macos")]
+    mac_host::activate(daemon, state)?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = (daemon, state);
+    Ok(())
+}
+pub fn preferred_daemon(bundled: &Path) -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        let managed = state_dir().join("servers/current/jamd");
+        if managed.is_file() {
+            return managed;
+        }
+    }
+    bundled.to_owned()
+}
 use crate::{Message, Request, call_at, remote, server, socket, state_dir, stop_local_at};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -34,10 +55,19 @@ pub(super) fn binary_info(daemon: &Path) -> Result<Value> {
     }
     Ok(info)
 }
-pub(super) fn artifact(artifacts: &Path, arch: &str) -> Result<(PathBuf, String)> {
+pub(crate) fn artifact(artifacts: &Path, arch: &str) -> Result<(PathBuf, String)> {
     let archive = artifacts.join(format!("{arch}.tar.gz"));
     let manifest: Value =
         serde_json::from_slice(&fs::read(artifacts.join(format!("{arch}.json")))?)?;
+    let (platform, cpu) = match arch {
+        "macos-aarch64" => ("macos", "aarch64"),
+        "x86_64" | "aarch64" => ("linux", arch),
+        _ => bail!("Unsupported server payload"),
+    };
+    anyhow::ensure!(
+        manifest["platform"].as_str().unwrap_or("linux") == platform && manifest["arch"] == cpu,
+        "Server payload does not match the detected platform"
+    );
     let build = manifest["server_build"]
         .as_str()
         .context("Bundled server metadata is missing. Rebuild the server bundle")?
@@ -50,27 +80,13 @@ pub(super) fn artifact(artifacts: &Path, arch: &str) -> Result<(PathBuf, String)
     }
     Ok((archive, build))
 }
-fn endpoint_path(endpoint: &str, local_socket: &Path) -> Result<PathBuf> {
-    if endpoint.is_empty() {
-        Ok(local_socket.to_path_buf())
-    } else {
-        remote::local_socket(endpoint)
-    }
-}
-fn status(endpoint: &str, daemon: &Path, artifacts: &Path, local_socket: &Path) -> Result<Value> {
-    let available = if endpoint.is_empty() {
-        binary_info(daemon)
-            .ok()
-            .and_then(|v| v["build"].as_str().map(str::to_owned))
-    } else {
-        ["aarch64", "x86_64"]
-            .into_iter()
-            .find_map(|arch| artifact(artifacts, arch).ok().map(|(_, build)| build))
-    };
-    let path = endpoint_path(endpoint, local_socket)?;
-    let running = UnixStream::connect(&path).is_ok();
+fn local_status(daemon: &Path, path: &Path) -> Result<Value> {
+    let available = binary_info(daemon)
+        .ok()
+        .and_then(|v| v["build"].as_str().map(str::to_owned));
+    let running = UnixStream::connect(path).is_ok();
     let mut result = json!({"running":running,"compatible":false,"build":null,"available_build":available,"update_available":false,"terminals":null,"error":null});
-    match call_at(&path, Request::HostInfo) {
+    match call_at(path, Request::HostInfo) {
         Ok(Message::HostInfo {
             build,
             release_version,
@@ -85,7 +101,7 @@ fn status(endpoint: &str, daemon: &Path, artifacts: &Path, local_socket: &Path) 
                 .is_some_and(|expected| expected != &build)
                 .into();
             result["build"] = build.into();
-            if let Message::State(state) = call_at(&path, Request::State)? {
+            if let Message::State(state) = call_at(path, Request::State)? {
                 result["terminals"] = state.panes.iter().filter(|p| !p.exited).count().into();
             }
         }
@@ -161,6 +177,53 @@ pub(super) fn start_local(
     bail!("Server did not become ready. Inspect jamd.log")
 }
 
+fn action_lock(state: &Path) -> Result<fs::File> {
+    use fs2::FileExt;
+    server::private_dir(state)?;
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(state.join("server-action.lock"))?;
+    file.try_lock_exclusive()
+        .context("Another server action is running")?;
+    Ok(file)
+}
+
+pub fn start_desktop(bundled: &Path) -> Result<()> {
+    let path = socket();
+    let state = state_dir();
+    let _lock = action_lock(&state)?;
+    let status = takeover::manage(&json!({"action":"status","daemon":bundled}), &path, &state)?;
+    anyhow::ensure!(
+        status["state"] != "client_update_required",
+        "Update Jam before connecting to this newer server"
+    );
+    anyhow::ensure!(
+        status["state"] != "recovery_required",
+        "Recover the interrupted server operation before connecting"
+    );
+    if status["running"] == true {
+        crate::connect_to(&path)?;
+        return Ok(());
+    }
+    let daemon = preferred_daemon(bundled);
+    let info = binary_info(&daemon)?;
+    crate::release_version::require_client_at_least(
+        info["release_version"].as_str(),
+        crate::RELEASE_VERSION,
+    )?;
+    start_local(
+        &daemon,
+        info["build"].as_str().context("Missing server build")?,
+        &path,
+        &state,
+    )
+}
+
 pub fn manage(request: &Value) -> Result<Value> {
     manage_at(request, &socket(), &state_dir())
 }
@@ -206,21 +269,30 @@ pub fn manage_at(request: &Value, local_socket: &Path, local_state: &Path) -> Re
     );
     let force = request["force"].as_bool().unwrap_or(false);
     if endpoint.is_empty() {
-        use fs2::FileExt;
-        server::private_dir(local_state)?;
-        let process_lock = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(local_state.join("server-action.lock"))?;
-        process_lock
-            .try_lock_exclusive()
-            .context("Another server action is running")?;
-        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = LOCK.lock().unwrap();
+        #[cfg(target_os = "macos")]
+        if local_state == state_dir() && preferred_daemon(daemon) != daemon {
+            let host = mac_host::inspect()?;
+            let admission = crate::upgrade::session_approval(local_socket)?;
+            if !force
+                && admission["PrepareUpgradeApproved"]["panes"]
+                    .as_array()
+                    .is_some_and(|p| !p.is_empty())
+            {
+                return Ok(json!({"deferred":true}));
+            }
+            mac_host::apply_local(
+                artifacts,
+                &host,
+                if action == "update" {
+                    "upgrade"
+                } else {
+                    "restart"
+                },
+                admission,
+            )?;
+            return Ok(json!({"ok":true,"deferred":false}));
+        }
+        let _lock = action_lock(local_state)?;
         let expected = binary_info(daemon)?["build"].as_str().unwrap().to_owned();
         if UnixStream::connect(local_socket).is_ok() {
             if !force {
@@ -256,7 +328,12 @@ pub fn manage_at(request: &Value, local_socket: &Path, local_state: &Path) -> Re
             if !force {
                 bail!("A remote restart requires explicit confirmation");
             }
-            remote::restart_server(endpoint)?;
+            if remote::server_arch(endpoint)? == "macos-aarch64" {
+                let (archive, _) = artifact(artifacts, "macos-aarch64")?;
+                remote::restart_mac(endpoint, &archive)?;
+            } else {
+                remote::restart_server(endpoint)?;
+            }
             None
         };
         remote::disconnect(endpoint);

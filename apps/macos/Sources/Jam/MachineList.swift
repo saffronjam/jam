@@ -14,45 +14,24 @@ struct MachineList: View {
         Text("MACHINES").font(.caption).foregroundStyle(.secondary)
         Spacer()
         Button {
+          store.inspectingRemote = false
           store.editingRemote = nil
           store.showRemote = true
         } label: {
           Image(systemName: "plus")
             .frame(width: 28, height: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Add Remote")
+        }.buttonStyle(.plain).help("Add Machine")
       }.padding(.leading, 12).padding(.trailing, 4).padding(.top, 2)
       ScrollView {
         VStack(spacing: 2) {
           row(id: "", name: "Local", connected: store.connected)
-            .contextMenu {
-              serverMenu("")
-              Divider()
-              Button("Reconnect") { store.openMachineStatus("") }.disabled(
-                !store.machineActions("").canReconnect)
-            }
+            .jamContextMenu { store.machineMenu("") }
           ForEach(store.remotes) { remote in
             row(
               id: remote.id, name: remote.name,
               connected: store.remoteMessages[remote.id] == "Connected"
             )
-            .contextMenu {
-              serverMenu(remote.id)
-              Divider()
-              Button("Reconnect") { store.reconnectMachine(remote.id) }.disabled(
-                !store.machineActions(remote.id).canReconnect)
-              Button("Disconnect") { store.disconnectRemote(remote.id) }.disabled(
-                !store.machineActions(remote.id).canDisconnect)
-              if store.remotePersistence[remote.id] != true {
-                Button("Enable Persistence") { store.enableRemotePersistence(remote.id) }
-                  .disabled(!store.machineActions(remote.id).canRestart)
-              }
-              Button("Edit Remote…") {
-                store.editingRemote = remote
-                store.showRemote = true
-              }.disabled(!store.machineActions(remote.id).canRestart)
-              Button("Remove Remote") { store.removeRemote(remote.id) }.disabled(
-                store.serverBusy.contains(remote.id))
-            }
+            .jamContextMenu { store.machineMenu(remote.id) }
             .transition(.opacity.combined(with: .move(edge: .bottom)))
           }
         }.padding(.horizontal, 6)
@@ -60,43 +39,6 @@ struct MachineList: View {
         .frame(height: min(160, CGFloat(store.remotes.count + 1) * 30))
     }.padding(.bottom, 8)
       .animation(motion, value: store.remotes.map(\.id))
-  }
-
-  @ViewBuilder private func serverMenu(_ endpoint: String) -> some View {
-    let state = store.machineActions(endpoint)
-    if state.status?.blocked != true {
-      if state.incompatibleServer {
-        Text("Server update required")
-      } else if !state.connected {
-        Text(state.connecting ? "Connecting…" : "Offline")
-      } else if state.checking {
-        Text("Checking server…")
-      } else if let status = state.status, status.running, status.compatible,
-        status.availableBuild != nil
-      {
-        Text(state.needsUpdate ? "Update available" : "Server is up to date")
-      }
-    }
-    if state.status?.state == "client_update_required" {
-      Button("Update Jam…") { store.appUpgrade.check() }.disabled(state.busy)
-    }
-    if state.status?.blocked == true && state.status?.state != "client_update_required" {
-      Button("Take Over Server…") { store.reconnectMachine(endpoint) }
-        .disabled(!state.canTakeover)
-    }
-    if state.status?.state == "inspection_failed" || (endpoint.isEmpty && store.localTimeout != nil)
-    {
-      Button("Server Details…") { store.showServerAction(endpoint, kind: .inspect) }
-        .disabled(state.busy)
-    }
-    Button("Update Server…") { store.showServerAction(endpoint, kind: .update) }.disabled(
-      !state.canUpdate)
-    if store.scheduledServerUpdates.contains(endpoint) {
-      Button("Cancel Scheduled Update") { store.scheduledServerUpdates.remove(endpoint) }
-        .disabled(!state.canRestart)
-    }
-    Button("Restart Server…") { store.showServerAction(endpoint, kind: .restart) }.disabled(
-      !state.canRestart)
   }
 
   private func row(id: String, name: String, connected: Bool) -> some View {
@@ -109,7 +51,7 @@ struct MachineList: View {
           ? Color.yellow : connected ? Color.green : Color.secondary.opacity(0.5)
       ).frame(
         width: 6, height: 6)
-      Image(systemName: "desktopcomputer").foregroundStyle(.secondary)
+      MachineIcon(os: store.remoteOS(id), size: 16)
       Text(name).lineLimit(1)
       Spacer(minLength: 0)
       HStack(spacing: 4) {
@@ -202,5 +144,70 @@ struct MachinePersistenceWarning: View {
           }
         }.font(.callout).padding(16).frame(width: 310)
       }
+  }
+}
+
+extension Store {
+  func machineMenu(_ endpoint: String) -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    let state = self.machineActions(endpoint)
+    func add(_ title: String, _ enabled: Bool = true, _ action: @escaping () -> Void) {
+      let item = SidebarMenuItem(title: title, action: action)
+      item.isEnabled = enabled
+      menu.addItem(item)
+    }
+    if state.status?.blocked != true {
+      let status: String?
+      if state.incompatibleServer {
+        status = "Server update required"
+      } else if !state.connected {
+        status = state.connecting ? "Connecting…" : "Offline"
+      } else if state.checking {
+        status = "Checking server…"
+      } else if let server = state.status, server.running, server.compatible,
+        server.availableBuild != nil
+      {
+        status = state.needsUpdate ? "Update available" : "Server is up to date"
+      } else {
+        status = nil
+      }
+      if let status { add(status, false) {} }
+    }
+    if state.status?.state == "client_update_required" {
+      add("Update Jam…", !state.busy) { self.appUpgrade.check() }
+    } else if state.status?.blocked == true {
+      add("Take Over Server…", state.canTakeover) { self.reconnectMachine(endpoint) }
+    }
+    if state.status?.state == "inspection_failed" || (endpoint.isEmpty && self.localTimeout != nil)
+    {
+      add("Server Details…", !state.busy) { self.showServerAction(endpoint, kind: .inspect) }
+    } else if !endpoint.isEmpty {
+      add("Server Details…", !state.busy) { self.inspectMachine(endpoint) }
+    }
+    add("Update Server…", state.canUpdate) { self.showServerAction(endpoint, kind: .update) }
+    if self.scheduledServerUpdates.contains(endpoint) {
+      add("Cancel Scheduled Update", state.canRestart) {
+        self.scheduledServerUpdates.remove(endpoint)
+      }
+    }
+    add("Restart Server…", state.canRestart) { self.showServerAction(endpoint, kind: .restart) }
+    menu.addItem(.separator())
+    add("Reconnect", state.canReconnect) {
+      if endpoint.isEmpty { self.openMachineStatus(endpoint) } else { self.connectRemote(endpoint) }
+    }
+    if let remote = self.remotes.first(where: { $0.id == endpoint }) {
+      add("Disconnect", state.canDisconnect) { self.disconnectRemote(endpoint) }
+      if remote.os?.platform == "linux" && self.remotePersistence[endpoint] == false {
+        add("Enable Persistence", state.canRestart) { self.enableRemotePersistence(endpoint) }
+      }
+      add("Edit Remote…", state.canRestart) {
+        self.inspectingRemote = false
+        self.editingRemote = remote
+        self.showRemote = true
+      }
+      add("Remove Remote", !self.serverBusy.contains(endpoint)) { self.removeRemote(endpoint) }
+    }
+    return menu
   }
 }

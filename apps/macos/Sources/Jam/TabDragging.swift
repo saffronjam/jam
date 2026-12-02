@@ -208,6 +208,12 @@ final class TabDragView: NSView {
     return menu
   }
 
+  override func rightMouseDown(with event: NSEvent) {
+    if let menu = menu(for: event) {
+      JamContextMenu.show(menu, event: event, view: self, theme: theme)
+    }
+  }
+
   // The macOS title bar intercepts secondary clicks before the tab or its name field receives them.
   private static let toolbarMenuMonitor = NSEvent.addLocalMonitorForEvents(
     matching: [.rightMouseDown, .leftMouseDown]
@@ -228,7 +234,7 @@ final class TabDragView: NSView {
     }
     for item in window.toolbar?.visibleItems ?? [] {
       if let view = item.view, let target = tab(at: view), let menu = target.menu(for: event) {
-        NSMenu.popUpContextMenu(menu, with: event, for: target)
+        JamContextMenu.show(menu, event: event, view: target, theme: target.theme)
         return nil
       }
     }
@@ -279,6 +285,10 @@ final class TabDragView: NSView {
     if shouldClose { close?() }
   }
   override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      rightMouseDown(with: event)
+      return
+    }
     origin = event
     dragging = false
     reorderSession = nil

@@ -214,71 +214,30 @@ private struct PreviewVisibility: NSViewRepresentable {
   func updateNSView(_ view: View, context: Context) {}
 }
 
-private struct FileTextCanvas: NSViewRepresentable {
-  let page: PreviewPage
-  let model: FilePreview
-  let expanded: Bool
-
-  final class Coordinator {
-    var id: UUID?
-    var observer: NSObjectProtocol?
-    deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
-  }
-  func makeCoordinator() -> Coordinator { Coordinator() }
-  func makeNSView(context: Context) -> NSScrollView {
-    let scroll = NSTextView.scrollableTextView()
-    let text = scroll.documentView as! NSTextView
-    text.isEditable = false
-    text.isSelectable = true
-    text.isRichText = false
-    text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-    text.textContainerInset = NSSize(width: 6, height: 8)
-    text.drawsBackground = false
-    scroll.drawsBackground = false
-    scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
-    return scroll
-  }
-  func updateNSView(_ scroll: NSScrollView, context: Context) {
-    let coordinator = context.coordinator
-    guard coordinator.id != page.id, let text = scroll.documentView as? NSTextView else { return }
-    coordinator.id = page.id
-    if let observer = coordinator.observer {
-      NotificationCenter.default.removeObserver(observer)
-      coordinator.observer = nil
-    }
-    let position = model.drawerScroll
-    text.string = page.text
-    text.textColor = .labelColor
-    DispatchQueue.main.async {
-      guard coordinator.id == page.id else { return }
-      if let position {
-        scroll.contentView.scroll(to: position)
-        scroll.reflectScrolledClipView(scroll.contentView)
-      } else {
-        let target = NSRange(location: min(page.anchor, (page.text as NSString).length), length: 0)
-        text.setSelectedRange(target)
-        text.scrollRangeToVisible(target)
-      }
-      if !expanded {
-        scroll.contentView.postsBoundsChangedNotifications = true
-        coordinator.observer = NotificationCenter.default.addObserver(
-          forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
-        ) { [weak scroll, weak model] _ in
-          model?.drawerScroll = scroll?.contentView.bounds.origin
-        }
-      }
-    }
-  }
-}
-
 struct FilePreviewView: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
   var expanded = false
   @State private var overlayActualSize = false
+  @State private var expandedMode: MarkdownMode?
+  @State private var showingChanges = false
   @State private var markdownError: String?
   private var actualSize: Bool { expanded ? overlayActualSize : model.drawerActualSize }
+  private var markdownMode: Binding<MarkdownMode> {
+    expanded
+      ? Binding(get: { expandedMode ?? model.markdownMode }, set: { expandedMode = $0 })
+      : $model.markdownMode
+  }
+  private var rawText: Bool {
+    guard case .text = model.content else { return false }
+    return model.info?.canFormatMarkdown != true || markdownMode.wrappedValue == .raw
+  }
+  private var gitFile: PreviewInfo? {
+    rawText
+      && store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: model.reader.pane)]?.contains(
+        "file_preview_git") == true
+      ? model.info : nil
+  }
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
@@ -287,10 +246,24 @@ struct FilePreviewView: View {
           .help(model.info?.path ?? model.location.path)
         Spacer(minLength: 0)
         if case .text = model.content, model.info?.canFormatMarkdown == true {
-          Picker("Markdown view", selection: $model.markdownMode) {
+          Picker("Markdown view", selection: markdownMode) {
             Text("Raw").tag(MarkdownMode.raw)
             Text("Formatted").tag(MarkdownMode.formatted)
           }.pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.small)
+        }
+        if gitFile != nil, model.gitChange != nil {
+          Button {
+            if expanded {
+              showingChanges.toggle()
+            } else {
+              model.openShowingChanges = true
+              store.expandedPreview = model
+            }
+          } label: {
+            Image(systemName: "square.split.2x1").foregroundStyle(
+              expanded && showingChanges ? Color(nsColor: store.theme.accent) : .primary)
+          }.accessibilityLabel(expanded && showingChanges ? "Show file" : "Show Git changes")
+            .help(expanded && showingChanges ? "Show file" : "Show Git changes")
         }
         if case .image = model.content {
           Button {
@@ -310,6 +283,7 @@ struct FilePreviewView: View {
         }
         if !expanded {
           Button {
+            model.openShowingChanges = false
             store.expandedPreview = model
           } label: {
             Image(systemName: "arrow.up.left.and.arrow.down.right")
@@ -335,11 +309,11 @@ struct FilePreviewView: View {
       } else if let content = model.content {
         switch content {
         case .text(let page):
-          if model.info?.canFormatMarkdown == true, model.markdownMode == .formatted {
+          if model.info?.canFormatMarkdown == true, markdownMode.wrappedValue == .formatted {
             if let markdownError {
               Text(markdownError).foregroundStyle(.secondary).padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let file = model.info, expanded || store.expandedPreview == nil {
+            } else if let file = model.info {
               PreviewMarkdown(page: page, file: file, reader: model.reader) { path in
                 store.preview(PreviewLocation(path: path), from: model.reader.pane)
                 if expanded, let key = store.previewSurface {
@@ -351,29 +325,24 @@ struct FilePreviewView: View {
             } else {
               Color.clear
             }
+          } else if expanded && showingChanges, case .modified(let blob) = model.gitChange,
+            let file = model.info
+          {
+            GitComparisonView(model: model, file: file, page: page, blob: blob, theme: store.theme)
           } else {
+            if expanded && showingChanges && model.gitChange == .new {
+              Text("New file").font(.caption.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(
+                  .vertical, 7)
+              Divider()
+            }
             if model.info?.isMarkdown == true, model.info?.canFormatMarkdown == false {
               Text("Markdown over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
                 .secondary)
             }
-            FileTextCanvas(page: page, model: model, expanded: expanded)
-          }
-          if let size = model.info?.size, page.bytes.count < size {
-            HStack {
-              Button("Earlier") {
-                model.load(
-                  page: max(
-                    0, page.bytes.lowerBound - PreviewReader.pageSize)..<page.bytes.lowerBound)
-              }
-              .disabled(page.bytes.lowerBound == 0)
-              Spacer()
-              Button("Later") {
-                model.load(
-                  page: page.bytes
-                    .upperBound..<min(size, page.bytes.upperBound + PreviewReader.pageSize))
-              }
-              .disabled(page.bytes.upperBound >= size)
-            }.disabled(model.busy).padding(8)
+            FileTextCanvas(
+              page: page, model: model, expanded: expanded,
+              visible: expanded || store.expandedPreview == nil, theme: store.theme)
           }
         case .image(let image):
           FileImageCanvas(
@@ -393,13 +362,21 @@ struct FilePreviewView: View {
       }
     }
     .background(Color(nsColor: store.theme.background))
-    .onChange(of: model.markdownMode) { _, _ in markdownError = nil }
+    .task(id: gitFile?.version) { if let file = gitFile { await model.inspectGit(file) } }
+    .onChange(of: markdownMode.wrappedValue) { _, mode in
+      markdownError = nil
+      if mode == .formatted { showingChanges = false }
+    }
     .onDisappear {
       if !expanded, store.expandedPreview !== model, case .movie(let movie) = model.content {
         movie.player.pause()
       }
     }
     .onAppear {
+      if expanded {
+        expandedMode = model.markdownMode
+        showingChanges = model.openShowingChanges
+      }
       if !expanded, model.needsRefresh {
         model.needsRefresh = false
         model.load(ifChanged: true)

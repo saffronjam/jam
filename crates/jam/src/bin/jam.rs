@@ -23,6 +23,9 @@ enum Command {
         #[arg(long, conflicts_with = "check")]
         recover: bool,
     },
+    #[cfg(target_os = "macos")]
+    #[command(name = "__machine-apply", hide = true)]
+    MachineApply { request: String },
     /// Install the release CLI symlink in ~/.local/bin.
     InstallCli,
     #[command(name = "__upgrade-apply", hide = true)]
@@ -431,6 +434,11 @@ fn main() -> Result<()> {
             "Run upgrade on the installation's host. This command does not support --remote"
         );
     }
+    #[cfg(target_os = "macos")]
+    if let Command::MachineApply { request } = &a.command {
+        anyhow::ensure!(a.remote.is_none(), "Server payload must run on its host");
+        return server_control::apply_payload(request);
+    }
     match &a.command {
         Command::Upgrade {
             check,
@@ -498,7 +506,9 @@ fn main() -> Result<()> {
                     .collect::<Vec<_>>()
                     .join("\n");
                 match input["hook_event_name"].as_str() {
-                    Some("Stop") => println!("{}", serde_json::json!({"continue":true})),
+                    Some("Stop" | "SubagentStop") => {
+                        println!("{}", serde_json::json!({"continue":true}))
+                    }
                     Some("UserPromptSubmit") => println!(
                         "{}",
                         serde_json::json!({"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":text}})
@@ -630,7 +640,11 @@ fn main() -> Result<()> {
                     serde_json::json!({"action":"task","owner":owner,"objective":objective,"review_of":review_of})
                 }
                 Assign { task, agent } => {
-                    serde_json::json!({"action":"assign","task":task,"agent":agent})
+                    let sender = (guard.0.is_none()
+                        && std::env::var_os("CLAUDE_CODE_MESSAGING_SOCKET").is_some())
+                    .then(|| std::env::var("JAM_AGENT_ID").ok())
+                    .flatten();
+                    serde_json::json!({"action":"assign","task":task,"agent":agent,"peer_sender":sender})
                 }
                 Result { task, agent, text } => {
                     serde_json::json!({"action":"result","task":task,"agent":current_agent(agent)?,"text":text})
@@ -659,6 +673,8 @@ fn main() -> Result<()> {
             value["operation"] = serde_json::json!(id());
             Request::Coordination(value)
         }
+        #[cfg(target_os = "macos")]
+        Command::MachineApply { .. } => unreachable!(),
         Command::Remote(_) => unreachable!(),
         Command::Workspace(WorkspaceCmd::Close { workspace, group }) => {
             Request::WorkspaceClose { workspace, group }
@@ -684,6 +700,7 @@ fn main() -> Result<()> {
                     tab,
                 },
                 None => Request::WorktreeCreate {
+                    branch_mode: None,
                     workspace,
                     branch,
                     base,

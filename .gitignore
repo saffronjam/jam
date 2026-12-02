@@ -10,3 +10,5 @@ __pycache__/
 
 # Local implementation plans.
 /plans/
+
+/scripts/file-preview/node_modules/

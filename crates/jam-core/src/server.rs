@@ -200,6 +200,11 @@ struct Handle {
 enum Op {
     Output(Vec<u8>),
     Exit,
+    Progress {
+        session: String,
+        turn: Option<String>,
+        observation: crate::progress::Observation,
+    },
     AgentSession {
         agent: String,
         session: String,
@@ -572,6 +577,17 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                     Err(_) => break,
                 };
                 match op {
+                    Op::Progress {
+                        session,
+                        turn,
+                        observation,
+                    } => {
+                        if !exited {
+                            let mut activity = status.lock().unwrap();
+                            activity.observe(&session, turn.as_deref(), observation);
+                            activity.update_pane(&mut meta.lock().unwrap());
+                        }
+                    }
                     Op::AgentSession {
                         agent,
                         session,
@@ -872,6 +888,25 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
     wait.recv()?.map_err(anyhow::Error::msg)?;
     Ok(Handle { tx, info, root_pid })
 }
+fn observe_hook(server: &Mutex<Server>, value: &serde_json::Value) {
+    let (Some(pane), Some(session)) = (value["pane"].as_str(), value["session"].as_str()) else {
+        return;
+    };
+    let Ok(observation) = serde_json::from_value(value["observation"].clone()) else {
+        return;
+    };
+    let handle = server.lock().unwrap().panes.get(pane).cloned();
+    if let Some(handle) = handle {
+        let _ = handle.tx.send_timeout(
+            Op::Progress {
+                session: session.into(),
+                turn: value["turn"].as_str().map(str::to_owned),
+                observation,
+            },
+            std::time::Duration::from_secs(1),
+        );
+    }
+}
 fn pane_send_error<T>(error: crossbeam_channel::SendTimeoutError<T>) -> anyhow::Error {
     match error {
         crossbeam_channel::SendTimeoutError::Disconnected(_) => {
@@ -963,6 +998,7 @@ fn add_terminal_tab(
     workspace: String,
     cwd: String,
     command: Option<Vec<std::ffi::OsString>>,
+    name: Option<String>,
 ) -> Result<()> {
     let index = s
         .state
@@ -972,13 +1008,16 @@ fn add_terminal_tab(
         .context("Workspace missing")?;
     let pane = new_pane_command(s, cwd, workspace, command)?;
     let tabs = &mut s.state.workspaces[index].tabs;
-    let number = (1..)
-        .find(|n| !tabs.iter().any(|t| t.name == format!("Tab {n}")))
-        .unwrap();
+    let name = name.unwrap_or_else(|| {
+        let number = (1..)
+            .find(|n| !tabs.iter().any(|t| t.name == format!("Tab {n}")))
+            .unwrap();
+        format!("Tab {number}")
+    });
     tabs.push(Tab {
         agent_role: None,
         id: id(),
-        name: format!("Tab {number}"),
+        name,
         root: Node::Leaf(pane),
     });
 
@@ -1421,10 +1460,12 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "clipboard_images".into(),
                 "approved_upgrade_v1".into(),
                 "workspace_containers".into(),
+                "worktree_branch_modes".into(),
                 "input_stream".into(),
                 "layout_revision".into(),
                 "remote_files".into(),
                 "file_preview".into(),
+                "file_preview_git".into(),
                 "move_tab".into(),
                 "workspace_names".into(),
                 "workspace_creation_v1".into(),
@@ -1800,7 +1841,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 .find(|w| w.id == workspace)
                 .context("Workspace missing")?;
             let cwd = w.last_cwd.as_ref().unwrap_or(&w.path).clone();
-            add_terminal_tab(s, workspace, cwd, None)?;
+            add_terminal_tab(s, workspace, cwd, None, None)?;
         }
         Request::EditPreviewFile { pane, path } => {
             let owner = s
@@ -1809,8 +1850,21 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 .iter()
                 .find(|p| p.id == pane)
                 .context("Pane missing")?;
-            let args = crate::file_preview::editor_command(std::path::Path::new(&path))?;
-            add_terminal_tab(s, owner.workspace.clone(), owner.cwd.clone(), Some(args))?;
+            let path = std::path::Path::new(&path);
+            let args = crate::file_preview::editor_command(path)?;
+            let name = format!(
+                "Edit {}",
+                path.file_name()
+                    .context("Missing file name")?
+                    .to_string_lossy()
+            );
+            add_terminal_tab(
+                s,
+                owner.workspace.clone(),
+                owner.cwd.clone(),
+                Some(args),
+                Some(name),
+            )?;
         }
         Request::Split { pane, vertical } => {
             if s.state
@@ -2097,6 +2151,7 @@ fn create_with_initial_tab(
                 branch,
                 base,
                 path.as_deref(),
+                None,
             )?;
             (path, name.trim().to_owned(), Some(owner))
         }
@@ -2757,6 +2812,10 @@ pub fn serve() -> Result<()> {
                 }
                 if let Request::Coordination(ref value) = r {
                     let reply = (|| -> Result<Message> {
+                        if value["action"] == "observe_progress" {
+                            observe_hook(&server, value);
+                            return Ok(Message::Ok);
+                        }
                         if value["action"] == "launch_permissions" {
                             let pane = value["pane"].as_str().context("Missing launching pane")?;
                             let live = server
@@ -2797,8 +2856,30 @@ pub fn serve() -> Result<()> {
                                 )
                             ) {
                                 let value = value.clone();
+                                let routes = routes.clone();
                                 return database
-                                    .run(move |board| board.action(value))
+                                    .run(move |board| {
+                                        let action =
+                                            value["action"].as_str().unwrap_or("").to_owned();
+                                        let result = board.action(value)?;
+                                        if let Some((pane, session, observation)) =
+                                            board.owner_progress(&action, &result)
+                                        {
+                                            let handle =
+                                                routes.lock().unwrap().panes.get(&pane).cloned();
+                                            if let Some(handle) = handle {
+                                                let _ = handle.tx.send_timeout(
+                                                    Op::Progress {
+                                                        session,
+                                                        turn: None,
+                                                        observation,
+                                                    },
+                                                    std::time::Duration::from_secs(1),
+                                                );
+                                            }
+                                        }
+                                        Ok(result)
+                                    })
                                     .map(Message::Coordination);
                             }
                             let mut board = crate::coordination::Board::open()?;
@@ -2882,6 +2963,14 @@ pub fn serve() -> Result<()> {
                                     agent: agent.into(),
                                     session: session.into(),
                                 });
+                            }
+                            if value["action"] == "register"
+                                && !value["observation"].is_null()
+                                && value["session"] == result["session"]
+                                && (value["run_id"].is_null()
+                                    || value["run_id"] == result["run_id"])
+                            {
+                                observe_hook(&server, value);
                             }
                             if value["action"] == "pause"
                                 && let Some(pane) = result["pane"].as_str()
@@ -2980,7 +3069,9 @@ pub fn serve() -> Result<()> {
                     write_frame(&mut stream, &Message::GitSummary(summary))?;
                     return Ok(());
                 }
-                if let Request::Worktrees { ref workspace } = r {
+                if let Request::Worktrees { ref workspace }
+                | Request::WorktreeBranches { ref workspace } = r
+                {
                     let path = {
                         let s = server.lock().unwrap();
                         let w = s
@@ -2991,10 +3082,13 @@ pub fn serve() -> Result<()> {
                             .context("Workspace missing")?;
                         crate::workspaces::active_path(&s.state, w)
                     };
-                    write_frame(
-                        &mut stream,
-                        &Message::Worktrees(crate::worktree::inspect(std::path::Path::new(&path))?),
-                    )?;
+                    let path = std::path::Path::new(&path);
+                    let result = if matches!(r, Request::WorktreeBranches { .. }) {
+                        Message::WorktreeBranches(crate::worktree::branches(path)?)
+                    } else {
+                        Message::Worktrees(crate::worktree::inspect(path)?)
+                    };
+                    write_frame(&mut stream, &result)?;
                     return Ok(());
                 }
                 if let Request::CreateWorkspaceWithTab { location, tab } = r.clone() {
@@ -3118,6 +3212,7 @@ pub fn serve() -> Result<()> {
                                 }
                                 Request::WorktreeCreate {
                                     workspace: _,
+                                    branch_mode,
                                     branch,
                                     base,
                                     name,
@@ -3130,6 +3225,7 @@ pub fn serve() -> Result<()> {
                                         &branch,
                                         &base,
                                         path.as_deref(),
+                                        branch_mode,
                                     )?;
                                     open_checkout(
                                         &shared,

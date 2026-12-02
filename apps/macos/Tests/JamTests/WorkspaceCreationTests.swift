@@ -15,6 +15,13 @@ struct WorkspaceCreationTests {
       source: "remote|old", branch: "topic", base: "main", path: nil)
     let fields = action.request(home: nil)?["WorktreeCreate"] as? [String: Any]
     assert(fields?["workspace"] as? String == "remote|old" && fields?["path"] is NSNull)
+    for mode in WorktreeBranchMode.allCases {
+      let explicit = WorkspaceCreationAction.createWorktree(
+        source: "remote|old", branch: "topic",
+        base: mode == .new ? "refs/heads/main" : "", path: nil, mode: mode)
+      let fields = explicit.request(home: nil)?["WorktreeCreate"] as? [String: Any]
+      assert(fields?["branch_mode"] as? String == mode.rawValue)
+    }
     assert(
       WorkspaceSelection.reconcile(
         selected: pending.id, machine: "remote", refreshed: "remote",

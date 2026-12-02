@@ -14,6 +14,7 @@ pub struct Status {
     session: Option<String>,
     progress: Vec<crate::ProgressStep>,
     progress_group: Option<i32>,
+    automatic: crate::progress::Automatic,
 }
 impl Status {
     pub fn report(&mut self, r: ProgramStatus<'_>) {
@@ -60,6 +61,7 @@ impl Status {
                 .is_some_and(|(owner, _)| owner == &id)
         {
             self.clear_progress();
+            self.automatic.finish();
         }
         self.order
             .retain(|k| self.records.contains_key(k) && k != &id);
@@ -125,11 +127,33 @@ impl Status {
     }
     pub fn set_progress(&mut self, steps: Vec<crate::ProgressStep>) -> anyhow::Result<()> {
         crate::ProgressStep::validate(&steps)?;
-        self.progress_group = (!steps.is_empty()).then_some(self.foreground).flatten();
-        self.progress = steps;
+        self.automatic.manual();
+        self.publish(steps);
         Ok(())
     }
+    pub(crate) fn observe(
+        &mut self,
+        session: &str,
+        turn: Option<&str>,
+        event: crate::progress::Observation,
+    ) {
+        let steps = if self.session.as_deref() == Some(session) {
+            self.automatic.observe(turn, event)
+        } else if self.session.is_some() {
+            self.automatic.child_stop(session, event)
+        } else {
+            None
+        };
+        if let Some(steps) = steps {
+            self.publish(steps);
+        }
+    }
+    fn publish(&mut self, steps: Vec<crate::ProgressStep>) {
+        self.progress_group = (!steps.is_empty()).then_some(self.foreground).flatten();
+        self.progress = steps;
+    }
     fn clear_progress(&mut self) {
+        self.automatic = Default::default();
         self.progress.clear();
         self.progress_group = None;
     }
@@ -155,6 +179,7 @@ impl Status {
     pub fn set(&mut self, state: String) {
         if matches!(state.as_str(), "idle" | "done" | "error") {
             self.clear_progress();
+            self.automatic.finish();
         }
         self.order.retain(|k| !k.is_empty());
         self.order.push_back(String::new());

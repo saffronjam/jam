@@ -117,6 +117,7 @@ final class Store: ObservableObject {
   @Published var remotes: [RemoteMachine] = [] {
     didSet { cachedDisplayedWorkspaces = nil }
   }
+  @Published var inspectingRemote = false
   @Published var editingRemote: RemoteMachine?
   var pendingRenames: [String: PendingRename] = [:]
   var pausedRemotes = Set<String>()
@@ -159,7 +160,9 @@ final class Store: ObservableObject {
   }
   var serverCheckDates: [String: Date] = [:]
   var serverGenerations: [String: UInt64] = [:]
-  @Published var showRemoteDirectory = false { didSet { updateInputGate() } }
+  @Published var directoryLocation: WorkspaceDirectoryLocation? { didSet { updateInputGate() } }
+  @Published var removalConfirmation: WorkspaceRemovalConfirmation? { didSet { updateInputGate() } }
+  var confirmedRemoval: WorkspaceRemovalConfirmation?
   @Published var remotePersistence: [String: Bool] = [:]
   var groupsMachines: Bool { !remotes.isEmpty }
   @Published var loadedRemotes = Set<String>()
@@ -341,9 +344,7 @@ final class Store: ObservableObject {
   let terminalViews = TerminalViewPool()
   @Published var availableAgents: [String: Set<String>] = [:]
   @Published var config: JamConfig?
-  @Published var theme =
-    JamDefaults.shared.string(forKey: "theme").flatMap(JamTheme.init)
-    ?? .midnight
+  @Published var theme = JamTheme.saved
   {
     didSet { JamDefaults.shared.set(theme.rawValue, forKey: "theme") }
   }
@@ -408,7 +409,7 @@ final class Store: ObservableObject {
       expandedPreview != nil || coordinatorRecovery != nil || showFind || showPalette
       || showSettings || showAgentIntegrations
       || showWorktree || showRemote || usageSelection != nil
-      || showRemoteDirectory || worktreePicker != nil
+      || directoryLocation != nil || removalConfirmation != nil || worktreePicker != nil
       || editingWorkspace != nil
       || editingTab != nil
       || draggingPane != nil
@@ -865,17 +866,7 @@ final class Store: ObservableObject {
     recoverVisiblePanes(endpoint: endpoint)
   }
   func openFolder() {
-    if !currentEndpoint.isEmpty {
-      showRemoteDirectory = true
-      return
-    }
-    let p = NSOpenPanel()
-    p.canChooseDirectories = true
-    p.canChooseFiles = false
-    p.prompt = "Open Workspace"
-    if p.runModal() == .OK, let url = p.url {
-      beginCreation(.open(url.path))
-    }
+    directoryLocation = WorkspaceDirectoryLocation(endpoint: currentEndpoint)
   }
   func newWorkspace() {
     beginCreation(.new)
@@ -1172,12 +1163,10 @@ final class Store: ObservableObject {
         }
         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
         .jamSheet(isPresented: $store.showRemote) {
-          RemoteForm(remote: store.editingRemote).environmentObject(store)
+          RemoteForm(remote: store.editingRemote, inspecting: store.inspectingRemote)
+            .environmentObject(store)
         }
-        .jamSheet(isPresented: $store.showRemoteDirectory) {
-          RemoteDirectoryPicker(endpoint: store.currentEndpoint).environmentObject(store)
-        }
-
+        .modifier(WorkspaceDialogs(store: store))
         .jamSheet(item: $store.coordinatorRecovery) { recovery in
           CoordinatorRecoveryView(recovery: recovery).environmentObject(store)
         }
@@ -1243,10 +1232,16 @@ struct ContentView: View {
   @State private var detailHeight: CGFloat = 600
   @State private var previewWidth: CGFloat?
   @State private var dragStartWidth: CGFloat?
+  private var drawer: FilePreview? {
+    guard store.currentRemoval == nil, let key = store.previewSurface else { return nil }
+    return store.filePreviews[key]
+  }
   private var drawerWidth: CGFloat {
     min(max(150, detailWidth - 150), max(150, previewWidth ?? min(560, detailWidth * 0.36)))
   }
   var body: some View {
+    // Capture the proposed width even when AppKit has moved the item into overflow.
+    let toolbarWidth = max(80, detailWidth - (columns == .detailOnly ? 152 : 96))
     NavigationSplitView(columnVisibility: $columns) {
       VStack(spacing: 4) {
         HStack {
@@ -1270,27 +1265,30 @@ struct ContentView: View {
     } detail: {
       HStack(spacing: 0) {
         workspaceContent
-        if store.currentRemoval == nil, let key = store.previewSurface,
-          let model = store.filePreviews[key]
-        {
-          Divider().overlay {
-            Color.clear.frame(width: 7).contentShape(Rectangle())
-              .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { event in
-                  if dragStartWidth == nil { dragStartWidth = drawerWidth }
-                  previewWidth = min(
-                    max(150, detailWidth - 150),
-                    max(150, (dragStartWidth ?? drawerWidth) - event.translation.width))
-                }.onEnded { _ in dragStartWidth = nil }
-              )
-              .onHover { inside in
-                if inside { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
-              }
-          }.zIndex(1)
-          FilePreviewView(model: model, store: store)
-            .frame(width: drawerWidth).id(model.id)
-        }
+        ZStack(alignment: .leading) {
+          if let model = drawer {
+            HStack(spacing: 0) {
+              Divider().overlay {
+                Color.clear.frame(width: 7).contentShape(Rectangle())
+                  .gesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { event in
+                      if dragStartWidth == nil { dragStartWidth = drawerWidth }
+                      previewWidth = min(
+                        max(150, detailWidth - 150),
+                        max(150, (dragStartWidth ?? drawerWidth) - event.translation.width))
+                    }.onEnded { _ in dragStartWidth = nil }
+                  )
+                  .onHover { inside in
+                    if inside { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
+                  }
+              }.zIndex(1)
+              FilePreviewView(model: model, store: store)
+                .frame(width: drawerWidth).id(model.id)
+            }.transition(.opacity)
+          }
+        }.frame(width: drawer == nil ? 0 : drawerWidth + 1, alignment: .leading).clipped()
       }
+      .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: drawer != nil)
       .jamSheet(item: $store.expandedPreview) { model in
         FilePreviewView(model: model, store: store, expanded: true)
           .frame(
@@ -1307,12 +1305,11 @@ struct ContentView: View {
       }
     }
     .toolbar {
-      let workspaceToolbar = ToolbarItem(placement: .primaryAction) {
+      let workspaceToolbar = ToolbarItem(id: "workspace-tabs", placement: .primaryAction) {
         // AppKit moves the whole item into the overflow menu if its fitted
         // width leaves too little room for the native toolbar margins.
-        let width = max(80, detailWidth - (columns == .detailOnly ? 152 : 64))
         WorkspaceTitleBar(store: store)
-          .frame(minWidth: 80, idealWidth: width, maxWidth: width)
+          .frame(minWidth: 80, idealWidth: toolbarWidth, maxWidth: toolbarWidth)
       }
       if #available(macOS 26, *) {
         workspaceToolbar.sharedBackgroundVisibility(.hidden)
@@ -1320,6 +1317,7 @@ struct ContentView: View {
         workspaceToolbar
       }
     }
+    .background(NativeContextMenus(theme: store.theme))
     .toolbarBackground(.hidden, for: .windowToolbar)
   }
 
@@ -1962,10 +1960,10 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       y: bounds.height - CGFloat((meta["cursor_y"] as? Int ?? 0) + 1) * cellSize.height,
       width: cellSize.width, height: cellSize.height)
   }
+  private var interpretingEvent: NSEvent?
+  private var interpretedKey = false
   var activeKey = 0
   var activeModifiers = 0
-  var activeUnmodifiedText = ""
-  var activeKeyCode: UInt16?
   var pressed: [UInt16: (Int, String, Int)] = [:]
   let inputQueue = DispatchQueue(label: "jam.input")
   init(pane: String) {
@@ -2345,7 +2343,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       let pasteItem = menu.addItem(
         withTitle: "Paste", action: #selector(paste(_:)), keyEquivalent: "")
       pasteItem.target = self
-      NSMenu.popUpContextMenu(menu, with: event, for: self)
+      JamContextMenu.show(menu, event: event, view: self, theme: theme)
     }
   }
   override func rightMouseUp(with event: NSEvent) {
@@ -2435,8 +2433,6 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       98: 127, 100: 128, 101: 129, 109: 130, 103: 131, 111: 132,
     ]
     activeModifiers = modifiers(event)
-    activeUnmodifiedText = event.charactersIgnoringModifiers ?? ""
-    activeKeyCode = event.keyCode
     let scalar = event.charactersIgnoringModifiers?.lowercased().unicodeScalars.first?.value ?? 0
     activeKey = special[event.keyCode] ?? ((97...122).contains(scalar) ? 20 + Int(scalar - 97) : 0)
     if !hasMarkedText(), activeKey != 0 {
@@ -2445,8 +2441,6 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     defer {
       activeKey = 0
       activeModifiers = 0
-      activeUnmodifiedText = ""
-      activeKeyCode = nil
     }
     if !hasMarkedText(), let code = special[event.keyCode] {
       key(code, "", modifiers(event))
@@ -2459,8 +2453,27 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       key(20 + Int(c.value - 97), text, modifiers(event))
       return
     }
+    let composing = hasMarkedText()
+    interpretingEvent = event
+    interpretedKey = false
     interpretKeyEvents([event])
+    // Some AppKit bindings consume a layout-producing keystroke without an
+    // insertText callback. Dead keys and IME preedit still belong to AppKit.
+    if !interpretedKey && !composing && !hasMarkedText(), let text = event.characters,
+      optionProduces(text, event: event)
+    {
+      insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    }
+    interpretingEvent = nil
   }
+
+  private func optionProduces(_ text: String, event: NSEvent) -> Bool {
+    event.modifierFlags.contains(.option)
+      && event.modifierFlags.intersection([.command, .control]).isEmpty
+      && !text.isEmpty && text != event.charactersIgnoringModifiers
+      && text.rangeOfCharacter(from: .controlCharacters) == nil
+  }
+
   override func keyUp(with event: NSEvent) {
     if let (code, text, mods) = pressed.removeValue(forKey: event.keyCode) {
       key(code, text, mods, release: true)
@@ -2471,17 +2484,15 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     let s = (string as? NSAttributedString)?.string ?? string as? String ?? ""
     marked = NSAttributedString(string: "")
     updateComposition()
-    var committedModifiers = activeModifiers
-    if committedModifiers & Int(JAM_MOD_ALT) != 0, s != activeUnmodifiedText {
-      // AppKit consumed Option to produce this layout's text (for example
-      // French/German brackets and backslash). Encoding it again as Meta
-      // turns those characters into terminal escape commands.
-      committedModifiers &= ~Int(JAM_MOD_ALT)
-      if let code = activeKeyCode, let held = pressed[code] {
-        pressed[code] = (held.0, held.1, committedModifiers)
-      }
+    interpretedKey = true
+    if let event = interpretingEvent, optionProduces(s, event: event) {
+      // The Mac layout consumed Option (and possibly Shift) to create this
+      // character. Forward the same text event to local and remote terminals.
+      key(0, s)
+      pressed[event.keyCode] = (0, s, 0)
+    } else {
+      key(activeKey, s, activeModifiers)
     }
-    key(activeKey, s, committedModifiers)
   }
   override func doCommand(by selector: Selector) {
     let map: [String: Int] = [
@@ -2489,7 +2500,10 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       "moveUp:": 78, "moveDown:": 75, "moveRight:": 77, "moveLeft:": 76,
       "moveToBeginningOfLine:": 71, "moveToEndOfLine:": 69, "pageUp:": 74, "pageDown:": 73,
     ]
-    if let code = map[NSStringFromSelector(selector)] { key(code) }
+    if let code = map[NSStringFromSelector(selector)] {
+      interpretedKey = true
+      key(code)
+    }
   }
   @objc func paste(_ sender: Any?) {
     guard !TerminalInputGate.blocked else { return }
@@ -2507,6 +2521,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     }
   }
   func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+    interpretedKey = true
     marked = (string as? NSAttributedString) ?? NSAttributedString(string: string as? String ?? "")
     updateComposition()
   }

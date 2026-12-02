@@ -17,7 +17,7 @@ struct AppUpgradeStateTests {
         ],
       ],
       "plan": [
-        "installation": "/Applications/Jam.app", "local_running": true,
+        "installation": "/Applications/Jam.app", "local_running": true, "independent_server": false,
         "targets": [
           [
             "endpoint": "", "name": "Local", "panes": ["pane-one", "pane-two"],

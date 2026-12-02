@@ -17,20 +17,22 @@ struct ServerSheetFixture: View {
     ContentView().environmentObject(store)
       // Match the minimum window size used by JamApp.
       .frame(minWidth: 800, minHeight: 520)
-      .sheet(isPresented: $store.showSettings) {
+      .jamSheet(isPresented: $store.showSettings) {
         AppSettingsView(store: store, close: { store.showSettings = false })
           .frame(width: 860, height: 600)
       }
-      .sheet(item: $store.serverAction) {
+      .jamSheet(item: $store.serverAction) {
         ServerActionSheet(action: $0).environmentObject(store)
       }
+      .modifier(WorkspaceDialogs(store: store))
+      .jamTheme(store.theme)
   }
 }
 
 struct SettingsSheetFixture: View {
   @ObservedObject var store: Store
   var body: some View {
-    Color.clear.sheet(isPresented: $store.showSettings) {
+    Color.clear.jamSheet(isPresented: $store.showSettings) {
       AppSettingsView(store: store, close: { store.showSettings = false })
         .frame(width: 860, height: 600)
     }
@@ -76,7 +78,247 @@ struct WorktreeListFixture: View {
     }
   }
 
+  static func checkMachineConfirmation() throws {
+    let running: [String: Any] = [
+      "platform": "linux", "distro": "opensuse-tumbleweed", "system": "openSUSE Tumbleweed",
+      "arch": "x86_64", "client_version": "1.0.0", "available_version": "1.0.0",
+      "info": ["release_version": "1.0.0", "build": "aaaaaaaa0000"],
+      "running": true, "terminals": 2, "workspaces": 1, "actions": ["connect", "upgrade"],
+    ]
+    let data = try JSONSerialization.data(withJSONObject: running)
+    let os = try JSONDecoder().decode(MachineOS.self, from: data)
+    assert(os.icon == "opensuse")
+    let store = Store()
+    let mac = MachineOS(platform: "macos", distro: "apple", system: "macOS", arch: "arm64")
+    store.remotes = [RemoteMachine(id: "mac", name: "Remote Mac", destination: "dev@mac", os: mac)]
+    assert(store.remoteOS("") == nil && store.remoteOS("mac")?.icon == "apple")
+    assert(
+      MachineOS(platform: "linux", distro: "custom", system: "Custom Linux", arch: "arm64").icon
+        == "linux")
+    let live = try MachineInspection.decode(data)
+    assert(live.actions.first == .connect && live.actions.last?.interrupts == true)
+    assert(live.server == "1.0.0 (aaaaaaaa) · Running")
+    assert(live.explanation?.contains("2 running terminals") == true)
+    let takeover = try MachineInspection.decode(
+      JSONSerialization.data(withJSONObject: [
+        "client_version": "1.0.0", "running": true, "actions": ["takeover"],
+      ]))
+    assert(
+      takeover.actions.first?.title == "Take Over" && takeover.actions.first?.interrupts == true)
+    assert(takeover.explanation?.contains("count is unknown") == true)
+    print("Machine confirmation passed for a compatible server, takeover, and distribution logos.")
+  }
+
+  static func textField(in view: NSView?) -> NSTextField? {
+    guard let view else { return nil }
+    if let field = view as? NSTextField, field.isEditable { return field }
+    for child in view.subviews {
+      if let field = textField(in: child) { return field }
+    }
+    return nil
+  }
+
+  static func captureDialog(_ window: NSWindow?, name: String) throws {
+    guard let directory = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"],
+      let view = window?.contentView
+    else { return }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    view.layoutSubtreeIfNeeded()
+    if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      try bitmap.representation(using: .png, properties: [:])?.write(
+        to: URL(fileURLWithPath: directory).appendingPathComponent(name + ".png"))
+    }
+  }
+
+  static func checkSSHDialog() throws {
+    let host = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 440, height: 190),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    var answer: String?
+    host.contentView = NSHostingView(
+      rootView: SSHAuthenticationForm(
+        prompt: "SSH key passphrase",
+        confirmingHost: false
+      ) { answer = $0 }.modifier(JamSheetSurface()).jamTheme(.midnight))
+    host.orderFront(nil)
+    defer { host.orderOut(nil) }
+    try wait("secure SSH prompt") { textField(in: host.contentView) is NSSecureTextField }
+    let field = textField(in: host.contentView)!
+    host.makeFirstResponder(field)
+    let editor = field.currentEditor() as! NSTextView
+    editor.insertText("fixture-passphrase", replacementRange: editor.selectedRange())
+    editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+    try wait("submit SSH prompt") { answer == "fixture-passphrase" }
+  }
+
+  static func checkWorkspaceDialogs() throws {
+    let store = Store()
+    let previousTheme = store.theme
+    defer { store.theme = previousTheme }
+    let workspace = Workspace(
+      id: "fixture-checkout", name: "Feature checkout",
+      path: "/home/dev/worktrees/feature", tabs: [])
+    store.workspaces = [workspace]
+    let window = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 900, height: 640),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: .darkAqua)
+    defer { window.orderOut(nil) }
+    for theme in JamTheme.allCases {
+      store.theme = theme
+      window.contentView = NSHostingView(
+        rootView: Color.clear
+          .modifier(WorkspaceDialogs(store: store)).jamTheme(theme))
+      window.orderFront(nil)
+      store.removeWorktree(workspace, force: true)
+      try wait("force-delete confirmation") { window.attachedSheet?.sheetParent === window }
+      assert(store.removalConfirmation?.action == .delete(force: true) && TerminalInputGate.blocked)
+      try captureDialog(window.attachedSheet, name: "force-delete-" + theme.rawValue)
+      window.attachedSheet?.cancelOperation(nil)
+      try wait("cancel force-delete") {
+        window.attachedSheet == nil && store.removalConfirmation == nil
+      }
+      assert(store.confirmedRemoval == nil && store.workspaceRemovals.isEmpty)
+    }
+    let projects = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JAM_STATE_DIR"]!)
+      .appendingPathComponent("Projects")
+    for folder in [
+      "Archive", "Clients", "Infrastructure", "Jam", "Notes", "Tools", "Worktrees", ".hidden",
+    ] {
+      try FileManager.default.createDirectory(
+        at: projects.appendingPathComponent(folder), withIntermediateDirectories: true)
+    }
+    store.selectedMachine = ""
+    for theme in JamTheme.allCases {
+      store.theme = theme
+      window.contentView = NSHostingView(
+        rootView: Color.clear.modifier(WorkspaceDialogs(store: store)).jamTheme(theme))
+      store.openFolder()
+      try wait("local folder sheet") { window.attachedSheet?.sheetParent === window }
+      assert(store.directoryLocation?.endpoint == "" && TerminalInputGate.blocked)
+      let sheet = window.attachedSheet!
+      try wait("folder path field") {
+        textField(in: sheet.contentView)?.stringValue.hasPrefix("/") == true
+      }
+      let field = textField(in: sheet.contentView)!
+      sheet.makeFirstResponder(field)
+      let editor = field.currentEditor() as! NSTextView
+      editor.selectAll(nil)
+      editor.insertText(projects.path + "/.", replacementRange: editor.selectedRange())
+      editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+      try wait(
+        "open a typed folder path",
+        details:
+          "Field=\(field.stringValue) expected=\(projects.path) sheet=\(window.attachedSheet != nil)"
+      ) {
+        !field.stringValue.hasSuffix("/.")
+          && FileManager.default.contentsEqual(atPath: field.stringValue, andPath: projects.path)
+      }
+      try captureDialog(sheet, name: "folder-picker-" + theme.rawValue)
+      store.directoryLocation = nil
+      try wait("cancel local folder sheet") { window.attachedSheet == nil }
+    }
+    store.selectedMachine = "fixture-machine"
+    store.openFolder()
+    store.selectedMachine = ""
+    assert(store.directoryLocation?.endpoint == "fixture-machine")
+    store.directoryLocation = nil
+    print(
+      "Workspace dialogs passed: both themes, window attachment, cancellation and folder destination."
+    )
+  }
+
+  @MainActor static func checkThemedContextMenus() throws {
+    let owner = NSWindow(
+      contentRect: NSRect(x: -2000, y: -2000, width: 360, height: 240), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    owner.orderFront(nil)
+    defer {
+      JamContextMenu.active?.dismiss()
+      owner.orderOut(nil)
+    }
+    let event = NSEvent.mouseEvent(
+      with: .rightMouseDown, location: CGPoint(x: 90, y: 120),
+      modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: owner.windowNumber,
+      context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    func key(_ code: UInt16) {
+      NSApp.sendEvent(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: owner.windowNumber, context: nil, characters: "",
+          charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)!)
+    }
+    for theme in JamTheme.allCases {
+      var called = false
+      let menu = NSMenu()
+      menu.autoenablesItems = false
+      let off = SidebarMenuItem(title: "Unavailable") { fatalError("Disabled action invoked") }
+      off.isEnabled = false
+      menu.addItem(off)
+      menu.addItem(.separator())
+      let tint = NSMenuItem(title: "Tint", action: nil, keyEquivalent: "")
+      let choices = NSMenu()
+      let blue = SidebarMenuItem(title: "Blue") { called = true }
+      blue.state = .on
+      blue.image = WorkspaceTint.swatch(.systemBlue)
+      choices.addItem(blue)
+      tint.submenu = choices
+      menu.addItem(tint)
+      JamContextMenu.show(menu, event: event, view: owner.contentView!, theme: theme)
+      key(125)
+      key(124)
+      try wait("themed submenu opens") { owner.childWindows?.count == 2 }
+      try captureDialog(owner.childWindows?.last, name: "context-submenu-" + theme.rawValue)
+      key(36)
+      assert(called && JamContextMenu.active == nil)
+      JamContextMenu.show(menu, event: event, view: owner.contentView!, theme: theme)
+      key(53)
+      assert(JamContextMenu.active == nil)
+    }
+    let area = owner.contentView!
+    let text = NSTextView(frame: area.bounds)
+    text.string = "Selected native text"
+    area.addSubview(text)
+    let bridge = NSHostingView(rootView: NativeContextMenus(theme: .midnight))
+    bridge.frame = NSRect(x: 300, y: 180, width: 30, height: 30)
+    area.addSubview(bridge)
+    bridge.layoutSubtreeIfNeeded()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    owner.makeKeyAndOrderFront(nil)
+    owner.makeFirstResponder(text)
+    let current = NSEvent.mouseEvent(
+      with: .rightMouseDown, location: CGPoint(x: 30, y: 30),
+      modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: owner.windowNumber,
+      context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    // A native tracking loop must also exit if the bridge regresses.
+    let unblock = NotificationCenter.default.addObserver(
+      forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+    ) { note in
+      guard let native = note.object as? NSMenu else { return }
+      let timer = Timer(timeInterval: 1, repeats: false) { _ in
+        native.cancelTrackingWithoutAnimation()
+      }
+      RunLoop.main.add(timer, forMode: .eventTracking)
+    }
+    defer { NotificationCenter.default.removeObserver(unblock) }
+    NSApp.sendEvent(current)
+    try wait("native text context menu adopts the Jam surface") { JamContextMenu.active != nil }
+    assert(JamContextMenu.active!.menu.items.contains { $0.action == #selector(NSText.copy(_:)) })
+    JamContextMenu.active?.dismiss()
+    print(
+      "Jam context menus passed: both themes, disabled actions, checked tint submenu, keyboard invocation and Escape."
+    )
+  }
+
   static func checkControls() throws {
+    try MainActor.assumeIsolated { try checkThemedContextMenus() }
+    try checkMachineConfirmation()
+    try checkWorkspaceDialogs()
+    try checkSSHDialog()
     for provider in ["claude", "codex"] {
       assert(AgentBrand.image(provider) != nil, "Provider vector asset is missing")
       assert(
@@ -266,6 +508,34 @@ struct WorktreeListFixture: View {
     }
   }
 
+  static func checkOptionInput(view: TerminalNSView, window: NSWindow, send: (String) -> Void)
+    throws
+  {
+    func capture() -> String { rpc(["Capture": ["pane": view.pane]])["Capture"] as? String ?? "" }
+    for (mode, enable, disable) in [("SHELL", "", ""), ("TUI", #"\x1b[>1u"#, #"\x1b[<u"#)] {
+      // Split the readiness marker so the shell's echoed command cannot satisfy the wait.
+      send(
+        "python3 -c 'import os,tty,termios;old=termios.tcgetattr(0);tty.setraw(0);"
+          + "os.write(1,b\"\(enable)\");print(\"READY\"+\"\(mode)\",flush=True);"
+          + "b=os.read(0,1)+os.read(0,1);os.write(1,b\"\(disable)\");"
+          + "termios.tcsetattr(0,termios.TCSANOW,old);print(\"\(mode)BYTES\"+b.hex(),flush=True)'")
+      try wait("ready for Option in " + mode) { capture().contains("READY" + mode) }
+      for (code, base, text) in [(UInt16(19), "2", "@"), (UInt16(26), "7", "|")] {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+          let event = NSEvent.keyEvent(
+            with: type, location: .zero, modifierFlags: .option,
+            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: text, charactersIgnoringModifiers: base, isARepeat: false, keyCode: code)!
+          if type == .keyDown { view.keyDown(with: event) } else { view.keyUp(with: event) }
+        }
+      }
+      try wait("layout-generated @ and pipe reach the PTY in " + mode, details: capture()) {
+        capture().contains(mode + "BYTES407c")
+      }
+    }
+    print("Option input passed: shell and enhanced keyboard modes received literal @ and |.")
+  }
+
   static func checkTerminalMouseGestures() throws {
     let response = rpc(["CreateWorkspace": ["path": "/tmp", "name": "Mouse gestures"]])
     guard let state = response["State"] as? [String: Any],
@@ -313,6 +583,7 @@ struct WorktreeListFixture: View {
     func send(_ command: String) {
       _ = rpc(["Send": ["pane": pane, "data": Array((command + "\r").utf8)]])
     }
+    try checkOptionInput(view: view, window: window, send: send)
     let link = "https://example.org/jam"
     send(
       #"printf '\033[2J\033[Hhttps://example.org/jam\r\n\033]8;;https://example.org/review\033\\Review\033]8;;\033\\\r\n'"#
@@ -697,7 +968,10 @@ struct WorktreeListFixture: View {
     try wait("managed resume refreshes pane state without polling") {
       !store.restartingPanes.contains(pane)
     }
-    assert(store.error.isEmpty && store.panes[pane]?.needsResume == false)
+    assert(
+      store.error.isEmpty && store.panes[pane]?.needsResume == false,
+      "Managed resume failed: \(store.error), pane needs resume: \(String(describing: store.panes[pane]?.needsResume))"
+    )
     print("Managed resume keeps the pane pending through the state refresh.")
   }
 
@@ -926,20 +1200,13 @@ struct WorktreeListFixture: View {
         location: view.convert(point, to: nil), modifierFlags: controlClick ? .control : [],
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
         context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
-      var opened: NSMenu?
-      let observer = NotificationCenter.default.addObserver(
-        forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil
-      ) { note in
-        guard let menu = note.object as? NSMenu else { return }
-        opened = menu
-        RunLoop.main.perform(inModes: [.eventTracking, .default]) {
-          menu.cancelTrackingWithoutAnimation()
-        }
-      }
-      defer { NotificationCenter.default.removeObserver(observer) }
       NSApp.sendEvent(event)
-      try wait("tab context menu tracking") { opened != nil }
-      let menu = opened!
+      var menu: NSMenu!
+      try MainActor.assumeIsolated {
+        try wait("tab opens the Jam context menu") { JamContextMenu.active != nil }
+        menu = JamContextMenu.active!.menu
+        JamContextMenu.active!.dismiss()
+      }
       assert(menu.item(withTitle: "Rename") != nil && menu.item(withTitle: "Close Tab") != nil)
       return menu
     }
@@ -1263,6 +1530,8 @@ struct WorktreeListFixture: View {
     assert(store.workspaceTints[coordinator.id] == "#6EA1E6")
     assert(store.workspaceTints[workspace.id] == "#E46B6B")
     assert(WorkspaceTint.hex(coordinatorRow().tint!) == "#6EA1E6")
+    assert(coordinatorRow() === activityRow)
+    assert(outline.view(atColumn: 0, row: rowIndex, makeIfNecessary: true) === activityCell)
     (tintChoices.item(withTitle: "Default") as! SidebarMenuItem).callback()
     sidebar.update(outline)
     assert(coordinatorRow().tint == nil)
@@ -1412,7 +1681,8 @@ struct WorktreeListFixture: View {
       contentRect: NSRect(x: -3000, y: -3000, width: 860, height: 600),
       styleMask: [.titled], backing: .buffered, defer: false)
     let modelsView = NSHostingView(
-      rootView: AppSettingsView(store: store, initialSection: "Coordination", close: {}))
+      rootView: AppSettingsView(store: store, initialSection: "Coordination", close: {})
+        .modifier(JamSheetSurface()).jamTheme(store.theme))
     modelsWindow.contentView = modelsView
     modelsWindow.appearance = NSAppearance(named: .darkAqua)
     modelsWindow.orderFront(nil)
@@ -1802,7 +2072,7 @@ struct WorktreeListFixture: View {
       overlayHeight == warningHeight && store.error == serverWarning,
       "The toolbar chip must leave the server warning visible on its own")
     controller.managed = false
-    controller.notice = "Jam 9.0.0 is available"
+    controller.notice = "9.0.0 is available"
     store.error = serverWarning
     try wait("unmanaged builds leave the toolbar empty") {
       toolbarWidth == anchorWidth
@@ -2866,9 +3136,9 @@ extension TerminalSwitchTests {
     }
     guard
       case .text(let tail) = try reader.load(
-        PreviewLocation(path: "notes.log"), file: file, page: nil),
+        PreviewLocation(path: "notes.log"), file: file),
       case .text(let line) = try reader.load(
-        PreviewLocation(path: "notes.log", line: 2, column: 2), file: file, page: nil)
+        PreviewLocation(path: "notes.log", line: 2, column: 2), file: file)
     else { fatalError("Expected text") }
     assert(
       tail.bytes.upperBound == data.count && tail.bytes.lowerBound > 0
@@ -2877,11 +3147,8 @@ extension TerminalSwitchTests {
     var pos = 0
     var joined = ""
     while pos < file.size {
-      guard
-        case .text(let page) = try reader.load(
-          PreviewLocation(path: file.path), file: file,
-          page: pos..<min(file.size, pos + PreviewReader.pageSize))
-      else { fatalError() }
+      let page = try reader.textPage(
+        file, range: pos..<min(file.size, pos + PreviewReader.pageSize))
       assert(page.bytes.lowerBound == pos && page.bytes.upperBound > pos)
       joined += page.text
       pos = page.bytes.upperBound
@@ -2951,7 +3218,7 @@ extension TerminalSwitchTests {
       let file = PreviewInfo(path: "/image." + ext, size: data.count, version: "v")
       guard
         case .image(let image) = try reader.load(
-          PreviewLocation(path: file.path), file: file, page: nil)
+          PreviewLocation(path: file.path), file: file)
       else { fatalError("Missing image for \(ext)") }
       if ext == "gif" { assert(image.frames == 2) }
       var rendered = false
@@ -3042,6 +3309,130 @@ extension TerminalSwitchTests {
 }
 
 extension TerminalSwitchTests {
+  static func checkStreamingSource(store: Store, window: NSWindow, pane: String, directory: URL)
+    throws
+  {
+    let sourceFile = directory.appendingPathComponent("stream.rs")
+    let source = (0..<11000).map { "fn line_\($0)() { let tree = \"🌳\"; }\n" }.joined()
+    let bytes = Data(source.utf8)
+    try bytes.write(to: sourceFile)
+    store.preview(PreviewLocation(path: sourceFile.path), from: pane)
+    let stream = store.filePreviews[store.previewSurface!]!
+    func sourceView(_ view: NSView) -> NSTextView? {
+      if let text = view as? NSTextView, text.string.contains("fn line_") { return text }
+      return view.subviews.lazy.compactMap { sourceView($0) }.first
+    }
+    try wait("Rust keyword gets Jam’s accent in the native file view") {
+      guard let text = sourceView(window.contentView!) else { return false }
+      return text.layoutManager?.temporaryAttribute(
+        .foregroundColor, atCharacterIndex: 0,
+        effectiveRange: nil) as? NSColor == store.theme.accent
+    }
+    let text = sourceView(window.contentView!)!
+    let clip = text.enclosingScrollView!.contentView
+    func displayedBytes() -> Range<Int> {
+      if let first = stream.drawerPages.first, let last = stream.drawerPages.last {
+        return first.bytes.lowerBound..<last.bytes.upperBound
+      }
+      guard case .text(let first) = stream.content else { fatalError("Missing source preview") }
+      return first.bytes
+    }
+    func topLine() -> String {
+      let layout = text.layoutManager!
+      let point = CGPoint(x: 0, y: clip.bounds.minY - text.textContainerOrigin.y + 1)
+      let glyph = layout.glyphIndex(for: point, in: text.textContainer!)
+      let index = layout.characterIndexForGlyph(at: glyph)
+      let string = text.string as NSString
+      return string.substring(with: string.lineRange(for: NSRange(location: index, length: 0)))
+    }
+    func scrollAndRead(_ forward: Bool) throws {
+      let previous = displayedBytes()
+      let layout = text.layoutManager!
+      layout.ensureLayout(for: text.textContainer!)
+      let destination = CGPoint(x: 0, y: forward ? text.bounds.height : 0)
+      clip.scroll(
+        to: clip.constrainBoundsRect(CGRect(origin: destination, size: clip.bounds.size)).origin)
+      text.enclosingScrollView!.reflectScrolledClipView(clip)
+      // Select a whole line near the fetching edge and ensure it survives the splice.
+      let value = text.string as NSString
+      let line = value.lineRange(
+        for: NSRange(location: forward ? value.length - 100 : 100, length: 0))
+      let selection = value.substring(with: line)
+      text.setSelectedRange(line)
+      let visible = topLine()
+      try wait("scroll fetches an adjacent source chunk") { displayedBytes() != previous }
+      let loaded = displayedBytes()
+      assert(
+        stream.drawerPages.count <= 4
+          && text.string == String(decoding: bytes[loaded], as: UTF8.self))
+      assert((text.string as NSString).substring(with: text.selectedRange()) == selection)
+      // The first line of the old chunk can gain its missing prefix on prepend.
+      let current = topLine().trimmingCharacters(in: .newlines)
+      let old = visible.trimmingCharacters(in: .newlines)
+      assert(current == old || current.hasSuffix(old), "Viewport moved from \(old) to \(current)")
+    }
+    while displayedBytes().upperBound < bytes.count { try scrollAndRead(true) }
+    assert(displayedBytes().lowerBound > 0)
+    while displayedBytes().lowerBound > 0 { try scrollAndRead(false) }
+    store.closePreview()
+    print(
+      "Source preview passed: themed Rust tokens, continuous bidirectional reads, bounded memory, Unicode, viewport and selection."
+    )
+  }
+
+  static func checkWorktreeBranchForm(repo: URL) throws {
+    let store = Store()
+    let reply = rpc(["NewWorkspace": ["path": repo.path]])
+    guard let state = reply["State"] as? [String: Any],
+      let rows = state["workspaces"] as? [[String: Any]],
+      let id = rows.last?["id"] as? String
+    else { throw PreviewFailure("Could not open branch fixture") }
+    defer { _ = rpc(["WorkspaceClose": ["workspace": id, "group": true]]) }
+    store.apply(state, endpoint: "")
+    store.select(id)
+    store.capabilitiesByEndpoint[""] = ["workspace_containers", "worktree_branch_modes"]
+    try wait("worktree source repository ready") {
+      guard let fresh = rpc("State")["State"] as? [String: Any] else { return false }
+      store.apply(fresh, endpoint: "")
+      return store.current?.id == id && store.enabled("new_worktree")
+    }
+    let owner = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 480, height: 240),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    owner.contentView = NSHostingView(
+      rootView: WorktreeForm().environmentObject(store)
+        .modifier(JamSheetSurface()).jamTheme(store.theme).background(
+          Color(nsColor: store.theme.background)))
+    owner.orderFront(nil)
+    defer { owner.orderOut(nil) }
+    func segmented(_ view: NSView) -> NSSegmentedControl? {
+      if let control = view as? NSSegmentedControl { return control }
+      return view.subviews.lazy.compactMap { segmented($0) }.first
+    }
+    try wait("new branch field opens") {
+      textField(in: owner.contentView)?.placeholderString == "Branch name"
+    }
+    try captureDialog(owner, name: "worktree-new-branch")
+    let control = segmented(owner.contentView!)!
+    assert(control.segmentCount == 2 && control.selectedSegment == 0)
+    control.selectedSegment = 1
+    control.sendAction(control.action, to: control.target)
+    try wait("existing branch mode offers a local branch") {
+      textField(in: owner.contentView)?.placeholderString == "Local branch"
+    }
+    let candidate = textField(in: owner.contentView)!
+    owner.makeKeyAndOrderFront(nil)
+    owner.makeFirstResponder(candidate)
+    if let editor = candidate.currentEditor() {
+      editor.insertText("feature/preview")
+    }
+    try wait("existing branch name entered") { candidate.stringValue == "feature/preview" }
+    try captureDialog(owner, name: "worktree-existing-branch")
+    print(
+      "Worktree form passed: new branch and base revision switch to existing local branch selection."
+    )
+  }
+
   static func checkRichPreviews(store: Store, window: NSWindow, from: (String, String, [String]))
     throws
   {
@@ -3057,14 +3448,105 @@ extension TerminalSwitchTests {
     defer { store.capabilitiesByEndpoint[""] = savedCapabilities }
     store.capabilitiesByEndpoint[""] = ["file_preview"]
     let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JAM_STATE_DIR"]!)
+    let repo = directory.appendingPathComponent("preview-diff")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    func git(_ args: [String]) throws {
+      let process = Process()
+      process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+      process.arguments =
+        [
+          "-C", repo.path, "-c", "user.name=Preview", "-c", "user.email=preview@example.invalid",
+          "-c", "commit.gpgsign=false",
+        ] + args
+      try process.run()
+      process.waitUntilExit()
+      assert(process.terminationStatus == 0)
+    }
+    try git(["init", "-q"])
+    let tracked = repo.appendingPathComponent("change.swift")
+    let before = """
+      import AppKit
+
+      struct PreviewOptions {
+          let name: String
+          let enabled: Bool
+
+          // unchanged context
+          func rowHeight(for count: Int) -> Int {
+              let value = 2
+              return count + value
+          }
+      }
+
+      """
+    try before.write(to: tracked, atomically: true, encoding: .utf8)
+    try git(["add", "--", tracked.lastPathComponent])
+    try git(["commit", "-qm", "base"])
+    try git(["branch", "feature/preview"])
+    try checkWorktreeBranchForm(repo: repo)
+    try before.replacingOccurrences(of: "2", with: "42").write(
+      to: tracked, atomically: true, encoding: .utf8)
+    store.capabilitiesByEndpoint[""] = ["file_preview", "file_preview_git"]
+    store.preview(PreviewLocation(path: tracked.path), from: pane)
+    let trackedModel = store.filePreviews[from.1]!
+    try wait("changed Swift file becomes eligible for Git comparison") {
+      trackedModel.gitChange != nil
+    }
+    trackedModel.openShowingChanges = true
+    store.expandedPreview = trackedModel
+    var checking = false
+    var compared = false
+    try wait(
+      "full side-by-side diff includes syntax, unchanged context, inline changes and read-only editors"
+    ) {
+      if !checking, let view = child(WKWebView.self, in: window.attachedSheet?.contentView) {
+        checking = true
+        view.evaluateJavaScript(
+          """
+          document.querySelectorAll('.cm-editor').length === 2 &&
+          document.querySelectorAll('.cm-merge-a .jam-token2,.cm-merge-b .jam-token2').length >= 4 &&
+          document.querySelector('.cm-merge-a .cm-content')?.textContent.includes('unchanged context') &&
+          document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('42') &&
+          document.querySelectorAll('.cm-changedText').length > 0 &&
+          [...document.querySelectorAll('.cm-content')].every(e => !e.isContentEditable)
+          """
+        ) { result, _ in
+          compared = result as? Bool == true
+          checking = false
+        }
+      }
+      return compared
+    }
+    if let folder = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"],
+      let web = child(WKWebView.self, in: window.attachedSheet?.contentView)
+    {
+      var screenshot: NSImage?
+      web.takeSnapshot(with: nil) { image, _ in screenshot = image }
+      try wait("capture split comparison") { screenshot != nil }
+      if let data = screenshot?.tiffRepresentation,
+        let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
+      {
+        try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("git-comparison.png"))
+      }
+    }
+    store.expandedPreview = nil
+    try wait("Git comparison dismisses to the original file drawer") {
+      window.attachedSheet == nil
+        && child(NSTextView.self, in: window.contentView)?.string.contains("42") == true
+    }
+    store.closePreview()
+    print(
+      "Working tree comparison passed: full aligned, read-only Swift sources with syntax and intraline changes."
+    )
     let reader = PreviewReader(pane: pane)
+    try checkStreamingSource(store: store, window: window, pane: pane, directory: directory)
     let chunked = directory.appendingPathComponent("large.md")
     let firstLine = String(repeating: "a", count: PreviewReader.chunkSize + 17)
     let document = firstLine + "\n# Last heading"
     try document.write(to: chunked, atomically: true, encoding: .utf8)
     let location = PreviewLocation(path: chunked.path, line: 2)
     let info = try reader.inspect(chunked.path)
-    guard case .text(let page) = try reader.load(location, file: info, page: nil) else {
+    guard case .text(let page) = try reader.load(location, file: info) else {
       fatalError("Missing Markdown source")
     }
     assert(page.text == document && page.anchor == firstLine.utf8.count + 1)
@@ -3078,10 +3560,18 @@ extension TerminalSwitchTests {
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNYdeYdAASIAmUcjxktAAAAAElFTkSuQmCC"
     )!
     try image.write(to: directory.appendingPathComponent("pixel.png"))
+    try
+      #"<svg xmlns="http://www.w3.org/2000/svg" width="12" height="6"><rect width="12" height="6"/></svg>"#
+      .write(to: directory.appendingPathComponent("mark.svg"), atomically: true, encoding: .utf8)
     let source = """
       # Markdown fixture
       ![Pixel](pixel.png)
       [Movie](preview.mov)
+
+      <p align="center"><img src="mark.svg" width="24" alt="Mark"></p>
+      <h2 align="center">Section</h2>
+
+      <sub>Use `code` here.</sub>
 
       | Left | Right |
       | --- | --- |
@@ -3110,6 +3600,9 @@ extension TerminalSwitchTests {
           """
           document.querySelector("main h1")?.textContent === "Markdown fixture" &&
           document.querySelector("img")?.naturalWidth === 1 &&
+          document.querySelector('p[align="center"] .image-slot.ready img')?.naturalWidth === 12 &&
+          document.querySelector('h2[align="center"]')?.textContent === "Section" &&
+          document.querySelector("sub code")?.textContent === "code" &&
           document.querySelector("main a")?.href.startsWith("jam-file://preview/") &&
           !!document.querySelector("table td") && !!document.querySelector("figure svg") &&
           document.querySelector("figure svg").textContent.includes("Finish") && !window.untrustedDocumentRan
@@ -3126,11 +3619,26 @@ extension TerminalSwitchTests {
     try wait("expanded Markdown keeps the selected raw view") {
       child(NSTextView.self, in: window.attachedSheet?.contentView)?.string == source
     }
+    guard let picker = child(NSSegmentedControl.self, in: window.attachedSheet?.contentView) else {
+      throw PreviewFailure("Expanded Markdown picker missing")
+    }
+    picker.selectedSegment = 1
+    picker.sendAction(picker.action, to: picker.target)
+    try wait("expanded formatted mode leaves the drawer in raw mode") {
+      child(WKWebView.self, in: window.attachedSheet?.contentView) != nil
+        && model.markdownMode == .raw
+    }
     store.expandedPreview = nil
     try wait("return to the raw Markdown drawer") {
       window.attachedSheet == nil
         && child(NSTextView.self, in: window.contentView)?.string == source
     }
+    store.editPreview(model)
+    let editorTitle = "Edit " + file.lastPathComponent
+    try wait("editor tab retains the filename after creation") {
+      store.pendingLayoutEdits.isEmpty && store.currentTab?.name == editorTitle
+    }
+    store.select(from.0, tab: from.1, pane: pane)
     store.closePreview()
 
     let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

@@ -1,6 +1,6 @@
 # Upgrading Jam
 
-The app bundle, CLI, and local daemon are distributed together. Linux servers are versioned separately and included in each release.
+The app bundle, CLI, and local daemon are distributed together. The app also carries a standalone Mac server for remote installation. A desktop app update preserves a separately managed Mac daemon and its live sessions. Linux servers are versioned separately and included in each release.
 
 ## Command line
 

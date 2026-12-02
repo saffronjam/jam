@@ -118,6 +118,9 @@ done
         jam.terminal()
         ui.type("exit")
         ui.key("ENTER")
+    elif op == "scroll_source_to":
+        from .previews import scroll_source_to
+        scroll_source_to(ui, *args)
     elif op == "open_file_preview":
         from .previews import open_file
 

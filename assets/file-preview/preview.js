@@ -1,20 +1,86 @@
 "use strict";
 
-const markdown = window.markdownit({ html: false });
-// Images alongside the document come from its pane's machine. External images
-// stay links: rendering a README should never contact an unrelated service.
-markdown.renderer.rules.image = (tokens, index) => {
-  const token = tokens[index];
-  const src = token.attrGet("src");
-  const escape = markdown.utils.escapeHtml;
-  const alt = escape(token.content || "Image");
-  if (/^https?:\/\//i.test(src)) return '<a href="' + escape(src) + '">' + alt + '</a>';
-  if (!src || /^[a-z][a-z0-9+.-]*:|^[\/\\]/i.test(src)) return alt;
+const markdown = window.markdownit({ html: true });
+const escapeHtml = markdown.utils.escapeHtml;
+const safeTags = new Set("p div span h1 h2 h3 h4 h5 h6 sub sup br hr strong em b i s kbd details summary".split(" "));
+
+function dimension(value) {
+  return /^\d{1,5}$/.test(value || "") && Number(value) > 0 ? Number(value) : null;
+}
+
+function imageMarkup(src, description, width, height) {
+  const alt = escapeHtml(description || "Image");
+  if (/^https?:\/\//i.test(src)) return '<a href="' + escapeHtml(src) + '">' + alt + '</a>';
+  if (!src || /^[a-z][a-z0-9+.-]*:|^[/\\]/i.test(src)) return alt;
   const url = new URL("jam-image://preview/");
   try { url.searchParams.set("path", decodeURIComponent(src.split(/[?#]/)[0])); }
   catch { return alt; }
-  return '<img loading="lazy" src="' + escape(url.href) + '" alt="' + alt + '">';
+  const attrs = (width ? ' width="' + width + '"' : '') + (height ? ' height="' + height + '"' : '');
+  const style = (width ? 'width:' + width + 'px;' : '') +
+    (width && height ? 'aspect-ratio:' + width + '/' + height : width ? 'aspect-ratio:1' : '');
+  return '<span class="image-slot" style="' + style + '"><img loading="lazy" decoding="async" src="' + escapeHtml(url.href) +
+    '" alt="' + alt + '"' + attrs + '></span>';
+}
+
+markdown.renderer.rules.image = (tokens, index) => {
+  const token = tokens[index];
+  return imageMarkup(token.attrGet("src"), token.content);
 };
+
+// Rebuild supported HTML tags. Only attributes emitted here reach the live document.
+markdown.renderer.rules.html_inline = (tokens, index) => {
+  const raw = tokens[index].content;
+  const tag = /^<(\/?)([a-z][a-z0-9]*)\b/i.exec(raw);
+  if (!tag) return escapeHtml(raw);
+  const name = tag[2].toLowerCase();
+  if (!safeTags.has(name) && name !== "img" && name !== "a") return escapeHtml(raw);
+  if (tag[1]) return name === "img" ? "" : "</" + name + ">";
+  const template = document.createElement("template");
+  template.innerHTML = raw;
+  const attrs = template.content.firstElementChild;
+  if (!attrs) return "";
+  if (name === "img") return imageMarkup(attrs.getAttribute("src"), attrs.getAttribute("alt"),
+    dimension(attrs.getAttribute("width")), dimension(attrs.getAttribute("height")));
+  if (name === "a") {
+    const href = (attrs.getAttribute("href") || "").trim();
+    return href && markdown.validateLink(href) ? '<a href="' + escapeHtml(href) + '">' : '<a>';
+  }
+  const align = attrs.getAttribute("align");
+  return "<" + name + (["center", "left", "right"].includes(align) ? ' align="' + align + '"' : '') + ">";
+};
+markdown.renderer.rules.html_block = (tokens, index) => markdown.renderInline(tokens[index].content) + "\n";
+
+function sizeImage(img, width, height) {
+  if (!width || !height) return;
+  const fixedWidth = dimension(img.getAttribute("width"));
+  const fixedHeight = dimension(img.getAttribute("height"));
+  const box = img.parentElement;
+  box.style.width = (fixedWidth || (fixedHeight ? fixedHeight * width / height : width)) + "px";
+  box.style.aspectRatio = fixedWidth && fixedHeight ? fixedWidth + "/" + fixedHeight : width + "/" + height;
+}
+
+// The native reader sends dimensions as soon as the first chunk identifies the raster.
+function previewImageSize(url, width, height) {
+  for (const img of document.querySelectorAll(".image-slot img")) {
+    if (img.src === url) sizeImage(img, width, height);
+  }
+}
+
+function showImages(main) {
+  for (const img of main.querySelectorAll(".image-slot img")) {
+    const reveal = async () => {
+      try { await img.decode(); } catch { if (!img.naturalWidth) return; }
+      sizeImage(img, img.naturalWidth, img.naturalHeight);
+      img.parentElement.classList.add("ready");
+    };
+    const failed = () => img.parentElement.replaceWith(document.createTextNode(img.alt));
+    if (img.complete) { if (img.naturalWidth) reveal(); else failed(); }
+    else {
+      img.addEventListener("load", reveal, { once: true });
+      img.addEventListener("error", failed, { once: true });
+    }
+  }
+}
 
 let library;
 function loadMermaid() {
@@ -36,6 +102,7 @@ async function renderMarkdown(source, dark, path) {
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
   const main = document.querySelector("main");
   main.innerHTML = markdown.render(source);
+  showImages(main);
   const base = new URL("jam-file://preview/");
   base.pathname = path;
   const headings = new Map();

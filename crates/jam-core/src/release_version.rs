@@ -10,7 +10,7 @@ impl std::fmt::Display for UpgradeRequired {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "This machine runs Jam {}. Upgrade this client (Jam {}) before connecting. The server was left unchanged",
+            "This machine runs {}. Upgrade this client ({}) before connecting. The server was left unchanged",
             self.minimum, self.current
         )
     }

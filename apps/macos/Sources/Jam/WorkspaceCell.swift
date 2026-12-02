@@ -97,6 +97,8 @@ final class WorkspaceCell: NSView {
     if let reviewURL { NSWorkspace.shared.open(reviewURL) }
   }
 
+  func updateTint(_ color: NSColor?) { icon.contentTintColor = color ?? .secondaryLabelColor }
+
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
     // A reused AppKit row can resize without creating another cell.

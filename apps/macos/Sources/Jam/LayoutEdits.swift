@@ -133,7 +133,9 @@ extension Store {
     let original = Set(workspace.tabs.map(\.id))
     let names = Set(workspace.tabs.map(\.name))
     let number = (1...(names.count + 1)).first { !names.contains("Tab \($0)") }!
-    let pending = Tab(id: placeholder, name: "Tab \(number)", root: .leaf(leaf))
+    let name =
+      editor?["path"].map { "Edit " + ($0 as NSString).lastPathComponent } ?? "Tab \(number)"
+    let pending = Tab(id: placeholder, name: name, root: .leaf(leaf))
     let prior = tab
     let accepted = submitLayout(
       editor.map { ["EditPreviewFile": $0] } ?? ["NewTab": ["workspace": workspace.id]],
@@ -160,7 +162,15 @@ extension Store {
         let created = self.workspaces.first { $0.id == workspace.id }?.tabs.first {
           $0.id == createdID && !original.contains($0.id)
         }
-        if let created { self.tabCreationOrigins[created.id] = placeholder }
+        if let created {
+          self.tabCreationOrigins[created.id] = placeholder
+          // Earlier servers use the next numbered tab name for editor tabs.
+          if editor != nil,
+            created.name.range(of: #"^Tab [0-9]+$"#, options: .regularExpression) != nil
+          {
+            self.rename(created.id, to: name)
+          }
+        }
         guard self.selected == workspace.id, self.tab == placeholder else { return }
         self.select(workspace.id, tab: created?.id ?? prior)
         if let created {

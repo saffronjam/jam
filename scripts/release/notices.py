@@ -97,7 +97,7 @@ def collect():
             missing.append('Rust runtime notice: ' + str(path))
         else:
             sections.append('\n# Rust runtime / ' + str(path.relative_to(runtime)) + '\n\n' + path.read_text())
-    for name in ('fonts/OFL.txt', 'agent-icons/LICENSE'):
+    for name in ('fonts/OFL.txt', 'agent-icons/LICENSE', 'machine-icons/LICENSE', 'machine-icons/LICENSE.simple-icons', 'file-preview/prism-LICENSE.txt', 'file-preview/codemirror-LICENSE.txt'):
         path = ROOT / 'assets' / name
         if not path.exists():
             missing.append(str(path))

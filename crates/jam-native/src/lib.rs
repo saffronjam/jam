@@ -5,11 +5,7 @@ use render_worker::{Frame as RenderFrame, RenderWorker};
 mod presentation;
 use presentation::{Presentation, Viewport};
 
-use std::{
-    ffi::{CStr, CString, c_char, c_void},
-    os::unix::process::CommandExt,
-    thread,
-};
+use std::ffi::{CStr, CString, c_char, c_void};
 fn json_result(f: impl FnOnce() -> anyhow::Result<serde_json::Value>) -> *mut c_char {
     let v = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
     let v = match v {
@@ -195,28 +191,24 @@ pub unsafe extern "C" fn jam_remote(p: *const c_char) -> *mut c_char {
                 v["name"].as_str().unwrap_or("").into(),
                 v["destination"].as_str().unwrap_or("").into(),
             )?)?),
+            "inspect_machine" | "apply_machine" => {
+                jam_core::remote::interactive(v["askpass"].as_str().map(str::to_owned), || {
+                    jam_core::remote::machine_command(&v)
+                })
+            }
             "connect" => {
-                let (path, persistent) = jam_core::remote::interactive(
+                let (host, persistent) = jam_core::remote::interactive(
                     v["askpass"].as_str().map(str::to_owned),
-                    || {
-                        jam_core::remote::ensure(
-                            id,
-                            std::path::Path::new(v["artifacts"].as_str().unwrap_or("")),
-                        )
-                    },
+                    || jam_core::remote::attached(id),
                 )?;
-                let host = call_at(&path, Request::HostInfo)?;
                 if let Message::HostInfo {
                     ref incarnation, ..
                 } = host
                 {
-                    input::observe_server(&path, incarnation);
+                    input::observe_server(&jam_core::remote::local_socket(id)?, incarnation);
                 }
                 let mut reply = serde_json::to_value(host)?;
-                reply
-                    .as_object_mut()
-                    .unwrap()
-                    .insert("persistent".into(), persistent.into());
+                reply["persistent"] = serde_json::json!(persistent);
                 Ok(reply)
             }
             "install" => {
@@ -244,51 +236,8 @@ pub unsafe extern "C" fn jam_remote(p: *const c_char) -> *mut c_char {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_start(path: *const c_char) -> *mut c_char {
     json_result(|| {
-        if std::os::unix::net::UnixStream::connect(socket()).is_ok() {
-            let status = server_control::manage(
-                &serde_json::json!({"action":"status", "daemon":unsafe { string(path) }}),
-            )?;
-            anyhow::ensure!(
-                status["state"] != "client_update_required",
-                "Update Jam before connecting to this newer server"
-            );
-        }
-        if let Err(e) = connect() {
-            if std::os::unix::net::UnixStream::connect(socket()).is_ok() {
-                return Err(e);
-            }
-            let exe = unsafe { string(path) };
-            let dir = state_dir();
-            jam_core::server::private_dir(&dir)?;
-            let log = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(dir.join("jamd.log"))?;
-            let mut cmd = std::process::Command::new(exe);
-            cmd.stdin(std::process::Stdio::null())
-                .stdout(log.try_clone()?)
-                .stderr(log);
-            unsafe {
-                cmd.pre_exec(|| {
-                    if libc::setsid() < 0 {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    Ok(())
-                });
-            }
-            let mut child = cmd.spawn()?;
-            thread::spawn(move || {
-                let _ = child.wait();
-            });
-            for _ in 0..100 {
-                if connect().is_ok() {
-                    Renderer::prepare()?;
-                    return Ok(serde_json::json!({"ok":true}));
-                }
-                thread::sleep(std::time::Duration::from_millis(50));
-            }
-            anyhow::bail!("daemon did not start. Inspect jamd.log")
-        };
+        let executable = unsafe { string(path) };
+        server_control::start_desktop(std::path::Path::new(&executable))?;
         Renderer::prepare()?;
         Ok(serde_json::json!({"ok":true}))
     })

@@ -129,7 +129,9 @@ extension Store {
   }
   func focusTerminal() {
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.editingWorkspace == nil, self.editingTab == nil,
+      guard let self, MainActor.assumeIsolated({ JamContextMenu.active == nil }),
+        self.editingWorkspace == nil,
+        self.editingTab == nil,
         !TerminalInputGate.blocked,
         self.visiblePaneIDs.contains(self.focus),
         self.panes[self.focus]?.exited != true,
@@ -269,38 +271,11 @@ extension Store {
       beginWorkspaceRemoval(w, action: .close(group: group))
       return
     }
-    guard let window = NSApp.keyWindow ?? NSApp.mainWindow,
-      window.attachedSheet == nil
-    else { return }
-    let alert = NSAlert()
-    alert.messageText = group ? "Close project and its open worktrees?" : "Close workspace?"
-    alert.informativeText =
-      "Running terminals will stop. Checkout files and branches will be preserved."
-    alert.addButton(withTitle: "Close")
-    alert.addButton(withTitle: "Cancel")
-    alert.beginSheetModal(for: window) { response in
-      guard response == .alertFirstButtonReturn else { return }
-      self.beginWorkspaceRemoval(w, action: .close(group: group))
-    }
+    presentRemovalConfirmation(w, action: .close(group: group))
   }
   func removeWorktree(_ w: Workspace, force: Bool = false) {
     guard config?.allowWorkspaceDeletion != false, !isWorkspacePending(w.id) else { return }
-    guard let window = NSApp.keyWindow ?? NSApp.mainWindow, window.attachedSheet == nil else {
-      return
-    }
-    let alert = NSAlert()
-    alert.alertStyle = .warning
-    alert.messageText = force ? "Force delete checkout?" : "Delete checkout?"
-    alert.informativeText =
-      "\(w.path)\n\nThis stops its terminals and deletes checkout files. Branches are preserved."
-      + (force ? "\nUncommitted and untracked files will be permanently lost." : "")
-    alert.addButton(withTitle: force ? "Force Delete" : "Delete")
-    alert.addButton(withTitle: "Cancel")
-    // A sheet belongs to the Jam window, unlike a standalone runModal alert.
-    alert.beginSheetModal(for: window) { response in
-      guard response == .alertFirstButtonReturn else { return }
-      self.beginWorkspaceRemoval(w, action: .delete(force: force))
-    }
+    presentRemovalConfirmation(w, action: .delete(force: force))
   }
   func reloadConfig() {
     do {
@@ -320,7 +295,9 @@ extension Store {
   }
   func installShortcuts() {
     monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-      guard let self, self.editingWorkspace == nil, self.editingTab == nil, self.draggingTab == nil,
+      guard let self, MainActor.assumeIsolated({ JamContextMenu.active == nil }),
+        self.editingWorkspace == nil,
+        self.editingTab == nil, self.draggingTab == nil,
         !self.busy,
         !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
         !self.showWorktree, self.worktreePicker == nil, self.usageSelection == nil,
@@ -457,34 +434,132 @@ struct CommandPalette: View {
     }.onExitCommand { dismiss() }
   }
 }
+private struct GitBranchChoice: Decodable {
+  let name: String
+  let reference: String
+  let remote: Bool
+  let checkout: String?
+}
+
 struct WorktreeForm: View {
   @EnvironmentObject var store: Store
   @Environment(\.dismiss) var dismiss
+  @State private var mode = WorktreeBranchMode.new
   @State private var branch = ""
+  @State private var existing = ""
   @State private var base = "HEAD"
   @State private var path = ""
+  @State private var branches: [GitBranchChoice] = []
+  @State private var loadError: String?
+  @State private var loading = false
+  private var supported: Bool {
+    store.capabilitiesByEndpoint[store.currentEndpoint]?.contains("worktree_branch_modes") == true
+  }
+  private var local: [GitBranchChoice] { branches.filter { !$0.remote } }
+  private var chosen: String { mode == .new ? branch : existing }
+  private var reason: String? {
+    if let workspace = store.current, let reason = store.worktreeReason(workspace) { return reason }
+    if mode == .new && local.contains(where: { $0.name == branch }) {
+      return "This branch already exists."
+    }
+    if mode == .existing {
+      if let loadError { return loadError }
+      if !loading && local.allSatisfy({ $0.checkout != nil }) {
+        return "Every local branch already has a worktree."
+      }
+      if let checkout = local.first(where: { $0.name == existing })?.checkout {
+        return "Checked out at " + checkout
+      }
+    }
+    return nil
+  }
+  private var canCreate: Bool {
+    !chosen.isEmpty && reason == nil && store.enabled("new_worktree")
+      && (mode == .new || local.contains { $0.name == existing && $0.checkout == nil })
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("New Worktree").font(.headline)
-      TextField("Branch name", text: $branch)
-      TextField("Base revision", text: $base)
+      if supported {
+        Picker("Branch", selection: $mode) {
+          Text("New branch").tag(WorktreeBranchMode.new)
+          Text("Existing branch").tag(WorktreeBranchMode.existing)
+        }.pickerStyle(.segmented).labelsHidden().fixedSize()
+      }
+      if mode == .new {
+        TextField("Branch name", text: $branch)
+        HStack {
+          Text("Start from")
+          TextField(
+            "Branch, tag, or commit",
+            text: Binding(
+              get: {
+                branches.first { $0.reference == base }?.name ?? base
+              }, set: { base = $0 })
+          ).accessibilityLabel("Base revision")
+          if !branches.isEmpty {
+            SettingsChoiceButton(
+              label: "Choose base branch", selection: $base,
+              options: [.init(id: "HEAD", name: "HEAD", detail: "Current checkout")]
+                + branches.map {
+                  .init(id: $0.reference, name: $0.name, detail: $0.remote ? "Remote branch" : nil)
+                })
+          }
+        }
+      } else {
+        HStack {
+          TextField("Local branch", text: $existing)
+          SettingsChoiceButton(
+            label: "Choose existing branch", selection: $existing,
+            options: local.map {
+              .init(
+                id: $0.name, name: $0.name,
+                detail: $0.checkout.map { "Checked out at " + $0 }, enabled: $0.checkout == nil)
+            }
+          )
+          .disabled(local.isEmpty)
+        }
+      }
       TextField("Checkout path (optional)", text: $path)
       HStack {
-        if let workspace = store.current, let reason = store.worktreeReason(workspace) {
-          Text(reason).font(.caption).foregroundStyle(.secondary)
+        if let message = reason ?? loadError {
+          Text(message).font(.caption).foregroundStyle(.secondary)
         }
         Spacer()
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("Create") {
-          guard let w = store.current else { return }
+          guard canCreate, let w = store.current else { return }
           store.beginCreation(
             .createWorktree(
-              source: w.id, branch: branch, base: base, path: path.isEmpty ? nil : path))
+              source: w.id, branch: chosen,
+              base: mode == .new ? base : "", path: path.isEmpty ? nil : path,
+              mode: supported ? mode : nil))
           dismiss()
         }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-          .tint(Color(nsColor: store.theme.selectionFill)).disabled(
-            branch.isEmpty || !store.enabled("new_worktree"))
+          .tint(Color(nsColor: store.theme.selectionFill)).disabled(!canCreate)
       }
     }.padding(24).frame(width: 480)
+      .task(id: store.current?.id) {
+        branches = []
+        existing = ""
+        loadError = nil
+        guard supported, let w = store.current else { return }
+        loading = true
+        let endpoint = store.currentEndpoint
+        let result = await Task.detached {
+          rpc(["WorktreeBranches": ["workspace": w.id]], endpoint: endpoint)
+        }.value
+        guard !Task.isCancelled else { return }
+        loading = false
+        if let raw = result["WorktreeBranches"],
+          let data = try? JSONSerialization.data(withJSONObject: raw),
+          let decoded = try? JSONDecoder().decode([GitBranchChoice].self, from: data)
+        {
+          branches = decoded
+
+        } else {
+          loadError = result["error"] as? String ?? "Could not load branches."
+        }
+      }
   }
 }

@@ -5,6 +5,7 @@ pub use protocol::*;
 
 pub mod client;
 
+mod progress;
 pub mod status;
 
 pub mod config;

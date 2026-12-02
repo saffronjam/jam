@@ -78,6 +78,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
     var rowHeights: [String: CGFloat] = [:]
     var updating = false
     var lastSelected = ""
+    var lastTints: [String: String] = [:]
     var lastTheme: JamTheme?
     var editing: String?
     init(_ store: Store) { self.store = store }
@@ -113,8 +114,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         store.workspaceRemovals[workspace.id].map { "\($0.action.label) \($0.showsSpinner)" } ?? "",
         coordinator?.id ?? "", coordinator?.pane ?? "", workspace.sidebarBranch ?? "",
         context?.path ?? "", context?.repository ?? "", String(context?.ready ?? false),
-        context?.createDisabledReason ?? "", store.workspaceTints[workspace.id] ?? "",
-        store.workspaceTints[coordinator?.id ?? ""] ?? "", String(summary?.added ?? 0),
+        context?.createDisabledReason ?? "", String(summary?.added ?? 0),
         String(summary?.removed ?? 0), summary?.review?.displaySignature ?? "",
       ]
       return fields.joined(separator: "|")
@@ -133,10 +133,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
         "\(item.topInset)", workspace?.name ?? "", branch, String(!item.children.isEmpty),
         String(summary?.added ?? 0), String(summary?.removed ?? 0),
         summary?.review?.displaySignature ?? "",
-        store.workspaceTints[item.tintID ?? ""] ?? "", parentItem?.key ?? "",
-        store.workspaceTints[parentItem?.workspace?.id ?? ""] ?? "",
+        parentItem?.key ?? "",
         iconLoadingLabel(for: item) ?? "",
         store.remoteMessages[endpoint] ?? "",
+        item.machine.flatMap { store.remoteOS($0)?.icon } ?? "",
       ]
       return (item.key, fields)
     }
@@ -158,7 +158,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
           "\(store.remoteSidebarState(remote.id))|\(store.remoteConnectionState(remote.id))"
         let presentation = store.machinePresentation(remote.id)
         return [
-          remote.id, remote.name, message, state, presentation.label ?? "",
+          remote.id, remote.name, remote.os?.icon ?? "", message, state, presentation.label ?? "",
           String(presentation.isAttempting), String(presentation.warning),
         ].joined(separator: "|")
       }
@@ -329,6 +329,32 @@ struct WorkspaceSidebar: NSViewRepresentable {
           }
         }
       }
+      if lastTints != store.workspaceTints {
+        for index in 0..<outline.numberOfRows {
+          guard let row = outline.rowView(atRow: index, makeIfNecessary: false) as? WorkspaceRow,
+            let item = row.item
+          else { continue }
+          let own = item.tintID ?? ""
+          let root = row.group?.workspace?.id ?? ""
+          guard
+            lastTints[own] != store.workspaceTints[own]
+              || lastTints[root] != store.workspaceTints[root]
+          else { continue }
+          if row.window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            row.wantsLayer = true
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.20
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            row.layer?.add(fade, forKey: "workspaceTint")
+          }
+          configure(row, for: item)
+          let cell = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? WorkspaceCell
+          cell?.updateTint(store.tint(for: own) ?? store.tint(for: root))
+          row.needsDisplay = true
+        }
+        lastTints = store.workspaceTints
+      }
       let selectionKey =
         store.selected.isEmpty
         ? "machine:" + store.currentEndpoint : "\(store.selected):\(store.surface)"
@@ -466,7 +492,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
         leadingInset: parent != nil && parent?.machine == nil
           ? SidebarGeometry.worktreeIconInset : 0,
         detail: item.machineLabel,
-        image: item.isCoordinator ? CoordinatorMark.image : nil)
+        image: item.isCoordinator
+          ? CoordinatorMark.image
+          : item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
       if item.workspace == nil { cell.nameField.textColor = .secondaryLabelColor }
       let endpoint = w?.id.split(separator: "|").first.map(String.init) ?? ""
       if w?.id.contains("|") == true && store.remoteMessages[endpoint] != "Connected" {
@@ -627,7 +655,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         menu.addItem(SidebarMenuItem(title: "Open Workspace…") { self.store.openFolder() })
         return menu
       }
-      if item.workspace == nil { return menu }
+      if let endpoint = item.machine { return store.machineMenu(endpoint) }
       guard let w = item.workspace else { return menu }
       guard !store.isWorkspacePending(w.id) else { return menu }
       func tintEntry(_ id: String) -> NSMenuItem {
@@ -660,6 +688,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       }
       let coordinator = NSMenuItem(title: "Add Coordinator", action: nil, keyEquivalent: "")
       let choices = NSMenu()
+      choices.autoenablesItems = false
       let endpoint = WorkspaceSelection.endpoint(of: w.id)
       for provider in ["claude", "codex"]
       where store.config?.enabledAgents.contains(provider) != false {
@@ -779,6 +808,10 @@ final class WorkspaceOutline: NSOutlineView {
     super.selectRowIndexes(selectable, byExtendingSelection: extend)
   }
   override func mouseDown(with event: NSEvent) {
+    if event.modifierFlags.contains(.control) {
+      rightMouseDown(with: event)
+      return
+    }
     let point = convert(event.locationInWindow, from: nil)
     let row = self.row(at: point)
     guard row >= 0, let item = item(atRow: row) as? WorkspaceSidebar.Item else {
@@ -871,7 +904,7 @@ final class WorkspaceOutline: NSOutlineView {
     let row = row(at: convert(event.locationInWindow, from: nil))
     let item = row >= 0 ? item(atRow: row) as? WorkspaceSidebar.Item : nil
     guard let menu = coordinator?.menu(item) else { return }
-    NSMenu.popUpContextMenu(menu, with: event, for: self)
+    JamContextMenu.show(menu, event: event, view: self, theme: coordinator?.store.theme ?? .saved)
   }
 }
 final class WorkspaceRow: NSTableRowView {
@@ -1065,7 +1098,8 @@ final class WorkspaceScrollView: NSScrollView {
     guard let outline = documentView as? WorkspaceOutline,
       let menu = outline.coordinator?.menu(nil)
     else { return }
-    NSMenu.popUpContextMenu(menu, with: event, for: self)
+    JamContextMenu.show(
+      menu, event: event, view: self, theme: outline.coordinator?.store.theme ?? .saved)
   }
   override func layout() {
     super.layout()

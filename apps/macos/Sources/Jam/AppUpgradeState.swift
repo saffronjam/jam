@@ -76,6 +76,7 @@ struct AppUpgradeStage: Codable {
       }
     }
     let installation: String
+    var independentServer: Bool? = nil
     let localRunning: Bool
     let targets: [Target]
     let offline: [String]
@@ -83,6 +84,7 @@ struct AppUpgradeStage: Codable {
     enum CodingKeys: String, CodingKey {
       case installation, targets, offline
       case localRunning = "local_running"
+      case independentServer = "independent_server"
       case appPIDs = "app_pids"
     }
   }

@@ -21,6 +21,12 @@ extension Store {
       busy: serverBusy.contains(endpoint), checking: checkingServers.contains(endpoint),
       status: serverStatuses[endpoint])
   }
+  func inspectMachine(_ endpoint: String) {
+    guard let machine = remotes.first(where: { $0.id == endpoint }) else { return }
+    editingRemote = machine
+    inspectingRemote = true
+    showRemote = true
+  }
   func logServerStatus(_ event: String, endpoint: String, state: MachineActions) {
     let observation =
       "\(event) endpoint=\(endpoint.isEmpty ? "local" : endpoint) "
@@ -142,6 +148,18 @@ extension Store {
             updateAvailable: false, terminals: nil,
             error: result["error"] as? String ?? "Could not inspect the server",
             state: "inspection_failed", managementAvailable: false)
+        if let raw = result["os"] as? [String: String], let data = try? JSONEncoder().encode(raw),
+          let os = try? JSONDecoder().decode(MachineOS.self, from: data),
+          let index = self.remotes.firstIndex(where: { $0.id == endpoint }),
+          self.remotes[index].os != os
+        {
+          self.remotes[index].os = os
+        }
+        if let persistent = result["persistent"] as? Bool,
+          self.remotePersistence[endpoint] != persistent
+        {
+          self.remotePersistence[endpoint] = persistent
+        }
         if let minimum = decoded?.minimumVersion {
           self.appUpgrade.requireClientUpgrade(endpoint: endpoint, minimum: minimum, manual: false)
         }

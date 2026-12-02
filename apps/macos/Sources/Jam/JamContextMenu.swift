@@ -1,0 +1,326 @@
+import AppKit
+import SwiftUI
+
+/// NSMenu remains the action model. A nonactivating child panel keeps the clicked
+/// window's first responder intact for Copy, Paste and inline rename.
+@MainActor
+final class JamContextMenu {
+  static private(set) var active: JamContextMenu?
+  let menu: NSMenu
+  private weak var owner: NSWindow?
+  private let theme: JamTheme
+  private var levels: [Level] = []
+  private var onClose: (() -> Void)?
+  private var retainedTargets: [AnyObject] = []
+  private var monitor: Any?
+  private var notifications: [NSObjectProtocol] = []
+  private var hoverTask: Task<Void, Never>?
+  private var prefix = ""
+  private var lastKey = Date.distantPast
+
+  @MainActor final class Level: ObservableObject {
+    let menu: NSMenu
+    let items: [NSMenuItem]
+    let panel: NSPanel
+    @Published var selected: Int?
+    init(_ menu: NSMenu) {
+      self.menu = menu
+      if menu.autoenablesItems { menu.update() }
+      items = menu.items.filter { !$0.isHidden }
+      panel = NSPanel(
+        contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+        backing: .buffered, defer: false)
+      panel.isOpaque = false
+      panel.backgroundColor = .clear
+      panel.hasShadow = true
+      panel.isReleasedWhenClosed = false
+      panel.hidesOnDeactivate = false
+      panel.level = .popUpMenu
+      panel.isFloatingPanel = true
+    }
+    func enabled(_ index: Int) -> Bool {
+      let item = items[index]
+      return item.isEnabled && !item.isSeparatorItem && (item.action != nil || item.hasSubmenu)
+    }
+    func height(_ item: NSMenuItem) -> CGFloat { item.isSeparatorItem ? 9 : 26 }
+  }
+
+  private init(menu: NSMenu, owner: NSWindow, theme: JamTheme) {
+    self.menu = menu
+    self.owner = owner
+    self.theme = theme
+  }
+  static func show(
+    _ menu: NSMenu, event: NSEvent, view: NSView, theme: JamTheme,
+    retaining targets: [AnyObject] = [], onClose: (() -> Void)? = nil
+  ) {
+    active?.dismiss()
+    guard let window = view.window, menu.items.contains(where: { !$0.isHidden }) else { return }
+    let session = JamContextMenu(menu: menu, owner: window, theme: theme)
+    session.onClose = onClose
+    session.retainedTargets = targets
+    active = session
+    session.open(menu, at: window.convertPoint(toScreen: event.locationInWindow))
+    session.monitor = NSEvent.addLocalMonitorForEvents(matching: [
+      .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+    ]) { [weak session] e in
+      guard let session else { return e }
+      if e.type == .keyDown {
+        if e.modifierFlags.contains(.command) {
+          session.dismiss()
+          return e
+        }
+        session.key(e)
+        return nil
+      }
+      if !session.levels.contains(where: { $0.panel == e.window }) { session.dismiss() }
+      return e
+    }
+    for (name, object) in [
+      (NSApplication.didResignActiveNotification, NSApp as AnyObject),
+      (NSWindow.willCloseNotification, window as AnyObject),
+    ] {
+      session.notifications.append(
+        NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) {
+          [weak session] _ in
+          MainActor.assumeIsolated { session?.dismiss() }
+        })
+    }
+  }
+
+  func dismiss() {
+    hoverTask?.cancel()
+    if let monitor {
+      NSEvent.removeMonitor(monitor)
+      self.monitor = nil
+    }
+    for token in notifications { NotificationCenter.default.removeObserver(token) }
+    notifications.removeAll()
+    trim(to: 0)
+    if Self.active === self { Self.active = nil }
+    let complete = onClose
+    onClose = nil
+    complete?()
+  }
+  private func trim(to count: Int) {
+    while levels.count > count {
+      let panel = levels.removeLast().panel
+      owner?.removeChildWindow(panel)
+      panel.orderOut(nil)
+      panel.contentView = nil
+    }
+  }
+  private func open(_ menu: NSMenu, at point: CGPoint, parentFrame: CGRect? = nil) {
+    guard let owner else {
+      dismiss()
+      return
+    }
+    let level = Level(menu)
+    let screen =
+      (NSScreen.screens.first { $0.frame.contains(point) } ?? owner.screen ?? .main)?.visibleFrame
+      ?? owner.frame
+    let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    let width = min(
+      screen.width,
+      max(
+        125,
+        min(
+          440,
+          level.items.reduce(CGFloat.zero) { w, item in
+            max(w, ceil((item.title as NSString).size(withAttributes: [.font: font]).width) + 71)
+          })))
+    let height = min(screen.height, level.items.reduce(CGFloat(12)) { $0 + level.height($1) })
+    let x =
+      point.x + width > screen.maxX && parentFrame != nil ? parentFrame!.minX - width + 2 : point.x
+    let origin = CGPoint(
+      x: min(max(screen.minX, x), screen.maxX - width),
+      y: min(max(screen.minY, point.y - height), screen.maxY - height))
+    level.panel.appearance = owner.effectiveAppearance
+    level.panel.contentView = NSHostingView(
+      rootView: MenuSurface(
+        level: level, theme: theme,
+        hover: { [weak self, weak level] i in if let level { self?.hover(i, in: level) } },
+        choose: { [weak self, weak level] i in if let level { self?.choose(i, in: level) } }))
+    level.panel.setFrame(
+      CGRect(origin: origin, size: CGSize(width: width, height: height)), display: true)
+    levels.append(level)
+    owner.addChildWindow(level.panel, ordered: .above)
+    level.panel.orderFrontRegardless()
+    NSAccessibility.post(element: level.panel, notification: .created)
+  }
+  private func submenu(_ level: Level, index: Int) {
+    guard let sub = level.items[index].submenu,
+      let depth = levels.firstIndex(where: { $0 === level })
+    else { return }
+    if levels.count > depth + 1 && levels[depth + 1].menu === sub { return }
+    trim(to: depth + 1)
+    let frame = level.panel.frame
+    let offset = level.items.prefix(index).reduce(CGFloat.zero) { $0 + level.height($1) }
+    open(sub, at: CGPoint(x: frame.maxX - 3, y: frame.maxY - offset), parentFrame: frame)
+  }
+  private func hover(_ i: Int, in level: Level) {
+    guard let depth = levels.firstIndex(where: { $0 === level }) else { return }
+    hoverTask?.cancel()
+    level.selected = level.enabled(i) ? i : nil
+    hoverTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(150))
+      guard !Task.isCancelled, let self else { return }
+      if level.enabled(i) && level.items[i].hasSubmenu {
+        submenu(level, index: i)
+      } else {
+        trim(to: depth + 1)
+      }
+    }
+  }
+  private func choose(_ index: Int, in level: Level) {
+    guard level.enabled(index) else { return }
+    hoverTask?.cancel()
+    level.selected = index
+    let item = level.items[index]
+    if item.hasSubmenu {
+      submenu(level, index: index)
+      return
+    }
+    let menu = level.menu
+    let index = menu.index(of: item)
+    let complete = onClose
+    onClose = nil
+    dismiss()
+    if index >= 0 { menu.performActionForItem(at: index) }
+    complete?()
+  }
+  private func key(_ event: NSEvent) {
+    guard let level = levels.last else { return }
+    hoverTask?.cancel()
+    let enabled = level.items.indices.filter(level.enabled)
+    switch event.keyCode {
+    case 53: if levels.count == 1 { dismiss() } else { trim(to: levels.count - 1) }
+    case 123: if levels.count > 1 { trim(to: levels.count - 1) }
+    case 124:
+      if let i = level.selected, level.items[i].hasSubmenu {
+        submenu(level, index: i)
+        if let child = levels.last {
+          child.selected = child.items.indices.first(where: child.enabled)
+        }
+      }
+    case 36, 76, 49: if let i = level.selected { choose(i, in: level) }
+    case 125, 126, 48:
+      guard !enabled.isEmpty else { return }
+      let down =
+        event.keyCode == 125 || (event.keyCode == 48 && !event.modifierFlags.contains(.shift))
+      let current = level.selected.flatMap(enabled.firstIndex(of:)) ?? (down ? -1 : 0)
+      level.selected = enabled[(current + (down ? 1 : -1) + enabled.count) % enabled.count]
+    default:
+      guard let s = event.characters, !s.isEmpty else { return }
+      prefix = Date().timeIntervalSince(lastKey) < 0.7 ? prefix + s : s
+      lastKey = Date()
+      if let i = enabled.first(where: {
+        level.items[$0].title.localizedLowercase.hasPrefix(prefix.localizedLowercase)
+      }) {
+        level.selected = i
+      }
+    }
+  }
+}
+
+private struct MenuSurface: View {
+  @ObservedObject var level: JamContextMenu.Level
+  let theme: JamTheme
+  let hover: (Int) -> Void
+  let choose: (Int) -> Void
+  var body: some View {
+    ScrollViewReader { reader in
+      ScrollView {
+        VStack(spacing: 0) {
+          ForEach(level.items.indices, id: \.self) { i in
+            let item = level.items[i]
+            if item.isSeparatorItem {
+              Divider().padding(.horizontal, 6).frame(height: 9)
+            } else {
+              Button {
+                choose(i)
+              } label: {
+                HStack(spacing: 6) {
+                  Group {
+                    if item.state != .off {
+                      Image(systemName: item.state == .mixed ? "minus" : "checkmark")
+                    } else if let image = item.image {
+                      Image(nsImage: image).resizable().scaledToFit()
+                    } else {
+                      Color.clear
+                    }
+                  }.frame(width: 14, height: 14)
+                  if item.state != .off, let image = item.image {
+                    Image(nsImage: image).resizable().scaledToFit().frame(width: 12, height: 12)
+                  }
+                  Text(item.title).lineLimit(1).truncationMode(.tail)
+                  Spacer(minLength: 2)
+                  if item.hasSubmenu {
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                  }
+                }.padding(.horizontal, 7).frame(height: level.height(item))
+                  .background(
+                    RoundedRectangle(cornerRadius: 5).fill(
+                      level.selected == i ? Color(nsColor: theme.accent).opacity(0.19) : .clear)
+                  )
+                  .contentShape(Rectangle())
+              }.buttonStyle(.plain).disabled(!level.enabled(i))
+                .accessibilityIdentifier("context-menu." + item.title)
+                .accessibilityLabel(item.title).accessibilityAddTraits(
+                  item.state == .on ? .isSelected : []
+                )
+                .help(item.toolTip ?? item.title).onHover { if $0 { hover(i) } }.id(i)
+            }
+          }
+        }
+      }.scrollBounceBehavior(.basedOnSize)
+        .onChange(of: level.selected) { _, i in if let i { reader.scrollTo(i) } }
+    }.font(.system(size: 12, weight: .medium)).padding(6)
+      .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: theme.background)))
+      .overlay(
+        RoundedRectangle(cornerRadius: 9).strokeBorder(
+          Color(nsColor: theme.paneBorder(focused: false))))
+  }
+}
+
+extension View {
+  func jamContextMenu(_ items: @escaping () -> NSMenu) -> some View {
+    background(ContextMenuAnchor(items: items))
+  }
+}
+
+private struct ContextMenuAnchor: NSViewRepresentable {
+  let items: () -> NSMenu
+  @Environment(\.jamTheme) var theme
+  final class Anchor: NSView {
+    var items: (() -> NSMenu)?
+    var theme = JamTheme.midnight
+    private var monitor: Any?
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if let monitor {
+        NSEvent.removeMonitor(monitor)
+        self.monitor = nil
+      }
+      guard window != nil else { return }
+      monitor = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) {
+        [weak self] event in
+        guard let self, event.type == .rightMouseDown || event.modifierFlags.contains(.control),
+          event.window === self.window, self.window?.attachedSheet == nil,
+          !self.isHiddenOrHasHiddenAncestor,
+          self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+          let menu = self.items?()
+        else { return event }
+        JamContextMenu.show(menu, event: event, view: self, theme: self.theme)
+        return nil
+      }
+    }
+    deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
+  }
+  func makeNSView(context: Context) -> Anchor { Anchor() }
+  func updateNSView(_ view: Anchor, context: Context) {
+    view.items = items
+    view.theme = theme
+  }
+}

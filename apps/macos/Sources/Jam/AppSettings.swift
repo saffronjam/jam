@@ -12,7 +12,7 @@ private func configReply(_ request: String) throws -> Data {
   return data
 }
 final class SettingsDraft: ObservableObject {
-  @Published var config = JamConfig.defaults
+  @Published var config: JamConfig
   @Published var path = ""
   @Published var conflict = false
   @Published var error = ""
@@ -27,7 +27,8 @@ final class SettingsDraft: ObservableObject {
     let path: String
     let revision: String
   }
-  init() {
+  init(initialConfig: JamConfig? = nil) {
+    config = initialConfig ?? .defaults
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       do {
         let snapshot = try JSONDecoder().decode(Snapshot.self, from: configReply("snapshot"))
@@ -102,7 +103,7 @@ extension Store {
 struct AppSettingsView: View {
   @ObservedObject var store: Store
   let close: () -> Void
-  @StateObject private var draft = SettingsDraft()
+  @StateObject private var draft: SettingsDraft
   @State private var section = "General"
   @State private var theme: JamTheme
   @State private var modelProvider = "claude"
@@ -122,6 +123,7 @@ struct AppSettingsView: View {
   init(store: Store, initialSection: String = "General", close: @escaping () -> Void) {
     self.store = store
     self.close = close
+    _draft = StateObject(wrappedValue: SettingsDraft(initialConfig: store.config))
     _section = State(initialValue: initialSection)
     _theme = State(initialValue: store.theme)
   }
@@ -138,9 +140,6 @@ struct AppSettingsView: View {
             systemImage: "exclamationmark.triangle"
           ).font(.callout).foregroundStyle(.orange)
             .padding(.horizontal, 22).padding(.bottom, 16)
-        }
-        if !draft.loaded && draft.error.isEmpty {
-          ProgressView("Loading settings…").padding(.horizontal, 22)
         }
         if section == "Tasks and Agents" {
           CoordinationView().environmentObject(store)
@@ -188,7 +187,6 @@ struct AppSettingsView: View {
     Button {
       recording = nil
       section = title
-      if section == "Coordination" { loadModels() }
     } label: {
       Label {
         Text(title).font(.system(size: 13, weight: .medium))
@@ -311,11 +309,12 @@ struct AppSettingsView: View {
           Text("Maximum workers")
           Spacer()
           Text("\(draft.config.maxAgentsPerCoordinator)").monospacedDigit()
-          Toggle("Automatically resume interrupted work", isOn: $draft.config.resumeInterruptedWork)
-            .accessibilityLabel("Automatically resume interrupted work")
           Stepper("Maximum workers", value: $draft.config.maxAgentsPerCoordinator, in: 1...64)
             .labelsHidden().fixedSize()
         }
+        Divider()
+        settingToggle(
+          "Automatically resume interrupted work", isOn: $draft.config.resumeInterruptedWork)
       }
       settingsNote(
         "Shared by a workspace and its worktree coordinators. Lowering the limit leaves existing workers running."
@@ -397,14 +396,17 @@ struct AppSettingsView: View {
         Picker("Agent", selection: $modelProvider) {
           Text("Claude").tag("claude")
           Text("Codex").tag("codex")
-        }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+        }.pickerStyle(.segmented).labelsHidden().fixedSize()
           .onChange(of: modelProvider) { _, _ in loadModels() }
         Spacer()
         if !store.remotes.isEmpty {
-          Picker("Models on", selection: $modelEndpoint) {
-            Text("Local").tag("")
-            ForEach(store.remotes) { remote in Text(remote.name).tag(remote.id) }
-          }.fixedSize().onChange(of: modelEndpoint) { _, _ in loadModels() }
+          Text("Models on")
+          SettingsChoiceButton(
+            label: "Models on", selection: $modelEndpoint,
+            options: [.init(id: "", name: "Local")]
+              + store.remotes.map { .init(id: $0.id, name: $0.name) },
+            showsValue: true
+          ).onChange(of: modelEndpoint) { _, _ in loadModels() }
         }
         if catalogLoading.contains(catalogKey) { ProgressView().controlSize(.small) }
         Button {
@@ -434,25 +436,18 @@ struct AppSettingsView: View {
             Text(label).frame(width: 105, alignment: .leading)
             TextField("Jam default · \(resolved)", text: model)
               .font(.system(size: 12, design: .monospaced)).accessibilityLabel("\(label) model")
-            Menu {
-              Button("Jam default") { model.wrappedValue = "" }
-              Divider()
-              ForEach(catalogs[catalogKey]?.models ?? []) { entry in
-                Button(entry.name == entry.id ? entry.id : "\(entry.name) · \(entry.id)") {
-                  model.wrappedValue = entry.id
-                }
-              }
-            } label: {
-              Image(systemName: "chevron.down")
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
-              "Choose a discovered model")
+            SettingsChoiceButton(
+              label: "Choose \(label.lowercased()) model", selection: model,
+              options: [.init(id: "", name: "Jam default")]
+                + (catalogs[catalogKey]?.models ?? []).map {
+                  .init(id: $0.id, name: $0.name, detail: $0.name == $0.id ? nil : $0.id)
+                })
           }
 
         }
       }
       if let error = catalogErrors[catalogKey] { ErrorNotice(message: error) }
-    }
+    }.onAppear { loadModels() }
   }
 
   private func settingToggle(_ title: String, isOn: Binding<Bool>) -> some View {

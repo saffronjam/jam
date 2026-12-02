@@ -27,7 +27,14 @@ fn failure(error: &anyhow::Error, phase: &str) -> Value {
 }
 fn belongs_to_installation(executable: &Path, daemon: &Path) -> Result<bool> {
     let daemon = fs::canonicalize(daemon)?;
-    if executable == daemon {
+    if executable == daemon
+        || (cfg!(target_os = "macos")
+            && daemon != super::preferred_daemon(&daemon)
+            && fs::canonicalize(super::preferred_daemon(&daemon))
+                .ok()
+                .as_deref()
+                == Some(executable))
+    {
         return Ok(true);
     }
     // The macOS packager retains live, atomically replaced bundles beside the
@@ -80,86 +87,56 @@ fn inspect(
     path: &Path,
     state_dir: &Path,
 ) -> Result<Value> {
-    let mut value = if endpoint.is_empty() {
-        super::status(endpoint, daemon, artifacts, path)?
-    } else {
-        json!({"running":false,"compatible":false,"build":null,"available_build":null,"update_available":false,"terminals":null,"error":null})
-    };
+    if !endpoint.is_empty() {
+        return remote::saved_status(endpoint, artifacts);
+    }
+    let mut value = super::local_status(daemon, path)?;
     let mut info = Value::Null;
     let mut identity = Value::Null;
     let mut foreign = false;
     let mut versions = vec![];
-    let mut remote_recovery = Value::Null;
-    if endpoint.is_empty() {
-        if value["running"] == true {
-            let stream = UnixStream::connect(path)?;
-            let (pid, uid) = crate::protocol::peer_identity(&stream)?;
+    if value["running"] == true {
+        let stream = UnixStream::connect(path)?;
+        let (pid, uid) = crate::protocol::peer_identity(&stream)?;
+        anyhow::ensure!(
+            uid == unsafe { libc::geteuid() },
+            "Server belongs to another user"
+        );
+        // A bundle swap can unlink the old executable while its daemon is
+        // still serving sessions. Live protocol metadata remains valid.
+        let executable = crate::protocol::local_daemon_executable_on(&stream)
+            .ok()
+            .filter(|path| path.is_file());
+        if let Some(executable) = &executable {
             anyhow::ensure!(
-                uid == unsafe { libc::geteuid() },
-                "Server belongs to another user"
+                matches!(
+                    executable.file_name().and_then(|v| v.to_str()),
+                    Some("jamd" | "jam")
+                ),
+                "Socket is not owned by a Jam server"
             );
-            // A bundle swap can unlink the old executable while its daemon is
-            // still serving sessions. Live protocol metadata remains valid.
-            let executable = crate::protocol::local_daemon_executable_on(&stream)
-                .ok()
-                .filter(|path| path.is_file());
-            if let Some(executable) = &executable {
-                anyhow::ensure!(
-                    matches!(
-                        executable.file_name().and_then(|v| v.to_str()),
-                        Some("jamd" | "jam")
-                    ),
-                    "Socket is not owned by a Jam server"
-                );
-            }
-            info = if value["compatible"] == true {
-                json!({"build":value["build"], "protocol":value["protocol"],
+        }
+        info = if value["compatible"] == true {
+            json!({"build":value["build"], "protocol":value["protocol"],
                     "release_version":value["release_version"]})
-            } else {
-                binary_info(
-                    executable
-                        .as_deref()
-                        .context("Could not locate the running server executable")?,
-                )?
-            };
-            if let Some(parent) = path.parent()
-                && let Ok(bytes) = fs::read(parent.join("release.json"))
-                && let Ok(metadata) = serde_json::from_slice::<Value>(&bytes)
-                && metadata["pid"] == pid
-            {
-                versions.push(metadata["release_version"].clone());
-            }
-            value["management_available"] = json!(executable.is_some());
-            if let Some(executable) = executable {
-                foreign = !belongs_to_installation(&executable, daemon)?;
-                identity = json!({"pid":pid,"start":crate::protocol::process_start(pid)?,"executable":executable,"build":info["build"]});
-            }
+        } else {
+            binary_info(
+                executable
+                    .as_deref()
+                    .context("Could not locate the running server executable")?,
+            )?
+        };
+        if let Some(parent) = path.parent()
+            && let Ok(bytes) = fs::read(parent.join("release.json"))
+            && let Ok(metadata) = serde_json::from_slice::<Value>(&bytes)
+            && metadata["pid"] == pid
+        {
+            versions.push(metadata["release_version"].clone());
         }
-    } else {
-        let remote = remote::inspect_server(endpoint)?;
-        remote_recovery = remote["recovery"].clone();
-        value["running"] = remote["running"].clone();
-        info = remote["info"].clone();
-        identity = remote["identity"].clone();
-        versions.extend([
-            remote["installed_version"].clone(),
-            remote["runtime_version"].clone(),
-        ]);
-        if let Some(arch) = remote["arch"].as_str() {
-            value["available_build"] = artifact(artifacts, arch)
-                .ok()
-                .map(|(_, build)| json!(build))
-                .unwrap_or(Value::Null);
-        }
-        // A wire connection is only attempted for a supported protocol.
-        if info["protocol"] == crate::VERSION && value["running"] == true {
-            match remote::connect(endpoint)
-                .and_then(|socket| super::status(endpoint, daemon, artifacts, &socket))
-            {
-                Ok(current) if current["running"] == true => value = current,
-                Ok(_) => value["error"] = json!("Could not reach the running server"),
-                Err(error) => value["error"] = json!(format!("{error:#}")),
-            }
+        value["management_available"] = json!(executable.is_some());
+        if let Some(executable) = executable {
+            foreign = !belongs_to_installation(&executable, daemon)?;
+            identity = json!({"pid":pid,"start":crate::protocol::process_start(pid)?,"executable":executable,"build":info["build"]});
         }
     }
     versions.push(info["release_version"].clone());
@@ -188,14 +165,7 @@ fn inspect(
         .get("build")
         .cloned()
         .unwrap_or_else(|| value["build"].clone());
-    if !remote_recovery.is_null() && state != "client_update_required" {
-        value["identity"] = json!({"recovery_remote":remote_recovery["id"],"phase":remote_recovery["phase"],"live":value["identity"]});
-        value["state"] = json!("recovery_required");
-        value["can_takeover"] = json!(value["available_build"].is_string());
-        return Ok(value);
-    }
-    if endpoint.is_empty()
-        && state != "client_update_required"
+    if state != "client_update_required"
         && let Ok(entries) = fs::read_dir(state_dir.join("server-actions"))
     {
         for entry in entries {
@@ -227,12 +197,12 @@ fn inspect(
     }
     Ok(value)
 }
-fn journal_phase(path: &Path, phase: &str) -> Result<()> {
+pub(super) fn journal_phase(path: &Path, phase: &str) -> Result<()> {
     let mut value: Value = serde_json::from_slice(&fs::read(path)?)?;
     value["phase"] = json!(phase);
     write_journal(path, &value)
 }
-fn write_journal(path: &Path, value: &Value) -> Result<()> {
+pub(super) fn write_journal(path: &Path, value: &Value) -> Result<()> {
     use std::io::Write;
     let temporary = path.with_extension(format!("{}.tmp", crate::id()));
     let mut file = fs::OpenOptions::new()
@@ -246,19 +216,17 @@ fn write_journal(path: &Path, value: &Value) -> Result<()> {
     fs::File::open(path.parent().context("Missing journal directory")?)?.sync_all()?;
     Ok(())
 }
-fn recover(id: &str, identity: &Value, socket: &Path, state: &Path) -> Result<()> {
-    use fs2::FileExt;
-    let lock = fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .mode(0o600)
-        .custom_flags(libc::O_NOFOLLOW)
-        .open(state.join("server-action.lock"))?;
-    lock.try_lock_exclusive()
-        .context("Another server action is running")?;
+pub(super) fn recover(id: &str, identity: &Value, socket: &Path, state: &Path) -> Result<()> {
+    let _lock = super::action_lock(state)?;
+    recover_locked(id, identity, socket, state)
+}
 
+pub(super) fn recover_locked(
+    id: &str,
+    identity: &Value,
+    socket: &Path,
+    state: &Path,
+) -> Result<()> {
     let recovery = identity["recovery"]
         .as_str()
         .context("Missing recovery identity")?;
@@ -268,21 +236,25 @@ fn recover(id: &str, identity: &Value, socket: &Path, state: &Path) -> Result<()
         .join(recovery)
         .join("transaction.json");
     let value: Value = serde_json::from_slice(&fs::read(&journal)?)?;
-    let old = Path::new(
-        value["previous"]
-            .as_str()
-            .context("Missing original server")?,
-    );
+    let old = value["previous"].as_str().map(Path::new);
     let new = Path::new(
         value["replacement"]
             .as_str()
             .context("Missing replacement server")?,
     );
     if value["phase"] == "health_verified" {
+        if identity["live"].is_null() && UnixStream::connect(socket).is_err() {
+            let metadata = binary_info(new)?;
+            let build = metadata["build"]
+                .as_str()
+                .context("Missing recovery build")?;
+            start_local(new, build, socket, state)?;
+        }
         anyhow::ensure!(
             crate::protocol::local_daemon_executable(socket)? == fs::canonicalize(new)?,
             "The running server changed. Recovery was left pending"
         );
+        super::activate_managed(new, state)?;
         if state.join(".upgrade-boot.json").exists() {
             call_at(
                 socket,
@@ -297,7 +269,9 @@ fn recover(id: &str, identity: &Value, socket: &Path, state: &Path) -> Result<()
     progress(id, "restoring");
     if let Ok(stream) = UnixStream::connect(socket) {
         let executable = crate::protocol::local_daemon_executable_on(&stream)?;
-        if executable == fs::canonicalize(old)? && value["phase"] == "stopping" {
+        if old.is_some_and(|old| fs::canonicalize(old).ok().as_ref() == Some(&executable))
+            && value["phase"] == "stopping"
+        {
             journal_phase(&journal, "rolled_back")?;
             return Ok(());
         }
@@ -318,12 +292,17 @@ fn recover(id: &str, identity: &Value, socket: &Path, state: &Path) -> Result<()
                 .as_str()
                 .context("Missing process identity")?,
         )?;
+        wait_for_shutdown(socket, pid)?;
     }
     anyhow::ensure!(
         UnixStream::connect(socket).is_err(),
         "Server did not stop for recovery"
     );
     crate::upgrade::restore_checkpoint_at(&journal, state)?;
+    if value["was_running"] == false {
+        return journal_phase(&journal, "rolled_back");
+    }
+    let old = old.context("Missing previous server")?;
     let build = binary_info(old)?["build"]
         .as_str()
         .context("Missing original build")?
@@ -335,6 +314,118 @@ fn progress(id: &str, phase: &str) {
     if let Some(value) = OPERATIONS.lock().unwrap().get_mut(id) {
         value["phase"] = json!(phase);
     }
+}
+fn wait_for_shutdown(socket: &Path, pid: i32) -> Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while let Ok(stream) = UnixStream::connect(socket) {
+        anyhow::ensure!(
+            crate::protocol::peer_identity(&stream)?.0 == pid,
+            "Another server started during shutdown"
+        );
+        anyhow::ensure!(Instant::now() < deadline, "Server did not stop");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Ok(())
+}
+
+pub(super) fn replace_live(
+    id: &str,
+    daemon: &Path,
+    socket: &Path,
+    state: &Path,
+    identity: &Value,
+    admission: Option<Request>,
+) -> Result<()> {
+    uuid::Uuid::parse_str(id).context("Invalid server action token")?;
+    let previous = PathBuf::from(
+        identity["executable"]
+            .as_str()
+            .context("Missing previous executable")?,
+    );
+    let previous_build = identity["build"]
+        .as_str()
+        .context("Missing previous build")?;
+    let resume_panes = match fs::read(state.join("layout.json")) {
+        Ok(bytes) => serde_json::from_slice::<crate::State>(&bytes)?
+            .panes
+            .into_iter()
+            .filter(|pane| !pane.exited)
+            .map(|pane| pane.id)
+            .collect::<Vec<_>>(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let directory = state.join("server-actions").join(id);
+    server::private_dir(&directory)?;
+    let journal = directory.join("transaction.json");
+    write_journal(
+        &journal,
+        &json!({"phase":"stopping","previous":previous,"replacement":daemon,"socket":socket,"state":state}),
+    )?;
+    if let Some(admission) = admission {
+        if let Err(error) = call_at(socket, admission) {
+            journal_phase(&journal, "rolled_back")?;
+            return Err(error);
+        }
+        call_at(
+            socket,
+            Request::StopUpgrade {
+                token: id.to_owned(),
+            },
+        )?;
+    } else {
+        crate::protocol::stop_local_expected(
+            socket,
+            identity["pid"].as_i64().context("Missing server PID")? as i32,
+            &previous,
+            identity["start"]
+                .as_str()
+                .context("Missing process identity")?,
+        )?;
+    }
+    wait_for_shutdown(
+        socket,
+        identity["pid"].as_i64().context("Missing server PID")? as i32,
+    )?;
+    if let Err(error) = crate::upgrade::checkpoint_at(&journal, state) {
+        start_local(&previous, previous_build, socket, state)
+            .context("Checkpoint failed and the previous server could not restart")?;
+        return Err(error);
+    }
+    write_journal(
+        &state.join(".upgrade-boot.json"),
+        &json!({"token":id,"resume_panes":resume_panes}),
+    )?;
+    write_journal(
+        &journal,
+        &json!({"phase":"installing","previous":previous,"replacement":daemon,"socket":socket,"state":state}),
+    )?;
+    let expected = binary_info(daemon)?["build"]
+        .as_str()
+        .context("Missing replacement build")?
+        .to_owned();
+    if let Err(error) = start_local(daemon, &expected, socket, state) {
+        progress(id, "restoring");
+        anyhow::ensure!(
+            UnixStream::connect(socket).is_err(),
+            "Another server started during takeover. Saved state and checkpoint were left untouched"
+        );
+        crate::upgrade::restore_checkpoint_at(&journal, state)?;
+        start_local(&previous, previous_build, socket, state).context(format!(
+            "Replacement failed: {error:#}. Could not restore the previous server"
+        ))?;
+        journal_phase(&journal, "rolled_back")?;
+        bail!("Replacement failed. The previous server and saved state were restored. {error:#}");
+    }
+    // Once commit can have resumed agents, never roll back uncertain delivery.
+    write_journal(
+        &journal,
+        &json!({"phase":"health_verified","previous":previous,"replacement":daemon,"socket":socket,"state":state,"token":id}),
+    )?;
+    super::activate_managed(daemon, state)?;
+    call_at(socket, Request::CommitUpgrade { token: id.into() })?;
+    journal_phase(&journal, "committed")?;
+    Ok(())
 }
 fn run(id: &str, request: &Value, approval: Approval, socket: &Path, state: &Path) -> Result<()> {
     let daemon = Path::new(
@@ -357,107 +448,28 @@ fn run(id: &str, request: &Value, approval: Approval, socket: &Path, state: &Pat
     }
     progress(id, "installing");
     if approval.endpoint.is_empty() {
-        use fs2::FileExt;
-        server::private_dir(state)?;
-        let lock = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .read(true)
-            .write(true)
-            .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
-            .open(state.join("server-action.lock"))?;
-        lock.try_lock_exclusive()
-            .context("Another server action is running")?;
+        #[cfg(target_os = "macos")]
+        if super::preferred_daemon(daemon) != daemon {
+            let host = super::mac_host::inspect()?;
+            anyhow::ensure!(
+                host["identity"]["pid"] == approval.identity["pid"]
+                    && host["identity"]["executable"] == approval.identity["executable"],
+                "Server changed since confirmation"
+            );
+            return super::mac_host::apply_local(
+                artifacts,
+                &host,
+                "takeover",
+                json!({"takeover":host["identity"]}),
+            );
+        }
+        let _lock = super::action_lock(state)?;
         let check = inspect("", daemon, artifacts, socket, state)?;
         anyhow::ensure!(
             check["identity"] == approval.identity && check["can_takeover"] == true,
             "The server changed before shutdown"
         );
-        let previous = PathBuf::from(
-            approval.identity["executable"]
-                .as_str()
-                .context("Missing previous executable")?,
-        );
-        let previous_build = approval.identity["build"]
-            .as_str()
-            .context("Missing previous build")?;
-        let resume_panes = match fs::read(state.join("layout.json")) {
-            Ok(bytes) => serde_json::from_slice::<crate::State>(&bytes)?
-                .panes
-                .into_iter()
-                .filter(|pane| !pane.exited)
-                .map(|pane| pane.id)
-                .collect::<Vec<_>>(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(error) => return Err(error.into()),
-        };
-        let directory = state.join("server-actions").join(id);
-        server::private_dir(&directory)?;
-        let journal = directory.join("transaction.json");
-        write_journal(
-            &journal,
-            &json!({"phase":"stopping","previous":previous,"replacement":daemon,"socket":socket,"state":state}),
-        )?;
-        crate::protocol::stop_local_expected(
-            socket,
-            approval.identity["pid"]
-                .as_i64()
-                .context("Missing server PID")? as i32,
-            &previous,
-            approval.identity["start"]
-                .as_str()
-                .context("Missing process identity")?,
-        )?;
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while let Ok(stream) = UnixStream::connect(socket) {
-            anyhow::ensure!(
-                crate::protocol::peer_identity(&stream)?.0 as i64
-                    == approval.identity["pid"].as_i64().unwrap_or(-1),
-                "Another server started during shutdown"
-            );
-            anyhow::ensure!(Instant::now() < deadline, "Server did not stop");
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        if let Err(error) = crate::upgrade::checkpoint_at(&journal, state) {
-            start_local(&previous, previous_build, socket, state)
-                .context("Checkpoint failed and the previous server could not restart")?;
-            return Err(error);
-        }
-        write_journal(
-            &state.join(".upgrade-boot.json"),
-            &json!({"token":id,"resume_panes":resume_panes}),
-        )?;
-        write_journal(
-            &journal,
-            &json!({"phase":"installing","previous":previous,"replacement":daemon,"socket":socket,"state":state}),
-        )?;
-        let expected = binary_info(daemon)?["build"]
-            .as_str()
-            .context("Missing replacement build")?
-            .to_owned();
-        if let Err(error) = start_local(daemon, &expected, socket, state) {
-            progress(id, "restoring");
-            anyhow::ensure!(
-                UnixStream::connect(socket).is_err(),
-                "Another server started during takeover. Saved state and checkpoint were left untouched"
-            );
-            crate::upgrade::restore_checkpoint_at(&journal, state)?;
-            start_local(&previous, previous_build, socket, state).context(format!(
-                "Replacement failed: {error:#}. Could not restore the previous server"
-            ))?;
-            journal_phase(&journal, "rolled_back")?;
-            bail!(
-                "Replacement failed. The previous server and saved state were restored. {error:#}"
-            );
-        }
-        // Once commit can have resumed agents, never roll back uncertain delivery.
-        write_journal(
-            &journal,
-            &json!({"phase":"health_verified","previous":previous,"replacement":daemon,"socket":socket,"state":state,"token":id}),
-        )?;
-        call_at(socket, Request::CommitUpgrade { token: id.into() })?;
-        journal_phase(&journal, "committed")?;
+        replace_live(id, daemon, socket, state, &approval.identity, None)?;
     } else {
         let arch = remote::server_arch(&approval.endpoint)?;
         let (archive, _) = artifact(artifacts, &arch)?;

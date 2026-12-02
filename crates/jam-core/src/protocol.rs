@@ -312,7 +312,12 @@ pub enum Request {
     Worktrees {
         workspace: String,
     },
+    WorktreeBranches {
+        workspace: String,
+    },
     WorktreeCreate {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        branch_mode: Option<crate::worktree::BranchMode>,
         workspace: String,
         branch: String,
         base: String,
@@ -478,6 +483,7 @@ pub enum Message {
     Capabilities(Vec<String>),
     Settings(serde_json::Value),
     Worktrees(crate::worktree::Repository),
+    WorktreeBranches(Vec<crate::worktree::Branch>),
     Operation {
         id: String,
         done: bool,

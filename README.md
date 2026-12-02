@@ -6,17 +6,17 @@
 
 <sub>Claude implements terminal search while Codex reviews it and runs the tests. Quota values use sample data. Regenerate with `python3 docs/images/capture.py`.</sub>
 
-Jam keeps terminals, Git worktrees, and agent conversations together. Work locally or connect to a Linux machine over SSH. Give a workspace coordinator a task, follow its workers, and keep the terminals within reach.
+Jam keeps terminals, Git worktrees, and agent conversations together. Work locally or connect to another Mac or a Linux machine over SSH. Give a workspace coordinator a task, follow its workers, and keep the terminals within reach.
 
 - Native macOS interface with GPU-rendered terminals, tabs, and split panes.
 - Workspaces and worktrees with Git summaries and individual activity indicators.
 - Claude and Codex integrations, usage reporting, and workspace or worktree coordinators.
 - Durable task assignments and agent inboxes, with saved conversation recovery.
-- Remote terminals backed by a user-owned Linux daemon.
+- Remote terminals shared with your own Mac or Linux server over SSH.
 
 ## Install
 
-Initial releases target **Apple Silicon Macs with macOS 14 or later**. Remote binaries target Debian 12 or a compatible Linux system with glibc 2.36+, on x86_64 or aarch64. SSH, Python 3, and systemd user services are required.
+Initial releases target **Apple Silicon Macs with macOS 14 or later**. Mac remotes have the same requirements. Linux remotes support x86_64 and aarch64 with glibc 2.36+, Python 3, tar, and systemd user services. Both use SSH.
 
 Download the app from [GitHub Releases](https://github.com/saffronjam/jam/releases), unzip it, and place `Jam.app` in `~/Applications`. Initial builds are ad-hoc signed, not Apple-notarized. macOS may require explicitly approving the downloaded app in **System Settings → Privacy & Security**.
 
@@ -32,19 +32,23 @@ Run `jam upgrade` to check, download, and apply the latest stable release. Jam a
 
 Install and sign in to Claude Code or Codex separately. Jam detects integrations on each machine; enable the ones you want in Settings. Ordinary terminal commands remain available regardless of integration settings.
 
+In **New Worktree**, choose **New branch** and its starting revision, or **Existing branch** to check out a local branch. The branch picker shows where a branch is already checked out.
+
 Right-click a workspace or worktree to add a coordinator. Coordinators have a dedicated sidebar entry and can delegate work into separate worktrees. New features use a worktree unless you explicitly request the existing checkout. Publishing, pushing, and merging follow your instructions.
 
 Read [coordinator behavior](docs/coordinators.md) for roles, instructions, task delivery, and recovery. Agent usage may require granting Jam access to the provider's credentials in Keychain.
 
 ## File previews
 
-Control-click a file path in terminal output to preview it beside the terminal. The expand button opens a larger view. Markdown opens formatted with tables and Mermaid diagrams. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
+Control-click a file path in terminal output to preview it beside the terminal. The expand button opens a larger view. Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables and Mermaid diagrams. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
+
+In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
 
 MP4 and MOV files play with macOS controls and keep their playback position when expanded. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.
 
 ## Remote machines
 
-Add a machine through the sidebar. Jam uses SSH and installs a server under your Linux user account. No root daemon is required. Session persistence between logins depends on systemd lingering; Jam explains when it needs enabling.
+Choose **Add Machine** in the sidebar and enter your SSH destination. Jam shows the operating system, server version, and active sessions before you connect or install. To use the terminals already open on your home Mac, sign in over SSH as the same user and choose **Connect**.
 
 Saved layouts and agent conversations can be restored after a server restart. Ordinary running shell processes do not survive that restart. See [remote workspaces](docs/remote-workspaces.md).
 

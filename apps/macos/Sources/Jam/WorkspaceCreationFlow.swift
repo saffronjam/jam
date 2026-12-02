@@ -22,7 +22,7 @@ extension Store {
     case .openWorktree(let source, let directory):
       parent = workspaces.first { $0.id == source }
       path = directory
-    case .createWorktree(let source, let branch, _, let explicit):
+    case .createWorktree(let source, let branch, _, let explicit, _):
       parent = workspaces.first { $0.id == source }
       pendingBranch = branch
       let repo = parent?.context?.mainPath ?? parent?.mainPath ?? parent?.path ?? ""
@@ -172,6 +172,12 @@ extension WorkspaceCreation {
         let capabilities = call("Capabilities")
         guard let features = capabilities["Capabilities"] as? [String] else {
           failure = capabilities["error"] as? String ?? "Could not read server capabilities"
+          return nil
+        }
+        if case .createWorktree(_, _, _, _, .some) = action,
+          !features.contains("worktree_branch_modes")
+        {
+          failure = "Update this machine’s server to select a worktree branch mode."
           return nil
         }
         if features.contains("workspace_creation_v1") {

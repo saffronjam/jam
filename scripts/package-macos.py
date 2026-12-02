@@ -3,6 +3,8 @@
 import argparse
 import ctypes
 import fcntl
+import hashlib
+import tarfile
 import json
 import os
 import pathlib
@@ -65,6 +67,26 @@ def publish_bundle(staged, destination):
     return retain_running_bundle(staged, destination)
 
 
+def mac_server_payload(contents):
+    directory = contents / 'Resources/remote'
+    directory.mkdir(exist_ok=True, parents=True)
+    files = {'jam': contents/'Resources/bin/jam', 'jamd': contents/'MacOS/jamd',
+             'SKILL.md': contents/'Resources/bin/SKILL.md'}
+    digests = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
+    info = json.loads(subprocess.check_output([files['jamd'], '--build-info']))
+    if info['arch'] != 'aarch64':
+        return
+    manifest = directory/'macos-aarch64.json'
+    manifest.write_text(json.dumps({'platform': 'macos', 'arch': info['arch'],
+        'release_version': info['release_version'], 'protocol': info['protocol'],
+        'server_build': info['build'], 'files': digests,
+        'build': hashlib.sha256(json.dumps(digests, sort_keys=True).encode()).hexdigest()[:24]}))
+    with tarfile.open(directory/'macos-aarch64.tar.gz', 'w:gz', compresslevel=3) as archive:
+        for name, path in files.items():
+            archive.add(path, arcname=name)
+        archive.add(manifest, arcname='manifest.json')
+
+
 def assemble(staged, release):
     profile = 'release' if release else 'debug'
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
@@ -80,6 +102,7 @@ def assemble(staged, release):
     }
     for source in (ROOT / 'assets/agent-icons').glob('*'):
         files[str(source.relative_to(ROOT))] = 'Resources/agent-icons/' + source.name
+    shutil.copytree(ROOT / 'assets/machine-icons', contents / 'Resources/machine-icons')
     shutil.copytree(ROOT / 'assets/file-preview', contents / 'Resources/file-preview')
     for source, relative in files.items():
         target = contents / relative
@@ -122,6 +145,7 @@ def assemble(staged, release):
     # fresh resource seal after all executables, resources and plist changes.
     for binary in ('MacOS/Jam', 'MacOS/jamd', 'Resources/bin/jam'):
         subprocess.run(['codesign', '--force', '--sign', '-', str(contents / binary)], check=True)
+    mac_server_payload(contents)
     subprocess.run(['codesign', '--force', '--sign', '-', str(staged)], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(staged)], check=True)
 

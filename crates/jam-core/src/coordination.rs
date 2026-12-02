@@ -388,16 +388,7 @@ impl Board {
             }
             next["state"] = json!("assigned");
             self.put("task", next)?;
-            self.send(
-                field(next, "owner")?,
-                field(next, "assignee")?,
-                &format!(
-                    "Task {} is ready: {}",
-                    field(next, "id")?,
-                    field(next, "objective")?
-                ),
-                Some(field(next, "id")?),
-            )?;
+            self.send_assignment(next)?;
         }
         Ok(())
     }
@@ -584,6 +575,27 @@ impl Board {
         }
         Ok(())
     }
+    pub(crate) fn owner_progress(
+        &self,
+        action: &str,
+        result: &Value,
+    ) -> Option<(String, String, crate::progress::Observation)> {
+        let task = match action {
+            "ack" => self.get(result["task"].as_str()?).ok()?,
+            "task" | "assign" | "result" | "complete" | "cancel" => {
+                self.get(result["id"].as_str()?).ok()?
+            }
+            _ => return None,
+        };
+        let owner = self.get(task["owner"].as_str()?).ok()?;
+        let acknowledged = task["state"] == "assigned"
+            && self.task_with_delivery(task.clone()).ok()?["delivery_status"] == "acknowledged";
+        Some((
+            owner["pane"].as_str()?.into(),
+            owner["session"].as_str()?.into(),
+            crate::progress::Observation::board(&task, acknowledged)?,
+        ))
+    }
     pub fn close_pane(&self, pane: &str) -> Result<()> {
         self.db.execute_batch("BEGIN IMMEDIATE")?;
         let result = (|| {
@@ -660,6 +672,15 @@ impl Board {
                 if v["session"].as_str().is_none() {
                     bail!("Provider did not supply a session ID")
                 }
+                if a["session"].is_string()
+                    && v["session"] != a["session"]
+                    && !matches!(
+                        v["event"].as_str(),
+                        Some("SessionStart" | "UserPromptSubmit") | None
+                    )
+                {
+                    return Ok(a);
+                }
                 if v["event"] == "SessionEnd" && shell_launched(&a) {
                     // Only a deliberate exit releases a manually started session. A server
                     // shutdown also ends the provider, but must preserve it for restore.
@@ -719,8 +740,13 @@ impl Board {
                 if v["event"] == "SessionStart" && a["ready"] == true {
                     for mut message in self.all("message")? {
                         if message["to"] == a["id"]
-                            && ["sending", "transport_accepted", "delivery_failed"]
-                                .contains(&message["state"].as_str().unwrap_or(""))
+                            && [
+                                "sending",
+                                "notification_sent",
+                                "transport_accepted",
+                                "delivery_failed",
+                            ]
+                            .contains(&message["state"].as_str().unwrap_or(""))
                         {
                             message["state"] = json!("queued");
                             message["attempts"] = json!(0);
@@ -854,6 +880,11 @@ impl Board {
                     recipient = coordinator;
                 }
                 let a = recipient;
+                t["peer_handoff"] = json!(
+                    v["peer_sender"] == owner["id"]
+                        && owner["provider"] == "claude"
+                        && a["provider"] == "claude"
+                );
                 if self.all("task")?.iter().any(|x| {
                     x["assignee"] == a["id"]
                         && ["assigned", "working"].contains(&x["state"].as_str().unwrap_or(""))
@@ -866,7 +897,7 @@ impl Board {
                 t["assignee"] = a["id"].clone();
                 t["state"] = json!("assigned");
                 self.put("task", &t)?;
-                self.send(field(&t,"owner")?,field(&a,"id")?,&format!("Task {}: {}. Read the task, perform the work, and report evidence with jam coordinate result.",field(&t,"id")?,field(&t,"objective")?),Some(field(&t,"id")?))?;
+                self.send_assignment(&t)?;
                 self.task_with_delivery(t)
             }
             "result" => {
@@ -975,6 +1006,25 @@ impl Board {
             _ => bail!("Unknown coordination action"),
         }
     }
+    fn send_assignment(&self, task: &Value) -> Result<()> {
+        let id = field(task, "id")?;
+        let objective = field(task, "objective")?;
+        let text = format!(
+            "Task {id}: {objective}. Read the task, perform the work, and report evidence with jam coordinate result."
+        );
+        let mut message = self.send(
+            field(task, "owner")?,
+            field(task, "assignee")?,
+            &text,
+            Some(id),
+        )?;
+        if task["peer_handoff"] == true {
+            message["state"] = json!("awaiting_peer_notification");
+            message["ack_wait_since"] = json!(crate::recovery::now());
+            self.put("message", &message)?;
+        }
+        Ok(())
+    }
     fn send(&self, from: &str, to: &str, text: &str, task: Option<&str>) -> Result<Value> {
         if text.len() > 65536 {
             bail!("Message exceeds 64 KiB")
@@ -1037,12 +1087,62 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
             {
                 "waiting_for_agent"
             }
+            state @ ("awaiting_peer_notification" | "notification_sent" | "transport_accepted") => {
+                if let Some(agent) = agents.iter().find(|a| a["id"] == task["assignee"]) {
+                    task["worker_permission_mode"] = agent["permission_mode"].clone();
+                    if agent["provider"] == "claude"
+                        && ready_for_notification(agent)
+                        && crate::config::agent_enabled("claude")
+                        && let Some((path, _)) = BINDINGS
+                            .lock()
+                            .unwrap()
+                            .get(agent["id"].as_str().unwrap_or(""))
+                    {
+                        task["peer_address"] = json!(format!("uds:{path}"));
+                    }
+                }
+                if state == "awaiting_peer_notification" {
+                    task["next_action"] = json!(
+                        "Use your Claude SendMessage tool to send peer_reminder to peer_address once. If the worker is starting, poll jam coordinate list for its address. Then check for acknowledgement."
+                    );
+                }
+                if task["peer_address"].is_string() {
+                    task["peer_reminder"] = json!(format!(
+                        "A Jam assignment is waiting. Run jam coordinate inbox --agent {} and acknowledge message {} before acting.",
+                        task["assignee"].as_str().unwrap_or(""),
+                        message["id"].as_str().unwrap_or("")
+                    ));
+                }
+                if crate::recovery::now()
+                    .saturating_sub(message["ack_wait_since"].as_u64().unwrap_or(0))
+                    >= 60
+                {
+                    task["delivery_error"] = json!(
+                        "The worker has not acknowledged this assignment. Check its pane for a held notification and verify its launch mode before reporting work started."
+                    );
+                    "unacknowledged"
+                } else {
+                    state
+                }
+            }
             state => state,
         }
     } else {
         "queued"
     };
     task["delivery_status"] = json!(status);
+}
+
+fn ready_for_notification(agent: &Value) -> bool {
+    agent["ready"] == true
+        && agent["paused"] != true
+        && agent["closed"] != true
+        && agent["archived"] != true
+        && agent["cancel_hold"] != true
+        && !["waiting_for_input", "cancelled", "failed"]
+            .contains(&agent["activity"].as_str().unwrap_or(""))
+        && !["pending", "dispatching", "accepted"]
+            .contains(&agent["recovery"]["state"].as_str().unwrap_or(""))
 }
 
 struct Delivery {
@@ -1060,8 +1160,13 @@ impl Board {
                 self.put("agent", &agent)?;
             }
             for mut message in self.all("message")? {
-                if ["sending", "transport_accepted", "delivery_failed"]
-                    .contains(&message["state"].as_str().unwrap_or(""))
+                if [
+                    "sending",
+                    "notification_sent",
+                    "transport_accepted",
+                    "delivery_failed",
+                ]
+                .contains(&message["state"].as_str().unwrap_or(""))
                 {
                     // Preserve the message ID so acknowledgements stay idempotent.
                     message["state"] = json!("queued");
@@ -1085,15 +1190,7 @@ impl Board {
             }
             let mut agent = self.get(field(&message, "to")?)?;
             if !crate::config::agent_enabled(field(&agent, "provider")?)
-                || agent["paused"] == true
-                || agent["closed"] == true
-                || agent["archived"] == true
-                || agent["ready"] != true
-                || agent["cancel_hold"] == true
-                || ["waiting_for_input", "cancelled", "failed"]
-                    .contains(&agent["activity"].as_str().unwrap_or(""))
-                || ["pending", "dispatching", "accepted"]
-                    .contains(&agent["recovery"]["state"].as_str().unwrap_or(""))
+                || !ready_for_notification(&agent)
             {
                 return Ok(None);
             }
@@ -1124,7 +1221,12 @@ impl Board {
             }
             match outcome.as_ref() {
                 Ok(()) => {
-                    message["state"] = json!("transport_accepted");
+                    message["state"] = json!(if delivery.agent["provider"] == "claude" {
+                        "notification_sent"
+                    } else {
+                        "transport_accepted"
+                    });
+                    message["ack_wait_since"] = json!(crate::recovery::now());
                     message["error"] = Value::Null;
                 }
                 Err(error) => {
@@ -1198,7 +1300,7 @@ fn instructions(a: &Value) -> Result<Value> {
             }
         }
     }
-    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task only queues delivery. Do not claim a worker has received or started it until the message is acknowledged or the worker reports a result. `jam coordinate list` shows delivery_status. Create tasks with `jam coordinate task --owner YOUR_ID OBJECTIVE`, launch workers with `jam coordinate start --workspace WORKSPACE --provider claude|codex --role worker --parent YOUR_ID --tab-name TASK_TITLE`, and assign with `jam coordinate assign --task TASK --agent AGENT`. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Create independent review tasks with `jam coordinate task --owner YOUR_ID --review-of TASK OBJECTIVE`, start an independent agent with `--role reviewer --parent YOUR_ID --tab-name REVIEW_TITLE`, assign the review to it, then finish with `jam coordinate complete --task TASK REVIEW_EVIDENCE`. Include command outcomes and changed files in evidence. Create a worktree and its first agent in one command: `jam worktree create --workspace ROOT_WORKSPACE --branch BRANCH --agent claude --role worker --parent YOUR_ID --tab-name NAME` (or `--agent codex`). Its CreatedWorkspace response gives workspace, tab, pane, and agent IDs. Use the returned agent ID when assigning a task. This avoids a spare shell tab. Use `jam coordinate start` only to add another agent to an existing workspace. Give every worker and reviewer a concise task-specific tab name (for example Implement README or Review README), not Worker. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits. Use your own provider for all children: a Claude coordinator starts Claude workers and reviewers, and a Codex coordinator starts Codex workers and reviewers. Omit --provider when starting an agent with --parent to inherit it. For worktree creation use --agent with your own provider. Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Arrange independent review before completing coding tasks. Default delivery is reviewed local changes. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
+    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task only queues delivery. For a Claude peer handoff, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Create tasks with `jam coordinate task --owner YOUR_ID OBJECTIVE`, launch workers with `jam coordinate start --workspace WORKSPACE --provider claude|codex --role worker --parent YOUR_ID --tab-name TASK_TITLE`, and assign with `jam coordinate assign --task TASK --agent AGENT`. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Create independent review tasks with `jam coordinate task --owner YOUR_ID --review-of TASK OBJECTIVE`, start an independent agent with `--role reviewer --parent YOUR_ID --tab-name REVIEW_TITLE`, assign the review to it, then finish with `jam coordinate complete --task TASK REVIEW_EVIDENCE`. Include command outcomes and changed files in evidence. Create a worktree and its first agent in one command: `jam worktree create --workspace ROOT_WORKSPACE --branch BRANCH --agent claude --role worker --parent YOUR_ID --tab-name NAME` (or `--agent codex`). Its CreatedWorkspace response gives workspace, tab, pane, and agent IDs. Use the returned agent ID when assigning a task. This avoids a spare shell tab. Use `jam coordinate start` only to add another agent to an existing workspace. Give every worker and reviewer a concise task-specific tab name (for example Implement README or Review README), not Worker. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits. Use your own provider for all children: a Claude coordinator starts Claude workers and reviewers, and a Codex coordinator starts Codex workers and reviewers. Omit --provider when starting an agent with --parent to inherit it. For worktree creation use --agent with your own provider. Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Arrange independent review before completing coding tasks. Default delivery is reviewed local changes. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
     if a["role"] == "coordinator" {
         result["guidance"] = json!(format!(
             "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Complete reviewed work with jam coordinate complete. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
@@ -1346,9 +1448,31 @@ fn hook_ready(input: &Value) -> Option<bool> {
 }
 pub fn hook(input: &Value, provider: &str) -> Option<String> {
     let pane = std::env::var("JAM_PANE_ID").ok()?;
+    let observation = crate::progress::Observation::from_hook(input, provider);
+    let turn = input["turn_id"].as_str().or(input["prompt_id"].as_str());
+    // Children inherit the pane environment. Their lifecycle may update a worker
+    // step but a child hook must never register itself as the pane's main agent.
+    if input["agent_id"].is_string()
+        || matches!(
+            input["hook_event_name"].as_str(),
+            Some("SubagentStart" | "SubagentStop")
+        )
+    {
+        if let Some(event) = observation {
+            let _ = call(Request::Coordination(
+                json!({"action":"observe_progress","pane":pane,
+                "session":input["session_id"],"turn":turn,"observation":event}),
+            ));
+        }
+        return None;
+    }
     crate::recovery::record_hook(&pane, input);
     let flags = observed_flags(provider);
-    let v = json!({"launch_flags":flags,"action":"register","pane":pane,"provider":provider,"session":input["session_id"],"permission_mode":input["permission_mode"],"model":input["model"],"config_directory":std::env::var(if provider == "claude" { "CLAUDE_CONFIG_DIR" } else { "CODEX_HOME" }).ok(),"bypass":input["bypass"],"ready": hook_ready(input),"event":input["hook_event_name"],"reason":input["reason"],"run_id":std::env::var("JAM_AGENT_RUN_ID").ok(),"socket":std::env::var("CLAUDE_CODE_MESSAGING_SOCKET").ok(),"token":std::env::var("CLAUDE_CODE_MESSAGING_TOKEN").ok()});
+    let mut v = json!({"launch_flags":flags,"action":"register","pane":pane,"provider":provider,"session":input["session_id"],"permission_mode":input["permission_mode"],"model":input["model"],"config_directory":std::env::var(if provider == "claude" { "CLAUDE_CONFIG_DIR" } else { "CODEX_HOME" }).ok(),"bypass":input["bypass"],"ready": hook_ready(input),"event":input["hook_event_name"],"reason":input["reason"],"run_id":std::env::var("JAM_AGENT_RUN_ID").ok(),"socket":std::env::var("CLAUDE_CODE_MESSAGING_SOCKET").ok(),"token":std::env::var("CLAUDE_CODE_MESSAGING_TOKEN").ok()});
+    if let Some(event) = observation {
+        v["observation"] = json!(event);
+        v["turn"] = json!(turn);
+    }
     if !["SessionStart", "UserPromptSubmit"]
         .contains(&input["hook_event_name"].as_str().unwrap_or(""))
     {
@@ -2027,6 +2151,40 @@ mod boundary_tests {
         })
         .unwrap()
     }
+    #[test]
+    fn claude_handoff_exposes_the_peer_address_and_requires_worker_ack() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut b = Board::at(&dir.path().join("db")).unwrap();
+        let c = add(&mut b, "parent-pane", "coordinator", "root");
+        let w = add(&mut b, "worker-pane", "worker", "root");
+        let t = b
+            .action(json!({"action":"task","owner":c["id"],"objective":"check fixture"}))
+            .unwrap();
+        let assigned = b
+            .action(json!({"action":"assign","task":t["id"],"agent":w["id"],"peer_sender":c["id"]}))
+            .unwrap();
+        assert_eq!(assigned["delivery_status"], "awaiting_peer_notification");
+        assert!(assigned["peer_address"].is_null());
+        b.action(json!({"action":"register","pane":"worker-pane","socket":"/private/fixture/worker.sock","token":"fixture-token","session":"fixture","ready":true,"permission_mode":"bypassPermissions"})).unwrap();
+        let id = assigned["delivery_message"].as_str().unwrap();
+        assert!(b.claim_delivery(id).unwrap().is_none());
+        let mut msg = b.get(id).unwrap();
+        msg["ack_wait_since"] = json!(crate::recovery::now() - 61);
+        b.put("message", &msg).unwrap();
+        let overdue = &b.snapshot().unwrap()["tasks"][0];
+        assert_eq!(overdue["delivery_status"], "unacknowledged");
+        assert_eq!(overdue["peer_address"], "uds:/private/fixture/worker.sock");
+        assert_eq!(overdue["worker_permission_mode"], "bypassPermissions");
+        assert!(overdue["peer_reminder"].as_str().unwrap().contains(id));
+        assert!(!overdue.to_string().contains("fixture-token"));
+        b.action(json!({"action":"ack","agent":w["id"],"message":id}))
+            .unwrap();
+        assert_eq!(
+            b.snapshot().unwrap()["tasks"][0]["delivery_status"],
+            "acknowledged"
+        );
+    }
+
     #[test]
     fn launch_flags_respect_argument_boundaries() {
         let args = [

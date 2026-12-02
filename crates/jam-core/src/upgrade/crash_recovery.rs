@@ -318,7 +318,7 @@ fn recover_local(
             "A newer Jam installation superseded this upgrade. It was left unchanged.",
         );
     }
-    if daemon_present(socket)? {
+    if !journal.plan.independent_server && daemon_present(socket)? {
         let expected = destination.join("Contents/MacOS/jamd");
         let crate::Message::HostInfo {
             release_version,
@@ -389,15 +389,18 @@ fn recover_local(
         if installed_version(&previous)? >= installed {
             bail!("The previous app cannot be verified. Installed app and state were retained");
         }
-        if !path
-            .parent()
-            .unwrap()
-            .join("checkpoint/complete.json")
-            .is_file()
+        if !journal.plan.independent_server
+            && !path
+                .parent()
+                .unwrap()
+                .join("checkpoint/complete.json")
+                .is_file()
         {
             bail!("State checkpoint is incomplete. Installed app and state were retained");
         }
-        validated_checkpoint_files(&path.parent().unwrap().join("checkpoint"))?;
+        if !journal.plan.independent_server {
+            validated_checkpoint_files(&path.parent().unwrap().join("checkpoint"))?;
+        }
         let pids = app_pids(&destination)?;
         if pids.iter().any(|pid| !permit.app_pids.contains(pid)) {
             bail!("Another Jam app started after recovery confirmation. Left unchanged");
@@ -416,23 +419,30 @@ fn recover_local(
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        if daemon_present(socket)? {
+        if !journal.plan.independent_server && daemon_present(socket)? {
             bail!("A local daemon started during recovery. Left unchanged");
         }
-        preserve_interrupted_state(path, state)?;
+        if !journal.plan.independent_server {
+            preserve_interrupted_state(path, state)?;
+        }
         save_journal(path, journal, "recovering_previous")?;
         exchange(&destination, &previous)?;
-        restore_checkpoint_at(path, state)?;
+        if !journal.plan.independent_server {
+            restore_checkpoint_at(path, state)?;
+        }
     } else if installed < requested && journal.phase == "recovering_previous" {
-        if !path
-            .parent()
-            .unwrap()
-            .join("checkpoint/complete.json")
-            .is_file()
+        if !journal.plan.independent_server
+            && !path
+                .parent()
+                .unwrap()
+                .join("checkpoint/complete.json")
+                .is_file()
         {
             bail!("State checkpoint is incomplete. Retained application and state");
         }
-        restore_checkpoint_at(path, state)?;
+        if !journal.plan.independent_server {
+            restore_checkpoint_at(path, state)?;
+        }
     }
     if journal.plan.local_running {
         prepare_boot(journal, state)?;
@@ -610,6 +620,7 @@ mod tests {
             plan: Plan {
                 installation,
                 local_running: true,
+                independent_server: false,
                 targets: vec![],
                 offline: vec![],
                 app_pids: vec![],

@@ -65,7 +65,7 @@ struct PreviewReader {
     return data
   }
 
-  func load(_ location: PreviewLocation, file: PreviewInfo, page: Range<Int>?) throws
+  func load(_ location: PreviewLocation, file: PreviewInfo) throws
     -> PreviewContent
   {
     let ext = (file.path as NSString).pathExtension.lowercased()
@@ -88,9 +88,7 @@ struct PreviewReader {
     }
     var target: Int?
     let start: Int
-    if let page, !file.canFormatMarkdown {
-      start = page.lowerBound
-    } else if let line = location.line {
+    if let line = location.line {
       let info = try read(file.path, ["Line": ["version": file.version, "number": line]])
       guard let offset = info["offset"] as? Int, (0...file.size).contains(offset) else {
         throw PreviewFailure("Invalid line position.")
@@ -108,8 +106,8 @@ struct PreviewReader {
     }
     let end =
       file.canFormatMarkdown
-      ? file.size : min(file.size, page?.upperBound ?? (start + Self.pageSize))
-    var data: Data
+      ? file.size : min(file.size, start + Self.pageSize)
+    let data: Data
     if file.canFormatMarkdown {
       data = try remainingBytes(file, after: sample)
     } else if start == 0 && end <= sample.count {
@@ -117,6 +115,20 @@ struct PreviewReader {
     } else {
       data = try bytes(file, offset: start, count: max(1, end - start))
     }
+    return .text(
+      try decode(data, start: start, file: file, target: target, column: location.column))
+  }
+
+  func textPage(_ file: PreviewInfo, range: Range<Int>) throws -> PreviewPage {
+    let data = try bytes(file, offset: range.lowerBound, count: range.count)
+    return try decode(data, start: range.lowerBound, file: file)
+  }
+
+  private func decode(
+    _ bytes: Data, start: Int, file: PreviewInfo, target: Int? = nil, column: Int? = nil
+  ) throws -> PreviewPage {
+    var data = bytes
+    let end = start + data.count
     // A page boundary may bisect a UTF-8 character. Adjacent pages start at the adjusted boundary.
     var lower = start
     if start > 0 {
@@ -135,16 +147,18 @@ struct PreviewReader {
         }
       }
     }
-    guard let text else { throw PreviewFailure("This file is not UTF-8 text.") }
+    guard let text, !data.isEmpty || file.size == 0 else {
+      throw PreviewFailure("This file is not UTF-8 text.")
+    }
     var anchor = 0
     if let target {
       let prefix = String(decoding: data.prefix(max(0, target - lower)), as: UTF8.self)
       let remainder = text.utf16.dropFirst(prefix.utf16.count)
       let lineLength = remainder.prefix(while: { $0 != 10 }).count
       anchor = min(
-        text.utf16.count, prefix.utf16.count + min(max(0, (location.column ?? 1) - 1), lineLength))
+        text.utf16.count, prefix.utf16.count + min(max(0, (column ?? 1) - 1), lineLength))
     }
-    return .text(PreviewPage(text: text, bytes: lower..<(lower + data.count), anchor: anchor))
+    return PreviewPage(text: text, bytes: lower..<(lower + data.count), anchor: anchor)
   }
 }
 
@@ -179,10 +193,21 @@ final class FilePreview: ObservableObject, Identifiable {
   @Published var content: PreviewContent?
   @Published var error: String?
   @Published var busy = false
+  var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
   @Published var markdownMode: MarkdownMode
+  @Published var gitChange: PreviewGitChange?
+  var openShowingChanges = false
+  private var gitProbe: PreviewInfo?
+  @MainActor func inspectGit(_ file: PreviewInfo) async {
+    guard gitProbe != file else { return }
+    gitProbe = file
+    let reader = reader
+    let change = await Task.detached(priority: .utility) { try? reader.gitChange(file) }.value
+    if info == file { gitChange = change }
+  }
   var needsRefresh = false
   private var task: Task<Void, Never>?
   private var generation = UUID()
@@ -200,7 +225,7 @@ final class FilePreview: ObservableObject, Identifiable {
   }
   deinit { task?.cancel() }
 
-  func load(page: Range<Int>? = nil, ifChanged: Bool = false) {
+  func load(ifChanged: Bool = false) {
     cancel()
     let token = generation
     let previous = info
@@ -214,12 +239,15 @@ final class FilePreview: ObservableObject, Identifiable {
         try Task.checkCancellation()
         let content =
           ifChanged && previous == file
-          ? nil : try reader.load(location, file: file, page: previous == file ? page : nil)
+          ? nil : try reader.load(location, file: file)
         try Task.checkCancellation()
         await MainActor.run { [weak self] in
           guard let self, self.generation == token else { return }
           self.info = file
           if let content {
+            self.gitChange = nil
+            self.gitProbe = nil
+            self.drawerPages = []
             self.drawerScroll = nil
             self.content = content
           }

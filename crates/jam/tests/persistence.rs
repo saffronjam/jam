@@ -498,6 +498,7 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
         cd(repo);
         let target = d.dir.path().join(format!("checkout-{index}"));
         let (child, error) = operation(Request::WorktreeCreate {
+            branch_mode: None,
             name: String::new(),
             workspace: root.clone(),
             branch: "feature".into(),
@@ -598,6 +599,128 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
     );
     assert!(paths.iter().all(|p| p.exists()));
 }
+#[test]
+fn provider_hooks_publish_progress_without_an_agent_command() {
+    use serde_json::{Value, json};
+    use std::{io::Write, process::Stdio};
+    let d = Daemon::start();
+    let pane = d.create().panes[0].id.clone();
+    let session = jam_core::id();
+    let hook = |provider: &str, mut input: Value| {
+        if input["session_id"].is_null() {
+            input["session_id"] = json!(session);
+        }
+        let mut child = Command::new(env!("CARGO_BIN_EXE_jam"))
+            .args(["skill", "context", "--agent", provider])
+            .env("JAM_SOCKET", &d.socket)
+            .env("JAM_STATE_DIR", d.dir.path().join("state"))
+            .env("JAM_PANE_ID", &pane)
+            .env_remove("JAM_AGENT_RUN_ID")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.to_string().as_bytes())
+            .unwrap();
+        assert!(child.wait().unwrap().success());
+    };
+    let expect = |wanted: &[(&str, u8)]| {
+        d.until(|| {
+            d.state().panes[0]
+                .progress
+                .iter()
+                .map(|s| (s.label.as_str(), s.percent))
+                .eq(wanted.iter().copied())
+        });
+    };
+    hook("claude", json!({"hook_event_name":"SessionStart"}));
+    hook(
+        "claude",
+        json!({"hook_event_name":"UserPromptSubmit","prompt_id":"first"}),
+    );
+    for (id, name) in [
+        ("a", "Service overview"),
+        ("b", "Managed cert"),
+        ("c", "VLAN inputs"),
+    ] {
+        hook(
+            "claude",
+            json!({"hook_event_name":"SubagentStart","agent_id":id,"agent_type":"Explore","prompt_id":"first"}),
+        );
+        hook(
+            "claude",
+            json!({"hook_event_name":"PostToolUse","tool_name":"Agent","tool_input":{"description":name},"tool_response":{"agentId":id,"status":"async_launched"},"prompt_id":"first"}),
+        );
+    }
+    hook(
+        "claude",
+        json!({"hook_event_name":"SubagentStop","agent_id":"b","agent_type":"Explore","prompt_id":"first"}),
+    );
+    expect(&[
+        ("Service overview", 50),
+        ("Managed cert", 100),
+        ("VLAN inputs", 50),
+    ]);
+    hook(
+        "claude",
+        json!({"hook_event_name":"PostToolUse","tool_name":"TodoWrite","tool_input":{"todos":[{"content":"Inspect","status":"completed"},{"content":"Verify","status":"in_progress"}]}}),
+    );
+    expect(&[("Inspect", 100), ("Verify", 50)]);
+    assert!(matches!(
+        d.request(Request::TaskProgress {
+            pane: pane.clone(),
+            steps: vec![ProgressStep {
+                label: "Measured".into(),
+                percent: 34
+            }]
+        }),
+        Message::Ok
+    ));
+    hook(
+        "claude",
+        json!({"hook_event_name":"SubagentStop","agent_id":"a","agent_type":"Explore"}),
+    );
+    expect(&[("Measured", 34)]);
+    hook(
+        "claude",
+        json!({"hook_event_name":"Stop","prompt_id":"first"}),
+    );
+    expect(&[]);
+    hook(
+        "codex",
+        json!({"hook_event_name":"UserPromptSubmit","turn_id":"second"}),
+    );
+    let child = jam_core::id();
+    hook(
+        "codex",
+        json!({"hook_event_name":"SubagentStop","agent_id":child,"agent_type":"explorer","session_id":child,"turn_id":"child-turn"}),
+    );
+    expect(&[]);
+    hook(
+        "codex",
+        json!({"hook_event_name":"PostToolUse","tool_name":"spawn_agent","tool_input":{"agent_type":"explorer"},"tool_response":json!({"agent_id":child,"nickname":"Research"}).to_string(),"turn_id":"second"}),
+    );
+    expect(&[("Research", 100)]);
+    let plan = json!({"hook_event_name":"PostToolUse","tool_name":"update_plan","tool_input":{"plan":[{"step":"Build","status":"in_progress"},{"step":"Test","status":"pending"}]},"turn_id":"second"});
+    hook("codex", plan.clone());
+    expect(&[("Build", 50), ("Test", 0)]);
+    hook(
+        "codex",
+        json!({"hook_event_name":"Interrupt","turn_id":"first"}),
+    );
+    expect(&[("Build", 50), ("Test", 0)]);
+    hook(
+        "codex",
+        json!({"hook_event_name":"Interrupt","turn_id":"second"}),
+    );
+    hook("codex", plan);
+    expect(&[]);
+}
+
 #[test]
 fn pane_progress_is_atomic_revisable_and_ends_with_its_agent() {
     let d = Daemon::start();
@@ -900,10 +1023,27 @@ fn worktree_operations_are_async_and_close_preserves_checkout() {
         "-m",
         "initial",
     ]);
+    git(&["branch", "feature/test"]);
     let state = d.create();
     let root = state.workspaces[0].id.clone();
+    let Message::WorktreeBranches(branches) = d.request(Request::WorktreeBranches {
+        workspace: root.clone(),
+    }) else {
+        panic!("branch list")
+    };
+    assert!(
+        branches
+            .iter()
+            .any(|b| b.name == "feature/test" && b.checkout.is_none())
+    );
+    assert!(
+        branches
+            .iter()
+            .any(|b| b.name == "main" && b.checkout.is_some())
+    );
     let target = d.dir.path().join("linked checkout");
     let Message::Operation { id, .. } = d.request(Request::WorktreeCreate {
+        branch_mode: Some(jam_core::worktree::BranchMode::Existing),
         name: "Fix link flap".into(),
         workspace: root.clone(),
         branch: "feature/test".into(),
@@ -1516,6 +1656,7 @@ fn configured_worktree_template_controls_checkout_creation() {
         panic!()
     };
     let Message::Operation { id, .. } = d.request(Request::WorktreeCreate {
+        branch_mode: None,
         name: String::new(),
         workspace: state.workspaces[0].id.clone(),
         branch: "feature/login".into(),

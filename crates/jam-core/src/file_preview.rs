@@ -8,11 +8,20 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod git;
+
 const MAX_CHUNK: usize = 512 * 1024;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum PreviewRead {
     Inspect,
+    GitStatus {
+        version: String,
+    },
+    GitBase {
+        version: String,
+        blob: String,
+    },
     Chunk {
         version: String,
         offset: u64,
@@ -33,6 +42,8 @@ pub struct PreviewFile {
     pub data: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offset: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub git: Option<git::Change>,
 }
 
 fn version(file: &File) -> Result<(u64, String)> {
@@ -77,16 +88,24 @@ pub(crate) fn read(cwd: &Path, path: &str, op: PreviewRead) -> Result<PreviewFil
         version: revision,
         data: None,
         offset: None,
+        git: None,
     };
     let expected = match &op {
         PreviewRead::Inspect => return Ok(result),
-        PreviewRead::Line { version, .. } | PreviewRead::Chunk { version, .. } => version,
+        PreviewRead::GitStatus { version }
+        | PreviewRead::GitBase { version, .. }
+        | PreviewRead::Line { version, .. }
+        | PreviewRead::Chunk { version, .. } => version,
     };
     ensure!(
         expected == &result.version,
         "The file changed. Reload the preview."
     );
     match op {
+        PreviewRead::GitStatus { .. } => result.git = git::status(&result.path)?,
+        PreviewRead::GitBase { blob, .. } => {
+            result.data = Some(STANDARD.encode(git::original(&result.path, &blob)?))
+        }
         PreviewRead::Chunk { offset, length, .. } => {
             ensure!(
                 (1..=MAX_CHUNK).contains(&length) && offset <= size,

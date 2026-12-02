@@ -215,18 +215,18 @@ final class AppUpgradeController: ObservableObject {
               if !self.managed && notify {
                 self.requirementError = true
                 self.error =
-                  "This machine requires Jam \(minimum). Install the release Jam.app before connecting. Development builds cannot self-upgrade."
+                  "This machine requires \(minimum). Install the release Jam.app before connecting. Development builds cannot self-upgrade."
               }
             } else {
               self.available = nil
               if notify {
                 self.requirementError = true
                 self.error =
-                  "This machine requires Jam \(minimum), but no matching published update is available. The remote server was left unchanged."
+                  "This machine requires \(minimum), but no matching published update is available. The remote server was left unchanged."
               }
             }
           } else if manualPresentation && !value.available {
-            self.notice = "Jam \(value.current) is up to date."
+            self.notice = "\(value.current) is up to date."
           }
         case .failure(let failure):
           self.schedule.failed(at: Date().timeIntervalSince1970)
@@ -237,7 +237,7 @@ final class AppUpgradeController: ObservableObject {
               } ?? false
             } ?? false
           if manualPresentation || (requirement && !skippedRequirement) {
-            let context = self.requiredMinimum.map { "This machine requires Jam \($0). " } ?? ""
+            let context = self.requiredMinimum.map { "This machine requires \($0). " } ?? ""
             self.requirementError = self.requiredMinimum != nil
             self.error =
               context + "Could not check for Jam updates.\n" + failure.localizedDescription
@@ -525,8 +525,8 @@ struct UpgradeAvailableChip: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Install Jam \(release.version)")
-        .accessibilityHint("Install Jam \(release.version)")
+        .help("Install \(release.version)")
+        .accessibilityHint("Install \(release.version)")
         Menu {
           Button("Skip This Version", action: controller.skip)
         } label: {
@@ -539,6 +539,14 @@ struct UpgradeAvailableChip: View {
       .background(Color.yellow.opacity(0.08), in: Capsule())
       .overlay(Capsule().strokeBorder(Color.yellow.opacity(0.8), lineWidth: 1))
       .disabled(controller.busy)
+      .jamContextMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let skip = SidebarMenuItem(title: "Skip This Version", action: controller.skip)
+        skip.isEnabled = !controller.busy
+        menu.addItem(skip)
+        return menu
+      }
     }
   }
 }
@@ -615,7 +623,7 @@ struct AppUpgradeSheet: View {
       } else if controller.phase == .launching || controller.phase == .applying {
         UpgradeProgress(message: "Installing the update and restarting Jam…")
       } else if let stage = controller.staged {
-        Text("Jam \(stage.staged.release.version)").font(.title3.weight(.semibold))
+        Text(stage.staged.release.version).font(.title3.weight(.semibold))
         Text(
           "Jam and the following servers will restart. Running shell jobs may end. Workspace layouts and saved agent conversations are preserved."
         )
@@ -669,7 +677,7 @@ struct AppUpgradeRecoverySheet: View {
     VStack(alignment: .leading, spacing: 16) {
       Text("Recover Interrupted Upgrade").font(.headline)
       Text(
-        "The upgrade to Jam \(interrupted.version) did not finish. Recovery will verify and repair the local installation, then relaunch Jam if needed. A responding server keeps running. Workspace layouts and saved conversations are preserved."
+        "The upgrade to \(interrupted.version) did not finish. Recovery will verify and repair the local installation, then relaunch Jam if needed. A responding server keeps running. Workspace layouts and saved conversations are preserved."
       )
       .fixedSize(horizontal: false, vertical: true)
       if let error = interrupted.error, !error.isEmpty { ErrorNotice(message: error) }
@@ -702,7 +710,7 @@ struct AppUpdateSettings: View {
       Toggle("Automatically check for updates", isOn: $automatic)
         .accessibilityLabel("Automatically check for updates")
       HStack {
-        Text("Jam \(controller.currentVersion)").foregroundStyle(.secondary)
+        Text(controller.currentVersion).foregroundStyle(.secondary)
         Spacer()
         if controller.phase == .checking { ProgressView().controlSize(.small) }
         Button("Check for Updates…") { controller.check() }.disabled(controller.busy)
@@ -713,7 +721,7 @@ struct AppUpdateSettings: View {
       }
       if let release = controller.settingsRelease {
         HStack {
-          Text("Jam \(release.version) is available").foregroundStyle(.secondary)
+          Text("\(release.version) is available").foregroundStyle(.secondary)
           Spacer()
           Button("Upgrade…", action: controller.prepareFromSettings).disabled(
             !controller.canPrepareUpdate)

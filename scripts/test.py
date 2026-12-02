@@ -119,9 +119,14 @@ def macos_ui_tests():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote'], default='all')
+    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote', 'mac-ssh'], default='all')
     parser.add_argument('remote', nargs='?', default='')
     args = parser.parse_args()
+    if args.mode == 'mac-ssh':
+        if platform.system() != 'Darwin' or platform.machine() != 'arm64' or args.remote:
+            parser.error('mac-ssh uses an isolated Apple Silicon Mac loopback fixture')
+        run('python3', 'scripts/tests/machine_ssh.py')
+        return
     if args.mode == 'remote':
         if not args.remote:
             parser.error('remote mode requires a saved remote name')

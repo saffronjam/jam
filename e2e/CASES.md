@@ -994,7 +994,7 @@ Fixture: `update-required`.
 
 1. `('visible', 'Upgrade available')`
 2. `('click', 'Upgrade available')`
-3. `('single_sheet', 'Jam 0.0.5')`
+3. `('single_sheet', '0.0.5')`
 4. `('visible', 'Fixture')`
 5. `('visible', '1 running terminal')`
 6. `('click', 'Cancel', 'button')`
@@ -3170,10 +3170,10 @@ Behaviors: `update-settings`.
 2. `('remember_pids',)`
 3. `('settings', 'General')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'Jam 0.0.5 is available')`
+5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
-8. `('single_sheet', 'Jam 0.0.5')`
+8. `('single_sheet', '0.0.5')`
 9. `('enabled', 'Upgrade and Restart', 'button')`
 10. `('click', 'Cancel', 'button')`
 11. `('no_control', 'Upgrade and Restart', 'button')`
@@ -3448,16 +3448,16 @@ Behaviors: `creation`.
 1. `('remote_shell', 'mkdir -p /home/fixture/opened-directory')`
 2. `('open_workspace',)`
 3. `('visible', 'Open Remote Workspace')`
-4. `('fill', 'Path', '/home/fixture/opened-directory')`
+4. `('fill', 'Folder path', '/home/fixture/opened-directory')`
 5. `('click', 'Go', 'button')`
-6. `('enabled', 'Open', 'button')`
-7. `('click', 'Open', 'button')`
+6. `('enabled', 'Open Workspace', 'button')`
+7. `('click', 'Open Workspace', 'button')`
 8. `('created_workspace', '/home/fixture/opened-directory', True)`
 9. `('open_workspace',)`
-10. `('fill', 'Path', '/home/fixture/opened-directory')`
+10. `('fill', 'Folder path', '/home/fixture/opened-directory')`
 11. `('click', 'Go', 'button')`
-12. `('enabled', 'Open', 'button')`
-13. `('click', 'Open', 'button')`
+12. `('enabled', 'Open Workspace', 'button')`
+13. `('click', 'Open Workspace', 'button')`
 14. `('created_workspace', '/home/fixture/opened-directory', True)`
 
 ## TAKEOVER-003: A newer server offers a client upgrade and preserves its live sessions
@@ -3962,7 +3962,7 @@ Behaviors: `update-settings`.
 2. `('remember_pids',)`
 3. `('settings', 'General')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'Jam 0.0.5 is available')`
+5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
 8. `('single_sheet', 'Downloading and verifying the update…')`
@@ -3983,7 +3983,7 @@ Behaviors: `update-settings`, `takeover`.
 2. `('remember_pids',)`
 3. `('settings', 'General')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'Jam 0.0.5 is available')`
+5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
 8. `('visible', 'Take over the server on Local?', 60)`
@@ -4004,11 +4004,11 @@ Behaviors: `update-settings`.
 2. `('remember_pids',)`
 3. `('settings', 'General')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'Jam 0.0.5 is available')`
+5. `('visible', '0.0.5 is available')`
 6. `('disabled', 'Upgrade…', 'button')`
 7. `('no_control', 'Upgrade and Restart', 'button')`
 8. `('click', 'Cancel', 'button')`
-9. `('absent', 'Jam 0.0.5 is available')`
+9. `('absent', '0.0.5 is available')`
 10. `('installed_version', '0.0.4')`
 11. `('same_layout',)`
 12. `('same_pids',)`
@@ -4023,7 +4023,7 @@ Behaviors: `update-settings`.
 2. `('settings', 'General')`
 3. `('enabled', 'Check for Updates…', 'button')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'This machine requires Jam 0.0.5')`
+5. `('visible', 'This machine requires 0.0.5')`
 6. `('visible', 'no matching published update is available')`
 7. `('absent', 'Upgrade…')`
 8. `('click', 'Cancel', 'button')`
@@ -4040,10 +4040,10 @@ Behaviors: `update-settings`, `update-notices`.
 2. `('click', 'Skip This Version', 'menu')`
 3. `('absent', 'Upgrade available')`
 4. `('settings', 'General')`
-5. `('visible', 'Jam 0.0.5 is available')`
+5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
-8. `('single_sheet', 'Jam 0.0.5')`
+8. `('single_sheet', '0.0.5')`
 9. `('enabled', 'Upgrade and Restart', 'button')`
 10. `('click', 'Cancel', 'button')`
 11. `('visible', 'Automatically check for updates')`
@@ -4340,7 +4340,7 @@ Behaviors: `file-previews`.
 5. `('click', 'Tab 1', 'button')`
 6. `('visible', '**Source marker**')`
 
-## PREVIEW-004: Large Markdown stays raw and supports paging in both directions
+## PREVIEW-004: Large Markdown stays raw and streams source in both scroll directions
 
 Fixture: `isolated local installation`.
 
@@ -4349,12 +4349,10 @@ Behaviors: `file-previews`.
 1. `('open_file_preview', 'large')`
 2. `('visible', 'Markdown over 2 MiB opens in Raw view.')`
 3. `('visible', 'First page')`
-4. `('disabled', 'Earlier', 'button')`
-5. `('click', 'Later', 'button')`
-6. `('enabled', 'Earlier', 'button')`
-7. `('absent', 'First page')`
-8. `('click', 'Earlier', 'button')`
-9. `('visible', 'First page')`
+4. `('scroll_source_to', 'Later source marker', 'down')`
+5. `('absent', 'First page')`
+6. `('scroll_source_to', 'First page', 'up')`
+7. `('visible', 'First page')`
 
 ## PREVIEW-005: An image displays its pixels in the drawer and at actual size in the expanded preview
 

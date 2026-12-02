@@ -1,9 +1,14 @@
 import Foundation
 
+enum WorktreeBranchMode: String, CaseIterable {
+  case new, existing
+}
+
 enum WorkspaceCreationAction: Equatable {
   case new
   case open(String)
-  case createWorktree(source: String, branch: String, base: String, path: String?)
+  case createWorktree(
+    source: String, branch: String, base: String, path: String?, mode: WorktreeBranchMode? = nil)
   case openWorktree(source: String, path: String)
 
   var opensExisting: Bool {
@@ -20,13 +25,13 @@ enum WorkspaceCreationAction: Equatable {
     case .open(let path): return ["CreateWorkspace": ["path": path, "name": ""]]
     case .openWorktree(let source, let path):
       return ["WorktreeOpen": ["path": path, "workspace": source]]
-    case .createWorktree(let source, let branch, let base, let path):
-      return [
-        "WorktreeCreate": [
-          "workspace": source, "branch": branch, "base": base,
-          "path": path as Any? ?? NSNull(),
-        ]
+    case .createWorktree(let source, let branch, let base, let path, let mode):
+      var fields: [String: Any] = [
+        "workspace": source, "branch": branch, "base": base,
+        "path": path as Any? ?? NSNull(),
       ]
+      fields["branch_mode"] = mode?.rawValue
+      return ["WorktreeCreate": fields]
     }
   }
 }
