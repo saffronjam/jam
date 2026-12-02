@@ -60,7 +60,8 @@ Local and CI builds share the SDK pin in [`scripts/macos-toolchain.json`](script
 
 ```sh
 just dev           # Build and launch the macOS app
-just test core     # Rust, Swift logic, installer and snapshot checks
+just test core     # Rust, Swift logic, offscreen Markdown, installer and snapshot checks
+just test mac-ui   # Foreground macOS window and input checks
 just check         # Full local checks, including native UI tests
 just remote-build  # Build both Linux server architectures using Docker
 just bundle        # Package the app with its remote servers

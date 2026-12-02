@@ -344,6 +344,14 @@ pub unsafe extern "C" fn jam_view_invalidate(ptr: *mut c_void) {
     }
 }
 /// # Safety
+/// ptr must be null or a live Jam view handle, used on AppKit's main thread.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jam_view_set_visible(ptr: *mut c_void, visible: bool) {
+    if let Some(view) = unsafe { ptr.cast::<View>().as_ref() } {
+        view.mirror.set_visible(visible);
+    }
+}
+/// # Safety
 /// ptr must be a live Jam view handle, called exclusively on AppKit's main thread.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_view_set_colors(ptr: *mut c_void, foreground: u32, background: u32) {

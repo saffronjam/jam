@@ -16,7 +16,7 @@ final class TerminalViewPool {
   func retain(live: Set<String>, visible: Set<String>, capacity: Int) {
     let kept = policy.retain(live: live, visible: visible, capacity: capacity)
     for id in Array(views.keys) where !kept.contains(id) {
-      views.removeValue(forKey: id)?.removeFromSuperview()
+      views.removeValue(forKey: id)?.retire()
     }
   }
 }

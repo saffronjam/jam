@@ -882,6 +882,9 @@ class Desktop:
 
     def chord(self, chord):
         parts = chord.split("+")
+        key = parts[-1]
+        if len(key) != 1:
+            key = getattr(Keys, key.upper())
         modifiers = {
             "cmd": Keys.COMMAND,
             "ctrl": Keys.CONTROL,
@@ -891,7 +894,7 @@ class Desktop:
         actions = self._actions()
         for modifier in parts[:-1]:
             actions.key_action.key_down(modifiers[modifier])
-        actions.key_action.send_keys(parts[-1])
+        actions.key_action.send_keys(key)
         for modifier in reversed(parts[:-1]):
             actions.key_action.key_up(modifiers[modifier])
         actions.perform()
@@ -990,22 +993,28 @@ class Desktop:
                 "duration": 0.5, "holdDuration": 0.6,
             })
         observation["after"] = self.window_rect()
+        return observation["after"]
 
     def _move_window(self, x, y):
         current = self.window_rect()
         if abs(current["x"] - x) <= 2 and abs(current["y"] - y) <= 2:
             return
-        start_x, start_y = current["x"] + 115, current["y"] + 12
-        self._window_drag(start_x, start_y, start_x + x - current["x"], start_y + y - current["y"])
         # AppKit can constrain the origin by a few points when fitting an
         # oversized window or moving it on the secondary Retina display.
         tolerance = 10 if self.display_origin is not None else 4
 
-        def positioned():
-            actual = self.window_rect()
+        def positioned(actual):
             return abs(actual["x"] - x) <= tolerance and abs(actual["y"] - y) <= tolerance
 
-        wait(positioned, f"native window position {x}, {y}")
+        def drag_from(frame):
+            anchor_x, anchor_y = frame["x"] + 115, frame["y"] + 12
+            return self._window_drag(anchor_x, anchor_y, anchor_x + x - frame["x"], anchor_y + y - frame["y"])
+
+        after = drag_from(current)
+        if self.display_origin is not None and after != current and not positioned(after):
+            # Crossing backing scales can leave a residual offset. Move only the observed remainder.
+            drag_from(after)
+        wait(lambda: positioned(self.window_rect()), f"native window position {x}, {y}")
 
     def begin_composition(self):
         assert self.composition is None, "Composition is already in progress"

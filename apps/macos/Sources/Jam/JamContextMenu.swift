@@ -1,26 +1,32 @@
 import AppKit
+import Combine
 import SwiftUI
+
+final class JamLiveMenu: NSMenu {
+  var updates: AnyPublisher<NSMenu, Never>?
+}
 
 /// NSMenu remains the action model. A nonactivating child panel keeps the clicked
 /// window's first responder intact for Copy, Paste and inline rename.
 @MainActor
 final class JamContextMenu {
   static private(set) var active: JamContextMenu?
-  let menu: NSMenu
+  private(set) var menu: NSMenu
   private weak var owner: NSWindow?
   private let theme: JamTheme
   private var levels: [Level] = []
   private var onClose: (() -> Void)?
   private var retainedTargets: [AnyObject] = []
   private var monitor: Any?
+  private var subscription: AnyCancellable?
   private var notifications: [NSObjectProtocol] = []
   private var hoverTask: Task<Void, Never>?
   private var prefix = ""
   private var lastKey = Date.distantPast
 
   @MainActor final class Level: ObservableObject {
-    let menu: NSMenu
-    let items: [NSMenuItem]
+    private(set) var menu: NSMenu
+    @Published private(set) var items: [NSMenuItem]
     let panel: NSPanel
     @Published var selected: Int?
     init(_ menu: NSMenu) {
@@ -39,8 +45,20 @@ final class JamContextMenu {
       panel.isFloatingPanel = true
     }
     func enabled(_ index: Int) -> Bool {
-      let item = items[index]
-      return item.isEnabled && !item.isSeparatorItem && (item.action != nil || item.hasSubmenu)
+      enabled(items[index])
+    }
+    func enabled(_ item: NSMenuItem) -> Bool {
+      item.isEnabled && !item.isSeparatorItem && (item.action != nil || item.hasSubmenu)
+    }
+    var selectedItem: NSMenuItem? {
+      selected.flatMap { items.indices.contains($0) ? items[$0] : nil }
+    }
+    func replace(with next: NSMenu) {
+      let selectedTitle = selectedItem?.title
+      if next.autoenablesItems { next.update() }
+      menu = next
+      items = next.items.filter { !$0.isHidden }
+      selected = items.indices.first { items[$0].title == selectedTitle && enabled($0) }
     }
     func height(_ item: NSMenuItem) -> CGFloat { item.isSeparatorItem ? 9 : 26 }
   }
@@ -60,7 +78,21 @@ final class JamContextMenu {
     session.onClose = onClose
     session.retainedTargets = targets
     active = session
-    session.open(menu, at: window.convertPoint(toScreen: event.locationInWindow))
+    let point = window.convertPoint(toScreen: event.locationInWindow)
+    session.open(menu, at: point)
+    session.subscription = (menu as? JamLiveMenu)?.updates?.sink { [weak session] next in
+      guard let session, let level = session.levels.first, let owner = session.owner else { return }
+      guard next.items.contains(where: { !$0.isHidden }) else {
+        session.dismiss()
+        return
+      }
+      session.hoverTask?.cancel()
+      session.trim(to: 1)
+      session.menu = next
+      level.replace(with: next)
+      level.panel.setFrame(session.frame(level, at: point, owner: owner), display: true)
+      NSAccessibility.post(element: level.panel, notification: .layoutChanged)
+    }
     session.monitor = NSEvent.addLocalMonitorForEvents(matching: [
       .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown,
     ]) { [weak session] e in
@@ -89,6 +121,7 @@ final class JamContextMenu {
   }
 
   func dismiss() {
+    subscription = nil
     hoverTask?.cancel()
     if let monitor {
       NSEvent.removeMonitor(monitor)
@@ -110,12 +143,9 @@ final class JamContextMenu {
       panel.contentView = nil
     }
   }
-  private func open(_ menu: NSMenu, at point: CGPoint, parentFrame: CGRect? = nil) {
-    guard let owner else {
-      dismiss()
-      return
-    }
-    let level = Level(menu)
+  private func frame(_ level: Level, at point: CGPoint, owner: NSWindow, parentFrame: CGRect? = nil)
+    -> CGRect
+  {
     let screen =
       (NSScreen.screens.first { $0.frame.contains(point) } ?? owner.screen ?? .main)?.visibleFrame
       ?? owner.frame
@@ -135,6 +165,14 @@ final class JamContextMenu {
     let origin = CGPoint(
       x: min(max(screen.minX, x), screen.maxX - width),
       y: min(max(screen.minY, point.y - height), screen.maxY - height))
+    return CGRect(origin: origin, size: CGSize(width: width, height: height))
+  }
+  private func open(_ menu: NSMenu, at point: CGPoint, parentFrame: CGRect? = nil) {
+    guard let owner else {
+      dismiss()
+      return
+    }
+    let level = Level(menu)
     level.panel.appearance = owner.effectiveAppearance
     level.panel.contentView = NSHostingView(
       rootView: MenuSurface(
@@ -142,7 +180,7 @@ final class JamContextMenu {
         hover: { [weak self, weak level] i in if let level { self?.hover(i, in: level) } },
         choose: { [weak self, weak level] i in if let level { self?.choose(i, in: level) } }))
     level.panel.setFrame(
-      CGRect(origin: origin, size: CGSize(width: width, height: height)), display: true)
+      frame(level, at: point, owner: owner, parentFrame: parentFrame), display: true)
     levels.append(level)
     owner.addChildWindow(level.panel, ordered: .above)
     level.panel.orderFrontRegardless()
@@ -232,13 +270,12 @@ private struct MenuSurface: View {
     ScrollViewReader { reader in
       ScrollView {
         VStack(spacing: 0) {
-          ForEach(level.items.indices, id: \.self) { i in
-            let item = level.items[i]
+          ForEach(level.items, id: \.self) { item in
             if item.isSeparatorItem {
               Divider().padding(.horizontal, 6).frame(height: 9)
             } else {
               Button {
-                choose(i)
+                if let i = level.items.firstIndex(of: item) { choose(i) }
               } label: {
                 HStack(spacing: 6) {
                   Group {
@@ -261,20 +298,25 @@ private struct MenuSurface: View {
                 }.padding(.horizontal, 7).frame(height: level.height(item))
                   .background(
                     RoundedRectangle(cornerRadius: 5).fill(
-                      level.selected == i ? Color(nsColor: theme.accent).opacity(0.19) : .clear)
+                      level.selectedItem === item
+                        ? Color(nsColor: theme.accent).opacity(0.19) : .clear)
                   )
                   .contentShape(Rectangle())
-              }.buttonStyle(.plain).disabled(!level.enabled(i))
+              }.buttonStyle(.plain).disabled(!level.enabled(item))
                 .accessibilityIdentifier("context-menu." + item.title)
                 .accessibilityLabel(item.title).accessibilityAddTraits(
                   item.state == .on ? .isSelected : []
                 )
-                .help(item.toolTip ?? item.title).onHover { if $0 { hover(i) } }.id(i)
+                .help(item.toolTip ?? item.title).onHover { inside in
+                  if inside, let i = level.items.firstIndex(of: item) { hover(i) }
+                }
             }
           }
         }
       }.scrollBounceBehavior(.basedOnSize)
-        .onChange(of: level.selected) { _, i in if let i { reader.scrollTo(i) } }
+        .onChange(of: level.selected) { _, _ in
+          if let item = level.selectedItem { reader.scrollTo(item) }
+        }
     }.font(.system(size: 12, weight: .medium)).padding(6)
       .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: theme.background)))
       .overlay(
@@ -309,7 +351,9 @@ private struct ContextMenuAnchor: NSViewRepresentable {
         guard let self, event.type == .rightMouseDown || event.modifierFlags.contains(.control),
           event.window === self.window, self.window?.attachedSheet == nil,
           !self.isHiddenOrHasHiddenAncestor,
-          self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)),
+          // A SwiftUI scroll row's visibleRect can extend into adjacent rows.
+          self.bounds.intersection(self.visibleRect).contains(
+            self.convert(event.locationInWindow, from: nil)),
           let menu = self.items?()
         else { return event }
         JamContextMenu.show(menu, event: event, view: self, theme: self.theme)

@@ -278,6 +278,25 @@ struct WorktreeListFixture: View {
       key(53)
       assert(JamContextMenu.active == nil)
     }
+    let store = Store()
+    let endpoint = "context-test"
+    store.remotes = [RemoteMachine(id: endpoint, name: "Remote", destination: "remote")]
+    store.remoteMessages[endpoint] = "Connected"
+    store.serverStatuses[endpoint] = ServerStatus(
+      running: true, compatible: true, build: "previous", availableBuild: "current",
+      updateAvailable: true, terminals: 1, error: nil)
+    store.checkingServers.insert(endpoint)
+    JamContextMenu.show(
+      store.machineMenu(endpoint), event: event, view: owner.contentView!, theme: .midnight)
+    let panel = owner.childWindows!.last!
+    assert(JamContextMenu.active?.menu.item(withTitle: "Update Server…")?.isEnabled == false)
+    store.checkingServers.remove(endpoint)
+    try wait("the open machine menu enables the checked update") {
+      JamContextMenu.active?.menu.item(withTitle: "Update Server…")?.isEnabled == true
+    }
+    assert(owner.childWindows?.last === panel)
+    store.remotes = []
+    try wait("the open menu closes when its machine is removed") { JamContextMenu.active == nil }
     let area = owner.contentView!
     let text = NSTextView(frame: area.bounds)
     text.string = "Selected native text"
@@ -374,6 +393,7 @@ struct WorktreeListFixture: View {
     let first = store.workspaces[0].id
     let second = store.workspaces[1].id
     let pane = store.workspaces[0].tabs[0].root.ids[0]
+    checkTerminalEviction(pane: pane)
     apply(rpc(["Split": ["pane": pane, "vertical": false]]), to: store)
     apply(rpc(["NewTab": ["workspace": first]]), to: store)
     let destinations = store.workspaces.flatMap { workspace in
@@ -506,6 +526,26 @@ struct WorktreeListFixture: View {
     try wait("workspace scrollbar fades when scrolling stops") {
       scroll.verticalScroller?.alphaValue == 0
     }
+  }
+
+  static func checkTerminalEviction(pane: String) {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 240, height: 160), styleMask: [.borderless],
+      backing: .buffered, defer: false)
+    let pool = TerminalViewPool()
+    let old = TerminalSurfaceHost(terminal: pool.view(for: pane))
+    window.contentView = old
+    old.layout()
+    assert(old.terminal.handle != nil)
+    pool.retain(live: [pane], visible: [], capacity: 0)
+    old.layout()
+    old.terminal.prepareForDisplay()
+    assert(old.terminal.handle == nil && old.terminal.superview == nil)
+    let current = TerminalSurfaceHost(terminal: pool.view(for: pane))
+    window.contentView = current
+    current.layout()
+    assert(current.terminal !== old.terminal && current.terminal.handle != nil)
+    pool.retain(live: [], visible: [], capacity: 0)
   }
 
   static func checkOptionInput(view: TerminalNSView, window: NSWindow, send: (String) -> Void)
@@ -3080,10 +3120,11 @@ struct WorktreeListFixture: View {
   }
 
   static func wait(
-    _ stage: String = "terminal presentation", details: @autoclosure () -> String = "",
+    _ stage: String = "terminal presentation", timeout: TimeInterval = 5,
+    details: @autoclosure () -> String = "",
     _ condition: () -> Bool
   ) throws {
-    let deadline = Date().addingTimeInterval(5)
+    let deadline = Date().addingTimeInterval(timeout)
     while !condition() {
       guard Date() < deadline else {
         let detail = details()
@@ -3433,6 +3474,34 @@ extension TerminalSwitchTests {
     )
   }
 
+  static func checkEditorTab(store: Store, model: FilePreview, file: URL) throws {
+    // Hold the endpoint until the optimistic title has been checked. Start the
+    // confirmation deadline after previous preview requests have left that queue.
+    let gate = DispatchSemaphore(value: 0)
+    var released = false
+    defer { if !released { gate.signal() } }
+    var endpointReady = false
+    endpointQueue("").async {
+      DispatchQueue.main.async { endpointReady = true }
+      gate.wait()
+    }
+    let title = "Edit " + file.lastPathComponent
+    store.editPreview(model)
+    let placeholder = store.tab
+    assert(Store.layoutPlaceholder(placeholder) && store.currentTab?.name == title)
+    try wait("preview endpoint drains earlier requests", timeout: 10) { endpointReady }
+    gate.signal()
+    released = true
+    try wait("editor creation reply", details: store.error) { store.pendingLayoutEdits.isEmpty }
+    guard let tab = store.currentTab, tab.name == title,
+      store.tabCreationOrigins[tab.id] == placeholder
+    else {
+      throw PreviewFailure(
+        "Expected confirmed editor tab \(title), selected \(store.currentTab?.name ?? "none"). \(store.error)"
+      )
+    }
+  }
+
   static func checkRichPreviews(store: Store, window: NSWindow, from: (String, String, [String]))
     throws
   {
@@ -3585,34 +3654,56 @@ extension TerminalSwitchTests {
       ```
       """
     try source.write(to: file, atomically: true, encoding: .utf8)
+    // WebKit can defer lazy images in an off-screen window. Exercise the
+    // same visible drawer a user sees when opening a Markdown document.
+    let originalOrigin = window.frame.origin
+    window.center()
+    defer { window.setFrameOrigin(originalOrigin) }
     store.preview(PreviewLocation(path: file.path), from: pane)
     let model = store.filePreviews[from.1]!
     try wait("Markdown WebKit drawer appears") {
       child(WKWebView.self, in: window.contentView) != nil
     }
     let web = child(WKWebView.self, in: window.contentView)!
+    try wait("bundled Markdown document loads", details: model.error ?? "") {
+      web.url == PreviewMarkdown.document && !web.isLoading
+    }
     var pending = false
-    var rendered = false
-    try wait("Markdown heading, table and offline Mermaid SVG") {
-      if !pending && !rendered {
+    var missing = "waiting for WebKit"
+    try wait("formatted Markdown content", details: missing) {
+      if !pending && !missing.isEmpty {
         pending = true
         web.evaluateJavaScript(
           """
-          document.querySelector("main h1")?.textContent === "Markdown fixture" &&
-          document.querySelector("img")?.naturalWidth === 1 &&
-          document.querySelector('p[align="center"] .image-slot.ready img')?.naturalWidth === 12 &&
-          document.querySelector('h2[align="center"]')?.textContent === "Section" &&
-          document.querySelector("sub code")?.textContent === "code" &&
-          document.querySelector("main a")?.href.startsWith("jam-file://preview/") &&
-          !!document.querySelector("table td") && !!document.querySelector("figure svg") &&
-          document.querySelector("figure svg").textContent.includes("Finish") && !window.untrustedDocumentRan
+          (() => {
+            // WebKit versions differ on SVG intrinsic width after CSS scaling.
+            const logo = document.querySelector('p[align="center"] .image-slot.ready img[alt="Mark"]');
+            // WebKit pauses its animation clock when the test window is occluded.
+            for (const transition of logo?.getAnimations() ?? []) {
+              if (transition.transitionProperty === "opacity") transition.finish();
+            }
+            const bounds = logo?.getBoundingClientRect();
+            return Object.entries({
+              heading: document.querySelector("main h1")?.textContent === "Markdown fixture",
+              png: document.querySelector("img")?.naturalWidth === 1,
+              svgImage: logo?.complete && logo.naturalHeight > 0 && logo.naturalWidth === 2 * logo.naturalHeight,
+              svgLayout: bounds?.width === 24 && bounds?.height === 12,
+              svgVisible: logo && getComputedStyle(logo).opacity === "1",
+              alignment: document.querySelector('h2[align="center"]')?.textContent === "Section",
+              inlineCode: document.querySelector("sub code")?.textContent === "code",
+              link: document.querySelector("main a")?.href.startsWith("jam-file://preview/"),
+              table: !!document.querySelector("table td"),
+              diagram: document.querySelector("figure svg")?.textContent.includes("Finish"),
+              scriptBlocked: !window.untrustedDocumentRan
+            }).filter(([, passed]) => !passed).map(([name]) => name).join(", ");
+          })()
           """
-        ) { result, _ in
-          rendered = result as? Bool == true
+        ) { result, error in
+          missing = result as? String ?? error?.localizedDescription ?? "no JavaScript result"
           pending = false
         }
       }
-      return rendered
+      return missing.isEmpty
     }
     model.markdownMode = .raw
     store.expandedPreview = model
@@ -3633,11 +3724,7 @@ extension TerminalSwitchTests {
       window.attachedSheet == nil
         && child(NSTextView.self, in: window.contentView)?.string == source
     }
-    store.editPreview(model)
-    let editorTitle = "Edit " + file.lastPathComponent
-    try wait("editor tab retains the filename after creation") {
-      store.pendingLayoutEdits.isEmpty && store.currentTab?.name == editorTitle
-    }
+    try checkEditorTab(store: store, model: model, file: file)
     store.select(from.0, tab: from.1, pane: pane)
     store.closePreview()
 

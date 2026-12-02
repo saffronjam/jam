@@ -1,7 +1,9 @@
 """Regression for the action sequence rejected by real Mac2 in TERM-001."""
 
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
+import pytest
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.webelement import WebElement
 
 from jam_e2e.driver import Desktop
@@ -21,6 +23,23 @@ def test_keyboard_input_has_no_pointer_pause_ticks():
     actions = ui.session.execute.call_args.args[1]["actions"]
     assert len(actions) == 1 and actions[0]["type"] == "key"
     assert [event["type"] for event in actions[0]["actions"]] == ["keyDown"] * 3 + ["keyUp"] * 3
+
+
+@pytest.mark.parametrize(("platform", "chord", "modifier", "key"), [
+    ("macos", "cmd+down", Keys.COMMAND, Keys.DOWN),
+    ("macos", "cmd+up", Keys.COMMAND, Keys.UP),
+    ("linux", "ctrl+end", Keys.CONTROL, Keys.END),
+    ("linux", "ctrl+home", Keys.CONTROL, Keys.HOME),
+])
+def test_source_navigation_sends_one_named_key(platform, chord, modifier, key):
+    ui = Desktop(platform, "unused", Mock(), Mock())
+    ui.session = Mock()
+    ui.chord(chord)
+    [keyboard] = ui.session.execute.call_args.args[1]["actions"]
+    assert keyboard["actions"] == [
+        {"type": "keyDown", "value": modifier}, {"type": "keyDown", "value": key},
+        {"type": "keyUp", "value": key}, {"type": "keyUp", "value": modifier},
+    ]
 
 
 def test_native_dialog_keys_use_the_explicit_desktop_stream():
@@ -175,3 +194,16 @@ def test_secondary_display_drag_has_explicit_viewport_coordinates_and_no_pause_i
     assert [event["type"] for event in events] == ["pointerMove", "pointerDown", "pointerMove", "pointerUp"]
     assert events[0]["origin"] == events[2]["origin"] == "viewport"
     assert (events[0]["x"], events[2]["x"]) == (2240, 2340)
+
+
+def test_retina_position_corrects_the_measured_shortfall():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.display_origin = {"x": 1920, "y": 0}
+    initial = {"x": 1940, "y": 40, "width": 600, "height": 272}
+    target = dict(initial, x=2040)
+    ui.window_rect = Mock(side_effect=[initial, target])
+    ui._window_drag = Mock(side_effect=[dict(initial, x=2029), target])
+    ui._move_window(2040, 40)
+    assert ui._window_drag.call_args_list == [
+        call(2055, 52, 2155, 52), call(2144, 52, 2155, 52),
+    ]

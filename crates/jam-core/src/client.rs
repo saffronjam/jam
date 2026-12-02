@@ -23,6 +23,7 @@ enum Event {
     Find { id: u64, query: String },
     FindSelect { id: u64, index: usize },
     Request(Request),
+    WakeDisplay,
     Stop,
 }
 // Capture the last completed frame at DEC 2026 boundaries, which can occur
@@ -34,7 +35,10 @@ struct RenderHold {
 }
 type HeldFrame = std::rc::Rc<std::cell::RefCell<RenderHold>>;
 
-fn observe_render_hold(term: &mut Terminal<'static, 'static>) -> Result<HeldFrame> {
+fn observe_render_hold(
+    term: &mut Terminal<'static, 'static>,
+    visible: Arc<AtomicBool>,
+) -> Result<HeldFrame> {
     let hold = HeldFrame::default();
     if term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT)? {
         // An attachment snapshot may have been taken mid-redraw.
@@ -44,7 +48,11 @@ fn observe_render_hold(term: &mut Terminal<'static, 'static>) -> Result<HeldFram
     term.on_render_hold(move |term, held| {
         if let Ok(mut state) = capture.try_borrow_mut() {
             state.started = held.then(Instant::now);
-            state.boundary = if held { vt::frame(term).ok() } else { None };
+            state.boundary = if held && visible.load(Ordering::Relaxed) {
+                vt::frame(term).ok()
+            } else {
+                None
+            };
         }
     })?;
     Ok(hold)
@@ -53,16 +61,17 @@ fn observe_render_hold(term: &mut Terminal<'static, 'static>) -> Result<HeldFram
 fn complete_frame(
     term: &mut Terminal<'static, 'static>,
     hold: &HeldFrame,
+    visible: bool,
 ) -> Result<Option<TerminalFrame>> {
     let mut state = hold.borrow_mut();
     if let Some(start) = state.started {
         if start.elapsed() < Duration::from_secs(1) {
-            return Ok(state.boundary.take());
+            return Ok(state.boundary.take().filter(|_| visible));
         }
         term.set_mode(libghostty_vt::mode::Mode::SYNC_OUTPUT, false)?;
         *state = RenderHold::default();
     }
-    Ok(Some(vt::frame(term)?))
+    visible.then(|| vt::frame(term)).transpose()
 }
 
 #[derive(Default)]
@@ -121,6 +130,7 @@ pub struct Mirror {
     pub display: Arc<Mutex<Display>>,
     pub search: crate::search::Search,
     cancel: Arc<AtomicBool>,
+    visible: Arc<AtomicBool>,
     socket: Arc<Mutex<Option<UnixStream>>>,
     resize: Sender<Request>,
     resize_old: crossbeam_channel::Receiver<Request>,
@@ -204,6 +214,9 @@ impl Mirror {
         let finder = search.clone();
         let shared = display.clone();
         let resync = socket.clone();
+        let visible = Arc::new(AtomicBool::new(true));
+        let frame_visible = visible.clone();
+        let stopped = cancel.clone();
         thread::spawn(move || {
             let (mut term, mut seq): (Option<Terminal<'static, 'static>>, u64) = (None, 0);
             let mut hold = HeldFrame::default();
@@ -215,7 +228,8 @@ impl Mirror {
                 String,
             )> = None;
             let (mut dirty, mut last) = (false, Instant::now());
-            loop {
+            let mut was_visible = true;
+            while !stopped.load(Ordering::Relaxed) {
                 match rx.recv_timeout(if dirty {
                     Duration::from_millis(8)
                 } else if let Some(start) = hold.borrow().started {
@@ -324,7 +338,8 @@ impl Mirror {
                                 }
                                 Event::Network(Message::Snapshot { seq: n, bytes, .. }) => {
                                     let mut snapshot = Decoder::new_buf(&bytes)?.decode()?;
-                                    hold = observe_render_hold(&mut snapshot)?;
+                                    hold =
+                                        observe_render_hold(&mut snapshot, frame_visible.clone())?;
                                     observe_clipboard_writes(&mut snapshot, shared.clone())?;
                                     term = Some(snapshot);
                                     seq = n;
@@ -394,13 +409,16 @@ impl Mirror {
                     }
                     Err(_) => {}
                 }
-                dirty |= hold
+                let visible = frame_visible.load(Ordering::Relaxed);
+                dirty = visible && (dirty || !was_visible);
+                was_visible = visible;
+                let hold_expired = hold
                     .borrow()
                     .started
                     .is_some_and(|at| at.elapsed() >= Duration::from_secs(1));
-                if dirty && last.elapsed() >= Duration::from_millis(8) {
+                if hold_expired || (dirty && last.elapsed() >= Duration::from_millis(8)) {
                     if let Some(t) = &mut term {
-                        match complete_frame(t, &hold) {
+                        match complete_frame(t, &hold, visible) {
                             Ok(None) => {}
                             Ok(Some(mut f)) => {
                                 let mut d = shared.lock().unwrap();
@@ -421,9 +439,18 @@ impl Mirror {
             display,
             search,
             cancel,
+            visible,
             socket,
             resize: shared_resize,
             resize_old: drop_old,
+        }
+    }
+    /// Keep parsing PTY output while hidden. Rebuild the screen on reveal even
+    /// when the last output arrived while the pane was in the cache.
+    pub fn set_visible(&self, visible: bool) {
+        if self.visible.swap(visible, Ordering::Relaxed) != visible {
+            // A full queue already guarantees the worker will observe the flag.
+            let _ = self.tx.try_send(Event::WakeDisplay);
         }
     }
     pub fn request(&self, r: Request) -> bool {
@@ -544,21 +571,92 @@ mod tests {
     #[test]
     fn fragmented_synchronized_redraws_only_publish_complete_frames() {
         let mut term = vt::terminal(12, 2).unwrap();
-        let hold = observe_render_hold(&mut term).unwrap();
+        let hold = observe_render_hold(&mut term, Arc::new(AtomicBool::new(true))).unwrap();
         term.vt_write(b"first\x1b[?20");
         term.vt_write(b"26h\x1b[?25l\rsecond");
-        let first = complete_frame(&mut term, &hold).unwrap().unwrap();
+        let first = complete_frame(&mut term, &hold, true).unwrap().unwrap();
         assert!(first.cursor_visible && first.cells[0].text == "f");
-        assert!(complete_frame(&mut term, &hold).unwrap().is_none());
+        assert!(complete_frame(&mut term, &hold, true).unwrap().is_none());
         term.vt_write(b"\x1b[?25h\x1b[?2026l\x1b[?2026h\x1b[?25l\rthird");
-        let second = complete_frame(&mut term, &hold).unwrap().unwrap();
+        let second = complete_frame(&mut term, &hold, true).unwrap().unwrap();
         assert!(second.cursor_visible && second.cells[0].text == "s");
         term.vt_write(b"\x1b[?25h");
         hold.borrow_mut().started = Some(Instant::now() - Duration::from_secs(2));
-        let third = complete_frame(&mut term, &hold).unwrap().unwrap();
+        let third = complete_frame(&mut term, &hold, true).unwrap().unwrap();
         assert!(third.cursor_visible && third.cells[0].text == "t");
         assert!(!term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT).unwrap());
     }
+    #[test]
+    fn hidden_mirror_parses_output_and_refreshes_when_revealed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hidden.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let mirror = Mirror::at("hidden".into(), path);
+        mirror.set_visible(false);
+        let (mut socket, _) = listener.accept().unwrap();
+        write_frame(&mut socket, &Message::Hello(VERSION.into())).unwrap();
+        let _: Request = read_frame(&mut socket).unwrap();
+        let t = vt::terminal(16, 2).unwrap();
+        write_frame(
+            &mut socket,
+            &Message::Snapshot {
+                seq: 0,
+                cols: 16,
+                rows: 2,
+                bytes: t.encode_snapshot_alloc(None).unwrap().unwrap().to_vec(),
+            },
+        )
+        .unwrap();
+        for (index, bytes) in [b"before\x1b[?2026h".as_slice(), b"\rafter\x1b[?2026l"]
+            .into_iter()
+            .enumerate()
+        {
+            write_frame(
+                &mut socket,
+                &Message::Output {
+                    seq: index as u64 + 1,
+                    bytes: bytes.to_vec(),
+                },
+            )
+            .unwrap();
+        }
+        write_frame(&mut socket, &Message::Error("fixture barrier".into())).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while mirror.display.lock().unwrap().error.as_deref() != Some("fixture barrier") {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(mirror.display.lock().unwrap().revision, 0);
+        mirror.set_visible(true);
+        loop {
+            let d = mirror.display.lock().unwrap();
+            if d.revision > 0 {
+                let text: String = d
+                    .frame
+                    .cells
+                    .iter()
+                    .map(|cell| cell.text.as_str())
+                    .collect();
+                assert!(text.starts_with("after"));
+                break;
+            }
+            assert!(Instant::now() < deadline, "hidden output missing on reveal");
+            drop(d);
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn hidden_synchronized_redraw_expires_without_building_a_screen() {
+        let mut term = vt::terminal(12, 2).unwrap();
+        let hold = observe_render_hold(&mut term, Arc::new(AtomicBool::new(false))).unwrap();
+        term.vt_write(b"first\x1b[?2026h\rsecond");
+        assert!(hold.borrow().boundary.is_none());
+        hold.borrow_mut().started = Some(Instant::now() - Duration::from_secs(2));
+        assert!(complete_frame(&mut term, &hold, false).unwrap().is_none());
+        assert!(!term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT).unwrap());
+    }
+
     #[test]
     fn selection_is_immediately_available_and_clearable() {
         let (tx, _) = bounded(1);
@@ -575,6 +673,7 @@ mod tests {
                 ..Default::default()
             })),
             cancel: Arc::new(AtomicBool::new(false)),
+            visible: Arc::new(AtomicBool::new(true)),
             socket: Arc::new(Mutex::new(None)),
         };
         mirror.select(6, false);

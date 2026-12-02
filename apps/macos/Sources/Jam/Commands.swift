@@ -116,10 +116,12 @@ extension Store {
     trimTerminalViews()
   }
   func trimTerminalViews() {
-    terminalTrimWork?.cancel()
-    let work = DispatchWorkItem { [weak self] in self?.trimTerminalViewsNow(keepHidden: 2) }
-    terminalTrimWork = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+    guard !terminalTrimScheduled else { return }
+    terminalTrimScheduled = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+      self?.terminalTrimScheduled = false
+      self?.trimTerminalViewsNow(keepHidden: 2)
+    }
   }
   func trimTerminalViewsNow(keepHidden: Int) {
     var retained = Set(visiblePaneIDs)

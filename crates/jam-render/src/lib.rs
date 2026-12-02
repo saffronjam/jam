@@ -7,11 +7,24 @@ use raw_window_handle::{
 use std::{
     collections::HashMap,
     ptr::NonNull,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock, RwLock},
 };
 static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
 static GPU: Mutex<Option<(wgpu::Adapter, wgpu::Device, wgpu::Queue)>> = Mutex::new(None);
 static FONTS: OnceLock<Arc<Mutex<FontSystem>>> = OnceLock::new();
+
+// A surface configuration waits for the entire shared device to become idle.
+// wgpu rejects it if another pane submits work during that wait.
+static SURFACE_ACCESS: RwLock<()> = RwLock::new(());
+
+fn configure_surface(
+    surface: &wgpu::Surface<'_>,
+    device: &wgpu::Device,
+    config: &wgpu::SurfaceConfiguration,
+) {
+    let _exclusive = SURFACE_ACCESS.write().unwrap();
+    surface.configure(device, config);
+}
 
 fn terminal_fonts() -> FontSystem {
     FontSystem::new_with_fonts(
@@ -251,7 +264,7 @@ impl Renderer {
             }
         };
         if let Some(s) = &surface {
-            s.configure(&device, &config);
+            configure_surface(s, &device, &config);
         }
         let cache = Cache::new(&device);
         let viewport = Viewport::new(&device, &cache);
@@ -443,7 +456,7 @@ impl Renderer {
             self.config.width = width;
             self.config.height = height;
             if let Some(s) = &self.surface {
-                s.configure(&self.device, &self.config)
+                configure_surface(s, &self.device, &self.config)
             }
         }
         self.cell_width = (8.4 * scale).round();
@@ -542,6 +555,9 @@ impl Renderer {
                 vertices.push(Vertex { position: p, color })
             }
         };
+        let background = self.theme.map_or(frame.background, |t| {
+            t.resolve(frame, frame.background, ColorSource::Background, false)
+        });
         for (i, c) in frame.cells.iter().enumerate() {
             let fg = self
                 .theme
@@ -551,7 +567,11 @@ impl Renderer {
                 .map_or(c.bg, |t| t.resolve(frame, c.bg, c.bg_source, false));
             let x = (i % frame.cols as usize) as f32 * self.cell_width;
             let y = (i / frame.cols as usize) as f32 * self.cell_height;
-            rect(x, y, self.cell_width, self.cell_height, bg, 1.0);
+            // The render pass clears the entire drawable to the resolved
+            // terminal background. Only an overriding cell needs vertices.
+            if bg != background {
+                rect(x, y, self.cell_width, self.cell_height, bg, 1.0);
+            }
             if frame
                 .selection
                 .is_some_and(|(a, b)| i >= a.min(b) && i <= a.max(b))
@@ -642,13 +662,14 @@ impl Renderer {
                 _ => rect(x, y, 2.0 * scale, self.cell_height, [170, 190, 235], 1.0),
             }
         }
-        let vertex = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("terminal rectangles"),
-                contents: bytemuck::cast_slice(&vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            });
+        let vertex = (!vertices.is_empty()).then(|| {
+            self.device
+                .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some("terminal rectangles"),
+                    contents: bytemuck::cast_slice(&vertices),
+                    usage: wgpu::BufferUsages::VERTEX,
+                })
+        });
         let output = if let Some(surface) = &self.surface {
             match surface.get_current_texture() {
                 wgpu::CurrentSurfaceTexture::Success(t)
@@ -657,7 +678,7 @@ impl Renderer {
                     return Ok(());
                 }
                 wgpu::CurrentSurfaceTexture::Outdated => {
-                    surface.configure(&self.device, &self.config);
+                    configure_surface(surface, &self.device, &self.config);
                     return Ok(());
                 }
                 e => anyhow::bail!("surface unavailable: {e:?}"),
@@ -689,9 +710,6 @@ impl Renderer {
             .or(texture.as_ref())
             .unwrap()
             .create_view(&Default::default());
-        let background = self.theme.map_or(frame.background, |t| {
-            t.resolve(frame, frame.background, ColorSource::Background, false)
-        });
         let linear = background.map(|v| {
             let v = f64::from(v) / 255.0;
             if v <= 0.04045 {
@@ -720,20 +738,23 @@ impl Renderer {
                 })],
                 ..Default::default()
             });
-            if !vertices.is_empty() {
+            if let Some(vertex) = &vertex {
                 pass.set_pipeline(&self.rects);
                 pass.set_vertex_buffer(0, vertex.slice(..));
                 pass.draw(0..vertices.len() as u32, 0..1);
             }
             self.text.render(&self.atlas, &self.viewport, &mut pass)?;
         }
-        self.queue.submit(Some(enc.finish()));
+        let commands = enc.finish();
+        let submission = SURFACE_ACCESS.read().unwrap();
+        self.queue.submit(Some(commands));
         if let Some(output) = output {
             self.queue.present(output);
             self.presented += 1;
         } else {
             self.output = texture;
         }
+        drop(submission);
         self.atlas.trim();
         Ok(())
     }
@@ -776,7 +797,11 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.queue.submit(Some(enc.finish()));
+        {
+            let commands = enc.finish();
+            let _submission = SURFACE_ACCESS.read().unwrap();
+            self.queue.submit(Some(commands));
+        }
         let (tx, rx) = std::sync::mpsc::channel();
         buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);

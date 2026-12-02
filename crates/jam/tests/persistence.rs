@@ -2157,13 +2157,26 @@ fn boot_held_stop_requires_its_exact_owned_token() {
     );
 }
 
+fn copy_daemon(destination: &std::path::Path) {
+    // Keep the writable executable descriptor out of this multi-threaded process.
+    // Other tests fork concurrently and Linux rejects exec while a child holds a writer.
+    assert!(
+        Command::new("cp")
+            .arg(env!("CARGO_BIN_EXE_jamd"))
+            .arg(destination)
+            .status()
+            .unwrap()
+            .success()
+    );
+}
+
 #[test]
 fn live_server_inspection_survives_removed_executable_without_restarting_sessions() {
     let mut d = Daemon::start();
     assert!(matches!(d.request(Request::Stop), Message::Ok));
     d.child.wait().unwrap();
     let binary = d.dir.path().join("jamd");
-    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &binary).unwrap();
+    copy_daemon(&binary);
     d.child = Command::new(&binary)
         .env("JAM_SOCKET", &d.socket)
         .env("JAM_STATE_DIR", d.dir.path().join("state"))
@@ -2206,7 +2219,7 @@ fn retired_app_server_is_still_owned_by_its_installation() {
     let bundle = d.dir.path().join("Jam.app");
     let binary = bundle.join("Contents/MacOS/jamd");
     std::fs::create_dir_all(binary.parent().unwrap()).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &binary).unwrap();
+    copy_daemon(&binary);
     d.child = Command::new(&binary)
         .env("JAM_SOCKET", &d.socket)
         .env("JAM_STATE_DIR", d.dir.path().join("state"))
@@ -2218,7 +2231,7 @@ fn retired_app_server_is_still_owned_by_its_installation() {
     std::fs::create_dir_all(retired.parent().unwrap()).unwrap();
     std::fs::rename(&bundle, &retired).unwrap();
     std::fs::create_dir_all(binary.parent().unwrap()).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &binary).unwrap();
+    copy_daemon(&binary);
     let request = serde_json::json!({"action":"status","daemon":binary});
     let status =
         server_control::manage_at(&request, &d.socket, &d.dir.path().join("state")).unwrap();
@@ -2242,7 +2255,7 @@ fn explicit_takeover_preserves_workspace_and_rejects_replayed_confirmation() {
     let original = d.dir.path().join("original");
     std::fs::create_dir(&original).unwrap();
     let binary = original.join("jamd");
-    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &binary).unwrap();
+    copy_daemon(&binary);
     d.child = Command::new(&binary)
         .env("JAM_SOCKET", &d.socket)
         .env("JAM_STATE_DIR", d.dir.path().join("state"))

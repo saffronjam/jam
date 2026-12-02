@@ -35,6 +35,27 @@ fn renders_real_terminal_pixels() {
 }
 
 #[test]
+fn theme_clear_preserves_explicit_backgrounds_and_selection() {
+    let mut t = vt::terminal(4, 1).unwrap();
+    t.vt_write(b"\x1b[?25l \x1b[48;2;18;21;28m \x1b[0m  ");
+    let mut frame = vt::frame(&t).unwrap();
+    frame.selection = Some((2, 2));
+    let mut renderer = Renderer::headless(80, 38).unwrap();
+    renderer.set_theme([220, 224, 235], [91, 73, 52]);
+    renderer.render(&frame, 80, 38, 2.0).unwrap();
+    let pixels = renderer.read_pixels().unwrap();
+    let rgb = |x: usize| &pixels[(19 * 80 + x) * 4..][..3];
+    assert_eq!(
+        rgb(8),
+        rgb(77),
+        "default cell must match the drawable margin"
+    );
+    assert_eq!(rgb(8), &[91, 73, 52]);
+    assert_eq!(rgb(25), &vt::DEFAULT_BACKGROUND);
+    assert_ne!(rgb(42), rgb(8), "selection must overlay the cleared cell");
+}
+
+#[test]
 fn box_drawing_has_no_cell_boundary_gap() {
     let mut t = vt::terminal(4, 2).unwrap();
     t.vt_write("──".as_bytes());

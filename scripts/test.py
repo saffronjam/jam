@@ -35,6 +35,7 @@ def macos_tests():
         'WorktreeChoices.swift',
         'ServerStatus.swift',
         'UsageState.swift', 'AgentModelSettings.swift',
+        'JamContextMenu.swift', 'NativeContextMenus.swift', 'TerminalAppearance.swift', 'JamDefaults.swift',
     ]
     # Command Line Tools do not ship XCTest/Testing. Compile all existing
     # assertion suites into one discovered runner with assertions enabled.
@@ -42,8 +43,9 @@ def macos_tests():
         runner = Path(temporary) / 'TestRunner.swift'
         calls = '\n'.join(f'    try {name}.run()' for name in names)
         runner.write_text(
-            'import Foundation\n@main struct TestRunner {\n'
-            '  static func main() throws {\n' + calls + '\n  }\n}\n'
+            'import AppKit\n@main struct TestRunner {\n'
+            '  static func main() throws {\n'
+            '    NSApplication.shared.setActivationPolicy(.prohibited)\n' + calls + '\n  }\n}\n'
         )
         executable = Path(temporary) / 'jam-tests'
         run('xcrun', 'swiftc', '-Onone',
@@ -79,7 +81,20 @@ def macos_ui_tests():
         shell.write_text("#!/bin/sh\nPS1='jam-test> ' exec /bin/bash --noprofile --norc -i\n")
         shell.chmod(0o700)
         claude = directory / 'claude'
-        claude.write_text("#!/bin/sh\nprintf '\\nJam fixture agent ready\\n'\nexec /bin/cat\n")
+        claude.write_text(r"""#!/bin/sh
+set -eu
+while [ "$#" -gt 1 ]; do
+    if [ "$1" = "--session-id" ]; then
+        transcripts="$CLAUDE_CONFIG_DIR/projects/fixture"
+        mkdir -p "$transcripts"
+        printf '{"sessionId":"%s"}\n' "$2" > "$transcripts/$2.jsonl"
+        break
+    fi
+    shift
+done
+printf '\nJam fixture agent ready\n'
+exec /bin/cat
+""")
         claude.chmod(0o700)
         env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL=str(shell),
                    JAM_DAEMON=str(ROOT / 'target/debug/jamd'),
@@ -119,9 +134,14 @@ def macos_ui_tests():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote', 'mac-ssh'], default='all')
+    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote', 'mac-ssh', 'mac-ui'], default='all')
     parser.add_argument('remote', nargs='?', default='')
     args = parser.parse_args()
+    if args.mode == 'mac-ui':
+        if platform.system() != 'Darwin' or args.remote:
+            parser.error('mac-ui requires a macOS graphical session')
+        macos_ui_tests()
+        return
     if args.mode == 'mac-ssh':
         if platform.system() != 'Darwin' or platform.machine() != 'arm64' or args.remote:
             parser.error('mac-ssh uses an isolated Apple Silicon Mac loopback fixture')
@@ -139,7 +159,6 @@ def main():
     run('python3', '-m', 'unittest', 'discover', '-s', 'scripts/tests', '-v')
     if platform.system() == 'Darwin':
         macos_tests()
-        macos_ui_tests()
     cache = ROOT / '.cache'
     cache.mkdir(exist_ok=True)
     fixture = cache / 'local.snapshot'

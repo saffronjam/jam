@@ -2098,11 +2098,12 @@ Fixture: `remote-update-available`.
 1. `('remote_shell',)`
 2. `('context', 'Fixture', 'machine')`
 3. `('click', 'Update Server…', 'menu')`
-4. `('click', 'Update When Sessions End', 'button')`
-5. `('context', 'Fixture', 'machine')`
-6. `('click', 'Cancel Scheduled Update', 'menu')`
-7. `('context', 'Fixture', 'machine')`
-8. `('absent', 'Cancel Scheduled Update')`
+4. `('enabled', 'Update When Sessions End', 'button', 90)`
+5. `('click', 'Update When Sessions End', 'button')`
+6. `('context', 'Fixture', 'machine')`
+7. `('click', 'Cancel Scheduled Update', 'menu')`
+8. `('context', 'Fixture', 'machine')`
+9. `('absent', 'Cancel Scheduled Update')`
 
 ## SERVER-004: remote connected external user workflow
 
@@ -2481,7 +2482,7 @@ Fixture: `remote-update-available`.
 2. `('context', 'Fixture', 'machine')`
 3. `('enabled', 'Update Server…', 'menu')`
 4. `('click', 'Update Server…', 'menu')`
-5. `('enabled', 'Update When Sessions End', 'button')`
+5. `('enabled', 'Update When Sessions End', 'button', 90)`
 6. `('click', 'Update When Sessions End', 'button')`
 7. `('context', 'Fixture', 'machine')`
 8. `('click', 'Cancel Scheduled Update', 'menu')`
@@ -3066,9 +3067,10 @@ Behaviors: `creation`, `creation-recovery`.
 1. `('remote_shell',)`
 2. `('command', 'New Workspace')`
 3. `('created_workspace', '/home/fixture', True)`
-4. `('type_terminal', 'printf remote-creation-ready > /home/fixture/project/creation-result.txt')`
-5. `('key', 'ENTER')`
-6. `('remote_file_text', 'creation-result.txt', 'remote-creation-ready')`
+4. `('visible', 'fixture@jam-fixture:~$', 90)`
+5. `('type_shell_command', 'printf \'%s:%s\' "$PWD" remote-creation-ready > /home/fixture/project/creation-result.txt')`
+6. `('key', 'ENTER')`
+7. `('remote_file_text', 'creation-result.txt', '/home/fixture:remote-creation-ready')`
 
 ## TAKEOVER-001: Cancelling a legacy server takeover preserves its running sessions
 

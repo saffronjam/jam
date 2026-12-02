@@ -37,6 +37,7 @@ jobs:
       - name: Verify signing toolchain
         run: openssl version | grep -E '^OpenSSL 3\.'
       - run: just test core
+      - run: just test mac-ui
       - run: just build
       - run: just lint
       - run: just format-check

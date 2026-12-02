@@ -6,6 +6,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 
+from jam_e2e.profile import fixture_shell
 from jam_e2e.processes import owned_process_snapshots, pane_processes, stop_process_tree
 
 
@@ -47,7 +48,7 @@ def test_actual_shell_pids_are_observed_without_writing_to_stdin(tmp_path):
         ):
             children.append(
                 subprocess.Popen(
-                    ["/bin/bash", "--noprofile", "--norc", "-c", "read -r line"],
+                    [fixture_shell(), "--noprofile", "--norc", "-c", "read -r line"],
                     env=dict(os.environ, JAM_SOCKET=str(owner), JAM_PANE_ID=pane),
                     stdin=subprocess.PIPE,
                 )
@@ -64,7 +65,7 @@ def test_actual_shell_pids_are_observed_without_writing_to_stdin(tmp_path):
         children[0].wait(timeout=5)
         children[0].stdin.close()
         children[0] = subprocess.Popen(
-            ["/bin/bash", "--noprofile", "--norc", "-c", "read -r line"],
+            [fixture_shell(), "--noprofile", "--norc", "-c", "read -r line"],
             env=dict(os.environ, JAM_SOCKET=str(socket), JAM_PANE_ID="first"),
             stdin=subprocess.PIPE,
         )

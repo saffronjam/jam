@@ -2,12 +2,21 @@ import json
 import os
 import re
 import signal
+import shutil
 import stat
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
+
+
+def fixture_shell():
+    # Recent macOS releases omit the launch environment of system-signed bash
+    # from ps. The process observer needs to see each fixture pane's socket.
+    if sys.platform == "darwin":
+        return shutil.which("bash", path="/opt/homebrew/bin:/usr/local/bin") or "/bin/bash"
+    return "/bin/bash"
 
 
 class Profile:
@@ -40,7 +49,7 @@ class Profile:
             GIT_AUTHOR_EMAIL="e2e@example.invalid",
             GIT_COMMITTER_NAME="E2E",
             GIT_COMMITTER_EMAIL="e2e@example.invalid",
-            SHELL="/bin/bash",
+            SHELL=fixture_shell(),
             JAM_E2E_CLI=str(cli),
         )
         if sys.platform == "darwin":

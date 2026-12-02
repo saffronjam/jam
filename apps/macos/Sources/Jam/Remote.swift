@@ -15,7 +15,7 @@ func endpointQueue(_ endpoint: String) -> DispatchQueue {
   return queue
 }
 
-struct RemoteMachine: Identifiable, Decodable {
+struct RemoteMachine: Identifiable, Decodable, Equatable {
   let id: String
   let name: String
   let destination: String

@@ -29,6 +29,8 @@ jobs:
       actions: read
     uses: ./.github/workflows/e2e-acceptance.yml
     with:
+      release_desktops: true
+      proof_lane: release-artifacts
       ref: ${{ inputs.tag || github.ref_name }}
   linux:
     strategy:
@@ -84,6 +86,8 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           scripts/release/build-macos.sh
+      - name: Verify the Mac SSH server lifecycle on loopback
+        run: PATH="$PWD/.cache/zig:$PATH" python3 scripts/tests/machine_ssh.py
       - name: Exercise signed upgrade rollback in an isolated profile
         env:
           JAM_RELEASE_SIGNING_KEY_PEM: ${{ secrets.JAM_RELEASE_SIGNING_KEY_PEM }}

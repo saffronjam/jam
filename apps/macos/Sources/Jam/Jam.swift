@@ -397,7 +397,7 @@ final class Store: ObservableObject {
     }
   }
   var workspaceOrderGeneration: UInt64 = 0
-  var terminalTrimWork: DispatchWorkItem?
+  var terminalTrimScheduled = false
   var memoryPressure: DispatchSourceMemoryPressure?
   var appliedPolls: [String: Data] = [:]
   var capabilitiesByEndpoint: [String: Set<String>] = [:]
@@ -723,6 +723,8 @@ final class Store: ObservableObject {
     let revision = (s["revision"] as? NSNumber)?.uint64Value
     if let revision, let applied = stateRevisions[endpoint], revision < applied { return }
     stateRevisions[endpoint] = revision
+    let previousVisible = visiblePaneIDs
+    let previousPanes = panes.keys
     func belongs(_ id: String) -> Bool {
       endpoint.isEmpty ? !id.contains("|") : id.hasPrefix(endpoint + "|")
     }
@@ -856,6 +858,9 @@ final class Store: ObservableObject {
       focus = visiblePaneIDs.first ?? ""
     }
     if !awaitingCreatedFrames.isEmpty { awaitingCreatedFrames.formIntersection(panes.keys) }
+    if previousVisible != visiblePaneIDs || previousPanes != panes.keys {
+      trimTerminalViews()
+    }
     if let tab = currentTab, let split = pendingPaneSplits[tab.id],
       let pane = split.createdPane(in: tab.root),
       terminalViews.existing(pane)?.meta["ready"] as? Bool != true
@@ -1910,6 +1915,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   let pane: String
   weak var layoutHost: TerminalSurfaceHost?
   var handle: UnsafeMutableRawPointer?
+  private var retired = false
   var displayClock: CADisplayLink?
   var displayTarget: DisplayTarget?
   var occlusionObserver: NSObjectProtocol?
@@ -2022,7 +2028,10 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
     occlusionObserver = nil
     ownsGeometry = false
-    guard let window else { return }
+    guard let window, !retired else {
+      updateDisplayVisibility()
+      return
+    }
     let reclaim: (Notification) -> Void = { [weak self] _ in
       self?.ownsGeometry = false
       DispatchQueue.main.async { [weak self] in self?.render() }
@@ -2061,14 +2070,24 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     updateDisplayVisibility()
   }
   private func updateDisplayVisibility() {
-    guard let clock = displayClock, let window,
-      !CommandLine.arguments.contains("--preview")
-    else { return }
-    let visible = window.occlusionState.contains(.visible) && !window.isMiniaturized
-    if clock.isPaused == visible {
+    let visible =
+      window.map {
+        !retired && !isHiddenOrHasHiddenAncestor && !$0.isMiniaturized
+          && (CommandLine.arguments.contains("--preview") || $0.occlusionState.contains(.visible))
+      } ?? false
+    if let handle { jam_view_set_visible(handle, visible) }
+    if let clock = displayClock, clock.isPaused == visible {
       invalidateFrame()
       clock.isPaused = !visible
     }
+  }
+  override func viewDidHide() {
+    super.viewDidHide()
+    updateDisplayVisibility()
+  }
+  override func viewDidUnhide() {
+    super.viewDidUnhide()
+    updateDisplayVisibility()
   }
   func invalidateFrame() {
     if let handle { jam_view_invalidate(handle) }
@@ -2104,7 +2123,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     NSLog("Jam terminal geometry: %@", state)
   }
   func prepareForDisplay() {
-    guard let window, bounds.width > 0, bounds.height > 0 else { return }
+    guard !retired, let window, bounds.width > 0, bounds.height > 0 else { return }
     if handle == nil {
       let scale = window.backingScaleFactor
       handle = jam_view_new(
@@ -2114,10 +2133,22 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
         onError?("The terminal GPU renderer could not start. Check the app's stderr for details.")
         return
       }
+      updateDisplayVisibility()
       updateTerminalAppearance()
       addSubview(composition)
     }
     // The display link submits frames outside the AppKit layout pass.
+  }
+  func retire() {
+    // Departing AppKit/SwiftUI hosts can outlive cache eviction. Release the
+    // native attachment now, before another host opens the same PTY.
+    retired = true
+    layoutHost = nil
+    removeFromSuperview()
+    if let handle {
+      self.handle = nil
+      jam_view_drop(handle)
+    }
   }
   override func viewDidChangeEffectiveAppearance() {
     super.viewDidChangeEffectiveAppearance()

@@ -24,6 +24,7 @@ char *jam_server(const char *request);
 char *jam_upgrade(const char *request);
 void *jam_view_new(void *view, const char *pane, uint32_t width, uint32_t height);
 void jam_view_invalidate(void *view);
+void jam_view_set_visible(void *view, bool visible);
 char *jam_view_draw(void *view, uint32_t width, uint32_t height,
                     uint32_t target_width, uint32_t target_height, float font_scale,
                     bool owns_geometry);

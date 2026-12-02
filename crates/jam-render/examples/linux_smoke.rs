@@ -9,6 +9,27 @@ struct App {
     window: Option<Arc<Window>>,
     renderer: Option<jam_render::Renderer>,
 }
+// A second pane can be rendering when the first is attached or resized.
+fn check_shared_device(instance: &wgpu::Instance, window: &Arc<Window>) {
+    let mut sibling = jam_render::Renderer::with_surface(instance.clone(), None, 640, 480).unwrap();
+    let terminal = jam_core::vt::terminal(80, 24).unwrap();
+    let frame = jam_core::vt::frame(&terminal).unwrap();
+    let start = std::sync::Barrier::new(2);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            start.wait();
+            for _ in 0..200 {
+                sibling.render(&frame, 640, 480, 1.0).unwrap();
+            }
+        });
+        start.wait();
+        for _ in 0..32 {
+            let surface = instance.create_surface(window.clone()).unwrap();
+            jam_render::Renderer::with_surface(instance.clone(), Some(surface), 320, 200).unwrap();
+        }
+    });
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let window = Arc::new(
@@ -18,6 +39,7 @@ impl ApplicationHandler for App {
         );
         let size = window.inner_size();
         let instance = wgpu::Instance::default();
+        check_shared_device(&instance, &window);
         let surface = instance.create_surface(window.clone()).unwrap();
         self.renderer = Some(
             jam_render::Renderer::with_surface(instance, Some(surface), size.width, size.height)

@@ -123,8 +123,8 @@ extension Store {
     checkServer(endpoint)
   }
   func checkServer(_ endpoint: String) {
-    guard !serverBusy.contains(endpoint), checkingServers.insert(endpoint).inserted else { return }
-    serverCheckDates[endpoint] = Date()
+    guard !serverBusy.contains(endpoint), !checkingServers.contains(endpoint) else { return }
+    checkingServers.insert(endpoint)
     let generation = serverGenerations[endpoint, default: 0]
     DispatchQueue.global(qos: .utility).async {
       let result = self.serverRequest("status", endpoint: endpoint)
@@ -141,6 +141,8 @@ extension Store {
           }
           return
         }
+        // Even a slow SSH probe gets a full refresh interval before the next background check.
+        self.serverCheckDates[endpoint] = Date()
         self.serverStatuses[endpoint] =
           decoded
           ?? ServerStatus(

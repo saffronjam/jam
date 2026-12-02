@@ -147,11 +147,47 @@ struct MachinePersistenceWarning: View {
   }
 }
 
+private struct MachineMenuState: Equatable {
+  let actions: MachineActions
+  let unavailable: Bool
+  let scheduled: Bool
+  let remote: RemoteMachine?
+  let offerPersistence: Bool
+}
+
 extension Store {
+  private func machineMenuState(_ endpoint: String) -> MachineMenuState {
+    let actions = machineActions(endpoint)
+    let remote = remotes.first { $0.id == endpoint }
+    return MachineMenuState(
+      actions: actions,
+      unavailable: actions.status?.state == "inspection_failed"
+        || (endpoint.isEmpty && localTimeout != nil),
+      scheduled: scheduledServerUpdates.contains(endpoint), remote: remote,
+      offerPersistence: remote?.os?.platform == "linux" && remotePersistence[endpoint] == false)
+  }
+
   func machineMenu(_ endpoint: String) -> NSMenu {
-    let menu = NSMenu()
+    let menu = JamLiveMenu()
+    let initial = machineMenuState(endpoint)
+    populateMenu(menu, endpoint: endpoint, snapshot: initial)
+    // Read the new values after @Published has committed its change. Only an open menu subscribes.
+    menu.updates = objectWillChange.receive(on: DispatchQueue.main)
+      .compactMap { [weak self] _ in self?.machineMenuState(endpoint) }
+      .prepend(initial).removeDuplicates().dropFirst()
+      .compactMap { [weak self] snapshot -> NSMenu? in
+        guard let self else { return nil }
+        let next = NSMenu()
+        self.populateMenu(next, endpoint: endpoint, snapshot: snapshot)
+        return next
+      }.eraseToAnyPublisher()
+    return menu
+  }
+
+  private func populateMenu(_ menu: NSMenu, endpoint: String, snapshot: MachineMenuState) {
+    guard endpoint.isEmpty || snapshot.remote != nil else { return }
     menu.autoenablesItems = false
-    let state = self.machineActions(endpoint)
+    let state = snapshot.actions
     func add(_ title: String, _ enabled: Bool = true, _ action: @escaping () -> Void) {
       let item = SidebarMenuItem(title: title, action: action)
       item.isEnabled = enabled
@@ -159,7 +195,9 @@ extension Store {
     }
     if state.status?.blocked != true {
       let status: String?
-      if state.incompatibleServer {
+      if endpoint.isEmpty && snapshot.unavailable {
+        status = "Offline"
+      } else if state.incompatibleServer {
         status = "Server update required"
       } else if !state.connected {
         status = state.connecting ? "Connecting…" : "Offline"
@@ -179,14 +217,13 @@ extension Store {
     } else if state.status?.blocked == true {
       add("Take Over Server…", state.canTakeover) { self.reconnectMachine(endpoint) }
     }
-    if state.status?.state == "inspection_failed" || (endpoint.isEmpty && self.localTimeout != nil)
-    {
+    if snapshot.unavailable {
       add("Server Details…", !state.busy) { self.showServerAction(endpoint, kind: .inspect) }
     } else if !endpoint.isEmpty {
       add("Server Details…", !state.busy) { self.inspectMachine(endpoint) }
     }
     add("Update Server…", state.canUpdate) { self.showServerAction(endpoint, kind: .update) }
-    if self.scheduledServerUpdates.contains(endpoint) {
+    if snapshot.scheduled {
       add("Cancel Scheduled Update", state.canRestart) {
         self.scheduledServerUpdates.remove(endpoint)
       }
@@ -196,9 +233,9 @@ extension Store {
     add("Reconnect", state.canReconnect) {
       if endpoint.isEmpty { self.openMachineStatus(endpoint) } else { self.connectRemote(endpoint) }
     }
-    if let remote = self.remotes.first(where: { $0.id == endpoint }) {
+    if let remote = snapshot.remote {
       add("Disconnect", state.canDisconnect) { self.disconnectRemote(endpoint) }
-      if remote.os?.platform == "linux" && self.remotePersistence[endpoint] == false {
+      if snapshot.offerPersistence {
         add("Enable Persistence", state.canRestart) { self.enableRemotePersistence(endpoint) }
       }
       add("Edit Remote…", state.canRestart) {
@@ -206,8 +243,7 @@ extension Store {
         self.editingRemote = remote
         self.showRemote = true
       }
-      add("Remove Remote", !self.serverBusy.contains(endpoint)) { self.removeRemote(endpoint) }
+      add("Remove Remote", !state.busy) { self.removeRemote(endpoint) }
     }
-    return menu
   }
 }

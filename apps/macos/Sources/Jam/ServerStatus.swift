@@ -1,6 +1,6 @@
 import Foundation
 
-struct ServerStatus: Decodable {
+struct ServerStatus: Decodable, Equatable {
   let running: Bool
   let compatible: Bool
   let build: String?
@@ -73,7 +73,7 @@ struct ServerAction: Identifiable {
   var id: String { endpoint + ":" + String(describing: kind) }
 }
 
-struct MachineActions {
+struct MachineActions: Equatable {
   let connected: Bool
   let connecting: Bool
   let busy: Bool
