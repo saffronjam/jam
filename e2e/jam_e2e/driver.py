@@ -662,6 +662,21 @@ class Desktop:
             self.session.execute_script("macos: activateApp", {"path": str(self.app)})
 
     def click(self, name, role=None, index=None):
+        if self.platform == "macos" and role == "menu":
+            actions = self._actions(desktop=True)
+
+            def enabled_bounds():
+                item = self._find_element(name, role, index)
+                if item is not None and item.is_enabled():
+                    bounds = item.rect
+                    if bounds["width"] > 0 and bounds["height"] > 0:
+                        return bounds
+
+            # A live menu can replace an item between is_enabled() and rect.
+            # Repeat only the observation. Dispatch the physical click once.
+            bounds = wait(enabled_bounds, f"enabled menu item {name!r} with visible bounds")
+            self._click_bounds(actions, bounds)
+            return
         # A terminal can accept physical input even when XCTest reports it disabled.
         element = self.element(name, role, index=index, enabled=role in {"menu", "button"})
         if self.platform == "macos" and role == "disclosure":
@@ -674,7 +689,7 @@ class Desktop:
             })
             wait(lambda: element.get_attribute("value") == "1", f"expanded {name}")
         else:
-            self._click_element(element, desktop=self.platform == "macos" and role == "menu")
+            self._click_element(element)
 
     def click_workspace_row(self, name, branch):
         row = ("XCUIElementTypeCell" if self.platform == "macos"
@@ -694,21 +709,26 @@ class Desktop:
 
         self._click_element(wait(target, f"workspace {name} on branch {branch}"))
 
-    def _click_element(self, element, button=0, desktop=False):
-        if self.platform == "macos" and button == 0 and self.observed_process is None and not desktop:
+    def _click_element(self, element, button=0):
+        if self.platform == "macos" and button == 0 and self.observed_process is None:
             element.click()
             return
-        actions = self._actions(desktop=desktop)
-        if self.platform == "linux" or self.observed_process is not None or desktop:
+        actions = self._actions()
+        if self.platform == "linux" or self.observed_process is not None:
             # Resolve accessible bounds for physical desktop input. This also
             # avoids KDE's top-left interpretation of relative element origins.
-            bounds = element.rect
-            actions.pointer_action.move_to_location(
-                round(bounds["x"] + bounds["width"] / 2),
-                round(bounds["y"] + bounds["height"] / 2),
-            )
-        else:
-            actions.pointer_action.move_to(element)
+            self._click_bounds(actions, element.rect, button)
+            return
+        actions.pointer_action.move_to(element)
+        actions.pointer_action.click(button=button)
+        actions.perform()
+
+    @staticmethod
+    def _click_bounds(actions, bounds, button=0):
+        actions.pointer_action.move_to_location(
+            round(bounds["x"] + bounds["width"] / 2),
+            round(bounds["y"] + bounds["height"] / 2),
+        )
         actions.pointer_action.click(button=button)
         actions.perform()
 

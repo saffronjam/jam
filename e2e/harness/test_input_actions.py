@@ -1,8 +1,9 @@
 """Regression for the action sequence rejected by real Mac2 in TERM-001."""
 
-from unittest.mock import Mock, call
+from unittest.mock import Mock, PropertyMock, call
 
 import pytest
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.remote.webelement import WebElement
 
@@ -134,6 +135,43 @@ def test_macos_menu_uses_enabled_target_bounds_and_one_desktop_click():
     move, down, up = sources[0]["actions"]
     assert (move["origin"], move["x"], move["y"]) == ("viewport", 180, 599)
     assert down["type"] == "pointerDown" and up["type"] == "pointerUp"
+
+
+def test_macos_menu_refresh_between_enabled_check_and_bounds_sends_one_click():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    ui.activate_owned_client = Mock()
+    replaced = Mock()
+    replaced.is_enabled.return_value = True
+    type(replaced).rect = PropertyMock(side_effect=StaleElementReferenceException("Reconnect replaced"))
+    current = Mock(rect={"x": 152, "y": 598, "width": 153, "height": 26})
+    current.is_enabled.return_value = True
+    ui._find_element = Mock(side_effect=[replaced, current])
+
+    ui.click("Reconnect", "menu")
+
+    assert ui._find_element.call_args_list == [call("Reconnect", "menu", None)] * 2
+    current.is_enabled.assert_called_once_with()
+    ui.session.execute.assert_called_once()
+    [pointer] = ui.session.execute.call_args.args[1]["actions"]
+    move, down, up = pointer["actions"]
+    assert (move["x"], move["y"]) == (228, 611)
+    assert [down["type"], up["type"]] == ["pointerDown", "pointerUp"]
+
+
+def test_macos_menu_click_is_not_replayed_after_dispatch():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    ui.activate_owned_client = Mock()
+    target = Mock(rect={"x": 132, "y": 598, "width": 153, "height": 26})
+    target.is_enabled.return_value = True
+    ui._find_element = Mock(return_value=target)
+    ui.session.execute.side_effect = StaleElementReferenceException("menu closed during click")
+
+    with pytest.raises(StaleElementReferenceException, match="menu closed during click"):
+        ui.click("Reconnect", "menu")
+
+    ui.session.execute.assert_called_once()
 
 
 def test_native_terminal_focus_does_not_require_an_enabled_command_control():
