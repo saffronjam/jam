@@ -135,6 +135,18 @@ def seed(root, recipe, repo):
         ids["remote_sessions"] = {
             pane["id"]: pane["session_generation"] for pane in remote_state["State"]["panes"]
         }
+        if recipe.startswith("update-required"):
+            builds_file = Path(os.environ["JAM_E2E_REMOTE_ARCHIVE"]).parent / "builds.json"
+            builds = json.loads(builds_file.read_text())
+            version = subprocess.run(
+                [os.environ["JAM_E2E_CLI"], "--version"], check=True,
+                capture_output=True, text=True, timeout=10,
+            ).stdout.strip().removeprefix("jam ")
+            actual = tuple(map(int, version.split(".")))
+            assert actual < tuple(map(int, builds["newer_version"].split(".")))
+            assert info["build"] == builds["newer"]
+            assert ids["remote_sessions"] and all(ids["remote_sessions"].values())
+            assert all(not pane["exited"] for pane in remote_state["State"]["panes"])
         if recipe in {"remote-legacy", "remote-takeover-failure"}:
             assert len(ids["remote_sessions"]) == 1
             pane = next(iter(ids["remote_sessions"]))

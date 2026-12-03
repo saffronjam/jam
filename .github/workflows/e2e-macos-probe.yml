@@ -11,7 +11,7 @@ on:
       cases:
         description: Explicit partial development selector
         type: string
-        default: TERM-001 or CFG-001 or DRAG-001 or INPUT-005
+        default: TERM-001 or CFG-001 or DRAG-001 or INPUT-001
         required: false
       remote_worlds:
         description: Provision real QEMU SSH worlds for this partial native diagnostic
@@ -189,7 +189,7 @@ jobs:
       - name: Probe terminal, settings, dragging and key input
         working-directory: ${{ env.STANDALONE_SUITE }}
         env:
-          SELECTED_CASES: ${{ inputs.cases || 'TERM-001 or CFG-001 or DRAG-001 or INPUT-005' }}
+          SELECTED_CASES: ${{ inputs.cases || 'TERM-001 or CFG-001 or DRAG-001 or INPUT-001' }}
         run: |
           fixture=()
           if [ -n "${PROBE_BUNDLE:-}" ]; then fixture=(--fixture-bundle "$PROBE_BUNDLE"); fi

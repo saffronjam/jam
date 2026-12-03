@@ -44,17 +44,29 @@ def main(output, mode="raw", startup_window=20):
                     raise AssertionError("Terminal input did not settle before the test gesture")
         elif mode == "mouse":
             os.write(sys.stdout.fileno(), b"\x1b[?1000h\x1b[?1006h")
-        elif mode != "raw":
+        elif mode not in {"raw", "sequence"}:
             raise ValueError("Unknown PTY probe mode: " + mode)
         record(output.with_suffix(".events"), data)
         output.with_suffix(".ready").touch()
         deadline = time.monotonic() + startup_window
+        quiet_until = None
         while time.monotonic() < deadline:
             ready, _, _ = select.select([fd], [], [], 0.2)
             if ready:
                 data.extend(os.read(fd, 4096))
                 record(output.with_suffix(".events"), data)
-                deadline = time.monotonic() + 0.5
+                if mode != "sequence":
+                    deadline = time.monotonic() + 0.5
+            if mode == "sequence" and output.with_suffix(".finish").exists():
+                # The driver may pause between distinct native gestures. Drain
+                # late events after its final gesture, including extra bytes.
+                if quiet_until is None or ready:
+                    quiet_until = time.monotonic() + 0.5
+                elif time.monotonic() >= quiet_until:
+                    break
+        else:
+            if mode == "sequence":
+                raise TimeoutError("Raw PTY sequence did not finish and settle before its deadline")
     finally:
         if mode == "keyboard":
             os.write(sys.stdout.fileno(), b"\x1b[<u")

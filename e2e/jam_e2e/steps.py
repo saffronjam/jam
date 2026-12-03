@@ -26,6 +26,9 @@ def execute(jam, step, memory):
              "the same owned daemon resumed", timeout=5)
     elif op == "git_update_ref":
         profile.git("update-ref", "refs/tags/" + args[0], "HEAD")
+    elif op == "git_tag_before_head":
+        profile.git("tag", args[0])
+        profile.git("commit", "--allow-empty", "-m", "Advance beyond the worktree base")
     elif op == "hold_worktree_checkout":
         remote = bool(args and args[0] == "remote")
         root = Path("/home/fixture") if remote else profile.root
@@ -118,6 +121,10 @@ done
         jam.terminal()
         ui.type("exit")
         ui.key("ENTER")
+    elif op == "remote_sessions_exited":
+        from .remote import wait_for_exited_sessions
+
+        wait_for_exited_sessions(profile)
     elif op == "scroll_source_to":
         from .previews import scroll_source_to
         scroll_source_to(ui, *args)
@@ -212,6 +219,8 @@ done
              == args[0], "remote operating system Linger=" + args[0])
     elif op == "machine_absent":
         wait(lambda: not ui.machine_elements(args[0]), f"removed machine {args[0]}")
+        remote_id = json.loads((profile.root / "fixture-ids.json").read_text())["remote"]
+        assert all(machine["id"] != remote_id for machine in profile.call("remote", "list"))
     elif op == "remote_rejected":
         ids = json.loads((profile.root / "fixture-ids.json").read_text())
         try:
@@ -330,6 +339,22 @@ done
         ui.element(name, role, enabled=True, timeout=deadline[0] if deadline else 20)
     elif op == "count":
         jam.count(*args)
+    elif op == "tab_split_directions":
+        name, expected = args
+
+        def directions(node):
+            if node == "Empty" or "Leaf" in node:
+                return []
+            split = node["Split"]
+            axis = "down" if split["vertical"] else "right"
+            return [axis, *directions(split["a"]), *directions(split["b"])]
+
+        def matches():
+            tabs = [tab for workspace in profile.layout()["workspaces"] for tab in workspace["tabs"]
+                    if tab["name"] == name]
+            return len(tabs) == 1 and directions(tabs[0]["root"]) == expected
+
+        wait(matches, f"{name} splits {expected}")
     elif op == "live_panes":
         wait(lambda: sum(not pane["exited"] for pane in profile.layout()["panes"]) == args[0],
              f"exactly {args[0]} live terminal(s)")
@@ -346,8 +371,11 @@ done
         ids = json.loads((profile.root / "fixture-ids.json").read_text())
         state = peer_call(profile, "workspace", "list")["State"]
         assert [workspace["id"] for workspace in state["workspaces"]] == [ids["remote_workspace"]]
+        assert [tab["id"] for tab in state["workspaces"][0]["tabs"]] == ids["remote_tabs"]
         info = peer_call(profile, "daemon", "info")["HostInfo"]
         sessions = {pane["id"]: pane["session_generation"] for pane in state["panes"]}
+        expected_exit = args == ["exited"]
+        assert sessions and all(pane["exited"] == expected_exit for pane in state["panes"])
         assert info["build"] == ids["remote_build"]
         if op == "remember_remote_workspace":
             assert sessions and sessions.keys() == ids["remote_sessions"].keys()
@@ -842,6 +870,8 @@ done
             time.sleep(.05)
     elif op == "preedit_pixels":
         assert ui.session.save_screenshot(str(profile.repo / "ime-preedit.png"))
+    elif op == "finish_probe":
+        (profile.repo / "probe.finish").touch()
     elif op == "probe_hex":
         output = profile.repo / "probe.json"
         wait(lambda: output.exists(), "raw PTY probe result")
@@ -893,7 +923,7 @@ done
             )
 
         wait(matches, f"preserved user JSON {args[0]}")
-    elif op in {"output", "output_repo", "output_regex", "no_output"}:
+    elif op in {"output", "output_repo", "output_regex"}:
         import re
 
         # macOS /var is a symlink to /private/var. The shell reports its
@@ -906,14 +936,9 @@ done
                 text = text.replace("\r", "").replace("\n", "")
             if op == "output_regex":
                 return re.search(expected, text)
-            return expected not in text if op == "no_output" else expected in text
+            return expected in text
 
         wait(matches, f"terminal {op}: {expected}")
-        if op == "no_output":
-            until = time.monotonic() + 2
-            while time.monotonic() < until:
-                assert matches(), f"Unexpected terminal output: {expected}"
-                time.sleep(0.1)
     elif op == "remember_pids":
         memory["pids"] = jam.pids()
     elif op in ("remember_tab_order", "tab_order_reversed"):
@@ -970,6 +995,10 @@ done
             lambda: args[0] in profile.git("branch", "--format=%(refname:short)").splitlines(),
             "created branch",
         )
+        if len(args) == 2:
+            actual = profile.git("rev-parse", "refs/heads/" + args[0]).strip()
+            expected = profile.git("rev-parse", args[1]).strip()
+            assert actual == expected, f"{args[0]} starts at {actual}, expected {args[1]} ({expected})"
     elif op == "shell_cwd":
         (name,) = args
         jam.run("pwd -P > " + shlex.quote(name))

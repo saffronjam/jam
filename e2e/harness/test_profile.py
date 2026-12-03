@@ -5,7 +5,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -54,6 +56,48 @@ def test_terminal_probe_observes_real_pty_input(tmp_path):
             child.wait()
         os.close(master)
         os.close(slave)
+
+
+def test_raw_sequence_spans_separate_gestures_and_rejects_extra_bytes(tmp_path):
+    from jam_e2e.driver import wait
+    from jam_e2e.steps import execute
+
+    output = tmp_path / "probe.json"
+    master, slave = pty.openpty()
+    jam = SimpleNamespace(profile=SimpleNamespace(repo=tmp_path), ui=None)
+    probe = Path(__file__).parents[1] / "jam_e2e/terminal_probe.py"
+    try:
+        with subprocess.Popen([sys.executable, str(probe), str(output), "sequence", "5"],
+                              stdin=slave, stdout=slave, stderr=slave) as child:
+            wait(output.with_suffix(".ready").exists, "raw probe startup", timeout=3)
+            os.write(master, b"\x01")
+            wait(lambda: json.loads(output.with_suffix(".events").read_text())["hex"] == "01",
+                 "first gesture", timeout=2)
+            time.sleep(0.7)  # Ordinary single-gesture probes finish on this pause.
+            os.write(master, b"x")
+            execute(jam, ("finish_probe",), {})
+            child.wait(timeout=3)
+            assert child.returncode == 0
+        execute(jam, ("probe_hex", "0178"), {})
+        with pytest.raises(AssertionError, match="Raw PTY input"):
+            execute(jam, ("probe_hex", "01"), {})
+    finally:
+        os.close(master)
+        os.close(slave)
+
+
+def test_worktree_created_at_head_rejects_an_ignored_base(tmp_path):
+    from jam_e2e.steps import execute
+
+    profile = Profile(tmp_path, Path(sys.executable), Path(sys.executable))
+    jam = SimpleNamespace(profile=profile, ui=None)
+    execute(jam, ("git_tag_before_head", "fixture-base"), {})
+    branch = "feature/日本語-with-dashes"
+    profile.git("branch", branch)
+    with pytest.raises(AssertionError, match="expected fixture-base"):
+        execute(jam, ("git_branch", branch, "fixture-base"), {})
+    profile.git("branch", "-f", branch, "fixture-base")
+    execute(jam, ("git_branch", branch, "fixture-base"), {})
 
 
 def test_json_cli_error_never_counts_as_success(tmp_path, monkeypatch):

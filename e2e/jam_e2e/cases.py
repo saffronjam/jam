@@ -21,24 +21,16 @@ def case(id, title, *steps, fixture=None, behavior_ids=()):
 
 case(
     "TERM-001",
-    "Shell executes a command",
-    ("run", "printf 'shell-result'"),
-    ("output", "shell-result"),
+    "A shell command runs in the opened workspace",
+    ("shell_cwd", "launch-directory.txt"),
 )
-case("TERM-002", "Shell starts in the opened directory", ("run", "pwd"), ("output_repo",))
 case(
     "TERM-003",
-    "Unicode and combining text survives the terminal",
+    "Colored Unicode output survives terminal capture",
     # Emit exact UTF-8 bytes through ASCII shell input. Physical text entry has
     # separate INPUT cases, including ordinary clipboard paste below.
-    ("run", "printf '" + "".join(f"\\{byte:03o}" for byte in "日本語 café é 🚀".encode()) + "'"),
+    ("run", "printf '\\033[31m" + "".join(f"\\{byte:03o}" for byte in "日本語 café é 🚀".encode()) + "\\033[0m\\n'"),
     ("output", "日本語 café é 🚀"),
-)
-case(
-    "TERM-004",
-    "ANSI colors do not corrupt captured text",
-    ("run", "printf '\\033[31mred-text\\033[0m'"),
-    ("output", "red-text"),
 )
 case("TERM-005", "Large output reaches its final line", ("run", "seq 1 10000"), ("output", "10000"))
 case(
@@ -70,13 +62,17 @@ case(
     ("output", "before-alt"),
 )
 
+layout_sample = "[azerty] {123}: y-z @|"
 for index, layout in enumerate(("French", "German"), 1):
     case(
         f"LAYOUT-{index:03}",
         f"Native {layout} input preserves text, punctuation and shortcuts",
+        ("probe", "sequence", "90"),
         ("input_source", layout),
-        ("run", "printf '%s' '[azerty] {123}: y-z'"),
-        ("output", "[azerty] {123}: y-z"),
+        ("click", "Terminal", "terminal", 0),
+        ("type", layout_sample),
+        ("finish_probe",),
+        ("probe_hex", layout_sample.encode("ascii").hex()),
         ("chord", "ctrl+shift+t"),
         ("count", "tabs", 2),
         ("run", "printf layout-after-shortcut"),
@@ -127,11 +123,12 @@ case(
     fixture="native-reduced-motion",
 )
 
-for i, text in enumerate(
-    ("ascii paste", "日本語 café", "spaces  and\ttabs", "first\nsecond", "é 🚀 👨‍👩‍👧‍👦"), 1
+for case_id, text in (
+    ("CLIP-001", "ordinary single-line paste"),
+    ("CLIP-004", "日本語 café  and\ttabs\nsecond line é 🚀 👨‍👩‍👧‍👦"),
 ):
     case(
-        f"CLIP-{i:03}",
+        case_id,
         f"Clipboard paste preserves {text!r}",
         ("clipboard", text),
         ("begin_input", "cat > pasted.txt"),
@@ -208,11 +205,14 @@ case(
 )
 case(
     "LIFE-002",
-    "Settings dialogs do not consume terminal input",
+    "Settings keeps typed keys out of the terminal and returns focus on Cancel",
+    ("probe", "raw", "60"),
     ("settings", "Appearance"),
     ("type", "do-not-send-to-shell"),
+    ("probe_no_input",),
     ("click", "Cancel"),
-    ("no_output", "do-not-send-to-shell"),
+    ("probe_key", "x"),
+    ("probe_hex", "78"),
 )
 case(
     "LIFE-003",
@@ -239,77 +239,58 @@ TOGGLES = (
     ("General", "Automatically check for updates", "automatic_check_updates", True),
     ("Coordination", "Automatically resume interrupted work", "resume_interrupted_work", True),
 )
-for index, (section, label, key, default) in enumerate(TOGGLES):
-    for action in ("save", "cancel", "reopen"):
-        steps = [("settings", section), ("click", label, "toggle")]
-        steps += [("click", "Cancel")] if action == "cancel" else [("save",)]
-        if action == "reopen":
-            steps.append(("relaunch",))
-        steps += [
-            (
-                "config_default" if action == "cancel" else "config",
-                key,
-                default if action == "cancel" else not default,
-            )
-        ]
-        case(
-            f"CFG-{index * 3 + ('save', 'cancel', 'reopen').index(action) + 1:03}",
-            f"{label}: {action}",
-            *steps,
-        )
+for case_id, section in (("CFG-001", "General"), ("CFG-016", "Coordination")):
+    controls = [(label, key) for group, label, key, _ in TOGGLES if group == section]
+    original = {key: default for _, _, key, default in TOGGLES}
+    expected = original.copy()
+    steps = []
+    for label, key in controls:
+        # A miswired switch must fail even when two switches share a default.
+        steps += [("settings", section), ("click", label, "toggle"), ("save",)]
+        expected[key] = not original[key]
+        steps += [("config", field, value) for field, value in expected.items()]
+    steps += [("relaunch",), ("settings", section)]
+    restore = [("click", label, "toggle") for label, _ in controls]
+    steps += [*restore, ("click", "Cancel", "button")]
+    steps += [("config", key, value) for key, value in expected.items()]
+    steps += [("settings", section), *restore, ("save",)]
+    steps += [("config", key, value) for key, value in original.items()]
+    case(case_id, f"{section} switches save independently and cancelled reversions are discarded", *steps)
 
-for i, appearance in enumerate(("Light", "Dark", "System"), 19):
-    case(
-        f"CFG-{i:03}",
-        f"Persist {appearance} appearance",
-        ("settings", "Appearance"),
-        ("click", appearance),
-        ("save",),
+appearance_steps = []
+for appearance in ("Light", "System", "Dark"):
+    appearance_steps += [
+        ("settings", "Appearance"), ("click", appearance), ("save",),
         ("config", "appearance", appearance.lower()),
-        ("relaunch",),
-        ("config", "appearance", appearance.lower()),
-    )
+    ]
+case(
+    "CFG-019",
+    "Switching between all three appearances persists the selected mode",
+    *appearance_steps,
+    ("relaunch",), ("settings", "Appearance"), ("save",), ("config", "appearance", "dark"),
+)
 case(
     "CFG-022",
-    "External edits invalidate an open draft",
+    "External edits invalidate an open draft and survive reopening settings",
     ("settings", "General"),
-    ("write_config", "max_agents_per_coordinator = 3\n"),
+    ("write_config", 'max_agents_per_coordinator = 3\nappearance = "dark"\n'),
     ("visible", "Settings changed outside this window"),
     ("disabled", "Save"),
     ("click", "Cancel"),
     ("config", "max_agents_per_coordinator", 3),
-)
-case(
-    "CFG-023",
-    "Reopening after a conflict loads the new settings",
-    ("settings", "General"),
-    ("write_config", 'appearance = "dark"\n'),
-    ("visible", "Settings changed outside this window"),
-    ("click", "Cancel"),
     ("settings", "Appearance"),
     ("save",),
     ("config", "appearance", "dark"),
+    ("config", "max_agents_per_coordinator", 3),
 )
-for index, text in enumerate(
-    (
-        'appearance = "invalid"\n',
-        "unknown_setting = true\n",
-        "max_agents_per_coordinator = 0\n",
-        'enabled_agents = ["unknown"]\n',
-        '[bindings]\nunknown_action = ["ctrl+j"]\n',
-        '[bindings]\nfind = ["f"]\n',
-        '[bindings]\nfind = ["ctrl+j"]\npalette = ["ctrl+j"]\n',
-        "broken = [\n",
-    ),
-    24,
-):
-    case(
-        f"CFG-{index:03}",
-        f"Malformed configuration produces a visible error ({index})",
-        ("write_config", text),
-        ("visible", "Could not load settings"),
-        ("run", "printf still-running"),
-    )
+case(
+    "CFG-024",
+    "An invalid settings file reports the error and the terminal remains usable",
+    ("write_config", 'appearance = "invalid"\n'),
+    ("visible", "Could not load settings"),
+    ("run", "printf still-running"),
+    ("output", "still-running"),
+)
 case(
     "CFG-032",
     "Saving through a symlink preserves it",
@@ -321,42 +302,18 @@ case(
     ("symlink_preserved",),
 )
 
-for i, (title, chord, kind, total) in enumerate(
-    (
-        ("New Tab", "ctrl+shift+t", "tabs", 2),
-        ("Split Right", "ctrl+shift+e", "panes", 2),
-        ("Split Down", "ctrl+shift+o", "panes", 2),
-        ("New Workspace", "ctrl+shift+n", "workspaces", 2),
-    ),
-    1,
-):
-    case(
-        f"KEY-{i:03}",
-        title + " via configured keyboard chord",
-        ("chord", chord),
-        ("key", "ESCAPE"),
-        ("count", kind, total),
-    )
 case(
-    "KEY-005",
-    "A custom binding executes its command",
-    ("write_config", '[bindings]\nnew_tab = ["ctrl+alt+j"]\n'),
-    ("relaunch",),
-    ("chord", "ctrl+alt+j"),
-    ("target_visible", "Tab 2", "button"),
-    ("count", "tabs", 2),
-)
-case(
-    "KEY-006",
-    "An explicitly unbound command stays disabled after restart",
-    ("write_config", "[bindings]\nnew_tab = []\n"),
-    ("relaunch",),
-    ("chord", "ctrl+shift+t"),
-    ("settle_count", "tabs", 1),
+    "KEY-001",
+    "Default keyboard shortcuts create a tab, both splits and a workspace",
+    ("chord", "ctrl+shift+t"), ("key", "ESCAPE"), ("count", "tabs", 2),
+    ("chord", "ctrl+shift+e"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right"]),
+    ("chord", "ctrl+shift+o"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right", "down"]),
+    ("count", "panes", 4),
+    ("chord", "ctrl+shift+n"), ("key", "ESCAPE"), ("count", "workspaces", 2),
 )
 case(
     "KEY-007",
-    "Every configured binding is effective",
+    "Both custom chords open tabs and explicit unbinding survives restart",
     ("write_config", '[bindings]\nnew_tab = ["ctrl+alt+j", "ctrl+alt+k"]\n'),
     ("relaunch",),
     ("chord", "ctrl+alt+j"),
@@ -365,29 +322,25 @@ case(
     ("chord", "ctrl+alt+k"),
     ("target_visible", "Tab 3", "button"),
     ("count", "tabs", 3),
+    ("write_config", "[bindings]\nnew_tab = []\n"),
+    ("relaunch",),
+    ("chord", "ctrl+alt+j"),
+    ("chord", "ctrl+alt+k"),
+    ("chord", "ctrl+shift+t"),
+    ("settle_count", "tabs", 3),
 )
 
-for i, query in enumerate(("needle", "日本語", "wrapped", "case"), 1):
-    case(
-        f"FIND-{i:03}",
-        f"History search finds {query}",
-        ("run", f"printf '{query}\\n'"),
-        ("command", "Find in Tab History"),
-        ("fill", "Find in tab history", query),
-        ("visible", "1/1"),
-    )
 case(
-    "FIND-005",
-    "A search with no matches reports zero",
+    "FIND-001",
+    "History search updates its count for a new query and returns focus on Escape",
+    ("run", "printf 'first needle\\nsecond needle 日本語\\n'"),
     ("command", "Find in Tab History"),
+    ("fill", "Find in tab history", "needle"),
+    ("visible", "1/2"),
+    ("fill", "Find in tab history", "日本語"),
+    ("visible", "1/1"),
     ("fill", "Find in tab history", "never-produced-59104"),
-    ("visible", "0/0"),
-)
-case(
-    "FIND-006",
-    "Escape returns keyboard focus to the terminal",
-    ("command", "Find in Tab History"),
-    ("target_visible", "Find in tab history", "field"),
+    ("stable_visible", "0/0", 1),
     ("key", "ESCAPE"),
     ("absent", "Find in tab history"),
     ("run_focused", "printf after-find"),
@@ -463,19 +416,17 @@ case(
     ("same_pids",),
 )
 
-for i, (branch, base) in enumerate(
-    (("feature/one", "HEAD"), ("日本語", "HEAD"), ("with-dashes", "main")), 1
-):
-    case(
-        f"WT-{i:03}",
-        f"Create worktree {branch} through the UI",
-        ("command", "New Worktree"),
-        ("fill", "Branch name", branch),
-        ("fill", "Base revision", base),
-        ("click", "Create"),
-        ("count", "workspaces", 2),
-        ("git_branch", branch),
-    )
+case(
+    "WT-001",
+    "A worktree with a Unicode branch name starts at the selected revision",
+    ("git_tag_before_head", "fixture-base"),
+    ("command", "New Worktree"),
+    ("fill", "Branch name", "feature/日本語-with-dashes"),
+    ("fill", "Base revision", "fixture-base"),
+    ("click", "Create"),
+    ("count", "workspaces", 2),
+    ("git_branch", "feature/日本語-with-dashes", "fixture-base"),
+)
 case(
     "WT-004",
     "Cancelling worktree creation preserves the repository",
@@ -504,114 +455,92 @@ case(
 
 # These cases require external controlled services/artifacts. Their recipe creates
 # only fixtures; each UI action and assertion remains in this independent suite.
-DOMAINS = {
-    "AGENT": [
-        ("provider-missing", "Agent Integrations", "Not detected"),
-        ("provider-detected", "Agent Integrations", "Install"),
-        ("provider-installed", "Agent Integrations", "Installed"),
-        ("provider-foreign", "Agent Integrations", "will be preserved"),
-        ("provider-outdated", "Agent Integrations", "Update"),
-    ],
-    "COORD": [
-        ("queued-task", "Settings", "Queued for delivery"),
-        ("waiting-agent", "Settings", "Waiting for agent readiness"),
-        ("accepted-task", "Settings", "awaiting acknowledgement"),
-        ("acknowledged-task", "Settings", "Acknowledged by agent"),
-        ("failed-task", "Settings", "Delivery failed"),
-        ("completed-task", "Settings", "fixture-result"),
-    ],
-    "REMOTE": [
-        ("remote-connected", None, "Connected"),
-        ("remote-offline", None, "Server unavailable"),
-        ("remote-auth-rejected", None, "Permission denied"),
-        ("remote-persistence-disabled", None, "Session persistence warning for Fixture"),
-        ("remote-incompatible", None, "Takeover required"),
-    ],
-    "UPDATE": [
-        ("update-available", None, "Upgrade available"),
-        ("update-required", None, "Upgrade available"),
-        ("update-interrupted", None, "Recover…"),
-    ],
-}
-for prefix, recipes in DOMAINS.items():
-    for i, (recipe, command, expected) in enumerate(recipes, 1):
-        steps = [("command", command)] if command else []
-        if prefix == "COORD":
-            steps += [("click", "Tasks and Agents")]
-        # The first real SSH connection can include hosted local-network
-        # consent and several TCG guest probes before its warning appears.
-        steps += [("visible", expected, 60)] if recipe == "remote-persistence-disabled" else [("visible", expected)]
-        if recipe == "remote-connected":
-            steps = [("remote_shell",), ("remote_workspace_preserved",)]
-        elif recipe == "remote-auth-rejected":
-            steps = [
-                ("visible", "Server unavailable"), ("absent", "SSH Authentication"),
-                ("remote_rejected", "Permission denied"),
-                ("context", "Fixture", "machine"), ("enabled", "Reconnect", "menu"),
-                ("key", "ESCAPE"), ("remote_workspace_preserved",),
-            ]
-        if recipe == "update-required":
-            steps += [
-                ("click", "Upgrade available"),
-                ("single_sheet", "0.0.5"),
-                ("visible", "Fixture"),
-                ("visible", "1 running terminal"),
-                ("click", "Cancel", "button"),
-                ("remote_workspace_preserved",),
-            ]
-        behavior_ids = ("diagnostics",) if recipe in {"remote-offline", "remote-auth-rejected"} else ()
-        case(
-            f"{prefix}-{i:03}",
-            recipe.replace("-", " "),
-            *steps,
-            fixture=recipe,
-            behavior_ids=behavior_ids,
-        )
+case("AGENT-001", "Integrations identifies missing providers",
+     ("command", "Agent Integrations"), ("visible", "Not detected"), fixture="provider-missing")
+case("AGENT-005", "Integrations offers to update an outdated skill",
+     ("command", "Agent Integrations"), ("visible", "Update"), fixture="provider-outdated")
 
-for id, recipe, confirmation, accept, error in (
-    ("REMOTE-010", "remote-password-required", "Continue", False, "Permission denied"),
-    ("REMOTE-011", "remote-password-required", "Continue", True, None),
-    ("REMOTE-012", "remote-host-untrusted", "Trust Host", False, "Host key verification failed"),
-    ("REMOTE-013", "remote-host-untrusted", "Trust Host", True, None),
+for i, (recipe, expected) in enumerate((
+    ("queued-task", "Queued for delivery"),
+    ("waiting-agent", "Waiting for agent readiness"),
+    ("accepted-task", "awaiting acknowledgement"),
+    ("acknowledged-task", "Acknowledged by agent"),
+    ("failed-task", "Delivery failed"),
+    ("completed-task", "fixture-result"),
+), 1):
+    case(f"COORD-{i:03}", recipe.replace("-", " "),
+         ("command", "Settings"), ("click", "Tasks and Agents"), ("visible", expected),
+         fixture=recipe)
+
+case(
+    "REMOTE-002", "A machine offline at launch offers a reconnect and disables restart",
+    ("visible", "Server unavailable", 60),
+    ("context", "Fixture", "machine"),
+    ("enabled", "Reconnect", "menu"), ("disabled", "Restart Server…", "menu"),
+    fixture="remote-offline", behavior_ids=("diagnostics",),
+)
+case(
+    "REMOTE-003", "A rejected public key leaves the remote offline without prompting",
+    ("visible", "Server unavailable"), ("absent", "SSH Authentication"),
+    ("remote_rejected", "Permission denied"),
+    ("context", "Fixture", "machine"), ("enabled", "Reconnect", "menu"),
+    ("key", "ESCAPE"), ("remote_workspace_preserved",),
+    fixture="remote-auth-rejected", behavior_ids=("diagnostics",),
+)
+case(
+    "REMOTE-005", "An incompatible server requires explicit takeover",
+    ("visible", "Takeover required", 60), ("context", "Fixture", "machine"),
+    ("enabled", "Take Over Server…", "menu"), ("disabled", "Restart Server…", "menu"),
+    ("key", "ESCAPE"), ("remote_workspace_preserved",),
+    fixture="remote-incompatible",
+)
+case(
+    "REMOTE-006", "Disconnecting the client leaves the original remote shell running",
+    ("remote_shell",), ("remote_workspace_preserved",),
+    ("context", "Fixture", "machine"), ("click", "Disconnect", "menu"),
+    ("context", "Fixture", "machine"),
+    ("disabled", "Disconnect"), ("enabled", "Reconnect", "menu"),
+    ("key", "ESCAPE"), ("remote_workspace_preserved",),
+    fixture="remote-connected",
+)
+case(
+    "REMOTE-008", "Cancelling a rename keeps the remote removable without stopping its shell",
+    ("remote_shell",), ("context", "Fixture", "machine"), ("click", "Edit Remote…", "menu"),
+    ("fill", "Name", "Discarded remote name"),
+    ("enabled", "Save", "button"), ("click", "Cancel", "button"),
+    ("context", "Fixture", "machine"), ("click", "Remove Remote", "menu"),
+    ("machine_absent", "Fixture"), ("remote_workspace_preserved",),
+    fixture="remote-connected",
+)
+
+for id, recipe, confirmation, error in (
+    ("REMOTE-011", "remote-password-required", "Continue", "Permission denied"),
+    ("REMOTE-013", "remote-host-untrusted", "Trust Host", "Host key verification failed"),
 ):
-    steps = [
-        ("visible", "Server unavailable", 90),
+    reconnect = [
         ("context", "Fixture", "machine"),
         ("click", "Reconnect", "menu"),
         ("dialog", "SSH Authentication"),
     ]
-    if accept:
-        if confirmation == "Continue":
-            steps.append(("type", "fixture-local-only"))
-        steps.append(("dialog_button", confirmation))
-        if confirmation == "Continue":
-            # Separate SSH sessions inspect the server, discover its socket,
-            # and establish the live forwarding connection. Each authenticates.
-            for _ in range(2):
-                steps += [("dialog", "SSH Authentication"),
-                          ("type", "fixture-local-only"), ("dialog_button", "Continue")]
-        steps += [
-            ("finish_dialogs",),
-            ("remote_shell",),
-            ("remote_workspace_preserved",),
-        ]
+    if confirmation == "Continue":
+        # Inspecting the server, discovering its socket and setting up the
+        # forwarding connection each use a separately authenticated SSH login.
+        answer = [("type", "fixture-local-only"), ("dialog_button", "Continue")]
+        accept = [*answer, ("dialog", "SSH Authentication"), *answer,
+                  ("dialog", "SSH Authentication"), *answer]
     else:
-        steps += [
-            ("dialog_button", "Cancel"),
-            ("finish_dialogs",),
-            ("absent", "SSH Authentication"),
-            ("visible", "Server unavailable", 60),
-            ("remote_rejected", error),
-            ("remote_workspace_preserved",),
-        ]
+        accept = [("dialog_button", "Trust Host")]
     case(
         id,
-        ("Accept" if accept else "Cancel") + " real SSH " + confirmation.lower(),
-        *steps,
+        "Cancelled SSH " + ("password entry" if confirmation == "Continue" else "host trust")
+        + " can be retried against the original running shell",
+        ("visible", "Server unavailable", 90), *reconnect,
+        ("dialog_button", "Cancel"), ("finish_dialogs",), ("absent", "SSH Authentication"),
+        ("visible", "Server unavailable", 60), ("remote_rejected", error),
+        ("remote_workspace_preserved",),
+        *reconnect, *accept, ("finish_dialogs",), ("remote_shell",), ("remote_workspace_preserved",),
         fixture=recipe,
     )
-
-assert len({c.id for c in CASES}) == len(CASES), "Duplicate case ID"
 
 DEFAULTS = {
     "worktrees_directory": "~/wt/{{repo}}/{{worktree}}",
@@ -626,86 +555,90 @@ DEFAULTS = {
     "close_empty_tabs": True,
     "allow_workspace_deletion": True,
 }
-for i, (key, value) in enumerate(DEFAULTS.items(), 1):
+case(
+    "DEFAULT-001",
+    "Saving an untouched profile persists all documented defaults",
+    ("settings", "General"), ("save",),
+    *(("config", key, value) for key, value in DEFAULTS.items()),
+)
+
+# Different chords make a field wired to its neighbor observable in the saved file.
+shortcut_groups = (
+    ("BIND-001", "search and commands", (
+        ("find", "Find in Tab History", "ctrl+alt+a"),
+        ("find_next", "Find Next", "ctrl+alt+b"),
+        ("find_previous", "Find Previous", "ctrl+alt+c"),
+        ("palette", "Command Palette", "ctrl+alt+d"),
+        ("settings", "Settings", "ctrl+alt+e"),
+        ("agent_integrations", "Agent Integrations", "ctrl+alt+f"),
+    )),
+    ("BIND-009", "workspaces and worktrees", (
+        ("new_workspace", "New Workspace", "ctrl+alt+g"),
+        ("open_workspace", "Open Workspace", "ctrl+alt+h"),
+        ("new_worktree", "New Worktree", "ctrl+alt+i"),
+        ("open_worktree", "Open Worktree", "ctrl+alt+j"),
+        ("close_workspace", "Close Workspace", "ctrl+alt+k"),
+    )),
+    ("BIND-013", "tabs and panes", (
+        ("new_tab", "New Tab", "ctrl+alt+l"),
+        ("split_right", "Split Right", "ctrl+alt+m"),
+        ("split_down", "Split Down", "ctrl+alt+n"),
+        ("close_pane", "Close Pane", "ctrl+alt+o"),
+    )),
+)
+for case_id, group, commands in shortcut_groups:
+    steps = [("settings", "Keyboard")]
+    for _, title, chord in commands:
+        steps.append(("fill", title, chord))
+    steps.append(("save",))
+    steps += [("config", "bindings." + key, [chord]) for key, _, chord in commands]
+    steps += [("relaunch",), ("settings", "Keyboard")]
+    for _, title, chord in commands:
+        steps += [("field_value", title, chord), ("fill", title, "")]
+    steps.append(("save",))
+    steps += [("config", "bindings." + key, []) for key, _, _ in commands]
+    steps += [("relaunch",), ("settings", "Keyboard")]
+    steps += [("field_value", title, "") for _, title, _ in commands]
     case(
-        f"DEFAULT-{i:03}",
-        f"Fresh profile uses documented {key}",
-        ("settings", "General"),
-        ("save",),
-        ("config", key, value),
+        case_id, f"Keyboard settings persist assignments and explicit unbinding for {group}", *steps,
     )
 
-BINDINGS = {
-    "find": ("Find in Tab History", ["cmd+f", "ctrl+f"]),
-    "find_next": ("Find Next", ["cmd+g"]),
-    "find_previous": ("Find Previous", ["cmd+shift+g"]),
-    "palette": ("Command Palette", ["ctrl+shift+p", "cmd+shift+p"]),
-    "new_workspace": ("New Workspace", ["ctrl+shift+n"]),
-    "open_workspace": ("Open Workspace", ["cmd+o"]),
-    "new_tab": ("New Tab", ["ctrl+shift+t", "cmd+t"]),
-    "split_right": ("Split Right", ["ctrl+shift+e", "cmd+d"]),
-    "split_down": ("Split Down", ["ctrl+shift+o", "cmd+shift+d"]),
-    "new_worktree": ("New Worktree", ["ctrl+shift+m"]),
-    "open_worktree": ("Open Worktree", ["ctrl+shift+g"]),
-    "close_pane": ("Close Pane", ["ctrl+shift+w"]),
-    "close_workspace": ("Close Workspace", ["ctrl+shift+q"]),
-    "settings": ("Settings", []),
-    "agent_integrations": ("Agent Integrations", []),
-}
-for i, (key, (title, default)) in enumerate(BINDINGS.items()):
-    for j, (name, value) in enumerate((("assign", ["ctrl+alt+j"]), ("unbind", []))):
-        case(
-            f"BIND-{i * 2 + j + 1:03}",
-            f"{name} shortcut for {title} in settings",
-            ("settings", "Keyboard"),
-            ("fill", title, ", ".join(value)),
-            ("field_value", title, ", ".join(value)),
-            ("save",),
-            ("config", "bindings." + key, value),
-            ("relaunch",),
-            ("settings", "Keyboard"),
-            ("field_value", title, ", ".join(value)),
-        )
+model_roles = (("Coordinator", "coordinator"), ("Worker", "worker"),
+               ("Reviewer", "reviewer"), ("Complex work", "complex_work"))
+model_steps = [("settings", "Coordination")]
+persisted_models = []
+restored_models = []
+for provider in ("Claude", "Codex"):
+    provider_id = provider.lower()
+    model_steps.append(("click", provider))
+    restored_models.append(("click", provider))
+    for label, key in model_roles:
+        model = f"{provider_id}-{key.replace('_', '-')}-fixture"
+        model_steps.append(("fill", label + " model", model))
+        persisted_models.append(("config", f"agent_models.{provider_id}.{key}", model))
+        restored_models.append(("field_value", label + " model", model))
+case(
+    "MODEL-001",
+    "Both providers retain independent role-specific model choices across restart",
+    *model_steps, ("save",), *persisted_models,
+    ("relaunch",), ("settings", "Coordination"), *restored_models,
+)
 
-for i, provider in enumerate(("claude", "codex")):
-    for j, (label, key) in enumerate(
-        (
-            ("Coordinator", "coordinator"),
-            ("Worker", "worker"),
-            ("Reviewer", "reviewer"),
-            ("Complex work", "complex_work"),
-        )
-    ):
-        case(
-            f"MODEL-{i * 4 + j + 1:03}",
-            f"Manual {provider} {label} model is persisted",
-            ("settings", "Coordination"),
-            ("click", "Claude" if provider == "claude" else "Codex"),
-            ("fill", label + " model", "fixture-model-id"),
-            ("save",),
-            ("config", f"agent_models.{provider}.{key}", "fixture-model-id"),
-        )
-
-for i, (label, chord, expected) in enumerate(
-    (
-        ("letter", "x", "78"),
-        ("tab", "TAB", "09"),
-        ("enter", "ENTER", "0d"),
-        ("escape", "ESCAPE", "1b"),
-        ("control-a", "ctrl+a", "01"),
-        ("control-e", "ctrl+e", "05"),
-        ("control-z", "ctrl+z", "1a"),
-        ("unicode", "日本語", "e697a5e69cace8aa9e"),
-    ),
-    1,
-):
-    case(
-        f"INPUT-{i:03}",
-        f"Physical input {label} reaches a raw PTY",
-        ("probe",),
-        ("probe_key", chord),
-        ("probe_hex", expected),
-    )
+case(
+    "INPUT-001",
+    "Ordinary, control and Unicode keystrokes reach the raw PTY in order",
+    ("probe", "sequence", "90"),
+    ("probe_key", "x"),
+    ("probe_key", "TAB"),
+    ("probe_key", "ENTER"),
+    ("probe_key", "ESCAPE"),
+    ("probe_key", "ctrl+a"),
+    ("probe_key", "ctrl+e"),
+    ("probe_key", "ctrl+z"),
+    ("probe_key", "日本語"),
+    ("finish_probe",),
+    ("probe_hex", "78090d1b01051ae697a5e69cace8aa9e"),
+)
 
 case(
     "IME-001",
@@ -852,16 +785,22 @@ for i, (key, value, tabs, workspaces) in enumerate(
         ("count", "workspaces", workspaces),
     )
 
-for i, query in enumerate(("nothing", "Tab 1", "Split Right", "Settings", "Coordinator"), 1):
-    case(
-        f"PALETTE-{i:03}",
-        f"Palette can be cancelled after searching {query}",
-        ("chord", "ctrl+shift+p"),
-        ("fill", "Search commands, workspaces, tabs, and panes", query),
-        ("key", "ESCAPE"),
-        ("run_focused", "printf palette-returned-focus"),
-        ("output", "palette-returned-focus"),
-    )
+case(
+    "PALETTE-001",
+    "Cancelling a filtered command leaves the layout and keyboard focus intact",
+    ("remember_layout",),
+    ("chord", "ctrl+shift+p"),
+    ("fill", "Search commands, workspaces, tabs, and panes", "no-such-command-7031"),
+    ("visible", "No matching commands"),
+    ("fill", "Search commands, workspaces, tabs, and panes", "Split R"),
+    ("visible", "Split Right"),
+    ("absent", "No matching commands"),
+    ("key", "ESCAPE"),
+    ("absent", "Search commands, workspaces, tabs, and panes"),
+    ("run_focused", "printf palette-returned-focus"),
+    ("output", "palette-returned-focus"),
+    ("same_layout",),
+)
 
 # Full integration cases use prepared external worlds, then perform real UI actions.
 INTEGRATION = [
@@ -871,15 +810,11 @@ INTEGRATION = [
         [("click", "Recover Conversation…"), ("visible", "Recover Coordinator")],
     ),
     (
-        "RECOVERY-002",
-        "codex-conversations",
-        [("click", "Recover Conversation…"), ("visible", "Jam coordinator")],
-    ),
-    (
         "RECOVERY-003",
         "codex-conversations",
         [
             ("click", "Recover Conversation…"),
+            ("visible", "Jam coordinator"),
             ("click", "Cancel"),
             ("visible", "Coordinator stopped"),
         ],
@@ -897,7 +832,8 @@ INTEGRATION = [
     (
         "USAGE-001",
         "usage-two-providers",
-        [("visible", "Codex"), ("visible", "Claude"), ("visible", "5h")],
+        [("target_visible", "Show Codex usage details", "button"),
+         ("target_visible", "Show Claude usage details", "button"), ("visible", "5h")],
     ),
     ("USAGE-002", "usage-weekly", [("visible", "7d")]),
     (
@@ -908,6 +844,7 @@ INTEGRATION = [
             ("visible", "Codex usage"),
             ("visible", "Account identity unavailable. Refresh usage after signing in."),
             ("absent", "Use free reset"),
+            ("no_control", "Use reset…", "button"),
         ],
     ),
     ("USAGE-004", "usage-no-sessions", [("absent", "Show usage details")]),
@@ -925,103 +862,6 @@ INTEGRATION = [
         ],
     ),
     (
-        "USAGE-006",
-        "usage-rate-limited",
-        [
-            ("visible", "Usage service rate limited. Retrying later"),
-            ("click", "Show Codex usage details", "button"),
-            ("visible", "Codex usage"),
-            ("visible", "Usage service rate limited. Retrying later"),
-            ("key", "ESCAPE"),
-            ("run", "printf usage-rate-shell-alive"),
-            ("output", "usage-rate-shell-alive"),
-        ],
-    ),
-    (
-        "REMOTE-006",
-        "remote-connected",
-        [
-            # Provisioning the peer does not complete the client's startup.
-            # Prove this UI connection before exercising its Disconnect action.
-            ("remote_shell",),
-            ("context", "Fixture", "machine"), ("click", "Disconnect", "menu"),
-            ("context", "Fixture", "machine"),
-            ("disabled", "Disconnect"), ("enabled", "Reconnect", "menu"),
-            ("key", "ESCAPE"), ("remote_workspace_preserved",),
-        ],
-    ),
-    (
-        "REMOTE-007",
-        "remote-connected",
-        [
-            ("remote_shell",),
-            ("context", "Fixture", "machine"),
-            ("click", "Edit Remote…", "menu"),
-            ("visible", "Save"),
-            ("click", "Cancel"),
-        ],
-    ),
-    (
-        "REMOTE-008",
-        "remote-connected",
-        [("context", "Fixture", "machine"), ("click", "Remove Remote", "menu"),
-         ("machine_absent", "Fixture"), ("remote_workspace_preserved",)],
-    ),
-    (
-        "REMOTE-009",
-        "remote-persistence-disabled",
-        [("click", "Session persistence warning for Fixture"), ("visible", "Enable Persistence")],
-    ),
-    (
-        "SERVER-001",
-        "remote-update-available",
-        [
-            ("remote_shell",),
-            ("context", "Fixture", "machine"),
-            ("click", "Update Server…", "menu"),
-            ("visible", "Update When Sessions End"),
-        ],
-    ),
-    (
-        "SERVER-002",
-        "remote-update-available",
-        [
-            ("remote_shell",),
-            ("context", "Fixture", "machine"),
-            ("click", "Update Server…", "menu"),
-            ("click", "Update When Sessions End", "button"),
-            ("context", "Fixture", "machine"),
-            ("visible", "Cancel Scheduled Update"),
-        ],
-    ),
-    (
-        "SERVER-003",
-        "remote-update-available",
-        [
-            ("remote_shell",),
-            ("context", "Fixture", "machine"),
-            ("click", "Update Server…", "menu"),
-            ("enabled", "Update When Sessions End", "button", 90),
-            ("click", "Update When Sessions End", "button"),
-            ("context", "Fixture", "machine"),
-            ("click", "Cancel Scheduled Update", "menu"),
-            ("context", "Fixture", "machine"),
-            ("absent", "Cancel Scheduled Update"),
-        ],
-    ),
-    (
-        "SERVER-004",
-        "remote-connected",
-        [
-            ("remote_shell",),
-            ("context", "Fixture", "machine"),
-            ("click", "Restart Server…", "menu"),
-            ("visible", "Restart Server — Fixture"),
-            ("visible", "1 running terminal"),
-            ("click", "Cancel", "button"),
-        ],
-    ),
-    (
         "UPDATE-004",
         "update-available",
         [
@@ -1031,16 +871,6 @@ INTEGRATION = [
             ("relaunch",),
             ("absent", "Upgrade available"),
         ],
-    ),
-    (
-        "UPDATE-005",
-        "update-available",
-        [("click", "Upgrade available"), ("visible", "Upgrade and Restart"), ("click", "Cancel")],
-    ),
-    (
-        "UPDATE-006",
-        "update-interrupted",
-        [("click", "Recover…"), ("visible", "Recover"), ("click", "Cancel")],
     ),
     (
         "UPDATE-007",
@@ -1148,8 +978,10 @@ INTEGRATION = [
         "provider-detected",
         [
             ("command", "Agent Integrations"),
+            ("visible", "Install"),
             ("click", "integration.claude.install"),
             ("visible", "Installed"),
+            ("target_visible", "integration.claude.remove"),
         ],
     ),
     (
@@ -1157,6 +989,7 @@ INTEGRATION = [
         "provider-installed",
         [
             ("command", "Agent Integrations"),
+            ("visible", "Installed"),
             ("click", "integration.claude.remove"),
             ("target_visible", "integration.claude.install"),
         ],
@@ -1194,6 +1027,7 @@ case(
     ("remote_shell",),
     ("remote_linger", "no"),
     ("remember_remote_workspace",),
+    ("visible", "Session persistence warning for Fixture", 60),
     ("click", "Session persistence warning for Fixture", "button"),
     ("enabled", "Enable Persistence", "button"),
     ("click", "Enable Persistence", "button"),
@@ -1321,6 +1155,12 @@ case(
     ("context", "Fixture", "machine"),
     ("enabled", "Restart Server…", "menu"),
     ("click", "Restart Server…", "menu"),
+    ("visible", "Restart Server — Fixture"),
+    ("visible", "1 running terminal"),
+    ("click", "Cancel", "button"),
+    ("remote_workspace_preserved",),
+    ("context", "Fixture", "machine"),
+    ("click", "Restart Server…", "menu"),
     ("enabled", "Restart Server", "button"),
     ("click", "Restart Server", "button"),
     ("remote_server_changed", "restart"),
@@ -1339,10 +1179,15 @@ case(
     ("enabled", "Update When Sessions End", "button", 90),
     ("click", "Update When Sessions End", "button"),
     ("context", "Fixture", "machine"),
+    ("enabled", "Cancel Scheduled Update", "menu"),
     ("click", "Cancel Scheduled Update", "menu"),
+    ("context", "Fixture", "machine"),
+    ("absent", "Cancel Scheduled Update"),
+    ("key", "ESCAPE"),
     ("remote_exit",),
+    ("remote_sessions_exited",),
     ("remote_server_stable", 10),
-    ("remote_workspace_preserved",),
+    ("remote_workspace_preserved", "exited"),
     ("remote_file_text", "cancelled-update-executions", "x"),
     fixture="remote-update-available",
 )
@@ -1564,15 +1409,6 @@ for i, provider in enumerate(("Claude", "Codex"), 7):
     )
 
 case(
-    "COORD-009",
-    "Pause a coordinator through Tasks and Agents",
-    ("settings", "Tasks and Agents"),
-    ("click", "Pause"),
-    ("visible", "Resume"),
-    ("agent_field", "paused", True),
-    fixture="single-coordinator",
-)
-case(
     "COORD-010",
     "Resume retains the conversation without submitting input",
     ("remember_agent_session",),
@@ -1580,6 +1416,7 @@ case(
     ("settings", "Tasks and Agents"),
     ("click", "Pause"),
     ("visible", "Resume"),
+    ("agent_field", "paused", True),
     ("click", "Resume"),
     ("agent_field", "paused", False),
     ("agent_field", "ready", True),
@@ -1826,8 +1663,8 @@ case(
 )
 
 case(
-    "TAKEOVER-001",
-    "Cancelling a legacy server takeover preserves its running sessions",
+    "TAKEOVER-002",
+    "A legacy server keeps its shells after cancellation and replaces them on explicit takeover",
     ("visible", "Takeover required", 60),
     ("context", "Fixture", "machine"),
     ("click", "Take Over Server…", "menu"),
@@ -1837,13 +1674,6 @@ case(
     ("click", "Cancel", "button"),
     ("remote_workspace_preserved",),
     ("remote_server_stable", 2),
-    fixture="remote-legacy",
-    behavior_ids=("takeover",),
-)
-
-case(
-    "TAKEOVER-002",
-    "An explicit legacy takeover restores the saved layout and starts fresh shells",
     ("visible", "Takeover required", 60),
     ("context", "Fixture", "machine"),
     ("click", "Take Over Server…", "menu"),
@@ -2165,6 +1995,11 @@ case(
     ("absent", "Take Over Server…"),
     ("disabled", "Update Server…", "menu"),
     ("key", "ESCAPE"),
+    ("click", "Upgrade available"),
+    ("single_sheet", "0.0.5"),
+    ("visible", "Fixture"),
+    ("visible", "1 running terminal"),
+    ("click", "Cancel", "button"),
     ("remote_workspace_preserved",),
     ("remote_server_stable", 2),
     fixture="update-required",
@@ -2727,6 +2562,9 @@ case(
     "Settings opens one recovery sheet for an actual unfinished app upgrade",
     ("remember_layout",),
     ("remember_pids",),
+    ("click", "Recover…", "button"),
+    ("enabled", "Recover", "button"),
+    ("click", "Cancel", "button"),
     ("settings", "General"),
     ("click", "Recover Interrupted Upgrade…", "button"),
     ("single_sheet", "Recover Interrupted Upgrade"),
@@ -2916,6 +2754,12 @@ case(
     "Rate-limit backoff is shared by the client and survives daemon and app restarts",
     ("visible", "Usage service rate limited. Retrying later"),
     ("remember_usage_requests",),
+    ("click", "Show Codex usage details", "button"),
+    ("visible", "Codex usage"),
+    ("visible", "Usage service rate limited. Retrying later"),
+    ("key", "ESCAPE"),
+    ("run", "printf usage-rate-shell-alive"),
+    ("output", "usage-rate-shell-alive"),
     ("usage_service_error", None),
     ("remember_local_server",),
     ("stop_local_daemon",),
@@ -2925,7 +2769,7 @@ case(
     ("visible", "Usage service rate limited. Retrying later"),
     ("usage_requests_unchanged",),
     fixture="usage-rate-limited",
-    behavior_ids=("persistent-usage",),
+    behavior_ids=("accounts", "persistent-usage"),
 )
 
 case(
@@ -2955,7 +2799,7 @@ case(
     ("enabled", "Upgrade available", "button"),
     ("installed_version", "0.0.4"),
     fixture="update-available",
-    behavior_ids=("update-notices",),
+    behavior_ids=("update-notices", "update-settings"),
 )
 
 case(

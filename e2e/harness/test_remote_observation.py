@@ -1,5 +1,6 @@
 """Check the independent observer's effective OpenSSH policy without a server."""
 
+import json
 import os
 import subprocess
 from types import SimpleNamespace
@@ -64,3 +65,21 @@ def test_observer_ssh_failure_is_retained_without_retry(tmp_path, monkeypatch):
         remote.peer_command(profile, "printf observer-marker")
     assert raised.value is failure and len(calls) == 1
     assert (tmp_path / "fixture-ssh-observer.log").read_text() == failure.stderr + "\n"
+
+
+def test_last_shell_exit_requires_the_original_pane_to_exit(tmp_path, monkeypatch):
+    profile = SimpleNamespace(root=tmp_path)
+    (tmp_path / "fixture-ids.json").write_text(json.dumps({"remote_sessions": {"original": "gen"}}))
+    snapshots = iter((
+        [],
+        [{"id": "different", "exited": True}],
+        [{"id": "original", "exited": False}],
+        [{"id": "original", "exited": True}],
+    ))
+    monkeypatch.setattr(remote, "peer_call", lambda *_: {"State": {"panes": next(snapshots)}})
+
+    def observe(check, description):
+        assert [check() for _ in range(4)] == [False, False, False, True]
+
+    monkeypatch.setattr(remote, "wait", observe)
+    remote.wait_for_exited_sessions(profile)

@@ -44,6 +44,8 @@ def test_all_owned_cleanup_runs_after_a_normal_scenario(tmp_path, monkeypatch, f
     request = SimpleNamespace(config=SimpleNamespace(getoption=options.get), getfixturevalue=Mock())
     generator = module.jam.__wrapped__(request, SimpleNamespace(id="cleanup", fixture=None))
     assert next(generator) is client
+    client.focus_initial_shell.assert_called_once_with()
+    client.run.assert_not_called()
     if failed_restore:
         with pytest.raises(pytest.fail.Exception, match="Native source restoration failed"):
             next(generator)

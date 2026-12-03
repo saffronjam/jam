@@ -376,8 +376,7 @@ def jam(request, case):
             if platform == "macos" and not ui.external_app:
                 ui.fit_initial_window()
             if not case.fixture:
-                client.count("workspaces", 1)
-                client.run("stty -echo")
+                client.focus_initial_shell()
             yield client
         except Exception:
             capture(request.node, client)

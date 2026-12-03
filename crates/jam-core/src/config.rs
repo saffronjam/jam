@@ -492,17 +492,21 @@ mod tests {
         c.validate().unwrap();
     }
     #[test]
-    fn conflicts_are_rejected() {
-        let mut c = Config::default();
-        assert!(c.validate().is_ok());
-        c.bindings
-            .insert("new_tab".into(), vec!["ctrl+shift+p".into()]);
-        assert!(c.validate().is_err());
-    }
-    #[test]
-    fn unmodified_keys_are_rejected() {
-        let mut c = Config::default();
-        c.bindings.insert("palette".into(), vec!["p".into()]);
-        assert!(c.validate().is_err());
+    fn invalid_settings_files_fail_to_load() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        for contents in [
+            "appearance = 'invalid'",
+            "unknown_setting = true",
+            "max_agents_per_coordinator = 0",
+            "enabled_agents = ['unknown']",
+            "[bindings]\nunknown_action = ['ctrl+j']",
+            "[bindings]\nfind = ['f']",
+            "[bindings]\nfind = ['ctrl+j']\npalette = ['ctrl+j']",
+            "broken = [",
+        ] {
+            std::fs::write(&path, contents).unwrap();
+            assert!(load_at(&path).is_err(), "accepted invalid file: {contents}");
+        }
     }
 }

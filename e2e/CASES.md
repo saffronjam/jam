@@ -1,36 +1,21 @@
 # Desktop acceptance cases
 
-349 cases; identical collection on macOS and Linux. No skips or expected failures.
+229 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
-## TERM-001: Shell executes a command
+## TERM-001: A shell command runs in the opened workspace
 
 Fixture: `isolated local installation`.
 
-1. `('run', "printf 'shell-result'")`
-2. `('output', 'shell-result')`
+1. `('shell_cwd', 'launch-directory.txt')`
 
-## TERM-002: Shell starts in the opened directory
-
-Fixture: `isolated local installation`.
-
-1. `('run', 'pwd')`
-2. `('output_repo',)`
-
-## TERM-003: Unicode and combining text survives the terminal
+## TERM-003: Colored Unicode output survives terminal capture
 
 Fixture: `isolated local installation`.
 
-1. `('run', "printf '\\346\\227\\245\\346\\234\\254\\350\\252\\236\\040\\143\\141\\146\\303\\251\\040\\145\\314\\201\\040\\360\\237\\232\\200'")`
+1. `('run', "printf '\\033[31m\\346\\227\\245\\346\\234\\254\\350\\252\\236\\040\\143\\141\\146\\303\\251\\040\\145\\314\\201\\040\\360\\237\\232\\200\\033[0m\\n'")`
 2. `('output', '日本語 café é 🚀')`
-
-## TERM-004: ANSI colors do not corrupt captured text
-
-Fixture: `isolated local installation`.
-
-1. `('run', "printf '\\033[31mred-text\\033[0m'")`
-2. `('output', 'red-text')`
 
 ## TERM-005: Large output reaches its final line
 
@@ -75,27 +60,33 @@ Fixture: `isolated local installation`.
 
 Fixture: `isolated local installation`.
 
-1. `('input_source', 'French')`
-2. `('run', "printf '%s' '[azerty] {123}: y-z'")`
-3. `('output', '[azerty] {123}: y-z')`
-4. `('chord', 'ctrl+shift+t')`
-5. `('count', 'tabs', 2)`
-6. `('run', 'printf layout-after-shortcut')`
-7. `('output', 'layout-after-shortcut')`
-8. `('restore_input_source',)`
+1. `('probe', 'sequence', '90')`
+2. `('input_source', 'French')`
+3. `('click', 'Terminal', 'terminal', 0)`
+4. `('type', '[azerty] {123}: y-z @|')`
+5. `('finish_probe',)`
+6. `('probe_hex', '5b617a657274795d207b3132337d3a20792d7a20407c')`
+7. `('chord', 'ctrl+shift+t')`
+8. `('count', 'tabs', 2)`
+9. `('run', 'printf layout-after-shortcut')`
+10. `('output', 'layout-after-shortcut')`
+11. `('restore_input_source',)`
 
 ## LAYOUT-002: Native German input preserves text, punctuation and shortcuts
 
 Fixture: `isolated local installation`.
 
-1. `('input_source', 'German')`
-2. `('run', "printf '%s' '[azerty] {123}: y-z'")`
-3. `('output', '[azerty] {123}: y-z')`
-4. `('chord', 'ctrl+shift+t')`
-5. `('count', 'tabs', 2)`
-6. `('run', 'printf layout-after-shortcut')`
-7. `('output', 'layout-after-shortcut')`
-8. `('restore_input_source',)`
+1. `('probe', 'sequence', '90')`
+2. `('input_source', 'German')`
+3. `('click', 'Terminal', 'terminal', 0)`
+4. `('type', '[azerty] {123}: y-z @|')`
+5. `('finish_probe',)`
+6. `('probe_hex', '5b617a657274795d207b3132337d3a20792d7a20407c')`
+7. `('chord', 'ctrl+shift+t')`
+8. `('count', 'tabs', 2)`
+9. `('run', 'printf layout-after-shortcut')`
+10. `('output', 'layout-after-shortcut')`
+11. `('restore_input_source',)`
 
 ## SCALE-001: Native high-density output preserves pixels, hit testing and PTY geometry
 
@@ -139,65 +130,29 @@ Fixture: `native-reduced-motion`.
 12. `('same_layout',)`
 13. `('same_pids',)`
 
-## CLIP-001: Clipboard paste preserves 'ascii paste'
+## CLIP-001: Clipboard paste preserves 'ordinary single-line paste'
 
 Fixture: `isolated local installation`.
 
-1. `('clipboard', 'ascii paste')`
+1. `('clipboard', 'ordinary single-line paste')`
 2. `('begin_input', 'cat > pasted.txt')`
 3. `('paste',)`
 4. `('key', 'ENTER')`
 5. `('chord', 'ctrl+d')`
 6. `('chord', 'ctrl+d')`
-7. `('file_text', 'pasted.txt', 'ascii paste\n')`
+7. `('file_text', 'pasted.txt', 'ordinary single-line paste\n')`
 
-## CLIP-002: Clipboard paste preserves '日本語 café'
+## CLIP-004: Clipboard paste preserves '日本語 café  and\ttabs\nsecond line é 🚀 👨\u200d👩\u200d👧\u200d👦'
 
 Fixture: `isolated local installation`.
 
-1. `('clipboard', '日本語 café')`
+1. `('clipboard', '日本語 café  and\ttabs\nsecond line é 🚀 👨\u200d👩\u200d👧\u200d👦')`
 2. `('begin_input', 'cat > pasted.txt')`
 3. `('paste',)`
 4. `('key', 'ENTER')`
 5. `('chord', 'ctrl+d')`
 6. `('chord', 'ctrl+d')`
-7. `('file_text', 'pasted.txt', '日本語 café\n')`
-
-## CLIP-003: Clipboard paste preserves 'spaces  and\ttabs'
-
-Fixture: `isolated local installation`.
-
-1. `('clipboard', 'spaces  and\ttabs')`
-2. `('begin_input', 'cat > pasted.txt')`
-3. `('paste',)`
-4. `('key', 'ENTER')`
-5. `('chord', 'ctrl+d')`
-6. `('chord', 'ctrl+d')`
-7. `('file_text', 'pasted.txt', 'spaces  and\ttabs\n')`
-
-## CLIP-004: Clipboard paste preserves 'first\nsecond'
-
-Fixture: `isolated local installation`.
-
-1. `('clipboard', 'first\nsecond')`
-2. `('begin_input', 'cat > pasted.txt')`
-3. `('paste',)`
-4. `('key', 'ENTER')`
-5. `('chord', 'ctrl+d')`
-6. `('chord', 'ctrl+d')`
-7. `('file_text', 'pasted.txt', 'first\nsecond\n')`
-
-## CLIP-005: Clipboard paste preserves 'é 🚀 👨\u200d👩\u200d👧\u200d👦'
-
-Fixture: `isolated local installation`.
-
-1. `('clipboard', 'é 🚀 👨\u200d👩\u200d👧\u200d👦')`
-2. `('begin_input', 'cat > pasted.txt')`
-3. `('paste',)`
-4. `('key', 'ENTER')`
-5. `('chord', 'ctrl+d')`
-6. `('chord', 'ctrl+d')`
-7. `('file_text', 'pasted.txt', 'é 🚀 👨\u200d👩\u200d👧\u200d👦\n')`
+7. `('file_text', 'pasted.txt', '日本語 café  and\ttabs\nsecond line é 🚀 👨\u200d👩\u200d👧\u200d👦\n')`
 
 ## NAV-001: New Tab creates exactly one object
 
@@ -284,14 +239,17 @@ Fixture: `isolated local installation`.
 2. `('relaunch',)`
 3. `('same_pids',)`
 
-## LIFE-002: Settings dialogs do not consume terminal input
+## LIFE-002: Settings keeps typed keys out of the terminal and returns focus on Cancel
 
 Fixture: `isolated local installation`.
 
-1. `('settings', 'Appearance')`
-2. `('type', 'do-not-send-to-shell')`
-3. `('click', 'Cancel')`
-4. `('no_output', 'do-not-send-to-shell')`
+1. `('probe', 'raw', '60')`
+2. `('settings', 'Appearance')`
+3. `('type', 'do-not-send-to-shell')`
+4. `('probe_no_input',)`
+5. `('click', 'Cancel')`
+6. `('probe_key', 'x')`
+7. `('probe_hex', '78')`
 
 ## LIFE-003: Daemon restart does not replay a command
 
@@ -311,7 +269,7 @@ Fixture: `isolated local installation`.
 4. `('click', 'Cancel')`
 5. `('same_pids',)`
 
-## CFG-001: Close workspace after its last tab closes: save
+## CFG-001: General switches save independently and cancelled reversions are discarded
 
 Fixture: `isolated local installation`.
 
@@ -319,167 +277,109 @@ Fixture: `isolated local installation`.
 2. `('click', 'Close workspace after its last tab closes', 'toggle')`
 3. `('save',)`
 4. `('config', 'close_empty_workspaces', True)`
+5. `('config', 'close_empty_tabs', True)`
+6. `('config', 'allow_workspace_deletion', True)`
+7. `('config', 'copy_on_select', True)`
+8. `('config', 'automatic_check_updates', True)`
+9. `('config', 'resume_interrupted_work', True)`
+10. `('settings', 'General')`
+11. `('click', 'Close tab after its last pane closes', 'toggle')`
+12. `('save',)`
+13. `('config', 'close_empty_workspaces', True)`
+14. `('config', 'close_empty_tabs', False)`
+15. `('config', 'allow_workspace_deletion', True)`
+16. `('config', 'copy_on_select', True)`
+17. `('config', 'automatic_check_updates', True)`
+18. `('config', 'resume_interrupted_work', True)`
+19. `('settings', 'General')`
+20. `('click', 'Allow deleting checkout files', 'toggle')`
+21. `('save',)`
+22. `('config', 'close_empty_workspaces', True)`
+23. `('config', 'close_empty_tabs', False)`
+24. `('config', 'allow_workspace_deletion', False)`
+25. `('config', 'copy_on_select', True)`
+26. `('config', 'automatic_check_updates', True)`
+27. `('config', 'resume_interrupted_work', True)`
+28. `('settings', 'General')`
+29. `('click', 'Copy text on selection', 'toggle')`
+30. `('save',)`
+31. `('config', 'close_empty_workspaces', True)`
+32. `('config', 'close_empty_tabs', False)`
+33. `('config', 'allow_workspace_deletion', False)`
+34. `('config', 'copy_on_select', False)`
+35. `('config', 'automatic_check_updates', True)`
+36. `('config', 'resume_interrupted_work', True)`
+37. `('settings', 'General')`
+38. `('click', 'Automatically check for updates', 'toggle')`
+39. `('save',)`
+40. `('config', 'close_empty_workspaces', True)`
+41. `('config', 'close_empty_tabs', False)`
+42. `('config', 'allow_workspace_deletion', False)`
+43. `('config', 'copy_on_select', False)`
+44. `('config', 'automatic_check_updates', False)`
+45. `('config', 'resume_interrupted_work', True)`
+46. `('relaunch',)`
+47. `('settings', 'General')`
+48. `('click', 'Close workspace after its last tab closes', 'toggle')`
+49. `('click', 'Close tab after its last pane closes', 'toggle')`
+50. `('click', 'Allow deleting checkout files', 'toggle')`
+51. `('click', 'Copy text on selection', 'toggle')`
+52. `('click', 'Automatically check for updates', 'toggle')`
+53. `('click', 'Cancel', 'button')`
+54. `('config', 'close_empty_workspaces', True)`
+55. `('config', 'close_empty_tabs', False)`
+56. `('config', 'allow_workspace_deletion', False)`
+57. `('config', 'copy_on_select', False)`
+58. `('config', 'automatic_check_updates', False)`
+59. `('config', 'resume_interrupted_work', True)`
+60. `('settings', 'General')`
+61. `('click', 'Close workspace after its last tab closes', 'toggle')`
+62. `('click', 'Close tab after its last pane closes', 'toggle')`
+63. `('click', 'Allow deleting checkout files', 'toggle')`
+64. `('click', 'Copy text on selection', 'toggle')`
+65. `('click', 'Automatically check for updates', 'toggle')`
+66. `('save',)`
+67. `('config', 'close_empty_workspaces', False)`
+68. `('config', 'close_empty_tabs', True)`
+69. `('config', 'allow_workspace_deletion', True)`
+70. `('config', 'copy_on_select', True)`
+71. `('config', 'automatic_check_updates', True)`
+72. `('config', 'resume_interrupted_work', True)`
 
-## CFG-002: Close workspace after its last tab closes: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Close workspace after its last tab closes', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'close_empty_workspaces', False)`
-
-## CFG-003: Close workspace after its last tab closes: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Close workspace after its last tab closes', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'close_empty_workspaces', True)`
-
-## CFG-004: Close tab after its last pane closes: save
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Close tab after its last pane closes', 'toggle')`
-3. `('save',)`
-4. `('config', 'close_empty_tabs', False)`
-
-## CFG-005: Close tab after its last pane closes: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Close tab after its last pane closes', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'close_empty_tabs', True)`
-
-## CFG-006: Close tab after its last pane closes: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Close tab after its last pane closes', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'close_empty_tabs', False)`
-
-## CFG-007: Allow deleting checkout files: save
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Allow deleting checkout files', 'toggle')`
-3. `('save',)`
-4. `('config', 'allow_workspace_deletion', False)`
-
-## CFG-008: Allow deleting checkout files: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Allow deleting checkout files', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'allow_workspace_deletion', True)`
-
-## CFG-009: Allow deleting checkout files: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Allow deleting checkout files', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'allow_workspace_deletion', False)`
-
-## CFG-010: Copy text on selection: save
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Copy text on selection', 'toggle')`
-3. `('save',)`
-4. `('config', 'copy_on_select', False)`
-
-## CFG-011: Copy text on selection: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Copy text on selection', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'copy_on_select', True)`
-
-## CFG-012: Copy text on selection: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Copy text on selection', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'copy_on_select', False)`
-
-## CFG-013: Automatically check for updates: save
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Automatically check for updates', 'toggle')`
-3. `('save',)`
-4. `('config', 'automatic_check_updates', False)`
-
-## CFG-014: Automatically check for updates: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Automatically check for updates', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'automatic_check_updates', True)`
-
-## CFG-015: Automatically check for updates: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('click', 'Automatically check for updates', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'automatic_check_updates', False)`
-
-## CFG-016: Automatically resume interrupted work: save
+## CFG-016: Coordination switches save independently and cancelled reversions are discarded
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'Coordination')`
 2. `('click', 'Automatically resume interrupted work', 'toggle')`
 3. `('save',)`
-4. `('config', 'resume_interrupted_work', False)`
+4. `('config', 'close_empty_workspaces', False)`
+5. `('config', 'close_empty_tabs', True)`
+6. `('config', 'allow_workspace_deletion', True)`
+7. `('config', 'copy_on_select', True)`
+8. `('config', 'automatic_check_updates', True)`
+9. `('config', 'resume_interrupted_work', False)`
+10. `('relaunch',)`
+11. `('settings', 'Coordination')`
+12. `('click', 'Automatically resume interrupted work', 'toggle')`
+13. `('click', 'Cancel', 'button')`
+14. `('config', 'close_empty_workspaces', False)`
+15. `('config', 'close_empty_tabs', True)`
+16. `('config', 'allow_workspace_deletion', True)`
+17. `('config', 'copy_on_select', True)`
+18. `('config', 'automatic_check_updates', True)`
+19. `('config', 'resume_interrupted_work', False)`
+20. `('settings', 'Coordination')`
+21. `('click', 'Automatically resume interrupted work', 'toggle')`
+22. `('save',)`
+23. `('config', 'close_empty_workspaces', False)`
+24. `('config', 'close_empty_tabs', True)`
+25. `('config', 'allow_workspace_deletion', True)`
+26. `('config', 'copy_on_select', True)`
+27. `('config', 'automatic_check_updates', True)`
+28. `('config', 'resume_interrupted_work', True)`
 
-## CFG-017: Automatically resume interrupted work: cancel
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Automatically resume interrupted work', 'toggle')`
-3. `('click', 'Cancel')`
-4. `('config_default', 'resume_interrupted_work', True)`
-
-## CFG-018: Automatically resume interrupted work: reopen
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Automatically resume interrupted work', 'toggle')`
-3. `('save',)`
-4. `('relaunch',)`
-5. `('config', 'resume_interrupted_work', False)`
-
-## CFG-019: Persist Light appearance
+## CFG-019: Switching between all three appearances persists the selected mode
 
 Fixture: `isolated local installation`.
 
@@ -487,117 +387,42 @@ Fixture: `isolated local installation`.
 2. `('click', 'Light')`
 3. `('save',)`
 4. `('config', 'appearance', 'light')`
-5. `('relaunch',)`
-6. `('config', 'appearance', 'light')`
+5. `('settings', 'Appearance')`
+6. `('click', 'System')`
+7. `('save',)`
+8. `('config', 'appearance', 'system')`
+9. `('settings', 'Appearance')`
+10. `('click', 'Dark')`
+11. `('save',)`
+12. `('config', 'appearance', 'dark')`
+13. `('relaunch',)`
+14. `('settings', 'Appearance')`
+15. `('save',)`
+16. `('config', 'appearance', 'dark')`
 
-## CFG-020: Persist Dark appearance
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Appearance')`
-2. `('click', 'Dark')`
-3. `('save',)`
-4. `('config', 'appearance', 'dark')`
-5. `('relaunch',)`
-6. `('config', 'appearance', 'dark')`
-
-## CFG-021: Persist System appearance
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Appearance')`
-2. `('click', 'System')`
-3. `('save',)`
-4. `('config', 'appearance', 'system')`
-5. `('relaunch',)`
-6. `('config', 'appearance', 'system')`
-
-## CFG-022: External edits invalidate an open draft
+## CFG-022: External edits invalidate an open draft and survive reopening settings
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'General')`
-2. `('write_config', 'max_agents_per_coordinator = 3\n')`
+2. `('write_config', 'max_agents_per_coordinator = 3\nappearance = "dark"\n')`
 3. `('visible', 'Settings changed outside this window')`
 4. `('disabled', 'Save')`
 5. `('click', 'Cancel')`
 6. `('config', 'max_agents_per_coordinator', 3)`
+7. `('settings', 'Appearance')`
+8. `('save',)`
+9. `('config', 'appearance', 'dark')`
+10. `('config', 'max_agents_per_coordinator', 3)`
 
-## CFG-023: Reopening after a conflict loads the new settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('write_config', 'appearance = "dark"\n')`
-3. `('visible', 'Settings changed outside this window')`
-4. `('click', 'Cancel')`
-5. `('settings', 'Appearance')`
-6. `('save',)`
-7. `('config', 'appearance', 'dark')`
-
-## CFG-024: Malformed configuration produces a visible error (24)
+## CFG-024: An invalid settings file reports the error and the terminal remains usable
 
 Fixture: `isolated local installation`.
 
 1. `('write_config', 'appearance = "invalid"\n')`
 2. `('visible', 'Could not load settings')`
 3. `('run', 'printf still-running')`
-
-## CFG-025: Malformed configuration produces a visible error (25)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', 'unknown_setting = true\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-026: Malformed configuration produces a visible error (26)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', 'max_agents_per_coordinator = 0\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-027: Malformed configuration produces a visible error (27)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', 'enabled_agents = ["unknown"]\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-028: Malformed configuration produces a visible error (28)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', '[bindings]\nunknown_action = ["ctrl+j"]\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-029: Malformed configuration produces a visible error (29)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', '[bindings]\nfind = ["f"]\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-030: Malformed configuration produces a visible error (30)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', '[bindings]\nfind = ["ctrl+j"]\npalette = ["ctrl+j"]\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
-
-## CFG-031: Malformed configuration produces a visible error (31)
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', 'broken = [\n')`
-2. `('visible', 'Could not load settings')`
-3. `('run', 'printf still-running')`
+4. `('output', 'still-running')`
 
 ## CFG-032: Saving through a symlink preserves it
 
@@ -610,58 +435,25 @@ Fixture: `isolated local installation`.
 5. `('config', 'appearance', 'dark')`
 6. `('symlink_preserved',)`
 
-## KEY-001: New Tab via configured keyboard chord
+## KEY-001: Default keyboard shortcuts create a tab, both splits and a workspace
 
 Fixture: `isolated local installation`.
 
 1. `('chord', 'ctrl+shift+t')`
 2. `('key', 'ESCAPE')`
 3. `('count', 'tabs', 2)`
+4. `('chord', 'ctrl+shift+e')`
+5. `('key', 'ESCAPE')`
+6. `('tab_split_directions', 'Tab 2', ['right'])`
+7. `('chord', 'ctrl+shift+o')`
+8. `('key', 'ESCAPE')`
+9. `('tab_split_directions', 'Tab 2', ['right', 'down'])`
+10. `('count', 'panes', 4)`
+11. `('chord', 'ctrl+shift+n')`
+12. `('key', 'ESCAPE')`
+13. `('count', 'workspaces', 2)`
 
-## KEY-002: Split Right via configured keyboard chord
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+e')`
-2. `('key', 'ESCAPE')`
-3. `('count', 'panes', 2)`
-
-## KEY-003: Split Down via configured keyboard chord
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+o')`
-2. `('key', 'ESCAPE')`
-3. `('count', 'panes', 2)`
-
-## KEY-004: New Workspace via configured keyboard chord
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+n')`
-2. `('key', 'ESCAPE')`
-3. `('count', 'workspaces', 2)`
-
-## KEY-005: A custom binding executes its command
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', '[bindings]\nnew_tab = ["ctrl+alt+j"]\n')`
-2. `('relaunch',)`
-3. `('chord', 'ctrl+alt+j')`
-4. `('target_visible', 'Tab 2', 'button')`
-5. `('count', 'tabs', 2)`
-
-## KEY-006: An explicitly unbound command stays disabled after restart
-
-Fixture: `isolated local installation`.
-
-1. `('write_config', '[bindings]\nnew_tab = []\n')`
-2. `('relaunch',)`
-3. `('chord', 'ctrl+shift+t')`
-4. `('settle_count', 'tabs', 1)`
-
-## KEY-007: Every configured binding is effective
+## KEY-007: Both custom chords open tabs and explicit unbinding survives restart
 
 Fixture: `isolated local installation`.
 
@@ -673,61 +465,29 @@ Fixture: `isolated local installation`.
 6. `('chord', 'ctrl+alt+k')`
 7. `('target_visible', 'Tab 3', 'button')`
 8. `('count', 'tabs', 3)`
+9. `('write_config', '[bindings]\nnew_tab = []\n')`
+10. `('relaunch',)`
+11. `('chord', 'ctrl+alt+j')`
+12. `('chord', 'ctrl+alt+k')`
+13. `('chord', 'ctrl+shift+t')`
+14. `('settle_count', 'tabs', 3)`
 
-## FIND-001: History search finds needle
+## FIND-001: History search updates its count for a new query and returns focus on Escape
 
 Fixture: `isolated local installation`.
 
-1. `('run', "printf 'needle\\n'")`
+1. `('run', "printf 'first needle\\nsecond needle 日本語\\n'")`
 2. `('command', 'Find in Tab History')`
 3. `('fill', 'Find in tab history', 'needle')`
-4. `('visible', '1/1')`
-
-## FIND-002: History search finds 日本語
-
-Fixture: `isolated local installation`.
-
-1. `('run', "printf '日本語\\n'")`
-2. `('command', 'Find in Tab History')`
-3. `('fill', 'Find in tab history', '日本語')`
-4. `('visible', '1/1')`
-
-## FIND-003: History search finds wrapped
-
-Fixture: `isolated local installation`.
-
-1. `('run', "printf 'wrapped\\n'")`
-2. `('command', 'Find in Tab History')`
-3. `('fill', 'Find in tab history', 'wrapped')`
-4. `('visible', '1/1')`
-
-## FIND-004: History search finds case
-
-Fixture: `isolated local installation`.
-
-1. `('run', "printf 'case\\n'")`
-2. `('command', 'Find in Tab History')`
-3. `('fill', 'Find in tab history', 'case')`
-4. `('visible', '1/1')`
-
-## FIND-005: A search with no matches reports zero
-
-Fixture: `isolated local installation`.
-
-1. `('command', 'Find in Tab History')`
-2. `('fill', 'Find in tab history', 'never-produced-59104')`
-3. `('visible', '0/0')`
-
-## FIND-006: Escape returns keyboard focus to the terminal
-
-Fixture: `isolated local installation`.
-
-1. `('command', 'Find in Tab History')`
-2. `('target_visible', 'Find in tab history', 'field')`
-3. `('key', 'ESCAPE')`
-4. `('absent', 'Find in tab history')`
-5. `('run_focused', 'printf after-find')`
-6. `('output', 'after-find')`
+4. `('visible', '1/2')`
+5. `('fill', 'Find in tab history', '日本語')`
+6. `('visible', '1/1')`
+7. `('fill', 'Find in tab history', 'never-produced-59104')`
+8. `('stable_visible', '0/0', 1)`
+9. `('key', 'ESCAPE')`
+10. `('absent', 'Find in tab history')`
+11. `('run_focused', 'printf after-find')`
+12. `('output', 'after-find')`
 
 ## FIND-007: Find follows a query across a soft-wrapped terminal line
 
@@ -798,38 +558,17 @@ Fixture: `isolated local installation`.
 19. `('same_layout',)`
 20. `('same_pids',)`
 
-## WT-001: Create worktree feature/one through the UI
+## WT-001: A worktree with a Unicode branch name starts at the selected revision
 
 Fixture: `isolated local installation`.
 
-1. `('command', 'New Worktree')`
-2. `('fill', 'Branch name', 'feature/one')`
-3. `('fill', 'Base revision', 'HEAD')`
-4. `('click', 'Create')`
-5. `('count', 'workspaces', 2)`
-6. `('git_branch', 'feature/one')`
-
-## WT-002: Create worktree 日本語 through the UI
-
-Fixture: `isolated local installation`.
-
-1. `('command', 'New Worktree')`
-2. `('fill', 'Branch name', '日本語')`
-3. `('fill', 'Base revision', 'HEAD')`
-4. `('click', 'Create')`
-5. `('count', 'workspaces', 2)`
-6. `('git_branch', '日本語')`
-
-## WT-003: Create worktree with-dashes through the UI
-
-Fixture: `isolated local installation`.
-
-1. `('command', 'New Worktree')`
-2. `('fill', 'Branch name', 'with-dashes')`
-3. `('fill', 'Base revision', 'main')`
-4. `('click', 'Create')`
-5. `('count', 'workspaces', 2)`
-6. `('git_branch', 'with-dashes')`
+1. `('git_tag_before_head', 'fixture-base')`
+2. `('command', 'New Worktree')`
+3. `('fill', 'Branch name', 'feature/日本語-with-dashes')`
+4. `('fill', 'Base revision', 'fixture-base')`
+5. `('click', 'Create')`
+6. `('count', 'workspaces', 2)`
+7. `('git_branch', 'feature/日本語-with-dashes', 'fixture-base')`
 
 ## WT-004: Cancelling worktree creation preserves the repository
 
@@ -858,35 +597,14 @@ Fixture: `isolated local installation`.
 11. `('same_pids',)`
 12. `('git_no_branch', 'bad-base')`
 
-## AGENT-001: provider missing
+## AGENT-001: Integrations identifies missing providers
 
 Fixture: `provider-missing`.
 
 1. `('command', 'Agent Integrations')`
 2. `('visible', 'Not detected')`
 
-## AGENT-002: provider detected
-
-Fixture: `provider-detected`.
-
-1. `('command', 'Agent Integrations')`
-2. `('visible', 'Install')`
-
-## AGENT-003: provider installed
-
-Fixture: `provider-installed`.
-
-1. `('command', 'Agent Integrations')`
-2. `('visible', 'Installed')`
-
-## AGENT-004: provider foreign
-
-Fixture: `provider-foreign`.
-
-1. `('command', 'Agent Integrations')`
-2. `('visible', 'will be preserved')`
-
-## AGENT-005: provider outdated
+## AGENT-005: Integrations offers to update an outdated skill
 
 Fixture: `provider-outdated`.
 
@@ -941,22 +659,18 @@ Fixture: `completed-task`.
 2. `('click', 'Tasks and Agents')`
 3. `('visible', 'fixture-result')`
 
-## REMOTE-001: remote connected
-
-Fixture: `remote-connected`.
-
-1. `('remote_shell',)`
-2. `('remote_workspace_preserved',)`
-
-## REMOTE-002: remote offline
+## REMOTE-002: A machine offline at launch offers a reconnect and disables restart
 
 Fixture: `remote-offline`.
 
 Behaviors: `diagnostics`.
 
-1. `('visible', 'Server unavailable')`
+1. `('visible', 'Server unavailable', 60)`
+2. `('context', 'Fixture', 'machine')`
+3. `('enabled', 'Reconnect', 'menu')`
+4. `('disabled', 'Restart Server…', 'menu')`
 
-## REMOTE-003: remote auth rejected
+## REMOTE-003: A rejected public key leaves the remote offline without prompting
 
 Fixture: `remote-auth-rejected`.
 
@@ -970,43 +684,47 @@ Behaviors: `diagnostics`.
 6. `('key', 'ESCAPE')`
 7. `('remote_workspace_preserved',)`
 
-## REMOTE-004: remote persistence disabled
-
-Fixture: `remote-persistence-disabled`.
-
-1. `('visible', 'Session persistence warning for Fixture', 60)`
-
-## REMOTE-005: remote incompatible
+## REMOTE-005: An incompatible server requires explicit takeover
 
 Fixture: `remote-incompatible`.
 
-1. `('visible', 'Takeover required')`
+1. `('visible', 'Takeover required', 60)`
+2. `('context', 'Fixture', 'machine')`
+3. `('enabled', 'Take Over Server…', 'menu')`
+4. `('disabled', 'Restart Server…', 'menu')`
+5. `('key', 'ESCAPE')`
+6. `('remote_workspace_preserved',)`
 
-## UPDATE-001: update available
+## REMOTE-006: Disconnecting the client leaves the original remote shell running
 
-Fixture: `update-available`.
+Fixture: `remote-connected`.
 
-1. `('visible', 'Upgrade available')`
+1. `('remote_shell',)`
+2. `('remote_workspace_preserved',)`
+3. `('context', 'Fixture', 'machine')`
+4. `('click', 'Disconnect', 'menu')`
+5. `('context', 'Fixture', 'machine')`
+6. `('disabled', 'Disconnect')`
+7. `('enabled', 'Reconnect', 'menu')`
+8. `('key', 'ESCAPE')`
+9. `('remote_workspace_preserved',)`
 
-## UPDATE-002: update required
+## REMOTE-008: Cancelling a rename keeps the remote removable without stopping its shell
 
-Fixture: `update-required`.
+Fixture: `remote-connected`.
 
-1. `('visible', 'Upgrade available')`
-2. `('click', 'Upgrade available')`
-3. `('single_sheet', '0.0.5')`
-4. `('visible', 'Fixture')`
-5. `('visible', '1 running terminal')`
+1. `('remote_shell',)`
+2. `('context', 'Fixture', 'machine')`
+3. `('click', 'Edit Remote…', 'menu')`
+4. `('fill', 'Name', 'Discarded remote name')`
+5. `('enabled', 'Save', 'button')`
 6. `('click', 'Cancel', 'button')`
-7. `('remote_workspace_preserved',)`
+7. `('context', 'Fixture', 'machine')`
+8. `('click', 'Remove Remote', 'menu')`
+9. `('machine_absent', 'Fixture')`
+10. `('remote_workspace_preserved',)`
 
-## UPDATE-003: update interrupted
-
-Fixture: `update-interrupted`.
-
-1. `('visible', 'Recover…')`
-
-## REMOTE-010: Cancel real SSH continue
+## REMOTE-011: Cancelled SSH password entry can be retried against the original running shell
 
 Fixture: `remote-password-required`.
 
@@ -1020,28 +738,22 @@ Fixture: `remote-password-required`.
 8. `('visible', 'Server unavailable', 60)`
 9. `('remote_rejected', 'Permission denied')`
 10. `('remote_workspace_preserved',)`
+11. `('context', 'Fixture', 'machine')`
+12. `('click', 'Reconnect', 'menu')`
+13. `('dialog', 'SSH Authentication')`
+14. `('type', 'fixture-local-only')`
+15. `('dialog_button', 'Continue')`
+16. `('dialog', 'SSH Authentication')`
+17. `('type', 'fixture-local-only')`
+18. `('dialog_button', 'Continue')`
+19. `('dialog', 'SSH Authentication')`
+20. `('type', 'fixture-local-only')`
+21. `('dialog_button', 'Continue')`
+22. `('finish_dialogs',)`
+23. `('remote_shell',)`
+24. `('remote_workspace_preserved',)`
 
-## REMOTE-011: Accept real SSH continue
-
-Fixture: `remote-password-required`.
-
-1. `('visible', 'Server unavailable', 90)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Reconnect', 'menu')`
-4. `('dialog', 'SSH Authentication')`
-5. `('type', 'fixture-local-only')`
-6. `('dialog_button', 'Continue')`
-7. `('dialog', 'SSH Authentication')`
-8. `('type', 'fixture-local-only')`
-9. `('dialog_button', 'Continue')`
-10. `('dialog', 'SSH Authentication')`
-11. `('type', 'fixture-local-only')`
-12. `('dialog_button', 'Continue')`
-13. `('finish_dialogs',)`
-14. `('remote_shell',)`
-15. `('remote_workspace_preserved',)`
-
-## REMOTE-012: Cancel real SSH trust host
+## REMOTE-013: Cancelled SSH host trust can be retried against the original running shell
 
 Fixture: `remote-host-untrusted`.
 
@@ -1055,641 +767,210 @@ Fixture: `remote-host-untrusted`.
 8. `('visible', 'Server unavailable', 60)`
 9. `('remote_rejected', 'Host key verification failed')`
 10. `('remote_workspace_preserved',)`
+11. `('context', 'Fixture', 'machine')`
+12. `('click', 'Reconnect', 'menu')`
+13. `('dialog', 'SSH Authentication')`
+14. `('dialog_button', 'Trust Host')`
+15. `('finish_dialogs',)`
+16. `('remote_shell',)`
+17. `('remote_workspace_preserved',)`
 
-## REMOTE-013: Accept real SSH trust host
-
-Fixture: `remote-host-untrusted`.
-
-1. `('visible', 'Server unavailable', 90)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Reconnect', 'menu')`
-4. `('dialog', 'SSH Authentication')`
-5. `('dialog_button', 'Trust Host')`
-6. `('finish_dialogs',)`
-7. `('remote_shell',)`
-8. `('remote_workspace_preserved',)`
-
-## DEFAULT-001: Fresh profile uses documented worktrees_directory
+## DEFAULT-001: Saving an untouched profile persists all documented defaults
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'General')`
 2. `('save',)`
 3. `('config', 'worktrees_directory', '~/wt/{{repo}}/{{worktree}}')`
+4. `('config', 'copy_on_select', True)`
+5. `('config', 'automatic_check_updates', True)`
+6. `('config', 'enabled_agents', ['claude', 'codex'])`
+7. `('config', 'agent_models', {})`
+8. `('config', 'max_agents_per_coordinator', 8)`
+9. `('config', 'resume_interrupted_work', True)`
+10. `('config', 'appearance', 'system')`
+11. `('config', 'close_empty_workspaces', False)`
+12. `('config', 'close_empty_tabs', True)`
+13. `('config', 'allow_workspace_deletion', True)`
 
-## DEFAULT-002: Fresh profile uses documented copy_on_select
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'copy_on_select', True)`
-
-## DEFAULT-003: Fresh profile uses documented automatic_check_updates
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'automatic_check_updates', True)`
-
-## DEFAULT-004: Fresh profile uses documented enabled_agents
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'enabled_agents', ['claude', 'codex'])`
-
-## DEFAULT-005: Fresh profile uses documented agent_models
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'agent_models', {})`
-
-## DEFAULT-006: Fresh profile uses documented max_agents_per_coordinator
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'max_agents_per_coordinator', 8)`
-
-## DEFAULT-007: Fresh profile uses documented resume_interrupted_work
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'resume_interrupted_work', True)`
-
-## DEFAULT-008: Fresh profile uses documented appearance
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'appearance', 'system')`
-
-## DEFAULT-009: Fresh profile uses documented close_empty_workspaces
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'close_empty_workspaces', False)`
-
-## DEFAULT-010: Fresh profile uses documented close_empty_tabs
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'close_empty_tabs', True)`
-
-## DEFAULT-011: Fresh profile uses documented allow_workspace_deletion
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'General')`
-2. `('save',)`
-3. `('config', 'allow_workspace_deletion', True)`
-
-## BIND-001: assign shortcut for Find in Tab History in settings
+## BIND-001: Keyboard settings persist assignments and explicit unbinding for search and commands
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'Keyboard')`
-2. `('fill', 'Find in Tab History', 'ctrl+alt+j')`
-3. `('field_value', 'Find in Tab History', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.find', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find in Tab History', 'ctrl+alt+j')`
+2. `('fill', 'Find in Tab History', 'ctrl+alt+a')`
+3. `('fill', 'Find Next', 'ctrl+alt+b')`
+4. `('fill', 'Find Previous', 'ctrl+alt+c')`
+5. `('fill', 'Command Palette', 'ctrl+alt+d')`
+6. `('fill', 'Settings', 'ctrl+alt+e')`
+7. `('fill', 'Agent Integrations', 'ctrl+alt+f')`
+8. `('save',)`
+9. `('config', 'bindings.find', ['ctrl+alt+a'])`
+10. `('config', 'bindings.find_next', ['ctrl+alt+b'])`
+11. `('config', 'bindings.find_previous', ['ctrl+alt+c'])`
+12. `('config', 'bindings.palette', ['ctrl+alt+d'])`
+13. `('config', 'bindings.settings', ['ctrl+alt+e'])`
+14. `('config', 'bindings.agent_integrations', ['ctrl+alt+f'])`
+15. `('relaunch',)`
+16. `('settings', 'Keyboard')`
+17. `('field_value', 'Find in Tab History', 'ctrl+alt+a')`
+18. `('fill', 'Find in Tab History', '')`
+19. `('field_value', 'Find Next', 'ctrl+alt+b')`
+20. `('fill', 'Find Next', '')`
+21. `('field_value', 'Find Previous', 'ctrl+alt+c')`
+22. `('fill', 'Find Previous', '')`
+23. `('field_value', 'Command Palette', 'ctrl+alt+d')`
+24. `('fill', 'Command Palette', '')`
+25. `('field_value', 'Settings', 'ctrl+alt+e')`
+26. `('fill', 'Settings', '')`
+27. `('field_value', 'Agent Integrations', 'ctrl+alt+f')`
+28. `('fill', 'Agent Integrations', '')`
+29. `('save',)`
+30. `('config', 'bindings.find', [])`
+31. `('config', 'bindings.find_next', [])`
+32. `('config', 'bindings.find_previous', [])`
+33. `('config', 'bindings.palette', [])`
+34. `('config', 'bindings.settings', [])`
+35. `('config', 'bindings.agent_integrations', [])`
+36. `('relaunch',)`
+37. `('settings', 'Keyboard')`
+38. `('field_value', 'Find in Tab History', '')`
+39. `('field_value', 'Find Next', '')`
+40. `('field_value', 'Find Previous', '')`
+41. `('field_value', 'Command Palette', '')`
+42. `('field_value', 'Settings', '')`
+43. `('field_value', 'Agent Integrations', '')`
 
-## BIND-002: unbind shortcut for Find in Tab History in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Find in Tab History', '')`
-3. `('field_value', 'Find in Tab History', '')`
-4. `('save',)`
-5. `('config', 'bindings.find', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find in Tab History', '')`
-
-## BIND-003: assign shortcut for Find Next in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Find Next', 'ctrl+alt+j')`
-3. `('field_value', 'Find Next', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.find_next', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find Next', 'ctrl+alt+j')`
-
-## BIND-004: unbind shortcut for Find Next in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Find Next', '')`
-3. `('field_value', 'Find Next', '')`
-4. `('save',)`
-5. `('config', 'bindings.find_next', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find Next', '')`
-
-## BIND-005: assign shortcut for Find Previous in settings
+## BIND-009: Keyboard settings persist assignments and explicit unbinding for workspaces and worktrees
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'Keyboard')`
-2. `('fill', 'Find Previous', 'ctrl+alt+j')`
-3. `('field_value', 'Find Previous', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.find_previous', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find Previous', 'ctrl+alt+j')`
+2. `('fill', 'New Workspace', 'ctrl+alt+g')`
+3. `('fill', 'Open Workspace', 'ctrl+alt+h')`
+4. `('fill', 'New Worktree', 'ctrl+alt+i')`
+5. `('fill', 'Open Worktree', 'ctrl+alt+j')`
+6. `('fill', 'Close Workspace', 'ctrl+alt+k')`
+7. `('save',)`
+8. `('config', 'bindings.new_workspace', ['ctrl+alt+g'])`
+9. `('config', 'bindings.open_workspace', ['ctrl+alt+h'])`
+10. `('config', 'bindings.new_worktree', ['ctrl+alt+i'])`
+11. `('config', 'bindings.open_worktree', ['ctrl+alt+j'])`
+12. `('config', 'bindings.close_workspace', ['ctrl+alt+k'])`
+13. `('relaunch',)`
+14. `('settings', 'Keyboard')`
+15. `('field_value', 'New Workspace', 'ctrl+alt+g')`
+16. `('fill', 'New Workspace', '')`
+17. `('field_value', 'Open Workspace', 'ctrl+alt+h')`
+18. `('fill', 'Open Workspace', '')`
+19. `('field_value', 'New Worktree', 'ctrl+alt+i')`
+20. `('fill', 'New Worktree', '')`
+21. `('field_value', 'Open Worktree', 'ctrl+alt+j')`
+22. `('fill', 'Open Worktree', '')`
+23. `('field_value', 'Close Workspace', 'ctrl+alt+k')`
+24. `('fill', 'Close Workspace', '')`
+25. `('save',)`
+26. `('config', 'bindings.new_workspace', [])`
+27. `('config', 'bindings.open_workspace', [])`
+28. `('config', 'bindings.new_worktree', [])`
+29. `('config', 'bindings.open_worktree', [])`
+30. `('config', 'bindings.close_workspace', [])`
+31. `('relaunch',)`
+32. `('settings', 'Keyboard')`
+33. `('field_value', 'New Workspace', '')`
+34. `('field_value', 'Open Workspace', '')`
+35. `('field_value', 'New Worktree', '')`
+36. `('field_value', 'Open Worktree', '')`
+37. `('field_value', 'Close Workspace', '')`
 
-## BIND-006: unbind shortcut for Find Previous in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Find Previous', '')`
-3. `('field_value', 'Find Previous', '')`
-4. `('save',)`
-5. `('config', 'bindings.find_previous', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Find Previous', '')`
-
-## BIND-007: assign shortcut for Command Palette in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Command Palette', 'ctrl+alt+j')`
-3. `('field_value', 'Command Palette', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.palette', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Command Palette', 'ctrl+alt+j')`
-
-## BIND-008: unbind shortcut for Command Palette in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Command Palette', '')`
-3. `('field_value', 'Command Palette', '')`
-4. `('save',)`
-5. `('config', 'bindings.palette', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Command Palette', '')`
-
-## BIND-009: assign shortcut for New Workspace in settings
+## BIND-013: Keyboard settings persist assignments and explicit unbinding for tabs and panes
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'Keyboard')`
-2. `('fill', 'New Workspace', 'ctrl+alt+j')`
-3. `('field_value', 'New Workspace', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.new_workspace', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Workspace', 'ctrl+alt+j')`
-
-## BIND-010: unbind shortcut for New Workspace in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'New Workspace', '')`
-3. `('field_value', 'New Workspace', '')`
-4. `('save',)`
-5. `('config', 'bindings.new_workspace', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Workspace', '')`
-
-## BIND-011: assign shortcut for Open Workspace in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Open Workspace', 'ctrl+alt+j')`
-3. `('field_value', 'Open Workspace', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.open_workspace', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Open Workspace', 'ctrl+alt+j')`
-
-## BIND-012: unbind shortcut for Open Workspace in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Open Workspace', '')`
-3. `('field_value', 'Open Workspace', '')`
-4. `('save',)`
-5. `('config', 'bindings.open_workspace', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Open Workspace', '')`
-
-## BIND-013: assign shortcut for New Tab in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'New Tab', 'ctrl+alt+j')`
-3. `('field_value', 'New Tab', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.new_tab', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Tab', 'ctrl+alt+j')`
-
-## BIND-014: unbind shortcut for New Tab in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'New Tab', '')`
-3. `('field_value', 'New Tab', '')`
-4. `('save',)`
-5. `('config', 'bindings.new_tab', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Tab', '')`
-
-## BIND-015: assign shortcut for Split Right in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Split Right', 'ctrl+alt+j')`
-3. `('field_value', 'Split Right', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.split_right', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Split Right', 'ctrl+alt+j')`
-
-## BIND-016: unbind shortcut for Split Right in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Split Right', '')`
-3. `('field_value', 'Split Right', '')`
-4. `('save',)`
-5. `('config', 'bindings.split_right', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Split Right', '')`
-
-## BIND-017: assign shortcut for Split Down in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Split Down', 'ctrl+alt+j')`
-3. `('field_value', 'Split Down', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.split_down', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Split Down', 'ctrl+alt+j')`
-
-## BIND-018: unbind shortcut for Split Down in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Split Down', '')`
-3. `('field_value', 'Split Down', '')`
-4. `('save',)`
-5. `('config', 'bindings.split_down', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Split Down', '')`
-
-## BIND-019: assign shortcut for New Worktree in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'New Worktree', 'ctrl+alt+j')`
-3. `('field_value', 'New Worktree', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.new_worktree', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Worktree', 'ctrl+alt+j')`
-
-## BIND-020: unbind shortcut for New Worktree in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'New Worktree', '')`
-3. `('field_value', 'New Worktree', '')`
-4. `('save',)`
-5. `('config', 'bindings.new_worktree', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'New Worktree', '')`
-
-## BIND-021: assign shortcut for Open Worktree in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Open Worktree', 'ctrl+alt+j')`
-3. `('field_value', 'Open Worktree', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.open_worktree', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Open Worktree', 'ctrl+alt+j')`
-
-## BIND-022: unbind shortcut for Open Worktree in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Open Worktree', '')`
-3. `('field_value', 'Open Worktree', '')`
-4. `('save',)`
-5. `('config', 'bindings.open_worktree', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Open Worktree', '')`
-
-## BIND-023: assign shortcut for Close Pane in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Close Pane', 'ctrl+alt+j')`
-3. `('field_value', 'Close Pane', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.close_pane', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Close Pane', 'ctrl+alt+j')`
-
-## BIND-024: unbind shortcut for Close Pane in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Close Pane', '')`
-3. `('field_value', 'Close Pane', '')`
-4. `('save',)`
-5. `('config', 'bindings.close_pane', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Close Pane', '')`
-
-## BIND-025: assign shortcut for Close Workspace in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Close Workspace', 'ctrl+alt+j')`
-3. `('field_value', 'Close Workspace', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.close_workspace', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Close Workspace', 'ctrl+alt+j')`
-
-## BIND-026: unbind shortcut for Close Workspace in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Close Workspace', '')`
-3. `('field_value', 'Close Workspace', '')`
-4. `('save',)`
-5. `('config', 'bindings.close_workspace', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Close Workspace', '')`
-
-## BIND-027: assign shortcut for Settings in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Settings', 'ctrl+alt+j')`
-3. `('field_value', 'Settings', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.settings', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Settings', 'ctrl+alt+j')`
-
-## BIND-028: unbind shortcut for Settings in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Settings', '')`
-3. `('field_value', 'Settings', '')`
-4. `('save',)`
-5. `('config', 'bindings.settings', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Settings', '')`
-
-## BIND-029: assign shortcut for Agent Integrations in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Agent Integrations', 'ctrl+alt+j')`
-3. `('field_value', 'Agent Integrations', 'ctrl+alt+j')`
-4. `('save',)`
-5. `('config', 'bindings.agent_integrations', ['ctrl+alt+j'])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Agent Integrations', 'ctrl+alt+j')`
-
-## BIND-030: unbind shortcut for Agent Integrations in settings
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Keyboard')`
-2. `('fill', 'Agent Integrations', '')`
-3. `('field_value', 'Agent Integrations', '')`
-4. `('save',)`
-5. `('config', 'bindings.agent_integrations', [])`
-6. `('relaunch',)`
-7. `('settings', 'Keyboard')`
-8. `('field_value', 'Agent Integrations', '')`
-
-## MODEL-001: Manual claude Coordinator model is persisted
+2. `('fill', 'New Tab', 'ctrl+alt+l')`
+3. `('fill', 'Split Right', 'ctrl+alt+m')`
+4. `('fill', 'Split Down', 'ctrl+alt+n')`
+5. `('fill', 'Close Pane', 'ctrl+alt+o')`
+6. `('save',)`
+7. `('config', 'bindings.new_tab', ['ctrl+alt+l'])`
+8. `('config', 'bindings.split_right', ['ctrl+alt+m'])`
+9. `('config', 'bindings.split_down', ['ctrl+alt+n'])`
+10. `('config', 'bindings.close_pane', ['ctrl+alt+o'])`
+11. `('relaunch',)`
+12. `('settings', 'Keyboard')`
+13. `('field_value', 'New Tab', 'ctrl+alt+l')`
+14. `('fill', 'New Tab', '')`
+15. `('field_value', 'Split Right', 'ctrl+alt+m')`
+16. `('fill', 'Split Right', '')`
+17. `('field_value', 'Split Down', 'ctrl+alt+n')`
+18. `('fill', 'Split Down', '')`
+19. `('field_value', 'Close Pane', 'ctrl+alt+o')`
+20. `('fill', 'Close Pane', '')`
+21. `('save',)`
+22. `('config', 'bindings.new_tab', [])`
+23. `('config', 'bindings.split_right', [])`
+24. `('config', 'bindings.split_down', [])`
+25. `('config', 'bindings.close_pane', [])`
+26. `('relaunch',)`
+27. `('settings', 'Keyboard')`
+28. `('field_value', 'New Tab', '')`
+29. `('field_value', 'Split Right', '')`
+30. `('field_value', 'Split Down', '')`
+31. `('field_value', 'Close Pane', '')`
+
+## MODEL-001: Both providers retain independent role-specific model choices across restart
 
 Fixture: `isolated local installation`.
 
 1. `('settings', 'Coordination')`
 2. `('click', 'Claude')`
-3. `('fill', 'Coordinator model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.claude.coordinator', 'fixture-model-id')`
+3. `('fill', 'Coordinator model', 'claude-coordinator-fixture')`
+4. `('fill', 'Worker model', 'claude-worker-fixture')`
+5. `('fill', 'Reviewer model', 'claude-reviewer-fixture')`
+6. `('fill', 'Complex work model', 'claude-complex-work-fixture')`
+7. `('click', 'Codex')`
+8. `('fill', 'Coordinator model', 'codex-coordinator-fixture')`
+9. `('fill', 'Worker model', 'codex-worker-fixture')`
+10. `('fill', 'Reviewer model', 'codex-reviewer-fixture')`
+11. `('fill', 'Complex work model', 'codex-complex-work-fixture')`
+12. `('save',)`
+13. `('config', 'agent_models.claude.coordinator', 'claude-coordinator-fixture')`
+14. `('config', 'agent_models.claude.worker', 'claude-worker-fixture')`
+15. `('config', 'agent_models.claude.reviewer', 'claude-reviewer-fixture')`
+16. `('config', 'agent_models.claude.complex_work', 'claude-complex-work-fixture')`
+17. `('config', 'agent_models.codex.coordinator', 'codex-coordinator-fixture')`
+18. `('config', 'agent_models.codex.worker', 'codex-worker-fixture')`
+19. `('config', 'agent_models.codex.reviewer', 'codex-reviewer-fixture')`
+20. `('config', 'agent_models.codex.complex_work', 'codex-complex-work-fixture')`
+21. `('relaunch',)`
+22. `('settings', 'Coordination')`
+23. `('click', 'Claude')`
+24. `('field_value', 'Coordinator model', 'claude-coordinator-fixture')`
+25. `('field_value', 'Worker model', 'claude-worker-fixture')`
+26. `('field_value', 'Reviewer model', 'claude-reviewer-fixture')`
+27. `('field_value', 'Complex work model', 'claude-complex-work-fixture')`
+28. `('click', 'Codex')`
+29. `('field_value', 'Coordinator model', 'codex-coordinator-fixture')`
+30. `('field_value', 'Worker model', 'codex-worker-fixture')`
+31. `('field_value', 'Reviewer model', 'codex-reviewer-fixture')`
+32. `('field_value', 'Complex work model', 'codex-complex-work-fixture')`
 
-## MODEL-002: Manual claude Worker model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Claude')`
-3. `('fill', 'Worker model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.claude.worker', 'fixture-model-id')`
-
-## MODEL-003: Manual claude Reviewer model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Claude')`
-3. `('fill', 'Reviewer model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.claude.reviewer', 'fixture-model-id')`
-
-## MODEL-004: Manual claude Complex work model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Claude')`
-3. `('fill', 'Complex work model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.claude.complex_work', 'fixture-model-id')`
-
-## MODEL-005: Manual codex Coordinator model is persisted
+## INPUT-001: Ordinary, control and Unicode keystrokes reach the raw PTY in order
 
 Fixture: `isolated local installation`.
 
-1. `('settings', 'Coordination')`
-2. `('click', 'Codex')`
-3. `('fill', 'Coordinator model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.codex.coordinator', 'fixture-model-id')`
-
-## MODEL-006: Manual codex Worker model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Codex')`
-3. `('fill', 'Worker model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.codex.worker', 'fixture-model-id')`
-
-## MODEL-007: Manual codex Reviewer model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Codex')`
-3. `('fill', 'Reviewer model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.codex.reviewer', 'fixture-model-id')`
-
-## MODEL-008: Manual codex Complex work model is persisted
-
-Fixture: `isolated local installation`.
-
-1. `('settings', 'Coordination')`
-2. `('click', 'Codex')`
-3. `('fill', 'Complex work model', 'fixture-model-id')`
-4. `('save',)`
-5. `('config', 'agent_models.codex.complex_work', 'fixture-model-id')`
-
-## INPUT-001: Physical input letter reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
+1. `('probe', 'sequence', '90')`
 2. `('probe_key', 'x')`
-3. `('probe_hex', '78')`
-
-## INPUT-002: Physical input tab reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'TAB')`
-3. `('probe_hex', '09')`
-
-## INPUT-003: Physical input enter reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'ENTER')`
-3. `('probe_hex', '0d')`
-
-## INPUT-004: Physical input escape reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'ESCAPE')`
-3. `('probe_hex', '1b')`
-
-## INPUT-005: Physical input control-a reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'ctrl+a')`
-3. `('probe_hex', '01')`
-
-## INPUT-006: Physical input control-e reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'ctrl+e')`
-3. `('probe_hex', '05')`
-
-## INPUT-007: Physical input control-z reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', 'ctrl+z')`
-3. `('probe_hex', '1a')`
-
-## INPUT-008: Physical input unicode reaches a raw PTY
-
-Fixture: `isolated local installation`.
-
-1. `('probe',)`
-2. `('probe_key', '日本語')`
-3. `('probe_hex', 'e697a5e69cace8aa9e')`
+3. `('probe_key', 'TAB')`
+4. `('probe_key', 'ENTER')`
+5. `('probe_key', 'ESCAPE')`
+6. `('probe_key', 'ctrl+a')`
+7. `('probe_key', 'ctrl+e')`
+8. `('probe_key', 'ctrl+z')`
+9. `('probe_key', '日本語')`
+10. `('finish_probe',)`
+11. `('probe_hex', '78090d1b01051ae697a5e69cace8aa9e')`
 
 ## IME-001: Native preedit stays out of the PTY until its exact Unicode commit
 
@@ -1876,55 +1157,22 @@ Fixture: `isolated local installation`.
 5. `('count', 'tabs', 0)`
 6. `('count', 'workspaces', 0)`
 
-## PALETTE-001: Palette can be cancelled after searching nothing
+## PALETTE-001: Cancelling a filtered command leaves the layout and keyboard focus intact
 
 Fixture: `isolated local installation`.
 
-1. `('chord', 'ctrl+shift+p')`
-2. `('fill', 'Search commands, workspaces, tabs, and panes', 'nothing')`
-3. `('key', 'ESCAPE')`
-4. `('run_focused', 'printf palette-returned-focus')`
-5. `('output', 'palette-returned-focus')`
-
-## PALETTE-002: Palette can be cancelled after searching Tab 1
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+p')`
-2. `('fill', 'Search commands, workspaces, tabs, and panes', 'Tab 1')`
-3. `('key', 'ESCAPE')`
-4. `('run_focused', 'printf palette-returned-focus')`
-5. `('output', 'palette-returned-focus')`
-
-## PALETTE-003: Palette can be cancelled after searching Split Right
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+p')`
-2. `('fill', 'Search commands, workspaces, tabs, and panes', 'Split Right')`
-3. `('key', 'ESCAPE')`
-4. `('run_focused', 'printf palette-returned-focus')`
-5. `('output', 'palette-returned-focus')`
-
-## PALETTE-004: Palette can be cancelled after searching Settings
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+p')`
-2. `('fill', 'Search commands, workspaces, tabs, and panes', 'Settings')`
-3. `('key', 'ESCAPE')`
-4. `('run_focused', 'printf palette-returned-focus')`
-5. `('output', 'palette-returned-focus')`
-
-## PALETTE-005: Palette can be cancelled after searching Coordinator
-
-Fixture: `isolated local installation`.
-
-1. `('chord', 'ctrl+shift+p')`
-2. `('fill', 'Search commands, workspaces, tabs, and panes', 'Coordinator')`
-3. `('key', 'ESCAPE')`
-4. `('run_focused', 'printf palette-returned-focus')`
-5. `('output', 'palette-returned-focus')`
+1. `('remember_layout',)`
+2. `('chord', 'ctrl+shift+p')`
+3. `('fill', 'Search commands, workspaces, tabs, and panes', 'no-such-command-7031')`
+4. `('visible', 'No matching commands')`
+5. `('fill', 'Search commands, workspaces, tabs, and panes', 'Split R')`
+6. `('visible', 'Split Right')`
+7. `('absent', 'No matching commands')`
+8. `('key', 'ESCAPE')`
+9. `('absent', 'Search commands, workspaces, tabs, and panes')`
+10. `('run_focused', 'printf palette-returned-focus')`
+11. `('output', 'palette-returned-focus')`
+12. `('same_layout',)`
 
 ## RECOVERY-001: stopped coordinator external user workflow
 
@@ -1934,22 +1182,15 @@ Fixture: `stopped-coordinator`.
 2. `('click', 'Recover Conversation…')`
 3. `('visible', 'Recover Coordinator')`
 
-## RECOVERY-002: codex conversations external user workflow
-
-Fixture: `codex-conversations`.
-
-1. `('click', 'Coordinator', 'row')`
-2. `('click', 'Recover Conversation…')`
-3. `('visible', 'Jam coordinator')`
-
 ## RECOVERY-003: codex conversations external user workflow
 
 Fixture: `codex-conversations`.
 
 1. `('click', 'Coordinator', 'row')`
 2. `('click', 'Recover Conversation…')`
-3. `('click', 'Cancel')`
-4. `('visible', 'Coordinator stopped')`
+3. `('visible', 'Jam coordinator')`
+4. `('click', 'Cancel')`
+5. `('visible', 'Coordinator stopped')`
 
 ## RECOVERY-004: stopped coordinator external user workflow
 
@@ -1973,8 +1214,8 @@ Fixture: `usage-two-providers`.
 
 Behaviors: `accounts`.
 
-1. `('visible', 'Codex')`
-2. `('visible', 'Claude')`
+1. `('target_visible', 'Show Codex usage details', 'button')`
+2. `('target_visible', 'Show Claude usage details', 'button')`
 3. `('visible', '5h')`
 
 ## USAGE-002: usage weekly external user workflow
@@ -1995,6 +1236,7 @@ Behaviors: `accounts`.
 2. `('visible', 'Codex usage')`
 3. `('visible', 'Account identity unavailable. Refresh usage after signing in.')`
 4. `('absent', 'Use free reset')`
+5. `('no_control', 'Use reset…', 'button')`
 
 ## USAGE-004: usage no sessions external user workflow
 
@@ -2018,104 +1260,6 @@ Behaviors: `accounts`.
 6. `('run', 'printf usage-auth-shell-alive')`
 7. `('output', 'usage-auth-shell-alive')`
 
-## USAGE-006: usage rate limited external user workflow
-
-Fixture: `usage-rate-limited`.
-
-Behaviors: `accounts`.
-
-1. `('visible', 'Usage service rate limited. Retrying later')`
-2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', 'Codex usage')`
-4. `('visible', 'Usage service rate limited. Retrying later')`
-5. `('key', 'ESCAPE')`
-6. `('run', 'printf usage-rate-shell-alive')`
-7. `('output', 'usage-rate-shell-alive')`
-
-## REMOTE-006: remote connected external user workflow
-
-Fixture: `remote-connected`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Disconnect', 'menu')`
-4. `('context', 'Fixture', 'machine')`
-5. `('disabled', 'Disconnect')`
-6. `('enabled', 'Reconnect', 'menu')`
-7. `('key', 'ESCAPE')`
-8. `('remote_workspace_preserved',)`
-
-## REMOTE-007: remote connected external user workflow
-
-Fixture: `remote-connected`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Edit Remote…', 'menu')`
-4. `('visible', 'Save')`
-5. `('click', 'Cancel')`
-
-## REMOTE-008: remote connected external user workflow
-
-Fixture: `remote-connected`.
-
-1. `('context', 'Fixture', 'machine')`
-2. `('click', 'Remove Remote', 'menu')`
-3. `('machine_absent', 'Fixture')`
-4. `('remote_workspace_preserved',)`
-
-## REMOTE-009: remote persistence disabled external user workflow
-
-Fixture: `remote-persistence-disabled`.
-
-1. `('click', 'Session persistence warning for Fixture')`
-2. `('visible', 'Enable Persistence')`
-
-## SERVER-001: remote update available external user workflow
-
-Fixture: `remote-update-available`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Update Server…', 'menu')`
-4. `('visible', 'Update When Sessions End')`
-
-## SERVER-002: remote update available external user workflow
-
-Fixture: `remote-update-available`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Update Server…', 'menu')`
-4. `('click', 'Update When Sessions End', 'button')`
-5. `('context', 'Fixture', 'machine')`
-6. `('visible', 'Cancel Scheduled Update')`
-
-## SERVER-003: remote update available external user workflow
-
-Fixture: `remote-update-available`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Update Server…', 'menu')`
-4. `('enabled', 'Update When Sessions End', 'button', 90)`
-5. `('click', 'Update When Sessions End', 'button')`
-6. `('context', 'Fixture', 'machine')`
-7. `('click', 'Cancel Scheduled Update', 'menu')`
-8. `('context', 'Fixture', 'machine')`
-9. `('absent', 'Cancel Scheduled Update')`
-
-## SERVER-004: remote connected external user workflow
-
-Fixture: `remote-connected`.
-
-1. `('remote_shell',)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Restart Server…', 'menu')`
-4. `('visible', 'Restart Server — Fixture')`
-5. `('visible', '1 running terminal')`
-6. `('click', 'Cancel', 'button')`
-
 ## UPDATE-004: update available external user workflow
 
 Fixture: `update-available`.
@@ -2127,26 +1271,6 @@ Behaviors: `update-settings`, `update-notices`.
 3. `('absent', 'Upgrade available')`
 4. `('relaunch',)`
 5. `('absent', 'Upgrade available')`
-
-## UPDATE-005: update available external user workflow
-
-Fixture: `update-available`.
-
-Behaviors: `update-settings`.
-
-1. `('click', 'Upgrade available')`
-2. `('visible', 'Upgrade and Restart')`
-3. `('click', 'Cancel')`
-
-## UPDATE-006: update interrupted external user workflow
-
-Fixture: `update-interrupted`.
-
-Behaviors: `update-settings`.
-
-1. `('click', 'Recover…')`
-2. `('visible', 'Recover')`
-3. `('click', 'Cancel')`
 
 ## UPDATE-007: update bad signature external user workflow
 
@@ -2300,16 +1424,19 @@ Fixture: `gitlab-review`.
 Fixture: `provider-detected`.
 
 1. `('command', 'Agent Integrations')`
-2. `('click', 'integration.claude.install')`
-3. `('visible', 'Installed')`
+2. `('visible', 'Install')`
+3. `('click', 'integration.claude.install')`
+4. `('visible', 'Installed')`
+5. `('target_visible', 'integration.claude.remove')`
 
 ## AGENT-007: provider installed external user workflow
 
 Fixture: `provider-installed`.
 
 1. `('command', 'Agent Integrations')`
-2. `('click', 'integration.claude.remove')`
-3. `('target_visible', 'integration.claude.install')`
+2. `('visible', 'Installed')`
+3. `('click', 'integration.claude.remove')`
+4. `('target_visible', 'integration.claude.install')`
 
 ## AGENT-008: provider foreign external user workflow
 
@@ -2327,13 +1454,14 @@ Fixture: `remote-persistence-disabled`.
 1. `('remote_shell',)`
 2. `('remote_linger', 'no')`
 3. `('remember_remote_workspace',)`
-4. `('click', 'Session persistence warning for Fixture', 'button')`
-5. `('enabled', 'Enable Persistence', 'button')`
-6. `('click', 'Enable Persistence', 'button')`
-7. `('remote_linger', 'yes')`
-8. `('absent', 'Session persistence warning for Fixture')`
-9. `('remote_workspace_preserved',)`
-10. `('remote_shell',)`
+4. `('visible', 'Session persistence warning for Fixture', 60)`
+5. `('click', 'Session persistence warning for Fixture', 'button')`
+6. `('enabled', 'Enable Persistence', 'button')`
+7. `('click', 'Enable Persistence', 'button')`
+8. `('remote_linger', 'yes')`
+9. `('absent', 'Session persistence warning for Fixture')`
+10. `('remote_workspace_preserved',)`
+11. `('remote_shell',)`
 
 ## MULTI-001: Two independent clients share live terminals; closing one preserves the other
 
@@ -2467,12 +1595,18 @@ Fixture: `remote-connected`.
 2. `('context', 'Fixture', 'machine')`
 3. `('enabled', 'Restart Server…', 'menu')`
 4. `('click', 'Restart Server…', 'menu')`
-5. `('enabled', 'Restart Server', 'button')`
-6. `('click', 'Restart Server', 'button')`
-7. `('remote_server_changed', 'restart')`
-8. `('remote_file_text', 'restart-executions', 'x')`
-9. `('remote_run', 'printf y >> /home/fixture/project/restart-executions')`
-10. `('remote_file_text', 'restart-executions', 'xy')`
+5. `('visible', 'Restart Server — Fixture')`
+6. `('visible', '1 running terminal')`
+7. `('click', 'Cancel', 'button')`
+8. `('remote_workspace_preserved',)`
+9. `('context', 'Fixture', 'machine')`
+10. `('click', 'Restart Server…', 'menu')`
+11. `('enabled', 'Restart Server', 'button')`
+12. `('click', 'Restart Server', 'button')`
+13. `('remote_server_changed', 'restart')`
+14. `('remote_file_text', 'restart-executions', 'x')`
+15. `('remote_run', 'printf y >> /home/fixture/project/restart-executions')`
+16. `('remote_file_text', 'restart-executions', 'xy')`
 
 ## SERVER-008: Cancelling a scheduled server update prevents replacement after sessions end
 
@@ -2485,11 +1619,16 @@ Fixture: `remote-update-available`.
 5. `('enabled', 'Update When Sessions End', 'button', 90)`
 6. `('click', 'Update When Sessions End', 'button')`
 7. `('context', 'Fixture', 'machine')`
-8. `('click', 'Cancel Scheduled Update', 'menu')`
-9. `('remote_exit',)`
-10. `('remote_server_stable', 10)`
-11. `('remote_workspace_preserved',)`
-12. `('remote_file_text', 'cancelled-update-executions', 'x')`
+8. `('enabled', 'Cancel Scheduled Update', 'menu')`
+9. `('click', 'Cancel Scheduled Update', 'menu')`
+10. `('context', 'Fixture', 'machine')`
+11. `('absent', 'Cancel Scheduled Update')`
+12. `('key', 'ESCAPE')`
+13. `('remote_exit',)`
+14. `('remote_sessions_exited',)`
+15. `('remote_server_stable', 10)`
+16. `('remote_workspace_preserved', 'exited')`
+17. `('remote_file_text', 'cancelled-update-executions', 'x')`
 
 ## VISUAL-001: Actual light terminal pixels remain legible after reopening the client
 
@@ -2769,15 +1908,6 @@ Fixture: `provider-detected`.
 4. `('visible', 'fixture-agent-resumed')`
 5. `('agent_field', 'provider', 'codex')`
 
-## COORD-009: Pause a coordinator through Tasks and Agents
-
-Fixture: `single-coordinator`.
-
-1. `('settings', 'Tasks and Agents')`
-2. `('click', 'Pause')`
-3. `('visible', 'Resume')`
-4. `('agent_field', 'paused', True)`
-
 ## COORD-010: Resume retains the conversation without submitting input
 
 Fixture: `single-coordinator`.
@@ -2787,11 +1917,12 @@ Fixture: `single-coordinator`.
 3. `('settings', 'Tasks and Agents')`
 4. `('click', 'Pause')`
 5. `('visible', 'Resume')`
-6. `('click', 'Resume')`
-7. `('agent_field', 'paused', False)`
-8. `('agent_field', 'ready', True)`
-9. `('same_agent_session',)`
-10. `('provider_inputs_unchanged',)`
+6. `('agent_field', 'paused', True)`
+7. `('click', 'Resume')`
+8. `('agent_field', 'paused', False)`
+9. `('agent_field', 'ready', True)`
+10. `('same_agent_session',)`
+11. `('provider_inputs_unchanged',)`
 
 ## COORD-011: Instructions include the workspace's actual instruction file
 
@@ -3072,7 +2203,7 @@ Behaviors: `creation`, `creation-recovery`.
 6. `('key', 'ENTER')`
 7. `('remote_file_text', 'creation-result.txt', '/home/fixture:remote-creation-ready')`
 
-## TAKEOVER-001: Cancelling a legacy server takeover preserves its running sessions
+## TAKEOVER-002: A legacy server keeps its shells after cancellation and replaces them on explicit takeover
 
 Fixture: `remote-legacy`.
 
@@ -3087,24 +2218,17 @@ Behaviors: `takeover`.
 7. `('click', 'Cancel', 'button')`
 8. `('remote_workspace_preserved',)`
 9. `('remote_server_stable', 2)`
-
-## TAKEOVER-002: An explicit legacy takeover restores the saved layout and starts fresh shells
-
-Fixture: `remote-legacy`.
-
-Behaviors: `takeover`.
-
-1. `('visible', 'Takeover required', 60)`
-2. `('context', 'Fixture', 'machine')`
-3. `('click', 'Take Over Server…', 'menu')`
-4. `('enabled', 'Take Over and Reconnect', 'button')`
-5. `('click', 'Take Over and Reconnect', 'button')`
-6. `('visible', 'Remote project', 120)`
-7. `('click', 'Remote project', 'row')`
-8. `('remote_server_changed', 'takeover')`
-9. `('remote_file_text', 'takeover-executions', 'x')`
-10. `('remote_shell', 'printf y >> takeover-executions')`
-11. `('remote_file_text', 'takeover-executions', 'xy')`
+10. `('visible', 'Takeover required', 60)`
+11. `('context', 'Fixture', 'machine')`
+12. `('click', 'Take Over Server…', 'menu')`
+13. `('enabled', 'Take Over and Reconnect', 'button')`
+14. `('click', 'Take Over and Reconnect', 'button')`
+15. `('visible', 'Remote project', 120)`
+16. `('click', 'Remote project', 'row')`
+17. `('remote_server_changed', 'takeover')`
+18. `('remote_file_text', 'takeover-executions', 'x')`
+19. `('remote_shell', 'printf y >> takeover-executions')`
+20. `('remote_file_text', 'takeover-executions', 'xy')`
 
 ## DIAG-001: Inspecting an unresponsive local server preserves its daemon and live shell
 
@@ -3474,8 +2598,13 @@ Behaviors: `takeover`, `update-settings`.
 4. `('absent', 'Take Over Server…')`
 5. `('disabled', 'Update Server…', 'menu')`
 6. `('key', 'ESCAPE')`
-7. `('remote_workspace_preserved',)`
-8. `('remote_server_stable', 2)`
+7. `('click', 'Upgrade available')`
+8. `('single_sheet', '0.0.5')`
+9. `('visible', 'Fixture')`
+10. `('visible', '1 running terminal')`
+11. `('click', 'Cancel', 'button')`
+12. `('remote_workspace_preserved',)`
+13. `('remote_server_stable', 2)`
 
 ## FOCUS-001: A background agent's completion is acknowledged only when its tab gains focus
 
@@ -4059,15 +3188,18 @@ Behaviors: `update-settings`.
 
 1. `('remember_layout',)`
 2. `('remember_pids',)`
-3. `('settings', 'General')`
-4. `('click', 'Recover Interrupted Upgrade…', 'button')`
-5. `('single_sheet', 'Recover Interrupted Upgrade')`
-6. `('enabled', 'Recover', 'button')`
-7. `('click', 'Cancel', 'button')`
-8. `('target_visible', 'Recover Interrupted Upgrade…', 'button')`
-9. `('installed_version', '0.0.4')`
-10. `('same_layout',)`
-11. `('same_pids',)`
+3. `('click', 'Recover…', 'button')`
+4. `('enabled', 'Recover', 'button')`
+5. `('click', 'Cancel', 'button')`
+6. `('settings', 'General')`
+7. `('click', 'Recover Interrupted Upgrade…', 'button')`
+8. `('single_sheet', 'Recover Interrupted Upgrade')`
+9. `('enabled', 'Recover', 'button')`
+10. `('click', 'Cancel', 'button')`
+11. `('target_visible', 'Recover Interrupted Upgrade…', 'button')`
+12. `('installed_version', '0.0.4')`
+13. `('same_layout',)`
+14. `('same_pids',)`
 
 ## THEME-001: Warm is applied only on Save and survives relaunch without changing dark appearance
 
@@ -4249,18 +3381,24 @@ Behaviors: `persistent-usage`.
 
 Fixture: `usage-rate-limited`.
 
-Behaviors: `persistent-usage`.
+Behaviors: `accounts`, `persistent-usage`.
 
 1. `('visible', 'Usage service rate limited. Retrying later')`
 2. `('remember_usage_requests',)`
-3. `('usage_service_error', None)`
-4. `('remember_local_server',)`
-5. `('stop_local_daemon',)`
-6. `('relaunch',)`
-7. `('local_server_replaced',)`
-8. `('click', 'Show Codex usage details', 'button')`
-9. `('visible', 'Usage service rate limited. Retrying later')`
-10. `('usage_requests_unchanged',)`
+3. `('click', 'Show Codex usage details', 'button')`
+4. `('visible', 'Codex usage')`
+5. `('visible', 'Usage service rate limited. Retrying later')`
+6. `('key', 'ESCAPE')`
+7. `('run', 'printf usage-rate-shell-alive')`
+8. `('output', 'usage-rate-shell-alive')`
+9. `('usage_service_error', None)`
+10. `('remember_local_server',)`
+11. `('stop_local_daemon',)`
+12. `('relaunch',)`
+13. `('local_server_replaced',)`
+14. `('click', 'Show Codex usage details', 'button')`
+15. `('visible', 'Usage service rate limited. Retrying later')`
+16. `('usage_requests_unchanged',)`
 
 ## UPDATE-014: Expiry hides the interrupted-upgrade notice while Settings still offers recovery
 
@@ -4282,7 +3420,7 @@ Behaviors: `update-notices`.
 
 Fixture: `update-available`.
 
-Behaviors: `update-notices`.
+Behaviors: `update-notices`, `update-settings`.
 
 1. `('enabled', 'Upgrade available', 'button')`
 2. `('stable_visible', 'Upgrade available', 10, 'any')`

@@ -11,18 +11,18 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "body,extra",
+    "body,extra,expected",
     [
-        ("def test_case():\n assert False", []),
-        ("def test_case():\n import pytest; pytest.skip('missing UI')", []),
-        ("def test_case():\n import pytest; pytest.xfail('Linux incomplete')", []),
-        ("import pytest\n@pytest.mark.skipif(True, reason='Linux')\ndef test_case(): pass", []),
-        ("import pytest\n@pytest.mark.xfail\ndef test_case(): assert False", []),
-        ("def test_case(): pass", ["-k", "not_a_case"]),
-        ("", []),
+        ("def test_case():\n import pytest; pytest.skip('missing UI')", [], 1),
+        ("def test_case():\n import pytest; pytest.xfail('Linux incomplete')", [], 1),
+        ("import pytest\n@pytest.mark.skipif(True, reason='Linux')\ndef test_case(): pass", [], 4),
+        ("import pytest\n@pytest.mark.xfail\ndef test_case(): assert False", [], 4),
+        ("def test_one(): pass\ndef test_two(): pass", ["-k", "test_one"], 1),
+        ("def test_one(): pass\ndef test_two(): pass", ["--allow-subset", "-k", "test_one"], 0),
+        ("", [], 5),
     ],
 )
-def test_forbidden_success_paths_return_nonzero(tmp_path, body, extra):
+def test_acceptance_policy_exit_status(tmp_path, body, extra, expected):
     root = Path(__file__).parents[1]
     shutil.copyfile(root / "conftest.py", tmp_path / "conftest.py")
     (tmp_path / "test_sample.py").write_text(body)
@@ -36,7 +36,7 @@ def test_forbidden_success_paths_return_nonzero(tmp_path, body, extra):
         text=True,
         timeout=30,
     )
-    assert result.returncode != 0, result.stdout + result.stderr
+    assert result.returncode == expected, result.stdout + result.stderr
 
 
 def test_source_checkout_is_not_a_runtime_dependency(tmp_path):
@@ -78,19 +78,20 @@ def test_source_checkout_is_not_a_runtime_dependency(tmp_path):
         collections.append(items)
     assert collections[0] == collections[1]
 
-    # This executes the normal artifact preflight without any display, driver,
-    # fixture service, or product source in the extracted working tree.
+    # Exercise the unsharded artifact preflight in the extracted tree. The
+    # shard integration test checks the JUnit error for every catalog entry.
     report = copied / "missing-app.xml"
     platform = "macos" if sys.platform == "darwin" else "linux"
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-c", "pyproject.toml", "tests", "-q",
+        [sys.executable, "-m", "pytest", "-c", "pyproject.toml",
+         f"tests/test_acceptance.py::test_user_journey[{CASES[0].id}]", "--allow-subset", "-q",
          "--platform", platform, "--junitxml=" + str(report)],
         cwd=copied, env=env, capture_output=True, text=True, timeout=30,
     )
     assert result.returncode == 1, (result.stdout + result.stderr)[-4000:]
     suite = ElementTree.parse(report).getroot().find("testsuite")
     assert suite is not None
-    assert int(suite.get("tests")) == int(suite.get("errors")) == len(CASES)
+    assert int(suite.get("tests")) == int(suite.get("errors")) == 1
     assert int(suite.get("skipped")) == int(suite.get("failures")) == 0
     assert all("Missing application artifact" in error.get("message", "")
                for error in suite.iter("error"))

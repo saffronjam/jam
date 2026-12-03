@@ -16,7 +16,15 @@ def engine_environment():
     allowed = {"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"}
     if set(values) - allowed:
         raise ValueError("Unexpected container engine environment override")
-    return dict(os.environ, **values)
+    # Restore the machine owner's settings for Podman, including unset XDG
+    # variables. Linux and macOS have different defaults for the runtime dir.
+    environment = os.environ.copy()
+    for key, value in values.items():
+        if value is None:
+            environment.pop(key, None)
+        else:
+            environment[key] = value
+    return environment
 
 
 def command(*args):

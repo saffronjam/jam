@@ -176,23 +176,10 @@ def recipes(ssh_image=None, engine=None, vm=None, previous=False, newer=False,
             spec["environment"] = {
                 "JAM_E2E_ENGINE": engine,
                 "JAM_E2E_REMOTE_ARCHIVE": archive,
-                "JAM_E2E_ENGINE_ENV": json.dumps(
-                    {
-                        "HOME": os.environ["HOME"],
-                        "XDG_CONFIG_HOME": os.environ.get(
-                            "XDG_CONFIG_HOME", os.environ["HOME"] + "/.config"
-                        ),
-                        "XDG_DATA_HOME": os.environ.get(
-                            "XDG_DATA_HOME", os.environ["HOME"] + "/.local/share"
-                        ),
-                        "XDG_STATE_HOME": os.environ.get(
-                            "XDG_STATE_HOME", os.environ["HOME"] + "/.local/state"
-                        ),
-                        "XDG_RUNTIME_DIR": os.environ.get(
-                            "XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"
-                        ),
-                    }
-                ),
+                "JAM_E2E_ENGINE_ENV": json.dumps({
+                    name: os.environ.get(name) for name in
+                    ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
+                }),
             }
     values["native-reduced-motion"] = {
         "setup": [["{python}", "{bundle}/native_preferences.py", "{root}"]],

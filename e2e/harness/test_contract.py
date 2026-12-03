@@ -13,17 +13,21 @@ from jam_e2e.steps import execute
 
 
 def test_unique_cases_have_assertions():
-    assert len(CASES) >= 80
+    assert CASES
     assert len({case.id for case in CASES}) == len(CASES)
+    journeys = {}
     for case in CASES:
+        signature = (case.fixture, json.dumps(case.steps, sort_keys=True))
+        assert signature not in journeys, f"{case.id} repeats {journeys.get(signature)}"
+        journeys[signature] = case.id
         assert case.steps
         assert any(
             step[0]
             in {
                 "output",
                 "output_repo",
+                "shell_cwd",
                 "output_regex",
-                "no_output",
                 "count",
                 "settle_count",
                 "visible",

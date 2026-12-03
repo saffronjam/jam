@@ -23,6 +23,17 @@ class Jam:
     def terminal(self):
         self.ui.click("Terminal", "terminal", index=0)
 
+    def focus_initial_shell(self):
+        def shell_is_ready():
+            state = self.profile.layout()
+            panes = state["panes"]
+            return (len(state["workspaces"]) == 1 and len(panes) == 1
+                    and not panes[0]["exited"] and self.profile.capture(panes[0]["id"]).strip())
+
+        # A fresh interactive shell produces output before the test needs to type anything.
+        wait(shell_is_ready, "initial workspace and live terminal output")
+        self.terminal()
+
     def open_workspace(self):
         self.ui.chord("cmd+o" if self.ui.platform == "macos" else "ctrl+o")
 

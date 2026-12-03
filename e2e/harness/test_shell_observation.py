@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from jam_e2e.screens import Jam
 from jam_e2e.steps import execute
 
 
@@ -32,3 +33,19 @@ def test_wrong_working_directory_still_fails(tmp_path, monkeypatch, actual):
     jam.profile.capture.return_value = str(tmp_path / actual)
     with pytest.raises(AssertionError, match="terminal output_repo"):
         execute(jam, ("output_repo",), {})
+
+
+def test_initial_shell_accepts_focus_only_after_its_prompt_arrives(monkeypatch):
+    profile, ui = Mock(), Mock()
+    profile.layout.return_value = {"workspaces": [{}], "panes": [{"id": "p", "exited": False}]}
+    profile.capture.side_effect = ["\r\n ", "$ "]
+
+    def observe(check, description):
+        assert not check()
+        ui.click.assert_not_called()
+        assert check()
+
+    monkeypatch.setattr("jam_e2e.screens.wait", observe)
+    Jam(ui, profile).focus_initial_shell()
+    ui.click.assert_called_once_with("Terminal", "terminal", index=0)
+    ui.type_shell_command.assert_not_called()

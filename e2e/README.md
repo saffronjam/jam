@@ -220,6 +220,32 @@ native accessibility selectors, not expected behavior. Command entry uses a
 unique split marker and disables shell echo so echoed commands cannot satisfy
 terminal-output assertions. Raw-input cases run a real termios PTY probe.
 
+### Choosing and running a test
+
+Start with the defect the test should catch. Use the config loader for malformed
+TOML, an isolated repository for Git ref checks, and a real PTY for byte-level
+input. Use a desktop journey where a native gesture, a visible result, or the
+connection between the UI and the backend is part of the behavior. Give controls
+different values so a swapped field fails. Share setup within a journey when the
+next action makes sense from the state left by the previous one.
+
+Run `just e2e-harness` locally for the scenario interpreter, fixture cleanup, and
+failure reporting. With an installed app and its native driver, select a journey
+by its current ID using `just e2e --app ... --allow-subset -k 'DEFAULT-001'`.
+For a release, the full platform catalog and both shard receipts are required.
+
+| What earlier cases exercised | Where to find that proof now |
+|---|---|
+| Eleven fresh-profile defaults and eight model fields | `DEFAULT-001` reads each persisted default after one Save. `MODEL-001` assigns each provider and role a distinct value and reopens the editor. |
+| Keyboard settings and actions | `BIND-001/009/013` assign, persist, clear and reopen all fifteen shortcut fields. `KEY-001/007` exercise physical shortcuts and the resulting layout. |
+| Saving, cancelling and reloading settings | `CFG-001/016/019/022/032` cover the switches, appearance, conflicts and symlinks. `CFG-024` checks the visible error and a working terminal. The Rust config loader tests all eight malformed inputs. |
+| Terminal output, input and clipboard variants | `TERM-001/003` cover the working directory and colored Unicode output. `INPUT-001` checks the exact byte stream from eight gestures. `CLIP-001/004` cover ordinary and multiline pastes. IME and keyboard-protocol journeys have their own observers. |
+| Search, palette cancellation and new branch names | `FIND-001/007` cover query changes, focus and soft wraps. `PALETTE-001` checks empty and matching results. `WT-001` verifies a Unicode branch starts at the selected commit. |
+| SSH trust, password entry and persistence | `REMOTE-011/013` cancel and retry against the same shell. `REMOTE-006/008/014` cover connection, editing, disconnecting, removal and the operating system's persistence setting. |
+| Scheduled server updates, restart and takeover | `SERVER-006/007/008` and `TAKEOVER-002/003` exercise the decisions and check the resulting server or session state. |
+| Upgrade notices and recovery | `UPDATE-011/014/015`, `TAKEOVER-003` and `UPDATE-SETTINGS-007` cover the toolbar and Settings paths alongside the existing signature, checksum and rollback checks. |
+| Agent integrations, pause, recovery and rate limiting | `AGENT-006/007/008` check integration status and the available action. `COORD-010` checks pause and resume, `RECOVERY-003` checks the candidate before cancelling, and `USAGE-008` checks the provider error before and after restart. |
+
 Multiple-client cases launch distinct native processes sharing one private
 profile and daemon. On macOS they use separate complete bundle copies and
 XCTest's path-specific application selection; Linux uses separate AT-SPI sessions

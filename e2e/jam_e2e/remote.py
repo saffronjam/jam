@@ -38,6 +38,18 @@ def peer_call(profile, *args):
     return value
 
 
+def wait_for_exited_sessions(profile):
+    ids = json.loads((profile.root / "fixture-ids.json").read_text())
+    expected = set(ids["remote_sessions"])
+    assert expected, "The fixture must start with a live session"
+
+    def exited():
+        panes = peer_call(profile, "workspace", "list")["State"]["panes"]
+        return {pane["id"] for pane in panes} == expected and all(pane["exited"] for pane in panes)
+
+    wait(exited, "the original remote shell has actually exited")
+
+
 def server_transactions(profile):
     command = '''python3 -c 'import glob,json,os; print(json.dumps([json.load(open(path))
 for path in glob.glob(os.path.expanduser("~/.local/share/jam/servers/transactions/*.json"))]))' '''

@@ -4,7 +4,23 @@ import tarfile
 
 import pytest
 
-from fixtures.build_bundle import build
+from fixtures.build_bundle import build, recipes
+from fixtures.ssh_service import engine_environment
+
+
+def test_podman_runs_with_the_machine_owners_xdg_environment(monkeypatch):
+    monkeypatch.setenv("HOME", "/machine-owner")
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/machine-owner/config")
+    monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+    spec = recipes(ssh_image="fixture", engine="/bin/podman")["recipes"]["remote-connected"]
+    monkeypatch.setenv("JAM_E2E_ENGINE_ENV", spec["environment"]["JAM_E2E_ENGINE_ENV"])
+    monkeypatch.setenv("HOME", "/fixture/home")
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/fixture/config")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/fixture/run")
+    engine = engine_environment()
+    assert engine["HOME"] == "/machine-owner"
+    assert engine["XDG_CONFIG_HOME"] == "/machine-owner/config"
+    assert "XDG_RUNTIME_DIR" not in engine
 
 
 def archive(path, role, version, protocol):
