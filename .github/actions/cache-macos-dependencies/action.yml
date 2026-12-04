@@ -7,8 +7,18 @@ outputs:
 runs:
   using: composite
   steps:
+    # rust-cache fingerprints every toolchain it sees. Expose just this build's
+    # compiler so preinstalled, unused toolchains cannot invalidate the cache.
+    - name: Select the Rust toolchain for the cache key
+      shell: bash
+      run: |
+        sysroot=$(rustc --print sysroot)
+        RUSTUP_HOME="$RUNNER_TEMP/jam-cache-rustup" rustup toolchain link jam-cache "$sysroot"
     - id: cargo
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      env:
+        RUSTUP_HOME: ${{ runner.temp }}/jam-cache-rustup
+        RUSTUP_TOOLCHAIN: jam-cache
       with:
         shared-key: macos-${{ hashFiles('scripts/bootstrap.py', 'scripts/macos-toolchain.json') }}
         env-vars: SDKROOT MACOSX_DEPLOYMENT_TARGET
