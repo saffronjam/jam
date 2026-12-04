@@ -1107,6 +1107,15 @@ final class WorkspaceScrollView: NSScrollView {
 
   var onColumnResize: ((CGFloat, CGFloat, CGFloat) -> Void)?
   private var measurementPending = false
+  private weak var dividerLimit: NSLayoutConstraint?
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    if window == nil {
+      dividerLimit?.isActive = false
+      dividerLimit = nil
+    }
+  }
 
   override func setFrameSize(_ newSize: NSSize) {
     super.setFrameSize(newSize)
@@ -1121,6 +1130,15 @@ final class WorkspaceScrollView: NSScrollView {
         if let split = view as? NSSplitView, let column = split.arrangedSubviews.first,
           split.isVertical, isDescendant(of: column), !split.isSubviewCollapsed(column)
         {
+          if dividerLimit?.firstItem !== column || dividerLimit?.secondItem !== split {
+            dividerLimit?.isActive = false
+            // Constrain the actual divider, including any chrome outside the SwiftUI content.
+            let limit = column.widthAnchor.constraint(
+              lessThanOrEqualTo: split.widthAnchor, constant: -SidebarGeometry.minimumDetailWidth)
+            limit.priority = .init(999)
+            limit.isActive = true
+            dividerLimit = limit
+          }
           let insets = column.safeAreaInsets
           onColumnResize?(column.frame.width, split.bounds.width, insets.left + insets.right)
           return

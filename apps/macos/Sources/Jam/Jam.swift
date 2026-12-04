@@ -1258,7 +1258,7 @@ struct ContentView: View {
     min(max(150, detailWidth - 150), max(150, previewWidth ?? min(560, detailWidth * 0.36)))
   }
   private func visibleSidebarWidth(in width: CGFloat) -> CGFloat {
-    min(max(196, sidebarWidth), max(196, width - 360))
+    min(max(196, sidebarWidth), max(196, width - SidebarGeometry.minimumDetailWidth))
   }
 
   var body: some View {
@@ -1290,7 +1290,7 @@ struct ContentView: View {
       .navigationSplitViewColumnWidth(
         min: max(0, 196 - sidebarInset),
         ideal: max(0, visibleSidebarWidth(in: windowWidth) - sidebarInset),
-        max: max(0, max(196, windowWidth - 360) - sidebarInset))
+        max: .infinity)
     } detail: {
       HStack(spacing: 0) {
         workspaceContent

@@ -1,6 +1,7 @@
 import Foundation
 
 enum SidebarGeometry {
+  static let minimumDetailWidth: CGFloat = 360
   static let machineLeading: CGFloat = 16
   static let iconSize: CGFloat = 14
   static let statusSize: CGFloat = 6

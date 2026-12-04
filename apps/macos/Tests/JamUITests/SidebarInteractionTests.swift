@@ -111,6 +111,9 @@ struct SidebarInteractionTests: App {
           && abs(split.arrangedSubviews[0].frame.width - CGFloat(expected)) < 2,
         "Window requested \(width), split \(split.bounds.width), sidebar \(split.arrangedSubviews[0].frame.width), expected \(expected)"
       )
+      try require(
+        abs(JamDefaults.shared.double(forKey: "workspaceSidebarWidth") - 550) < 1,
+        "Window resize overwrote the preferred divider position")
     }
     split.setPosition(280, ofDividerAt: 0)
     if #available(macOS 14.4, *) {
