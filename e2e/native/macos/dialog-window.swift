@@ -24,4 +24,41 @@ let matches: [[String: Any]] = windows.compactMap { window in
   else { return nil }
   return ["pid": pid, "rect": ["x": x, "y": y, "width": width, "height": height]]
 }
-FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: matches))
+func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+  var value: CFTypeRef?
+  return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+}
+
+func buttonBounds(_ element: AXUIElement, named name: String) -> [[String: Double]] {
+  if attribute(element, kAXRoleAttribute) as? String == kAXButtonRole,
+    [kAXTitleAttribute, kAXDescriptionAttribute].contains(where: {
+      attribute(element, $0) as? String == name
+    }), attribute(element, kAXEnabledAttribute) as? Bool == true,
+    let position = attribute(element, kAXPositionAttribute),
+    let size = attribute(element, kAXSizeAttribute),
+    CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
+  {
+    var p = CGPoint.zero
+    var s = CGSize.zero
+    if AXValueGetValue(position as! AXValue, .cgPoint, &p),
+      AXValueGetValue(size as! AXValue, .cgSize, &s), s.width > 0, s.height > 0
+    {
+      return [["x": p.x, "y": p.y, "width": s.width, "height": s.height]]
+    }
+  }
+  let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+  return children.flatMap { buttonBounds($0, named: name) }
+}
+
+if CommandLine.arguments.count == 4 {
+  let pid = Int32(CommandLine.arguments[2])!
+  precondition(matches.count == 1 && matches[0]["pid"] as? Int32 == pid,
+               "The visible prompt changed before its action")
+  let app = AXUIElementCreateApplication(pid)
+  let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+  let controls = windows.filter { attribute($0, kAXTitleAttribute) as? String == "SSH Authentication" }
+    .flatMap { buttonBounds($0, named: CommandLine.arguments[3]) }
+  FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: controls))
+} else {
+  FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: matches))
+}

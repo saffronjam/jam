@@ -3508,26 +3508,33 @@ extension TerminalSwitchTests {
     store.capabilitiesByEndpoint[""] = cap
     let normal = PreviewReader(pane: pane)
     let lock = NSLock()
+    let resumeRead = DispatchSemaphore(value: 0)
     var count = 0
     let reader = PreviewReader(pane: pane) { req in
-      lock.withLock { count += 1 }
-      if (req["FilePreview"] as? [String: Any])?["read"] is String {
-        Thread.sleep(forTimeInterval: 1)
+      let first = lock.withLock {
+        count += 1
+        return count == 1
       }
+      if first { resumeRead.wait() }
       return try normal.call(req)
     }
     let model = FilePreview(reader: reader, location: PreviewLocation(path: file.path))
     store.filePreviews[from.1] = model
     model.load()
-    let input = Array("printf 'preview_%s\\n' typing\r".utf8)
-    let sent = rpc(["Send": ["pane": pane, "data": input]])
-    try wait(
-      "input reaches the terminal during preview read",
-      details: "send=\(sent), capture=\(rpc(["Capture": ["pane": pane]]))"
-    ) {
-      (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("preview_typing") == true
+    do {
+      defer { resumeRead.signal() }
+      try wait("preview read started") { lock.withLock { count > 0 } }
+      // Earlier keyboard checks share this shell. Discard any partial input line.
+      let input = Array("\u{15}printf 'preview_%s\\n' typing\r".utf8)
+      let sent = rpc(["Send": ["pane": pane, "data": input]])
+      try wait(
+        "input reaches the terminal during preview read",
+        details: "send=\(sent), capture=\(rpc(["Capture": ["pane": pane]]))"
+      ) {
+        (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("preview_typing") == true
+      }
+      assert(model.busy)
     }
-    assert(model.busy)
     store.select(other.0, tab: other.1)
     assert(store.previewSurface == other.1 && store.filePreviews[other.1] == nil)
     store.select(from.0, tab: from.1)

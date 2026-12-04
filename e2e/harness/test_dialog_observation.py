@@ -66,3 +66,18 @@ def test_native_dialog_observation_rejects_a_replacement_prompt(tmp_path, monkey
         ui.dialog("SSH Authentication")
     ui.session.get_screenshot_as_png.assert_not_called()
     ui.session.execute.assert_not_called()
+
+
+@pytest.mark.parametrize("title", ["Cancel", "Trust Host", "Continue"])
+def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, title):
+    ui = Desktop("macos", "unused", tmp_path / "Jam.app", SimpleNamespace(repo=tmp_path))
+    ui.dialog_active, ui.dialog_pid = True, 456
+    ui.application_pids = Mock(return_value={123})
+    ui._actions = Mock()
+    ui.native_input_command = Mock(return_value=SimpleNamespace(
+        stdout='[{"x":530,"y":281,"width":50,"height":18}]'))
+    ui.dialog_button(title)
+    assert ui.native_input_command.call_args.args[0][-3:] == [str(ui.app), "456", title]
+    actions = ui._actions.return_value
+    actions.pointer_action.move_to_location.assert_called_once_with(555, 290)
+    actions.perform.assert_called_once_with()

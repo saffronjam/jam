@@ -319,12 +319,7 @@ class Desktop:
             self.dialog_pid = window["pid"]
             from .dialogs import screen_target
 
-            def current_region():
-                current = self.dialog_window()
-                assert current["pid"] == self.dialog_pid, "The prompt changed while observing its title"
-                return current["rect"]
-
-            screen_target(self, title, region=current_region)
+            screen_target(self, title, region=self._dialog_region)
             pids = self.application_pids()
             assert len(pids) == 2, f"Expected main client and its private native prompt: {pids}"
             self.dialog_primary = pids - {self.dialog_pid}
@@ -348,18 +343,30 @@ class Desktop:
         self.observations.append({"action": "dialog_window", **window})
         return window
 
+    def _dialog_region(self):
+        window = self.dialog_window()
+        assert window["pid"] == self.dialog_pid, "The prompt changed while observing its controls"
+        return window["rect"]
+
     def dialog_button(self, title):
         if self.platform == "macos":
             assert self.dialog_active, "No native dialog is being observed"
-            window = self.dialog_window()
-            assert window["pid"] == self.dialog_pid, "The prompt changed before its action"
-            # NSAlert's ordinary Cancel/default keyboard equivalents avoid
-            # snapshotting a helper with the same bundle identity as its parent.
-            keys = {"Cancel": "ESCAPE", "Continue": "ENTER", "Trust Host": "ENTER"}
-            assert title in keys, f"No native dialog keyboard equivalent for {title!r}"
-            self.key(keys[title])
-            self.observations.append({"action": "native_dialog_key", "title": title,
-                                      "key": keys[title], "pid": self.dialog_pid})
+            # Return cancels host trust but submits a password. Click the
+            # requested button in the observed helper, just as a user would.
+            helper = Path(__file__).parents[1] / "native/macos/dialog-window.swift"
+
+            def button():
+                result = self.native_input_command([
+                    "/usr/bin/swift", str(helper), str(self.app), str(self.dialog_pid), title,
+                ])
+                controls = json.loads(result.stdout)
+                assert len(controls) <= 1, f"Ambiguous prompt button {title!r}: {controls}"
+                return controls[0] if controls else False
+
+            bounds = wait(button, f"enabled {title!r} in the owned SSH prompt")
+            self._click_bounds(self._actions(desktop=True), bounds)
+            self.observations.append({"action": "native_dialog_click", "title": title,
+                                      "bounds": bounds, "pid": self.dialog_pid})
             wait(lambda: self.dialog_pid not in self.application_pids(), "acted-on native prompt exits")
         else:
             self.click(title, "button")

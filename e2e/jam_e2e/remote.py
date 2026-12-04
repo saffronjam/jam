@@ -3,12 +3,13 @@
 import json
 import shlex
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .driver import wait
 
 
-def peer_command(profile, command):
+def peer_command(profile, command, *, control=None):
     config = profile.root / "ssh-healthy.config"
     known_hosts = profile.root / "ssh-healthy.known_hosts"
     if not config.exists():
@@ -17,6 +18,7 @@ def peer_command(profile, command):
     try:
         result = subprocess.run([
             "/usr/bin/ssh", "-F", str(config), "-oBatchMode=yes",
+            *(["-S", str(control), "-oControlMaster=auto", "-oControlPersist=20"] if control else []),
             # Match the app's handshake budget and retain a separate command
             # deadline. Each observation makes exactly one connection attempt.
             "-oConnectTimeout=10", "-oConnectionAttempts=1",
@@ -30,10 +32,10 @@ def peer_command(profile, command):
     return result.stdout
 
 
-def peer_call(profile, *args):
+def peer_call(profile, *args, control=None):
     command = ('export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"; '
                'exec "$HOME/.local/share/jam/servers/current/jam" --json ' + shlex.join(args))
-    value = json.loads(peer_command(profile, command))
+    value = json.loads(peer_command(profile, command, control=control))
     assert "Error" not in value and "error" not in value, value
     return value
 
@@ -141,9 +143,9 @@ def server_changed(profile, kind):
     if kind in {"update", "takeover"}:
         assert expected != ids["remote_build"], "Fixture must start with a different server build"
 
-    def changed():
+    def changed(control):
         try:
-            info = peer_call(profile, "daemon", "info")["HostInfo"]
+            info = peer_call(profile, "daemon", "info", control=control)["HostInfo"]
         except subprocess.CalledProcessError as error:
             # Loss of the socket/tunnel is an expected intermediate state of
             # this explicit restart. Authentication and other failures remain
@@ -156,7 +158,7 @@ def server_changed(profile, kind):
             raise
         if info["build"] != expected or info["incarnation"] == ids["remote_incarnation"]:
             return False
-        state = peer_call(profile, "workspace", "list")["State"]
+        state = peer_call(profile, "workspace", "list", control=control)["State"]
         assert [w["id"] for w in state["workspaces"]] == [ids["remote_workspace"]]
         assert [tab["id"] for w in state["workspaces"] for tab in w["tabs"]] == ids["remote_tabs"]
         assert {pane["id"] for pane in state["panes"]} == set(ids["remote_sessions"])
@@ -166,13 +168,24 @@ def server_changed(profile, kind):
             generation = pane.get("session_generation")
             if pane["exited"] or not generation or generation == ids["remote_sessions"][pane["id"]]:
                 return False
-            text = peer_call(profile, "pane", "capture", "--pane", pane["id"])["Capture"]
+            text = peer_call(profile, "pane", "capture", "--pane", pane["id"], control=control)["Capture"]
             if not text.rstrip().endswith("$"):
                 return False
         info["restored_sessions"] = {pane["id"]: pane["session_generation"] for pane in state["panes"]}
         return info
 
-    info = wait(changed, "real remote " + kind + " with preserved layout", timeout=120)
+    # A daemon update leaves sshd running. The independent observer can
+    # query it on one authenticated connection without making the guest
+    # perform a fresh SSH handshake on every poll during the install.
+    with tempfile.TemporaryDirectory(prefix="jam-observe-", dir="/tmp") as directory:
+        control = Path(directory) / "ssh"
+        try:
+            info = wait(lambda: changed(control), "real remote " + kind + " with preserved layout",
+                        timeout=120)
+        finally:
+            if control.exists():
+                subprocess.run(["/usr/bin/ssh", "-F", "/dev/null", "-S", str(control), "-O", "exit",
+                                "jam-fixture"], env=profile.env, check=True, capture_output=True, timeout=5)
     (profile.root / "fixture-server-transition.log").write_text(json.dumps({
         "kind": kind, "before_build": ids["remote_build"],
         "before_incarnation": ids["remote_incarnation"], "after": info,
