@@ -46,6 +46,8 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(self.zip, 'w') as archive:
             archive.writestr('Jam.app/Contents/Resources/release.json', json.dumps(
                 {'version': '0.0.1', 'platform': 'macos', 'arch': 'aarch64'}))
+            for payload in (self.root / 'build/remote').iterdir():
+                archive.write(payload, 'Jam.app/Contents/Resources/remote/' + payload.name)
 
     def prepare(self, version='0.0.1'):
         with patch.object(module, 'ROOT', self.root):
@@ -94,6 +96,18 @@ class ReleaseTests(unittest.TestCase):
         metadata.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, 'differs'):
             self.prepare()
+
+    def test_bundled_linux_payload_must_match_the_download(self):
+        # The archive is valid on its own but does not contain what the app would install.
+        remote = self.root / 'build/remote/x86_64.tar.gz'
+        with tarfile.open(remote) as archive:
+            members = [(member, archive.extractfile(member).read()) for member in archive]
+        with tarfile.open(remote, 'w:gz', compresslevel=0) as archive:
+            for member, data in members:
+                archive.addfile(member, io.BytesIO(data))
+        with self.assertRaisesRegex(ValueError, 'bundled.*x86_64'):
+            self.prepare()
+        self.assertFalse((self.root / 'build/release/manifest.sig').exists())
 
     def test_wrong_app_bundle_is_rejected(self):
         with zipfile.ZipFile(self.zip, 'w') as archive:

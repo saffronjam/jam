@@ -1550,12 +1550,11 @@ case(
     fixture="single-coordinator",
 )
 
-for index, (kind, remote) in enumerate(
-    (("png", False), ("tiff", False), ("png", True)), 1
-):
+# The local agent paste below also validates the PNG bytes and the queued input.
+for case_id, kind, remote in (("IMAGE-002", "tiff", False), ("IMAGE-003", "png", True)):
     entry = "type_shell_command" if kind == "tiff" else "type_terminal"
     case(
-        f"IMAGE-{index:03}",
+        case_id,
         f"{kind.upper()} paste writes a private image on the {'remote' if remote else 'local'} host",
         *((("remote_shell",),) if remote else (("run", "true"),)),
         ("clipboard_image", kind, True, False),

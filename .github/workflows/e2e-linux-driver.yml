@@ -1,6 +1,7 @@
 name: Linux automation proof
 on:
   push:
+    branches: ['**']
     paths:
       - .github/workflows/e2e-linux-driver.yml
       - e2e/environments/linux/**

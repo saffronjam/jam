@@ -6,7 +6,7 @@ Unreviewed mappings are incomplete, even when some scenarios exist.
 
 | Behavior | Review | Shared cases |
 |---|---|---|
-| Native image paste and errors | Reviewed | IMAGE-001, IMAGE-002, IMAGE-003, IMAGE-004, IMAGE-005, IMAGE-006, IMAGE-007, IMAGE-008 |
+| Native image paste and errors | Reviewed | IMAGE-002, IMAGE-003, IMAGE-004, IMAGE-005, IMAGE-006, IMAGE-007, IMAGE-008 |
 | Pending workspace and worktree operations | Reviewed | WT-008, WT-009, CREATE-001, CREATE-002, CREATE-003, CREATE-004, CREATE-005, CREATE-006, CREATE-007, CREATE-008, CREATE-009, CREATE-010, CREATE-011, CREATE-012, CREATE-013, CREATE-014, CREATE-015 |
 | Creation interruption and compatibility | Reviewed | CREATE-003, CREATE-005, CREATE-009, CREATE-012, CREATE-013 |
 | Explicit server takeover and rollback | Reviewed | TAKEOVER-002, TAKEOVER-003, TAKEOVER-004, TAKEOVER-005, TAKEOVER-006, TAKEOVER-007, UPDATE-SETTINGS-003 |

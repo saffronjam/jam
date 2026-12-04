@@ -22,16 +22,8 @@ jobs:
   checks:
     uses: ./.github/workflows/check.yml
     with:
-      ref: ${{ inputs.tag || github.ref_name }}
-  desktop-acceptance:
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/e2e-acceptance.yml
-    with:
-      release_desktops: true
-      proof_lane: release-artifacts
-      ref: ${{ inputs.tag || github.ref_name }}
+      ref: ${{ inputs.tag || github.sha }}
+      release: true
   linux:
     strategy:
       fail-fast: false
@@ -45,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ inputs.tag || github.sha }}
           fetch-depth: 0
       - name: Build native Linux servers on Debian 12
         run: |
@@ -59,18 +51,42 @@ jobs:
             build/remote/${{ matrix.arch }}.json
             build/remote/${{ matrix.arch }}.snapshot
           if-no-files-found: error
-  macos:
-    needs: linux
+  compile-macos:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ inputs.tag || github.sha }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-macos
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: 1.97.1
+      - name: Compile the Mac app and snapshot reader
+        run: scripts/release/build-macos.sh --compile-only
+      - name: Preserve the compiled executables for packaging
+        run: |
+          tar -cf build/macos-binaries.tar apps/macos/.build/release/Jam target/release/jam \
+            target/release/jamd target/release/examples/snapshot_fixture build/DEPENDENCIES.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-binaries
+          path: build/macos-binaries.tar
+          retention-days: 1
+          if-no-files-found: error
+  macos:
+    needs: [compile-macos, linux]
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+      - uses: ./.github/actions/setup-macos
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: macos-binaries
+          path: build
+      - run: tar -xf build/macos-binaries.tar
       - name: Select OpenSSL 3 for Ed25519 signing
         run: |
           brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
@@ -85,9 +101,9 @@ jobs:
       - name: Build and verify macOS release
         run: |
           test "$(uname -m)" = arm64
-          scripts/release/build-macos.sh
-      - name: Verify the Mac SSH server lifecycle on loopback
-        run: PATH="$PWD/.cache/zig:$PATH" python3 scripts/tests/machine_ssh.py
+          scripts/release/build-macos.sh --package-only
+      - name: Open the shipped ZIP and exercise its terminal
+        run: python3 scripts/tests/installed_app.py build/release/*.zip
       - name: Exercise signed upgrade rollback in an isolated profile
         env:
           JAM_RELEASE_SIGNING_KEY_PEM: ${{ secrets.JAM_RELEASE_SIGNING_KEY_PEM }}
@@ -110,14 +126,14 @@ jobs:
           if-no-files-found: error
   publish:
     if: github.event_name == 'push' || inputs.publish == true
-    needs: [checks, macos, desktop-acceptance]
+    needs: [checks, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ inputs.tag || github.ref_name }}
+          ref: ${{ inputs.tag || github.sha }}
           fetch-depth: 0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:

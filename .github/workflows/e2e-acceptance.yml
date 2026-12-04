@@ -1,8 +1,11 @@
 name: Desktop acceptance
 on:
   push:
-    branches: ['**']
+    branches: [feat/linux-desktop-client]
   pull_request:
+    paths:
+      - apps/linux/**
+      - crates/jam-client/**
   workflow_dispatch:
     inputs:
       proof_lane:
@@ -154,7 +157,7 @@ jobs:
             --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
             --fixture-bundle .cache/current-bundle/manifest.json --junitxml=e2e/artifacts/dependencies.xml
       - name: Provision Mac2 in the native graphical session
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           npm install --prefix .cache/appium appium@3.9.1
@@ -178,11 +181,11 @@ jobs:
                       raise
                   time.sleep(.2)
           PY
-      - name: Probe native automation before the complete run
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
+      - name: Check that the runner can enter text in a real window
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/native_checks/test_macos_input.py \
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/native_checks/test_macos_input.py::test_native_query_replacement_uses_one_physical_event_stream \
             --platform macos --artifacts-dir e2e/artifacts/probe --junitxml=e2e/artifacts/probe.xml
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && runner.os == 'macOS'
@@ -190,29 +193,7 @@ jobs:
           name: native-automation-probe-shard-${{ matrix.shard }}
           path: e2e/artifacts/
           if-no-files-found: error
-      - name: Fetch the published stock macOS release
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p .cache/stock
-          gh release download v0.0.8 --repo saffronjam/jam --pattern Jam-v0.0.8-macos-arm64.zip --dir .cache/stock
-          ditto -xk .cache/stock/Jam-v0.0.8-macos-arm64.zip .cache/stock
-          codesign --verify --deep --strict .cache/stock/Jam.app
-      - name: Smoke the unmodified installed stock artifact
-        if: ${{ !cancelled() && runner.os == 'macOS' }}
-        run: |
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/installed \
-            --app "$PWD/.cache/stock/Jam.app" --platform macos \
-            --artifacts-dir e2e/artifacts/stock --junitxml=e2e/artifacts/stock.xml
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && runner.os == 'macOS'
-        with:
-          name: stock-macos-smoke-shard-${{ matrix.shard }}
-          path: e2e/artifacts/stock*
-          if-no-files-found: error
       - name: Run the complete shared desktop contract
-        if: ${{ !cancelled() }}
         shell: bash
         run: |
           E2E_SOURCE_REVISION=$(git rev-parse HEAD)

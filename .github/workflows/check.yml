@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      release:
+        description: Run release checks, reusing debug binaries for the real SSH lifecycle
+        type: boolean
+        default: false
       ref:
         type: string
         required: false
@@ -38,8 +42,12 @@ jobs:
         run: openssl version | grep -E '^OpenSSL 3\.'
       - run: just test core
       - run: just test mac-ui
-      - run: just build
-      - run: just lint
+      - if: inputs.release
+        run: just test mac-ssh
+      - if: ${{ !inputs.release }}
+        run: just build
+      - if: ${{ !inputs.release }}
+        run: just lint
       - run: just format-check
   linux-gpu:
     runs-on: ubuntu-latest

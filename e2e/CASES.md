@@ -1,6 +1,6 @@
 # Desktop acceptance cases
 
-229 cases; identical collection on macOS and Linux. No skips or expected failures.
+228 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
@@ -2062,20 +2062,6 @@ Behaviors: `identity`.
 3. `('visible', 'Codex · Coordinator')`
 4. `('agent_field', 'provider', 'codex')`
 5. `('registered_pane_fields', {'agent_provider': 'codex', 'agent_source': 'registered', 'agent_role': 'coordinator'})`
-
-## IMAGE-001: PNG paste writes a private image on the local host
-
-Fixture: `isolated local installation`.
-
-Behaviors: `images`.
-
-1. `('run', 'true')`
-2. `('clipboard_image', 'png', True, False)`
-3. `('type_terminal', "printf '%s\\n' ")`
-4. `('paste',)`
-5. `('type_terminal', 'queued-after-image > image-path.txt')`
-6. `('key', 'ENTER')`
-7. `('image_paste_result', 'png', False)`
 
 ## IMAGE-002: TIFF paste writes a private image on the local host
 

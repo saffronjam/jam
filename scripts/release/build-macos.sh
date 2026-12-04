@@ -5,24 +5,32 @@ if [[ "${1:-}" != --toolchain-selected ]]; then
   exec python3 scripts/macos_toolchain.py -- bash scripts/release/build-macos.sh --toolchain-selected "$@"
 fi
 shift
-if [[ $# == 1 && ${1:-} == --fixture-services ]]; then
+mode=all
+case "${1:-}" in
+  --compile-only) mode=compile; shift ;;
+  --package-only) mode=package; shift ;;
+esac
+if [[ $# == 1 && $1 == --fixture-services && $mode == all ]]; then
   set -- --features jam-core/fixture-services
 elif [[ $# != 0 ]]; then
-  echo 'Usage: build-macos.sh [--fixture-services]' >&2
+  echo 'Usage: build-macos.sh [--compile-only | --package-only | --fixture-services]' >&2
   exit 2
 fi
-python3 scripts/bootstrap.py
-export PATH="$PWD/.cache/zig:$HOME/.cargo/bin:$PATH"
-cargo build --release --workspace --locked "$@"
-export JAM_NATIVE_LIB_DIR="$PWD/target/release"
-# SwiftPM does not track the external Rust static library.
-touch apps/macos/Sources/CJam/shim.c
-(cd apps/macos && swift build -c release)
-# Verify that both Linux snapshot formats are readable by this exact build.
-for fixture in build/remote/*.snapshot; do
-  cargo run --release --locked -p jam-core "$@" --example snapshot_fixture -- verify "$fixture"
+if [[ $mode != package ]]; then
+  python3 scripts/bootstrap.py
+  export PATH="$PWD/.cache/zig:$HOME/.cargo/bin:$PATH"
+  cargo build --release --workspace --locked --lib --bins --example snapshot_fixture "$@"
+  export JAM_NATIVE_LIB_DIR="$PWD/target/release"
+  # SwiftPM does not track the external Rust static library.
+  touch apps/macos/Sources/CJam/shim.c
+  (cd apps/macos && swift build -c release)
+  python3 scripts/release/notices.py
+fi
+if [[ $mode == compile ]]; then exit 0; fi
+# Both shipped server architectures must have produced readable snapshots.
+for arch in aarch64 x86_64; do
+  target/release/examples/snapshot_fixture verify "build/remote/$arch.snapshot"
 done
-python3 scripts/release/notices.py
 python3 scripts/package-macos.py --release
 mkdir -p build/release
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')

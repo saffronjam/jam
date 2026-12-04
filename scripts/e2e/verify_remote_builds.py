@@ -1,4 +1,4 @@
-"""Reject normal fixture applications bundling servers they cannot offer as updates."""
+"""Verify that an application bundles the matching Linux SSH servers."""
 
 import argparse
 import json
@@ -20,7 +20,7 @@ def verify(bundle):
             raise RuntimeError(f'Bundled {arch} server identity {actual} does not match native {expected}')
         if not (remote / (arch + '.tar.gz')).is_file():
             raise RuntimeError(f'Bundled {arch} server archive is missing')
-    print('Both bundled remote server identities match the native fixture application.')
+    print('Both bundled remote server identities match the native application.')
 
 
 if __name__ == '__main__':

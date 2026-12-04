@@ -1,7 +1,26 @@
 name: macOS automation proof
 on:
   push:
+    branches: ['**']
+    paths:
+      - .github/workflows/e2e-macos-probe.yml
+      - e2e/environments/macos/**
+      - e2e/native/macos/**
+      - e2e/native_checks/**
+      - e2e/installed/**
+      - e2e/jam_e2e/driver.py
+      - e2e/conftest.py
+      - e2e/uv.lock
   pull_request:
+    paths:
+      - .github/workflows/e2e-macos-probe.yml
+      - e2e/environments/macos/**
+      - e2e/native/macos/**
+      - e2e/native_checks/**
+      - e2e/installed/**
+      - e2e/jam_e2e/driver.py
+      - e2e/conftest.py
+      - e2e/uv.lock
   workflow_dispatch:
     inputs:
       fixture_run:

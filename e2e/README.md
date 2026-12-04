@@ -232,7 +232,9 @@ next action makes sense from the state left by the previous one.
 Run `just e2e-harness` locally for the scenario interpreter, fixture cleanup, and
 failure reporting. With an installed app and its native driver, select a journey
 by its current ID using `just e2e --app ... --allow-subset -k 'DEFAULT-001'`.
-For a release, the full platform catalog and both shard receipts are required.
+Full desktop acceptance reconciles the complete catalog and both shard receipts for each platform.
+Release tags exercise the shipped ZIP in an isolated profile using
+`python3 scripts/tests/installed_app.py build/release/*.zip`.
 
 | What earlier cases exercised | Where to find that proof now |
 |---|---|
@@ -503,18 +505,22 @@ case and does not stop after the first failure.
 Linux acceptance uses the same private desktop through `Dockerfile.acceptance`
 and `run-acceptance.sh`, including real QEMU SSH guests. It matches the runner's
 UID so private release trust and artifacts remain readable inside the container.
-Release publishing requires the complete shared acceptance workflow alongside
-the existing build, signature and rollback checks. Missing Linux functionality
-therefore blocks release; a passing driver or harness check cannot override it.
+On release tags, the macOS and Linux packages compile in parallel. The release
+checks run the Rust and Swift tests, native Mac UI and real SSH lifecycle,
+Linux GPU checks, cross-platform snapshot verification and signed rollback.
+The extracted candidate must open a visible window, run a shell in the chosen
+directory, and reconnect to the same live terminal on relaunch. The full cross-platform suite runs separately on the Linux desktop branch, on
+Linux desktop pull requests and on demand. Pushing a release tag starts only
+the release workflow, so unrelated driver proofs do not occupy its Mac runners.
 For an independent complete verification queue while an older run remains
 active, dispatch `Desktop acceptance` with a nonempty `proof_lane`. It uses the
 same immutable checkout, both operating systems, full inventory and failure
-policy. Ordinary push and release queues keep their existing group.
+policy. Branch runs share their normal verification queue.
 An explicit manual diagnostic can also set `fixture_run` to a completed successful
 `Fixture release artifacts` run. The workflow records that producer's source head
 in each platform's evidence and still runs every case on both operating systems.
 Use this for test-only changes; it does not prove product changes absent from the
-selected artifacts. Normal push and release runs build from their own revision.
+selected artifacts. Branch runs build from their own revision.
 
 The basic SSH worlds can use a rootless Podman engine with delegated cgroup v2:
 

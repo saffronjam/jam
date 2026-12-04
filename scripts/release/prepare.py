@@ -52,6 +52,12 @@ def prepare(version, key):
         marker = json.loads(archive.read('Jam.app/Contents/Resources/release.json'))
         if marker.get('version') != version or marker.get('platform') != 'macos' or marker.get('arch') != 'aarch64':
             raise ValueError('macOS bundle release marker does not match this release')
+        for asset in assets[1:]:
+            arch = asset['arch']
+            for name in (f'{arch}.tar.gz', f'{arch}.json'):
+                bundled = archive.read('Jam.app/Contents/Resources/remote/' + name)
+                if bundled != (ROOT / 'build/remote' / name).read_bytes():
+                    raise ValueError(f'The bundled Linux payload {name} differs from the verified server build')
     for asset in assets:
         data = (output / asset['name']).read_bytes()
         if not data:

@@ -117,8 +117,11 @@ class ToolchainTests(unittest.TestCase):
             log = root / 'arguments.json'
             env = dict(os.environ, HOME=str(root), PATH=f'{binaries}:{os.environ["PATH"]}',
                        BUILD_ARGUMENTS_LOG=str(log))
-            for arguments, features in (([], []), (['--fixture-services'],
-                                                  ['--features', 'jam-core/fixture-services'])):
+            for arguments, features in (
+                ([], []),
+                (['--compile-only'], []),
+                (['--fixture-services'], ['--features', 'jam-core/fixture-services']),
+            ):
                 with self.subTest(arguments=arguments):
                     log.unlink(missing_ok=True)
                     result = subprocess.run(
@@ -126,4 +129,5 @@ class ToolchainTests(unittest.TestCase):
                         env=env, capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, 37, result.stderr)
                     self.assertEqual(json.loads(log.read_text()),
-                                     ['build', '--release', '--workspace', '--locked', *features])
+                                     ['build', '--release', '--workspace', '--locked', '--lib', '--bins',
+                                      '--example', 'snapshot_fixture', *features])

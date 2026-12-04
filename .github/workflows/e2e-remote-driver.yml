@@ -1,6 +1,7 @@
 name: macOS SSH environment proof
 on:
   push:
+    branches: ['**']
     paths:
       - .github/workflows/e2e-remote-driver.yml
       - e2e/fixtures/vm_service.py
