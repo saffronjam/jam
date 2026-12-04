@@ -3,12 +3,67 @@
 import csv
 import io
 import json
+from pathlib import Path
 import shutil
 import subprocess
 
 from PIL import Image
 
 from .driver import wait
+
+
+def screenshot(ui, prefix, region, terminal=False):
+    root = ui.profile.repo
+    if terminal:
+        from .visual import terminal_pixels
+
+        png, display = terminal_pixels(ui)
+    else:
+        png = ui.session.get_screenshot_as_png()
+    (root / (prefix + "-screen.png")).write_bytes(png)
+    image = Image.open(io.BytesIO(png)).convert("RGB")
+    if not terminal:
+        if ui.platform == "macos":
+            displays = ui.session.execute_script("macos: listDisplays", {})
+            assert len(displays) == 1, "Desktop pixel targeting requires its isolated single display"
+            display = next(iter(displays.values()))["rect"]
+        else:
+            display = {"x": 0, "y": 0, "width": image.width / ui.capture_scale,
+                       "height": image.height / ui.capture_scale}
+    if region is not None:
+        assert not terminal, "Use one native image region"
+        sx, sy = image.width / display["width"], image.height / display["height"]
+        box = (round((region["x"] - display["x"]) * sx),
+               round((region["y"] - display["y"]) * sy),
+               round((region["x"] + region["width"] - display["x"]) * sx),
+               round((region["y"] + region["height"] - display["y"]) * sy))
+        assert 0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height
+        image = image.crop(box)
+        image.save(root / (prefix + "-window.png"))
+        display = region
+    return image, display
+
+
+def prompt_button_bounds(ui, title):
+    helper = Path(__file__).parents[1] / "native/macos/button-label.swift"
+
+    def locate():
+        rect = ui._dialog_region()
+        screenshot(ui, "dialog-button", rect)
+        crop = ui.profile.repo / "dialog-button-window.png"
+        result = ui.native_input_command(["/usr/bin/swift", str(helper), str(crop), title])
+        matches = json.loads(result.stdout)
+        assert len(matches) <= 1, f"Ambiguous visible prompt button {title!r}: {matches}"
+        if not matches:
+            return False
+        box = matches[0]
+        if ui._dialog_region() != rect:
+            return False
+        return {"x": rect["x"] + box["x"] * rect["width"],
+                "y": rect["y"] + box["y"] * rect["height"],
+                "width": box["width"] * rect["width"], "height": box["height"] * rect["height"]}
+
+    return wait(locate, f"visible {title!r} in the owned SSH prompt")
 
 
 def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, region=None,
@@ -19,33 +74,7 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
 
     def locate():
         current_region = region() if callable(region) else region
-        if terminal:
-            from .visual import terminal_pixels
-
-            png, display = terminal_pixels(ui)
-        else:
-            png = ui.session.get_screenshot_as_png()
-        (root / (prefix + "-screen.png")).write_bytes(png)
-        image = Image.open(io.BytesIO(png)).convert("RGB")
-        if not terminal:
-            if ui.platform == "macos":
-                displays = ui.session.execute_script("macos: listDisplays", {})
-                assert len(displays) == 1, "Desktop pixel targeting requires its isolated single display"
-                display = next(iter(displays.values()))["rect"]
-            else:
-                display = {"x": 0, "y": 0, "width": image.width / ui.capture_scale,
-                           "height": image.height / ui.capture_scale}
-        if current_region is not None:
-            assert not terminal, "Use one native image region"
-            sx, sy = image.width / display["width"], image.height / display["height"]
-            box = (round((current_region["x"] - display["x"]) * sx),
-                   round((current_region["y"] - display["y"]) * sy),
-                   round((current_region["x"] + current_region["width"] - display["x"]) * sx),
-                   round((current_region["y"] + current_region["height"] - display["y"]) * sy))
-            assert 0 <= box[0] < box[2] <= image.width and 0 <= box[1] < box[3] <= image.height
-            image = image.crop(box)
-            image.save(root / (prefix + "-window.png"))
-            display = current_region
+        image, display = screenshot(ui, prefix, current_region, terminal)
         wanted = text.split()
         matches = []
         enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)

@@ -314,8 +314,10 @@ after tab switching. The complete case passed in
 
 OpenSSH's macOS password/host-key dialog is a native accessory process from the
 same bundle as the main client. The adapter observes the owned helper PID and
-window through the OS and reads its real title pixels. Cancel/default actions
-use native Escape/Return equivalents and must close that exact helper PID.
+window through the OS and reads its visible title. The driver crops a desktop
+screenshot to that window and uses Apple Vision to locate the requested button.
+It rechecks the helper PID and window bounds before the click and verifies the
+helper exits.
 UI acceptance verifies actual SSH results and unchanged peer sessions. Password
 acceptance covers the separate inspection, socket discovery and forwarding SSH
 connections.

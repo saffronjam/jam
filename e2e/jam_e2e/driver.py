@@ -353,17 +353,9 @@ class Desktop:
             assert self.dialog_active, "No native dialog is being observed"
             # Return cancels host trust but submits a password. Click the
             # requested button in the observed helper, just as a user would.
-            helper = Path(__file__).parents[1] / "native/macos/dialog-window.swift"
+            from .dialogs import prompt_button_bounds
 
-            def button():
-                result = self.native_input_command([
-                    "/usr/bin/swift", str(helper), str(self.app), str(self.dialog_pid), title,
-                ])
-                controls = json.loads(result.stdout)
-                assert len(controls) <= 1, f"Ambiguous prompt button {title!r}: {controls}"
-                return controls[0] if controls else False
-
-            bounds = wait(button, f"enabled {title!r} in the owned SSH prompt")
+            bounds = prompt_button_bounds(self, title)
             self._click_bounds(self._actions(desktop=True), bounds)
             self.observations.append({"action": "native_dialog_click", "title": title,
                                       "bounds": bounds, "pid": self.dialog_pid})
