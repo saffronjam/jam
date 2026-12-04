@@ -32,6 +32,7 @@ struct Pane: Identifiable {
   var exited: Bool
   var reports: [[String: Any]] = []
   var progress: [PaneProgressStep] = []
+  var links: [HostedLink] = []
   var launchError: String? = nil
   var agentProvider: String? = nil
   var agentRole: String? = nil
@@ -51,6 +52,7 @@ extension Store {
 }
 struct Tab: Identifiable {
   var agentRole: String? = nil
+  var tint: String? = nil
   var id: String
   var name: String
   var root: Node
@@ -77,6 +79,7 @@ struct Workspace: Identifiable {
   var name: String
   var path: String
   var tabs: [Tab]
+  var linkedCheckout = false
   var coordinator: WorkspaceCoordinator? = nil
   var hasCoordinator: Bool { coordinator != nil }
   var repository: String? = nil
@@ -161,6 +164,8 @@ final class Store: ObservableObject {
   var serverCheckDates: [String: Date] = [:]
   var serverGenerations: [String: UInt64] = [:]
   @Published var directoryLocation: WorkspaceDirectoryLocation? { didSet { updateInputGate() } }
+  @Published var renamingPreviewLink: PreviewLinkRename? { didSet { updateInputGate() } }
+  @Published var regrouping: WorktreeMove? { didSet { updateInputGate() } }
   @Published var removalConfirmation: WorkspaceRemovalConfirmation? { didSet { updateInputGate() } }
   var confirmedRemoval: WorkspaceRemovalConfirmation?
   @Published var remotePersistence: [String: Bool] = [:]
@@ -409,7 +414,9 @@ final class Store: ObservableObject {
       expandedPreview != nil || coordinatorRecovery != nil || showFind || showPalette
       || showSettings || showAgentIntegrations
       || showWorktree || showRemote || usageSelection != nil
-      || directoryLocation != nil || removalConfirmation != nil || worktreePicker != nil
+      || renamingPreviewLink != nil || regrouping != nil || directoryLocation != nil
+      || removalConfirmation != nil
+      || worktreePicker != nil
       || editingWorkspace != nil
       || editingTab != nil
       || draggingPane != nil
@@ -745,6 +752,7 @@ final class Store: ObservableObject {
             reports: p["reports"] as? [[String: Any]] ?? [],
             progress: (p["progress"] as? [[String: Any]] ?? []).compactMap(
               PaneProgressStep.init(record:)),
+            links: (p["links"] as? [[String: Any]] ?? []).compactMap(HostedLink.init),
             launchError: p["launch_error"] as? String,
             agentProvider: p["agent_provider"] as? String, agentRole: p["agent_role"] as? String,
             agentResume: StoppedAgentResume(
@@ -771,7 +779,7 @@ final class Store: ObservableObject {
           else { return nil }
           let role = t["agent_role"] as? String
           return Tab(
-            agentRole: role == "coordinator" ? nil : role, id: id,
+            agentRole: role == "coordinator" ? nil : role, tint: t["tint"] as? String, id: id,
             name: t["name"] as? String ?? "Terminal",
             root: root)
         }
@@ -793,7 +801,8 @@ final class Store: ObservableObject {
           directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home)
         return Workspace(
           id: id, name: name, path: path,
-          tabs: tabs, coordinator: coordinator,
+          tabs: tabs, linkedCheckout: w["linked_checkout"] as? Bool ?? false,
+          coordinator: coordinator,
           repository: w["repository"] as? String, mainPath: w["main_path"] as? String,
           branch: w["branch"] as? String, parent: w["parent"] as? String,
           context: (w["context"] as? [String: Any]).flatMap {
@@ -1232,9 +1241,12 @@ final class Store: ObservableObject {
 struct ContentView: View {
   @EnvironmentObject var store: Store
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var windowWidth: CGFloat = 1100
+  @AppStorage("workspaceSidebarWidth", store: JamDefaults.shared) private var sidebarWidth = 236.0
   @State private var columns = NavigationSplitViewVisibility.automatic
   @State private var detailWidth: CGFloat = 540
   @State private var detailHeight: CGFloat = 600
+  @State private var toolbarActionsWidth: CGFloat = 28
   @State private var previewWidth: CGFloat?
   @State private var dragStartWidth: CGFloat?
   private var drawer: FilePreview? {
@@ -1244,9 +1256,11 @@ struct ContentView: View {
   private var drawerWidth: CGFloat {
     min(max(150, detailWidth - 150), max(150, previewWidth ?? min(560, detailWidth * 0.36)))
   }
+  private var visibleSidebarWidth: CGFloat {
+    min(max(196, sidebarWidth), max(196, windowWidth - 360))
+  }
+
   var body: some View {
-    // Capture the proposed width even when AppKit has moved the item into overflow.
-    let toolbarWidth = max(80, detailWidth - (columns == .detailOnly ? 152 : 96))
     NavigationSplitView(columnVisibility: $columns) {
       VStack(spacing: 4) {
         HStack {
@@ -1266,7 +1280,12 @@ struct ContentView: View {
       .padding(.top, 4)
       .padding(.bottom, 8)
       .background(Color(nsColor: store.theme.background))
-      .navigationSplitViewColumnWidth(min: 196, ideal: 236, max: 336)
+      .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+        // AppKit can temporarily clamp the column as its window narrows.
+        if width >= 196 && abs(width - visibleSidebarWidth) > 0.5 { sidebarWidth = width.rounded() }
+      }
+      .navigationSplitViewColumnWidth(
+        min: 196, ideal: visibleSidebarWidth, max: max(196, windowWidth - 360))
     } detail: {
       HStack(spacing: 0) {
         workspaceContent
@@ -1293,6 +1312,7 @@ struct ContentView: View {
           }
         }.frame(width: drawer == nil ? 0 : drawerWidth + 1, alignment: .leading).clipped()
       }
+      .background(Color(nsColor: store.theme.background), ignoresSafeAreaEdges: .top)
       .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: drawer != nil)
       .jamSheet(item: $store.expandedPreview) { model in
         FilePreviewView(model: model, store: store, expanded: true)
@@ -1309,19 +1329,41 @@ struct ContentView: View {
         detailHeight = $0.height
       }
     }
+    .navigationSplitViewStyle(.balanced)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      windowWidth = $0
+    }
     .toolbar {
-      let workspaceToolbar = ToolbarItem(id: "workspace-tabs", placement: .primaryAction) {
-        // AppKit moves the whole item into the overflow menu if its fitted
-        // width leaves too little room for the native toolbar margins.
-        WorkspaceTitleBar(store: store)
-          .frame(minWidth: 80, idealWidth: toolbarWidth, maxWidth: toolbarWidth)
+      if store.surface == .terminals, store.currentRemoval == nil, !store.isLoadingSelectedRemote,
+        let current = store.current, !current.tabs.isEmpty
+      {
+        let tabs = ToolbarItem(id: "workspace-tabs", placement: .navigation) {
+          WorkspaceTitleBar(
+            store: store, current: current,
+            tabWidthLimit: min(detailWidth * 0.62, detailWidth - toolbarActionsWidth - 68))
+        }
+        if #available(macOS 26, *) { tabs.sharedBackgroundVisibility(.hidden) } else { tabs }
+      }
+      // A standalone Spacer becomes AppKit's flexible-space item between these groups.
+      ToolbarItem(placement: .primaryAction) { Spacer() }
+      let actions = ToolbarItem(id: "workspace-settings", placement: .primaryAction) {
+        HStack(spacing: 6) {
+          UpgradeAvailableChip(controller: store.appUpgrade)
+          Button(action: store.openSettings) {
+            Image(systemName: "gearshape").frame(width: 28, height: 28).contentShape(Rectangle())
+          }.buttonStyle(.plain).accessibilityLabel("Settings").help("Settings")
+        }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { toolbarActionsWidth = $0 }
       }
       if #available(macOS 26, *) {
-        workspaceToolbar.sharedBackgroundVisibility(.hidden)
+        actions.sharedBackgroundVisibility(.hidden)
       } else {
-        workspaceToolbar
+        actions
       }
     }
+    .background(WorkspaceWindowBackground(theme: store.theme))
     .background(NativeContextMenus(theme: store.theme))
     .toolbarBackground(.hidden, for: .windowToolbar)
   }
@@ -1435,36 +1477,51 @@ struct ContentView: View {
 }
 private struct WorkspaceTitleBar: View {
   @ObservedObject var store: Store
+  let current: Workspace
+  let tabWidthLimit: CGFloat
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  var body: some View {
-    HStack(spacing: 6) {
-      if store.surface == .terminals, store.currentRemoval == nil, !store.isLoadingSelectedRemote,
-        let current = store.current
-      {
-        tabStrip(current)
-      } else {
-        Spacer(minLength: 0)
-      }
-      UpgradeAvailableChip(controller: store.appUpgrade)
-      Button(action: store.openSettings) {
-        Image(systemName: "gearshape").frame(width: 28, height: 28).contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityLabel("Settings").help("Settings")
-    }
-    .frame(height: 32)
+
+  private struct Chip: Identifiable {
+    let id: String
+    let tab: Tab
+    let status: ActivityStatus?
+    let width: CGFloat
+    let tint: NSColor?
   }
 
-  private func tabStrip(_ current: Workspace) -> some View {
-    let tabs = current.tabs.map { (identity: store.tabCreationOrigins[$0.id] ?? $0.id, tab: $0) }
-    return ScrollViewReader { proxy in
+  var body: some View {
+    let chips = current.tabs.map { tab in
+      let status = store.activityStatus(for: tab)
+      return Chip(
+        id: store.tabCreationOrigins[tab.id] ?? tab.id, tab: tab, status: status,
+        width: TabDragView.preferredWidth(for: tab.name, showsStatus: status != nil),
+        tint: tab.tint.flatMap(WorkspaceTint.color))
+    }
+    let naturalWidth =
+      chips.reduce(CGFloat.zero) { $0 + $1.width } + CGFloat(max(0, chips.count - 1)) * 3
+    HStack(spacing: 4) {
+      tabStrip(chips)
+        .frame(width: min(naturalWidth, max(80, tabWidthLimit)))
+      if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
+        Button(action: store.newTab) {
+          Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("New Tab").accessibilityLabel("New Tab")
+          .disabled(store.isCreatingWorkspace(current.id))
+      }
+    }.frame(height: 32)
+  }
+
+  private func tabStrip(_ chips: [Chip]) -> some View {
+    ScrollViewReader { proxy in
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 3) {
-          ForEach(tabs, id: \.identity) { entry in
+          ForEach(chips) { entry in
             let t = entry.tab
             let selected = store.currentTab?.id == t.id
             DraggableTab(
               id: t.id, title: t.name,
-              selected: selected,
-              activityStatus: store.activityStatus(for: t),
+              selected: selected, tint: entry.tint,
+              activityStatus: entry.status,
               editing: store.editingTab == t.id,
               edit: { if !Store.layoutPlaceholder(t.id) { store.editingTab = t.id } },
               rename: { value in
@@ -1493,19 +1550,14 @@ private struct WorkspaceTitleBar: View {
                 return store.finishTabDrag(workspace: w.id)
               }
             )
-            .frame(
-              width: TabDragView.preferredWidth(
-                for: t.name, showsStatus: store.activityStatus(for: t) != nil),
-              height: 28
-            )
+            .frame(width: entry.width, height: 28)
             .background {
               let shape = Capsule()
-              if selected {
-                shape.fill(Color(nsColor: store.theme.selectionFill))
-              } else {
+              shape.fill(Color(nsColor: store.theme.tabFill(selected: selected, tint: entry.tint)))
+              if !selected {
                 shape.strokeBorder(
-                  Color(nsColor: store.theme.paneBorder(focused: false)),
-                  lineWidth: 1)
+                  Color(nsColor: entry.tint ?? store.theme.paneBorder(focused: false)), lineWidth: 1
+                )
               }
             }
             .overlay {
@@ -1516,23 +1568,14 @@ private struct WorkspaceTitleBar: View {
             }
             .opacity(store.draggingTab == t.id ? 0 : 1)
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            .id(entry.identity).accessibilityLabel(t.name).accessibilityValue(
+            .id(entry.id).accessibilityLabel(t.name).accessibilityValue(
               selected ? "Selected" : ""
             )
-          }
-          Spacer()
-          if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
-            Button(action: store.newTab) {
-              Image(systemName: "plus").frame(width: 28, height: 28).contentShape(
-                Rectangle())
-            }.buttonStyle(.plain).help("New Tab")
-              .disabled(store.isCreatingWorkspace(current.id))
-              .transition(.opacity)
           }
         }
         .animation(
           reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
-          value: tabs.map(\.identity)
+          value: chips.map(\.id)
         )
         .id(current.id)
       }.scrollIndicators(.never).frame(height: 34)
@@ -1673,6 +1716,9 @@ struct PaneCard: View {
         if !starting && pane?.agentRole != "coordinator" {
           PaneDragHandle(pane: id, store: store)
         }
+      }
+      if let pane, !starting, !pane.needsResume, !pane.links.isEmpty {
+        PaneLinkChips(store: store, pane: pane, width: width)
       }
       if let pane, !starting, !pane.needsResume, !pane.progress.isEmpty,
         width >= PaneProgress.minimumPaneWidth

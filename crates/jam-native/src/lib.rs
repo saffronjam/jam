@@ -1,3 +1,4 @@
+use anyhow::Context;
 use jam_core::*;
 use jam_render::Renderer;
 mod render_worker;
@@ -160,6 +161,11 @@ pub unsafe extern "C" fn jam_request_endpoint(
         {
             input::observe_server(&path, incarnation);
         }
+        if !endpoint.is_empty()
+            && let Message::State(state) = &reply
+        {
+            jam_core::remote::previews::retain(&endpoint, state);
+        }
         let mut response = serde_json::to_value(reply)?;
         if let Some(key) = focus_key {
             *FOCUS.lock().unwrap().entry(key).or_default() += 1;
@@ -178,6 +184,14 @@ pub unsafe extern "C" fn jam_remote(p: *const c_char) -> *mut c_char {
         let v: serde_json::Value = serde_json::from_str(&unsafe { string(p) })?;
         let id = v["id"].as_str().unwrap_or("");
         match v["action"].as_str().unwrap_or("") {
+            "preview_url" => {
+                let url = jam_core::remote::previews::resolve(
+                    id,
+                    v["pane"].as_str().context("Missing pane")?,
+                    v["link"].as_str().context("Missing preview")?,
+                )?;
+                Ok(serde_json::json!({"url":url}))
+            }
             "enable_persistence" => {
                 jam_core::remote::enable_persistence(id)?;
                 Ok(serde_json::json!({"ok":true}))

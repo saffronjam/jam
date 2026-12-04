@@ -46,6 +46,20 @@ The `file_preview` capability adds pane-scoped `FilePreview` reads. `Inspect` re
 
 The `task_progress` capability accepts `TaskProgress { pane, steps }` on a live pane. The ordered list replaces the previous report atomically. Each step has a distinct `label` and a whole `percent` from 0 through 100. An empty list clears progress. The optional `progress` field in pane snapshots carries up to ten steps and resets with the terminal session.
 
+The `pane_links` capability advertises `PaneLinks { pane, generation?, action }`. Pane state includes an optional ordered `links` array. Each link has an immutable UUID and HTTP(S) URL, a mutable display name (1–24 Unicode scalar values), an optional `close` method (`process` or `agent`), a `closing` flag and an optional `error`. Missing links default to an empty list. A publishing CLI in the pane supplies its terminal generation to reject updates from a replaced terminal.
+
+| Action (`op`) | Additional fields | Result |
+| --- | --- | --- |
+| `add` | `name`, `url`, optional `pid`, optional `close` | `PaneLink` with its ID. Repeating the same publication preserves its ID and current display name. |
+| `list` | | `PaneLinks` with the visible links |
+| `renew`, `rename` | `link`, plus `name` for rename | Updated `PaneLink` |
+| `dismiss`, `remove` | `link` | `Ok`. Dismiss records a user removal. Remove unpublishes after hosting ends. |
+| `close` | `link` | `PaneLink` with shutdown requested or a retryable error |
+| `closed`, `failed` | `link` | Agent acknowledges verified shutdown or reports failure |
+
+PID-backed links expire on process exit. Other links require renewal within one hour. All links retire when the hosting session ends. Process shutdown is opt-in and bound to the identity of a dedicated service in that terminal session. Agent shutdown waits for the publishing conversation to be ready and requires explicit acknowledgement. A desktop resolves links by endpoint, pane ID and link ID. For an SSH loopback target it creates a shared local listener on demand, then retires it when the last referencing chip disappears or the desktop disconnects.
+
+
 ## Pane agent identity
 
 A registered pane can include `agent_resume` with its agent ID, whether Jam verified its launch permissions, and an optional provider session ID. A saved session with unknown permissions requires manual resume. Clients talking to older daemons can read the same fields from the coordination record.

@@ -23,6 +23,11 @@ enum JamTheme: String, CaseIterable, Identifiable {
   var selectionFill: NSColor {
     self == .midnight ? Self.midnightSelection : Self.warmSelection
   }
+  func tabFill(selected: Bool, tint: NSColor?) -> NSColor {
+    let base = selected ? selectionFill : background
+    guard let tint else { return base }
+    return base.blended(withFraction: selected ? 0.25 : 0.15, of: tint) ?? base
+  }
   var textHighlight: NSColor {
     self == .midnight ? Self.midnightHighlight : Self.warmHighlight
   }
@@ -160,4 +165,27 @@ struct JamFieldSurface: ViewModifier {
         ).allowsHitTesting(false)
       }
   }
+}
+
+/// The unified title bar can expose the native window between SwiftUI columns.
+struct WorkspaceWindowBackground: NSViewRepresentable {
+  let theme: JamTheme
+
+  final class BackgroundView: NSView {
+    var theme = JamTheme.midnight {
+      didSet { if theme != oldValue { apply() } }
+    }
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      apply()
+    }
+    func apply() {
+      window?.backgroundColor = theme.background
+      window?.titlebarAppearsTransparent = true
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+
+  func makeNSView(context: Context) -> BackgroundView { BackgroundView() }
+  func updateNSView(_ view: BackgroundView, context: Context) { view.theme = theme }
 }

@@ -44,16 +44,29 @@ struct WorkspaceDialogs: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      .jamSheet(item: $store.renamingPreviewLink) { target in
+        PreviewLinkRenameSheet(store: store, target: target)
+      }
       .jamSheet(item: $store.directoryLocation) { location in
         WorkspaceDirectoryPicker(endpoint: location.endpoint).environmentObject(store)
+      }
+      .jamSheet(item: $store.regrouping) { move in
+        WorktreeDestinationPicker(move: move, store: store)
       }
       .jamSheet(item: $store.removalConfirmation, onDismiss: store.finishRemovalConfirmation) {
         request in
         VStack(alignment: .leading, spacing: 14) {
           Text(request.title).font(.headline)
           switch request.action {
-          case .close:
-            Text(request.workspace.name).textSelection(.enabled)
+          case .close(let group):
+            let affected =
+              [request.workspace]
+              + (group ? store.workspaces.filter { $0.parent == request.workspace.id } : [])
+            ScrollView {
+              VStack(alignment: .leading, spacing: 4) {
+                ForEach(affected) { Text($0.name).textSelection(.enabled) }
+              }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: min(CGFloat(affected.count * 22), 176))
             Text("Running terminals will stop. Checkout files and branches will be preserved.")
           case .delete(let force):
             Text(request.workspace.path).textSelection(.enabled)

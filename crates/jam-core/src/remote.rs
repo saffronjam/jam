@@ -1,5 +1,6 @@
 //! Saved SSH endpoints. OpenSSH owns authentication, channel multiplexing and encryption.
 mod machine;
+pub mod previews;
 use crate::*;
 use anyhow::{Context, Result, bail};
 pub(crate) use machine::saved_status;
@@ -113,6 +114,9 @@ pub(crate) fn with_test_ssh<T>(path: PathBuf, body: impl FnOnce() -> T) -> T {
     body()
 }
 fn ssh(destination: &str) -> Result<Command> {
+    ssh_connection(destination, None)
+}
+fn ssh_connection(destination: &str, control: Option<&std::path::Path>) -> Result<Command> {
     validate_destination(destination)?;
     #[cfg(test)]
     let executable = TEST_SSH
@@ -131,11 +135,16 @@ fn ssh(destination: &str) -> Result<Command> {
     cmd.args([
         "-T",
         "-oConnectTimeout=10",
-        "-oControlMaster=no",
-        "-oControlPath=none",
         "-oServerAliveInterval=10",
         "-oServerAliveCountMax=3",
     ]);
+    if let Some(control) = control {
+        cmd.arg("-S")
+            .arg(control)
+            .args(["-oControlMaster=yes", "-oControlPersist=no"]);
+    } else {
+        cmd.args(["-oControlMaster=no", "-oControlPath=none"]);
+    }
     ASKPASS.with(|helper| {
         if let Some(helper) = helper.borrow().as_ref() {
             cmd.args([
@@ -153,6 +162,8 @@ fn ssh(destination: &str) -> Result<Command> {
     Ok(cmd)
 }
 struct Tunnel {
+    control: PathBuf,
+    previews: std::sync::Arc<Mutex<previews::Forwards>>,
     process: Child,
     socket: PathBuf,
 }
@@ -169,6 +180,7 @@ impl Drop for Tunnel {
         let _ = self.process.wait();
         let _ = fs::remove_file(&self.socket);
         let _ = fs::remove_file(self.socket.with_extension("log"));
+        let _ = fs::remove_file(&self.control);
         input::disconnect(&self.socket);
     }
 }
@@ -265,7 +277,12 @@ fn connect_machine(remote: &Remote, target: Option<&str>) -> Result<PathBuf> {
     }
     let log_path = path.with_extension("log");
     let log = fs::File::create(&log_path)?;
-    let process = ssh(&remote.destination)?
+    // OpenSSH appends a random suffix while binding. macOS sockaddr_un
+    // has only 104 bytes, so keep the name short inside our private directory.
+    static NEXT_CONTROL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let serial = NEXT_CONTROL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let control = path.with_file_name(format!("c{serial:x}"));
+    let process = ssh_connection(&remote.destination, Some(&control))?
         .args([
             "-oExitOnForwardFailure=yes",
             "-oStreamLocalBindUnlink=yes",
@@ -282,6 +299,11 @@ fn connect_machine(remote: &Remote, target: Option<&str>) -> Result<PathBuf> {
     active.insert(
         id.into(),
         Tunnel {
+            control: control.clone(),
+            previews: std::sync::Arc::new(Mutex::new(previews::Forwards::new(
+                control,
+                remote.destination.clone(),
+            ))),
             process,
             socket: path.clone(),
         },
@@ -912,6 +934,9 @@ pub fn scope(value: &mut serde_json::Value, endpoint: &str, encode: bool) -> Res
                     "active_pane",
                     "parent",
                     "workspaces",
+                    "children",
+                    "link",
+                    "team_root",
                     "agent",
                     "owner",
                     "to",
@@ -928,7 +953,7 @@ pub fn scope(value: &mut serde_json::Value, endpoint: &str, encode: bool) -> Res
                     *text = format!("{endpoint}|{text}");
                 } else if !encode && let Some((prefix, id)) = text.split_once('|') {
                     if prefix != endpoint {
-                        bail!("Cannot move terminals between machines");
+                        bail!("The request contains an ID from another machine");
                     }
                     uuid::Uuid::parse_str(id)?;
                     *text = id.into();
@@ -1054,6 +1079,30 @@ mod routing_tests {
                 )
             );
         }
+        scope(&mut scoped, &host, false).unwrap();
+        assert_eq!(scoped, original);
+    }
+    #[test]
+    fn regroup_routes_the_source_and_rejects_children_from_other_machines() {
+        let host = crate::id();
+        let child = crate::id();
+        let request = Request::RegroupWorktree {
+            workspace: crate::id(),
+            from: None,
+            parent: Some(crate::id()),
+            children: vec![child.clone()],
+        };
+        let original = serde_json::to_value(request).unwrap();
+        let mut scoped = original.clone();
+        scope(&mut scoped, &host, true).unwrap();
+        assert_eq!(request_endpoint(&scoped), Some(host.clone()));
+        assert_eq!(
+            scoped["RegroupWorktree"]["children"][0],
+            format!("{host}|{child}")
+        );
+        let mut mixed = scoped.clone();
+        mixed["RegroupWorktree"]["children"][0] = format!("{}|{child}", crate::id()).into();
+        assert!(scope(&mut mixed, &host, false).is_err());
         scope(&mut scoped, &host, false).unwrap();
         assert_eq!(scoped, original);
     }

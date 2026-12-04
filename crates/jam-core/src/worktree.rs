@@ -80,11 +80,22 @@ pub fn inspect(path: &Path) -> Result<Repository> {
         checkouts,
     })
 }
-pub fn identify(path: &Path) -> Option<(String, String, String)> {
+pub struct CheckoutIdentity {
+    pub repository: String,
+    pub main_path: String,
+    pub branch: String,
+    pub linked_root: bool,
+}
+pub fn identify(path: &Path) -> Option<CheckoutIdentity> {
     let repo = inspect(path).ok()?;
     let root = git(path, &["rev-parse", "--show-toplevel"]).ok()?;
     let c = repo.checkouts.iter().find(|c| c.path == root.trim())?;
-    Some((repo.common_dir, repo.main_path, c.branch.clone()))
+    Some(CheckoutIdentity {
+        repository: repo.common_dir,
+        main_path: repo.main_path,
+        branch: c.branch.clone(),
+        linked_root: !c.main && path == Path::new(&c.path),
+    })
 }
 #[derive(Copy, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

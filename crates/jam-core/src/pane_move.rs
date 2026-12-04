@@ -135,6 +135,7 @@ pub(crate) fn moved(state: &State, pane: &str, destination: PaneDestination) -> 
                 .unwrap()
                 .tabs
                 .push(Tab {
+                    tint: None,
                     agent_role: None,
                     id: id(),
                     name,

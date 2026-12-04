@@ -1,0 +1,194 @@
+import AppKit
+import SwiftUI
+
+struct HostedLink: Identifiable, Equatable {
+  let id: String
+  let name: String
+  let url: URL
+  let close: String?
+  let closing: Bool
+  let error: String?
+
+  init?(_ record: [String: Any]) {
+    guard let id = record["id"] as? String, let name = record["name"] as? String,
+      let source = record["url"] as? String, let url = TerminalTarget.web(URL(string: source))
+    else { return nil }
+    self.id = id
+    self.name = name
+    self.url = url
+    close = record["close"] as? String
+    closing = record["closing"] as? Bool ?? false
+    error = record["error"] as? String
+  }
+}
+
+struct PreviewLinkRename: Identifiable {
+  let pane: String
+  let link: HostedLink
+  var id: String { link.id }
+}
+
+extension Store {
+  func changePreviewLink(_ link: String, pane: String, op: String, name: String? = nil) {
+    var action = ["op": op, "link": link]
+    action["name"] = name
+    request(["PaneLinks": ["pane": pane, "action": action] as [String: Any]])
+  }
+
+  func openPreviewLink(
+    _ link: HostedLink, pane: String, copy: Bool, pasteboard: NSPasteboard = .general,
+    open: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }
+  ) {
+    let endpoint = WorkspaceSelection.endpoint(of: pane)
+    endpointQueue(endpoint).async {
+      let result = remoteCommand([
+        "action": "preview_url", "id": endpoint, "pane": pane, "link": link.id,
+      ])
+      DispatchQueue.main.async {
+        guard self.panes[pane]?.links.contains(where: { $0.id == link.id }) == true else { return }
+        guard let value = result["url"] as? String, let url = TerminalTarget.web(URL(string: value))
+        else {
+          self.error = result["error"] as? String ?? "Could not open the preview link"
+          return
+        }
+        if copy {
+          pasteboard.clearContents()
+          pasteboard.setString(value, forType: .string)
+          self.quickToast = QuickToastMessage(text: "URL copied")
+        } else if !open(url) {
+          self.error = "Could not open the preview in your browser"
+        }
+      }
+    }
+  }
+}
+
+struct PaneLinkChips: View {
+  @ObservedObject var store: Store
+  let pane: Pane
+  let width: CGFloat
+  @State private var showOverflow = false
+  @Environment(\.jamTheme) private var theme
+  var inlineCount: Int {
+    let reserve: CGFloat =
+      pane.progress.isEmpty || width < PaneProgress.minimumPaneWidth ? 200 : 340
+    // Include the overflow button when allocating the last few points.
+    var remaining = width - reserve
+    for (index, link) in pane.links.enumerated() {
+      let size = min(
+        130,
+        ceil(
+          (link.name as NSString).size(withAttributes: [
+            .font: NSFont.systemFont(ofSize: 10, weight: .medium)
+          ]).width) + 32)
+      if remaining < size + (index + 1 < pane.links.count ? 36 : 0) { return index }
+      remaining -= size + 4
+    }
+    return pane.links.count
+  }
+  var body: some View {
+    let count = inlineCount
+    HStack(spacing: 4) {
+      ForEach(pane.links.prefix(count)) { chip($0) }
+      if count < pane.links.count {
+        Button("+\(pane.links.count - count)") { showOverflow.toggle() }
+          .font(.system(size: 10, weight: .medium)).padding(.horizontal, 5)
+          .accessibilityLabel("More preview links")
+          .popover(isPresented: $showOverflow) {
+            ScrollView {
+              VStack(alignment: .leading, spacing: 6) {
+                ForEach(pane.links.dropFirst(count)) { chip($0) }
+              }.padding(9)
+            }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
+              .presentationBackground(Color(nsColor: theme.background))
+          }
+      }
+    }.buttonStyle(.plain)
+  }
+
+  private func chip(_ link: HostedLink) -> some View {
+    Button {
+      store.openPreviewLink(link, pane: pane.id, copy: false)
+    } label: {
+      HStack(spacing: 4) {
+        Image(
+          systemName: link.error != nil ? "exclamationmark.circle" : link.closing ? "clock" : "link"
+        )
+        Text(link.name).lineLimit(1).truncationMode(.tail)
+      }.font(.system(size: 10, weight: .medium))
+        .padding(.horizontal, 6).frame(maxWidth: 130, alignment: .leading).fixedSize().frame(
+          height: 20
+        )
+        .foregroundStyle(Color(nsColor: theme.accent))
+        .background(Color(nsColor: theme.accent).opacity(0.13), in: Capsule())
+    }.buttonStyle(.plain)
+      .accessibilityLabel(link.name).accessibilityValue(
+        link.error ?? (link.closing ? "Close requested" : link.url.absoluteString)
+      )
+      .help(link.error ?? (link.closing ? "Close requested" : link.url.absoluteString))
+      .jamContextMenu { menu(link) }
+      .accessibilityActions {
+        Button("Copy URL") { store.openPreviewLink(link, pane: pane.id, copy: true) }
+        Button("Rename") { rename(link) }
+        Button("Remove Chip") { store.changePreviewLink(link.id, pane: pane.id, op: "dismiss") }
+        if link.close != nil && !link.closing {
+          Button("Close Preview") { store.changePreviewLink(link.id, pane: pane.id, op: "close") }
+        }
+      }
+  }
+  private func rename(_ link: HostedLink) {
+    showOverflow = false
+    store.renamingPreviewLink = PreviewLinkRename(pane: pane.id, link: link)
+  }
+  func menu(_ link: HostedLink) -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    menu.addItem(
+      SidebarMenuItem(title: "Copy URL") { store.openPreviewLink(link, pane: pane.id, copy: true) })
+    menu.addItem(SidebarMenuItem(title: "Rename…") { rename(link) })
+    menu.addItem(
+      SidebarMenuItem(title: "Remove Chip") {
+        store.changePreviewLink(link.id, pane: pane.id, op: "dismiss")
+      })
+    if link.close != nil {
+      menu.addItem(.separator())
+      let close = SidebarMenuItem(
+        title: link.closing
+          ? "Close requested" : link.error == nil ? "Close Preview" : "Retry Close Preview"
+      ) {
+        store.changePreviewLink(link.id, pane: pane.id, op: "close")
+      }
+      close.isEnabled = !link.closing
+      menu.addItem(close)
+    }
+    return menu
+  }
+}
+
+struct PreviewLinkRenameSheet: View {
+  @ObservedObject var store: Store
+  let target: PreviewLinkRename
+  @State private var name: String
+  init(store: Store, target: PreviewLinkRename) {
+    self.store = store
+    self.target = target
+    _name = State(initialValue: target.link.name)
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Rename preview link").font(.headline)
+      TextField("Name", text: $name)
+      HStack {
+        Spacer()
+        Button("Cancel") { store.renamingPreviewLink = nil }.keyboardShortcut(.cancelAction)
+        Button("Rename") {
+          store.changePreviewLink(target.id, pane: target.pane, op: "rename", name: name)
+          store.renamingPreviewLink = nil
+        }.keyboardShortcut(.defaultAction)
+          .disabled(
+            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              || name.unicodeScalars.count > 24)
+      }
+    }.padding(20).frame(width: 300)
+  }
+}

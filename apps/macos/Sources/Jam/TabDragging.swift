@@ -78,6 +78,7 @@ struct DraggableTab: NSViewRepresentable {
   let id: String
   let title: String
   let selected: Bool
+  var tint: NSColor? = nil
   var activityStatus: ActivityStatus? = nil
   let editing: Bool
   let edit: () -> Void
@@ -93,6 +94,7 @@ struct DraggableTab: NSViewRepresentable {
   func updateNSView(_ view: TabDragView, context: Context) {
     view.theme = theme
     view.selected = selected
+    view.tint = tint
     view.editor?.theme = theme
     view.activityStatus = activityStatus
     view.tabID = id
@@ -129,6 +131,7 @@ final class TabDragView: NSView {
   var tabID = ""
   var theme = JamTheme.midnight
   var selected = false
+  var tint: NSColor?
   let statusIndicator = ActivityDotView()
   var activityStatus: ActivityStatus? {
     didSet {
@@ -338,10 +341,10 @@ final class TabDragView: NSView {
       image.lockFocus()
       let capsule = NSBezierPath(
         roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.midY, yRadius: bounds.midY)
-      (selected ? theme.selectionFill : theme.background).setFill()
+      theme.tabFill(selected: selected, tint: tint).setFill()
       capsule.fill()
       if !selected {
-        theme.paneBorder(focused: false).setStroke()
+        (tint ?? theme.paneBorder(focused: false)).setStroke()
         capsule.stroke()
       }
       if activityStatus != nil,

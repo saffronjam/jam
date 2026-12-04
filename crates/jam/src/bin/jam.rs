@@ -308,6 +308,20 @@ enum WorktreeCmd {
 }
 #[derive(Subcommand)]
 enum TabCmd {
+    /// Rename an existing tab by ID.
+    Rename {
+        #[arg(long)]
+        tab: String,
+        #[arg(long)]
+        name: String,
+    },
+    /// Set a tint preset, #RRGGBB, or default to clear.
+    Tint {
+        #[arg(long)]
+        tab: String,
+        #[arg(long)]
+        color: String,
+    },
     New {
         #[arg(long)]
         workspace: String,
@@ -315,6 +329,13 @@ enum TabCmd {
 }
 #[derive(Subcommand)]
 enum PaneCmd {
+    /// Publish or maintain a hosted preview in the pane header.
+    Link {
+        #[arg(long, global = true)]
+        pane: Option<String>,
+        #[command(subcommand)]
+        command: LinkCmd,
+    },
     List,
     Split {
         #[arg(long)]
@@ -337,6 +358,35 @@ enum PaneCmd {
     Close {
         #[arg(long)]
         pane: Option<String>,
+    },
+}
+#[derive(Subcommand)]
+enum LinkCmd {
+    /// Publish a live preview. Without a PID, renew within one hour.
+    Add {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        url: String,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long,value_parser=["process","agent"])]
+        close: Option<String>,
+    },
+    List,
+    Renew {
+        link: String,
+    },
+    Remove {
+        link: String,
+    },
+    /// Confirm that the requested preview has stopped.
+    Closed {
+        link: String,
+    },
+    /// Report that the requested shutdown failed.
+    Failed {
+        link: String,
     },
 }
 #[derive(Subcommand)]
@@ -601,6 +651,7 @@ fn main() -> Result<()> {
         }
     }
     let mut guard = Disconnect(None);
+    let is_local = a.remote.is_none();
     let endpoint = if let Some(name) = a.remote {
         let entry = remote::list()?
             .into_iter()
@@ -731,7 +782,48 @@ fn main() -> Result<()> {
             },
             None => Request::CreateWorkspace { path, name },
         },
+        Command::Tab(TabCmd::Rename { tab, name }) => Request::RenameTab { tab, name },
+        Command::Tab(TabCmd::Tint { tab, color }) => Request::TintTab { tab, color },
         Command::Tab(TabCmd::New { workspace }) => Request::NewTab { workspace },
+        Command::Pane(PaneCmd::Link { pane, command }) => {
+            use jam_core::pane_links::{CloseMethod, LinkAction};
+            let pane = target(pane)?;
+            let generation =
+                if is_local && std::env::var("JAM_PANE_ID").as_deref() == Ok(pane.as_str()) {
+                    std::env::var("JAM_PANE_GENERATION").ok()
+                } else {
+                    None
+                };
+            let action = match command {
+                LinkCmd::Add {
+                    name,
+                    url,
+                    pid,
+                    close,
+                } => LinkAction::Add {
+                    name,
+                    url,
+                    pid,
+                    close: close.map(|c| {
+                        if c == "process" {
+                            CloseMethod::Process
+                        } else {
+                            CloseMethod::Agent
+                        }
+                    }),
+                },
+                LinkCmd::List => LinkAction::List,
+                LinkCmd::Renew { link } => LinkAction::Renew { link },
+                LinkCmd::Remove { link } => LinkAction::Remove { link },
+                LinkCmd::Closed { link } => LinkAction::Closed { link },
+                LinkCmd::Failed { link } => LinkAction::Failed { link },
+            };
+            Request::PaneLinks {
+                pane,
+                generation,
+                action,
+            }
+        }
         Command::Pane(PaneCmd::Split { pane, direction }) => Request::Split {
             pane: target(pane)?,
             vertical: direction == "down",
@@ -828,6 +920,16 @@ fn main() -> Result<()> {
             ..
         }
     ) || matches!(&r, Request::Coordination(v) if !v["permissions"].is_null());
+    if matches!(&r, Request::RenameTab { .. } | Request::TintTab { .. })
+        && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "tab_appearance"))
+    {
+        anyhow::bail!("Update this machine's Jam server to rename or tint a tab by ID");
+    }
+    if matches!(&r, Request::PaneLinks { .. })
+        && !matches!(call_at(&endpoint,Request::Capabilities)?,Message::Capabilities(c) if c.iter().any(|v|v=="pane_links"))
+    {
+        anyhow::bail!("Update this machine's Jam server to publish preview links");
+    }
     if matches!(&r, Request::TaskProgress { .. })
         && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "task_progress"))
     {

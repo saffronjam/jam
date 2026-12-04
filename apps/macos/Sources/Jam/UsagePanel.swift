@@ -86,6 +86,7 @@ extension Store {
 }
 
 struct UsagePanel: View {
+  @Environment(\.colorScheme) private var colorScheme
   @EnvironmentObject var store: Store
   @State private var selectedAccount: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -157,7 +158,10 @@ struct UsagePanel: View {
     }.fixedSize(horizontal: false, vertical: true)
       .animation(motion, value: page)
       .popover(item: $store.usageSelection, arrowEdge: .trailing) { selection in
-        UsageDetails(selection: selection, cache: store.usageResetCache).environmentObject(store)
+        UsageDetails(selection: selection, cache: store.usageResetCache)
+          .environmentObject(store).jamTheme(store.theme)
+          .preferredColorScheme(colorScheme)
+          .presentationBackground(Color(nsColor: store.theme.background))
       }
   }
 }
@@ -277,7 +281,7 @@ private struct UsageMeter: View {
   var body: some View {
     GeometryReader { geometry in
       ZStack(alignment: .leading) {
-        Capsule().fill(Color.primary.opacity(0.09))
+        Capsule().fill(Color(nsColor: theme.paneBorder(focused: false)))
         if let percent {
           Capsule().fill(Color(nsColor: theme.usageFill(percent: percent)))
             .frame(width: geometry.size.width * min(1, max(0, percent / 100)))

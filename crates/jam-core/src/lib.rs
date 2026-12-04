@@ -14,6 +14,7 @@ pub mod workspaces;
 pub mod worktree;
 pub mod worktree_template;
 
+pub mod pane_links;
 mod pane_move;
 mod process_args;
 

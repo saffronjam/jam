@@ -297,47 +297,55 @@ extension Store {
   }
   func installShortcuts() {
     monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-      guard let self, MainActor.assumeIsolated({ JamContextMenu.active == nil }),
-        self.editingWorkspace == nil,
-        self.editingTab == nil, self.draggingTab == nil,
-        !self.busy,
-        !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
-        !self.showWorktree, self.worktreePicker == nil, self.usageSelection == nil,
-        !(event.window is NSColorPanel), event.window?.sheetParent == nil,
-        event.window?.attachedSheet == nil, event.window == NSApp.keyWindow
-      else { return event }
-      let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
-      var parts: [String] = []
-      if flags.contains(.control) { parts.append("ctrl") }
-      if flags.contains(.shift) { parts.append("shift") }
-      if flags.contains(.option) { parts.append("alt") }
-      if flags.contains(.command) { parts.append("cmd") }
-      guard let key = event.charactersIgnoringModifiers?.lowercased() else { return event }
-      parts.append(key)
-      let keyString = parts.joined(separator: "+")
-      if self.showFind {
-        if event.keyCode == 53 {
-          self.finder.close()
-          return nil
-        }
-        if event.keyCode == 36 || event.keyCode == 76 {
-          self.finder.next(flags.contains(.shift) ? -1 : 1)
-          return nil
-        }
-        if let action = self.config?.bindings.first(where: { $0.value.contains(keyString) })?.key,
-          ["find", "find_next", "find_previous"].contains(action)
-        {
-          self.execute(action)
-          return nil
-        }
-        return event
+      guard let self else { return event }
+      let handled = MainActor.assumeIsolated {
+        self.handleShortcut(event, keyWindow: NSApp.keyWindow)
       }
-      if let action = self.config?.bindings.first(where: { $0.value.contains(keyString) })?.key {
-        if self.enabled(action) { self.execute(action) }
-        return nil
-      }
-      return event
+      return handled ? nil : event
     }
+  }
+
+  @MainActor func handleShortcut(_ event: NSEvent, keyWindow: NSWindow?) -> Bool {
+    guard JamContextMenu.active == nil,
+      self.editingWorkspace == nil,
+      self.editingTab == nil, self.draggingTab == nil,
+      !self.busy,
+      !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
+      !self.showWorktree, self.worktreePicker == nil, self.usageSelection == nil,
+      !(event.window is NSColorPanel), event.window?.sheetParent == nil,
+      event.window?.attachedSheet == nil, event.window == keyWindow
+    else { return false }
+    let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
+    var parts: [String] = []
+    if flags.contains(.control) { parts.append("ctrl") }
+    if flags.contains(.shift) { parts.append("shift") }
+    if flags.contains(.option) { parts.append("alt") }
+    if flags.contains(.command) { parts.append("cmd") }
+    guard let key = event.charactersIgnoringModifiers?.lowercased() else { return false }
+    parts.append(key)
+    let keyString = parts.joined(separator: "+")
+    if self.showFind {
+      if event.keyCode == 53 {
+        self.finder.close()
+        return true
+      }
+      if event.keyCode == 36 || event.keyCode == 76 {
+        self.finder.next(flags.contains(.shift) ? -1 : 1)
+        return true
+      }
+      if let action = self.config?.bindings.first(where: { $0.value.contains(keyString) })?.key,
+        ["find", "find_next", "find_previous"].contains(action)
+      {
+        self.execute(action)
+        return true
+      }
+      return false
+    }
+    if let action = self.config?.bindings.first(where: { $0.value.contains(keyString) })?.key {
+      if self.enabled(action) { self.execute(action) }
+      return true
+    }
+    return false
   }
 }
 struct CommandPalette: View {

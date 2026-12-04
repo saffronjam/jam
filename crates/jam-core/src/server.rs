@@ -205,6 +205,7 @@ enum Op {
         turn: Option<String>,
         observation: crate::progress::Observation,
     },
+    AgentEnded(String),
     AgentSession {
         agent: String,
         session: String,
@@ -420,6 +421,7 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
     pane.agent_resume = None;
     pane.reports.clear();
     pane.progress.clear();
+    pane.links.clear();
     pane.status = "unknown".into();
     let info = Arc::new(Mutex::new(pane.clone()));
     let meta = info.clone();
@@ -446,6 +448,10 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
             cmd.env("TERM", "xterm-256color");
             cmd.env("COLORTERM", "truecolor");
             cmd.env("JAM_PANE_ID", &pane.id);
+            cmd.env(
+                "JAM_PANE_GENERATION",
+                pane.session_generation.as_deref().unwrap(),
+            );
             cmd.env("JAM_WORKSPACE_ID", &pane.workspace);
             cmd.env("JAM_SOCKET", socket());
             if let Ok(cli) = crate::cli_path()
@@ -509,6 +515,7 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
             let (mut seq, mut cols, mut rows) = (0u64, 80, 24);
             let mut exited = false;
             let mut root_reaped = false;
+            let mut links = crate::pane_links::Links::default();
             let mut shell_job: Option<(i32, String, String)> = None;
             let input = actor.clone();
             thread::spawn(move || {
@@ -526,6 +533,9 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
             drop(actor);
             ready.send(Ok(())).ok();
             loop {
+                if links.tick(std::time::Instant::now()) {
+                    meta.lock().unwrap().links = links.visible();
+                }
                 let foreground = pair.master.process_group_leader();
                 let root = child.child.process_id().map(|p| p as i32);
                 // Some providers exit without a SessionEnd hook. A stopped job
@@ -537,6 +547,8 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                     && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
                     && let Some((_, agent, session)) = shell_job.take()
                 {
+                    links.ended(&session);
+                    meta.lock().unwrap().links = links.visible();
                     let pane = pane.id.clone();
                     thread::spawn(move || {
                         if let Err(error) =
@@ -559,6 +571,8 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                 // when EOF arrived first, and clean up jobs keeping the PTY open.
                 if !root_reaped && child.poll_exit()? {
                     root_reaped = true;
+                    links.end();
+                    meta.lock().unwrap().links.clear();
                     if !exited {
                         exited = true;
                         let mut activity = status.lock().unwrap();
@@ -588,12 +602,18 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                             activity.update_pane(&mut meta.lock().unwrap());
                         }
                     }
+                    Op::AgentEnded(session) => {
+                        links.ended(&session);
+                        meta.lock().unwrap().links = links.visible();
+                    }
                     Op::AgentSession {
                         agent,
                         session,
                         watch_shell,
                     } => {
                         let mut activity = status.lock().unwrap();
+                        links.session(agent.clone(), session.clone());
+                        meta.lock().unwrap().links = links.visible();
                         activity.enter_session(&session);
                         activity.update_pane(&mut meta.lock().unwrap());
                         if watch_shell
@@ -631,6 +651,8 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                         }
                     }
                     Op::Exit => {
+                        links.end();
+                        meta.lock().unwrap().links.clear();
                         if exited {
                             continue;
                         }
@@ -841,11 +863,30 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                                             libc::killpg(pg, libc::SIGKILL);
                                         }
                                     }
+                                    links.end();
+                                    meta.lock().unwrap().links.clear();
                                     child.terminate()?;
                                     let mut m = meta.lock().unwrap();
                                     m.progress.clear();
                                     m.exited = true;
                                     Ok(Message::Ok)
+                                }
+                                Request::PaneLinks {
+                                    generation, action, ..
+                                } => {
+                                    anyhow::ensure!(!exited, "Pane has stopped");
+                                    anyhow::ensure!(
+                                        generation.is_none()
+                                            || generation == pane.session_generation,
+                                        "Publishing session has ended"
+                                    );
+                                    let reply = links.act(
+                                        action,
+                                        root.unwrap_or(0),
+                                        std::time::Instant::now(),
+                                    )?;
+                                    meta.lock().unwrap().links = links.visible();
+                                    Ok(reply)
                                 }
                                 Request::TaskProgress { steps, .. } => {
                                     if exited {
@@ -956,7 +997,13 @@ fn save(s: &Server) -> Result<()> {
         .mode(0o600)
         .custom_flags(libc::O_NOFOLLOW)
         .open(&tmp)?;
-    f.write_all(&serde_json::to_vec_pretty(&s.state)?)?;
+    // A preview URL can contain a short-lived access token. It belongs to its
+    // live session and must never be written to the restored layout.
+    let mut saved = s.state.clone();
+    for pane in &mut saved.panes {
+        pane.links.clear();
+    }
+    serde_json::to_writer_pretty(&mut f, &saved)?;
     f.sync_all()?;
     fs::rename(tmp, dir.join("layout.json"))?;
     fs::File::open(&dir)?.sync_all()?;
@@ -986,6 +1033,7 @@ fn new_pane_command(
         exited: false,
         reports: Vec::new(),
         progress: vec![],
+        links: vec![],
         workspace,
     };
     let h = spawn_command(p.clone(), command)?;
@@ -1015,6 +1063,7 @@ fn add_terminal_tab(
         format!("Tab {number}")
     });
     tabs.push(Tab {
+        tint: None,
         agent_role: None,
         id: id(),
         name,
@@ -1131,11 +1180,14 @@ fn create_workspace(
         } else {
             name
         },
-        repository: identity.as_ref().map(|x| x.0.clone()),
-        main_path: identity.as_ref().map(|x| x.1.clone()),
-        branch: identity.map(|x| x.2),
+        repository: identity.as_ref().map(|x| x.repository.clone()),
+        main_path: identity.as_ref().map(|x| x.main_path.clone()),
+        team_root: None,
+        linked_checkout: identity.as_ref().is_some_and(|x| x.linked_root),
+        branch: identity.map(|x| x.branch),
         path,
         tabs: vec![Tab {
+            tint: None,
             agent_role: None,
             id: id(),
             name: "Tab 1".into(),
@@ -1144,6 +1196,38 @@ fn create_workspace(
     });
     Ok(workspace)
 }
+fn find_tab<'a>(state: &'a mut State, id: &str) -> Result<&'a mut Tab> {
+    state
+        .workspaces
+        .iter_mut()
+        .flat_map(|w| &mut w.tabs)
+        .find(|tab| tab.id == id)
+        .context("Tab not found")
+}
+
+fn tab_tint(color: &str) -> Result<Option<String>> {
+    let color = color.trim();
+    let hex = match color.to_ascii_lowercase().as_str() {
+        "default" => return Ok(None),
+        "red" => "#E46B6B",
+        "orange" => "#EAA45D",
+        "yellow" => "#D7BE68",
+        "green" => "#7FB88A",
+        "teal" => "#71B9B4",
+        "blue" => "#6EA1E6",
+        "purple" => "#B08BDB",
+        "pink" => "#D68CB4",
+        _ if color.len() == 7
+            && color.starts_with('#')
+            && color[1..].bytes().all(|c| c.is_ascii_hexdigit()) =>
+        {
+            color
+        }
+        _ => bail!("Use a tint preset, #RRGGBB, or default"),
+    };
+    Ok(Some(hex.to_ascii_uppercase()))
+}
+
 fn folder_name(path: &str) -> String {
     std::path::Path::new(path)
         .file_name()
@@ -1479,8 +1563,11 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "coordinator_surface".into(),
                 "agent_recovery_v1".into(),
                 "workspace_initial_tab".into(),
+                "worktree_regroup".into(),
+                "tab_appearance".into(),
                 "agent_launch_permissions".into(),
                 "task_progress".into(),
+                "pane_links".into(),
                 "coordination_models".into(),
                 "app_settings_v1".into(),
                 "worktree_templates".into(),
@@ -1733,6 +1820,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                         exited: true,
                         reports: vec![],
                         progress: vec![],
+                        links: vec![],
                         workspace: workspace.clone(),
                     });
                 }
@@ -1759,7 +1847,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                     .map(|mode| mode.for_provider(provider))
                     .transpose()?;
             let pane_id = id();
-            let root = crate::workspaces::owner(&s.state, &workspace)?;
+            let root = w.coordination_root().to_owned();
             let path = crate::workspaces::active_path(&s.state, &w);
             let mut a = board.add_with_origin(
                 crate::coordination::AgentSpec {
@@ -1791,6 +1879,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 exited: true,
                 reports: vec![],
                 progress: vec![],
+                links: vec![],
                 workspace: workspace.clone(),
             };
             s.state.panes.push(pane);
@@ -1817,6 +1906,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                         format!("{label} {number}")
                     });
                 w.tabs.push(Tab {
+                    tint: None,
                     agent_role: Some(role.into()),
                     id: id(),
                     name,
@@ -1971,6 +2061,16 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 bail!("not a split")
             }
         }
+        Request::RenameTab { tab, name } => {
+            let name = name.trim();
+            if name.is_empty() {
+                bail!("Tab name cannot be empty");
+            }
+            find_tab(&mut s.state, &tab)?.name = name.to_owned();
+        }
+        Request::TintTab { tab, color } => {
+            find_tab(&mut s.state, &tab)?.tint = tab_tint(&color)?;
+        }
         Request::Rename { id, name } => {
             for w in &mut s.state.workspaces {
                 if w.id == id {
@@ -2058,9 +2158,15 @@ pub fn private_dir(dir: &std::path::Path) -> Result<()> {
 fn validate_initial_tab(s: &Server, location: &WorkspaceLocation, tab: &InitialTab) -> Result<()> {
     let root = match location {
         WorkspaceLocation::Directory { .. } => None,
-        WorkspaceLocation::Worktree { workspace, .. } => {
-            Some(crate::workspaces::owner(&s.state, workspace)?)
-        }
+        WorkspaceLocation::Worktree { workspace, .. } => Some(
+            s.state
+                .workspaces
+                .iter()
+                .find(|w| &w.id == workspace)
+                .context("Workspace missing")?
+                .coordination_root()
+                .to_owned(),
+        ),
     };
     if let InitialTab::Agent {
         provider,
@@ -2121,10 +2227,8 @@ fn create_with_initial_tab(
     location: WorkspaceLocation,
     initial: InitialTab,
 ) -> Result<Message> {
-    let (path, name, owner) = match &location {
-        WorkspaceLocation::Directory { path, name } => {
-            (fs::canonicalize(path)?, name.clone(), None)
-        }
+    let (path, name) = match &location {
+        WorkspaceLocation::Directory { path, name } => (fs::canonicalize(path)?, name.clone()),
         WorkspaceLocation::Worktree {
             workspace,
             branch,
@@ -2132,7 +2236,7 @@ fn create_with_initial_tab(
             name,
             path,
         } => {
-            let (source, owner) = {
+            let source = {
                 let s = server.lock().unwrap();
                 validate_initial_tab(&s, &location, &initial)?;
                 let w = s
@@ -2141,10 +2245,7 @@ fn create_with_initial_tab(
                     .iter()
                     .find(|w| w.id == *workspace)
                     .context("Workspace missing")?;
-                (
-                    crate::workspaces::active_path(&s.state, w),
-                    crate::workspaces::owner(&s.state, workspace)?,
-                )
+                crate::workspaces::active_path(&s.state, w)
             };
             let path = crate::worktree::create(
                 std::path::Path::new(&source),
@@ -2153,7 +2254,7 @@ fn create_with_initial_tab(
                 path.as_deref(),
                 None,
             )?;
-            (path, name.trim().to_owned(), Some(owner))
+            (path, name.trim().to_owned())
         }
     };
     if !path.is_dir() {
@@ -2166,12 +2267,28 @@ fn create_with_initial_tab(
         bail!("Daemon is preparing an idle upgrade");
     }
     validate_initial_tab(&s, &location, &initial)?;
+    let (owner, team_root) = if let WorkspaceLocation::Worktree { workspace, .. } = &location {
+        let w = s
+            .state
+            .workspaces
+            .iter()
+            .find(|w| &w.id == workspace)
+            .context("Workspace missing")?;
+        let owner = w.parent.as_ref().unwrap_or(&w.id);
+        (
+            Some(owner.clone()),
+            (w.coordination_root() != owner).then(|| w.coordination_root().to_owned()),
+        )
+    } else {
+        (None, None)
+    };
     let workspace = id();
     let automatic = name.trim().is_empty();
     s.state.workspaces.push(Workspace {
         id: workspace.clone(),
         coordinator: None,
         parent: owner,
+        team_root,
         context: None,
         auto_name: Some(automatic),
         active_pane: None,
@@ -2179,9 +2296,10 @@ fn create_with_initial_tab(
         name: if automatic { folder_name(&path) } else { name },
         path: path.clone(),
         tabs: vec![],
-        repository: identity.as_ref().map(|x| x.0.clone()),
-        main_path: identity.as_ref().map(|x| x.1.clone()),
-        branch: identity.map(|x| x.2),
+        repository: identity.as_ref().map(|x| x.repository.clone()),
+        main_path: identity.as_ref().map(|x| x.main_path.clone()),
+        linked_checkout: identity.as_ref().is_some_and(|x| x.linked_root),
+        branch: identity.map(|x| x.branch),
     });
     let result = (|| -> Result<(Option<String>, String, Option<String>)> {
         match initial {
@@ -2195,6 +2313,7 @@ fn create_with_initial_tab(
                     .unwrap()
                     .tabs
                     .push(Tab {
+                        tint: None,
                         id: tab.clone(),
                         agent_role: None,
                         name: name
@@ -2287,6 +2406,42 @@ fn create_with_initial_tab(
 }
 
 static GIT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn regroup_checkout(
+    server: &Arc<Mutex<Server>>,
+    workspace: &str,
+    from: Option<&str>,
+    parent: Option<&str>,
+    children: &[String],
+) -> Result<Message> {
+    let _git = GIT_LOCK.lock().unwrap();
+    let path = server
+        .lock()
+        .unwrap()
+        .state
+        .workspaces
+        .iter()
+        .find(|w| w.id == workspace)
+        .context("Workspace missing")?
+        .path
+        .clone();
+    if !crate::worktree::identify(std::path::Path::new(&path)).is_some_and(|c| c.linked_root) {
+        bail!("Only a linked Git checkout can be moved");
+    }
+    let mut s = server.lock().unwrap();
+    if s.draining {
+        bail!("Daemon is preparing an upgrade");
+    }
+    let mut next = s.state.clone();
+    crate::workspaces::regroup(&mut next, workspace, from, parent, children, &s.agents)?;
+    next.revision += 1;
+    let previous = std::mem::replace(&mut s.state, next);
+    if let Err(error) = save(&s) {
+        s.state = previous;
+        return Err(error);
+    }
+    Ok(Message::State(s.state.clone()))
+}
+
 fn open_checkout(
     server: &Arc<Mutex<Server>>,
     path: &str,
@@ -2304,8 +2459,28 @@ fn open_checkout(
         bail!("Not a registered checkout")
     }
     let mut s = server.lock().unwrap();
-    let owner = if let Some(owner) = owner {
-        crate::workspaces::owner(&s.state, owner)?
+    let path = path.to_string_lossy().into_owned();
+    let team = owner
+        .and_then(|id| s.state.workspaces.iter().find(|w| w.id == id))
+        .map(|w| w.coordination_root().to_owned());
+    let requested = owner
+        .map(|id| crate::workspaces::owner(&s.state, id))
+        .transpose()?;
+    let existing = s
+        .state
+        .workspaces
+        .iter()
+        .filter(|w| w.path == path)
+        .min_by_key(|w| {
+            requested
+                .as_ref()
+                .is_some_and(|id| &w.id != id && w.parent.as_ref() != Some(id))
+        });
+    if let Some(existing) = existing {
+        return Ok(existing.id.clone());
+    }
+    let owner = if let Some(requested) = requested {
+        requested
     } else if let Some(main) = s
         .state
         .workspaces
@@ -2316,17 +2491,19 @@ fn open_checkout(
     } else {
         create_workspace(&mut s, repo.main_path.clone(), String::new(), false, None)?
     };
-    let path = path.to_string_lossy().into_owned();
-    if let Some(existing) = s
-        .state
-        .workspaces
-        .iter()
-        .find(|w| w.path == path && (w.parent.as_ref() == Some(&owner) || w.id == owner))
+    if path == repo.main_path
+        && s.state
+            .workspaces
+            .iter()
+            .any(|w| w.id == owner && w.path == path)
     {
-        return Ok(existing.id.clone());
+        s.state.revision += 1;
+        save(&s)?;
+        return Ok(owner);
     }
     create_workspace(&mut s, path, name.trim().to_owned(), false, proposed)?;
     let child = s.state.workspaces.last_mut().unwrap();
+    child.team_root = team.filter(|team| team != &owner);
     child.parent = Some(owner);
     let id = child.id.clone();
     s.state.revision += 1;
@@ -2352,6 +2529,7 @@ fn input_pane(request: &Request) -> Option<&str> {
         | Request::Paste { pane, .. }
         | Request::Mouse { pane, .. }
         | Request::Capture { pane }
+        | Request::PaneLinks { pane, .. }
         | Request::TaskProgress { pane, .. }
         | Request::Acknowledge { pane } => Some(pane),
         _ => None,
@@ -2393,6 +2571,7 @@ pub fn serve() -> Result<()> {
         .open(parent.join("server.lock"))?;
     lock.try_lock_exclusive().context("jamd already running")?;
     lock.set_permissions(fs::Permissions::from_mode(0o600))?;
+    crate::pane_links::recover()?;
     if sock.exists() {
         fs::remove_file(&sock)?;
     }
@@ -2420,6 +2599,7 @@ pub fn serve() -> Result<()> {
         p.status = "unknown".into();
         p.reports.clear();
         p.progress.clear();
+        p.links.clear();
         p.agent_provider = None;
         p.agent_source = None;
         p.agent_resume = None;
@@ -2435,11 +2615,12 @@ pub fn serve() -> Result<()> {
         )?;
     }
     for w in &mut state.workspaces {
-        if let Some((repo, main, branch)) = crate::worktree::identify(std::path::Path::new(&w.path))
-        {
-            w.repository = Some(repo);
-            w.main_path = Some(main);
-            w.branch = Some(branch);
+        w.linked_checkout = false;
+        if let Some(identity) = crate::worktree::identify(std::path::Path::new(&w.path)) {
+            w.repository = Some(identity.repository);
+            w.main_path = Some(identity.main_path);
+            w.branch = Some(identity.branch);
+            w.linked_checkout = identity.linked_root;
         }
     }
     for w in &state.workspaces {
@@ -2911,11 +3092,17 @@ pub fn serve() -> Result<()> {
                                     .iter()
                                     .find(|p| p.id == pane)
                                     .context("Registration requires a live Jam pane")?;
-                                let root = crate::workspaces::owner(&s.state, &p.workspace)?;
+                                let root = s
+                                    .state
+                                    .workspaces
+                                    .iter()
+                                    .find(|w| w.id == p.workspace)
+                                    .context("Workspace missing")?
+                                    .coordination_root();
                                 board.add_with_origin(
                                     crate::coordination::AgentSpec {
                                         workspace: &p.workspace,
-                                        root: &root,
+                                        root,
                                         pane,
                                         provider: value["provider"].as_str().unwrap_or("claude"),
                                         role: "worker",
@@ -2947,6 +3134,21 @@ pub fn serve() -> Result<()> {
                             }
                             let result = board.action(value.clone())?;
                             if value["action"] == "register"
+                                && value["event"] == "SessionEnd"
+                                && (value["run_id"].is_null()
+                                    || value["run_id"] == result["run_id"])
+                                && let (Some(pane), Some(session)) =
+                                    (value["pane"].as_str(), value["session"].as_str())
+                                && let Some(tx) =
+                                    server.lock().unwrap().panes.get(pane).map(|h| h.tx.clone())
+                            {
+                                tx.send_timeout(
+                                    Op::AgentEnded(session.into()),
+                                    std::time::Duration::from_secs(2),
+                                )
+                                .map_err(pane_send_error)?;
+                            }
+                            if value["action"] == "register"
                                 && matches!(
                                     value["event"].as_str(),
                                     Some("SessionStart" | "UserPromptSubmit")
@@ -2956,13 +3158,21 @@ pub fn serve() -> Result<()> {
                                     result["id"].as_str(),
                                     result["session"].as_str(),
                                 )
-                                && let Some(handle) = server.lock().unwrap().panes.get(pane)
+                                && value["session"] == result["session"]
+                                && (value["run_id"].is_null()
+                                    || value["run_id"] == result["run_id"])
+                                && let Some(tx) =
+                                    server.lock().unwrap().panes.get(pane).map(|h| h.tx.clone())
                             {
-                                let _ = handle.tx.try_send(Op::AgentSession {
-                                    watch_shell: value["run_id"].is_null(),
-                                    agent: agent.into(),
-                                    session: session.into(),
-                                });
+                                tx.send_timeout(
+                                    Op::AgentSession {
+                                        watch_shell: value["run_id"].is_null(),
+                                        agent: agent.into(),
+                                        session: session.into(),
+                                    },
+                                    std::time::Duration::from_secs(2),
+                                )
+                                .map_err(pane_send_error)?;
                             }
                             if value["action"] == "register"
                                 && !value["observation"].is_null()
@@ -3046,6 +3256,23 @@ pub fn serve() -> Result<()> {
                         &mut stream,
                         &Message::AgentUsage(crate::usage::snapshot(roots)),
                     )?;
+                    return Ok(());
+                }
+                if let Request::RegroupWorktree {
+                    workspace,
+                    from,
+                    parent,
+                    children,
+                } = &r
+                {
+                    let reply = regroup_checkout(
+                        &server,
+                        workspace,
+                        from.as_deref(),
+                        parent.as_deref(),
+                        children,
+                    )?;
+                    write_frame(&mut stream, &reply)?;
                     return Ok(());
                 }
                 if let Request::GitSummary { ref workspace } = r {
@@ -3179,7 +3406,7 @@ pub fn serve() -> Result<()> {
                                 .context("Workspace missing")?;
                             Some((
                                 crate::workspaces::active_path(&s.state, w),
-                                crate::workspaces::owner(&s.state, workspace)?,
+                                workspace.clone(),
                             ))
                         } else {
                             None

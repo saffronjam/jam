@@ -110,7 +110,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let summary = store.gitSummaries[workspace.id]
       let fields: [String] = [
         workspace.id, store.workspaceCreations[workspace.id]?.failure ?? "", workspace.parent ?? "",
-        workspace.repository ?? "", workspace.name,
+        workspace.repository ?? "", workspace.name, String(workspace.linkedCheckout),
         store.workspaceRemovals[workspace.id].map { "\($0.action.label) \($0.showsSpinner)" } ?? "",
         coordinator?.id ?? "", coordinator?.pane ?? "", workspace.sidebarBranch ?? "",
         context?.path ?? "", context?.repository ?? "", String(context?.ready ?? false),
@@ -618,8 +618,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let editor = InlineNameEditor(
         frame: NSRect(
           x: nameRect.minX - 2, y: nameRect.midY - 11,
-          width: max(
-            40, outline.visibleRect.maxX - nameRect.minX - (outline.isExpandable(item) ? 32 : 6)),
+          width: max(40, outline.frameOfCell(atColumn: 0, row: row).maxX - nameRect.minX),
           height: 22))
       editor.autoresizingMask = [.width]
       editor.theme = store.theme
@@ -731,6 +730,19 @@ struct WorkspaceSidebar: NSViewRepresentable {
             "workspace_containers") == true && !store.busy
         menu.addItem(open)
       }
+      if w.linkedCheckout
+        && store.capabilitiesByEndpoint[endpoint]?.contains("worktree_regroup") == true
+      {
+        menu.addItem(.separator())
+        add("Move to Workspace…") {
+          self.store.regrouping = WorktreeMove(w, workspaces: self.store.workspaces)
+        }
+        if w.parent != nil {
+          add("Convert to Workspace") {
+            self.store.regroup(WorktreeMove(w, workspaces: self.store.workspaces), into: nil)
+          }
+        }
+      }
       let root = parent(of: item) == nil || parent(of: item)?.machine != nil
       menu.addItem(.separator())
       add("Close Workspace") { self.store.closeWorkspace(w, group: root) }
@@ -747,6 +759,13 @@ final class WorkspaceOutline: NSOutlineView {
   var draggedItem: WorkspaceSidebar.Item?
   var isReordering = false
   var reorderSession: ReorderSession?
+  // Overlay scrollers intercept mouse events outside their visible thumb. Keep
+  // the entire disclosure target to their left, even while the scroller is hidden.
+  static let scrollerGutter = max(
+    NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy),
+    NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay))
+  static let disclosureWidth: CGFloat = 28
+
   override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
     var frame = super.frameOfCell(atColumn: column, row: row)
     let inset = (item(atRow: row) as? WorkspaceSidebar.Item)?.topInset ?? 0
@@ -764,8 +783,9 @@ final class WorkspaceOutline: NSOutlineView {
     let trailing: CGFloat =
       item(atRow: row).map { isExpandable($0) } == true
         || (item(atRow: row) as? WorkspaceSidebar.Item)?.loading == true
-        || (item(atRow: row) as? WorkspaceSidebar.Item)?.connectionAttempt == true ? 24 : 0
-    let right = min(frame.maxX, visibleRect.maxX - 8 - trailing)
+        || (item(atRow: row) as? WorkspaceSidebar.Item)?.connectionAttempt == true
+      ? Self.disclosureWidth : 0
+    let right = min(frame.maxX, visibleRect.maxX - Self.scrollerGutter - trailing)
     frame.size.width = max(0, right - frame.minX)
     return frame
   }
@@ -776,7 +796,8 @@ final class WorkspaceOutline: NSOutlineView {
       return .zero
     }
     var frame = super.frameOfOutlineCell(atRow: row)
-    frame.origin.x = visibleRect.maxX - frame.width - 10
+    frame.origin.x =
+      visibleRect.maxX - Self.scrollerGutter - (Self.disclosureWidth + frame.width) / 2
     let inset = (item(atRow: row) as? WorkspaceSidebar.Item)?.topInset ?? 0
     frame.origin.y = rect(ofRow: row).midY + inset / 2 - frame.height / 2
     return frame
@@ -784,7 +805,8 @@ final class WorkspaceOutline: NSOutlineView {
   func disclosureHitRect(atRow row: Int) -> NSRect {
     let icon = frameOfOutlineCell(atRow: row)
     guard !icon.isEmpty else { return .zero }
-    return NSRect(x: icon.midX - 14, y: icon.midY - 14, width: 28, height: 28)
+    let size = Self.disclosureWidth
+    return NSRect(x: icon.midX - size / 2, y: icon.midY - size / 2, width: size, height: size)
       .intersection(rect(ofRow: row)).intersection(visibleRect)
   }
   override func hitTest(_ point: NSPoint) -> NSView? {
@@ -949,7 +971,8 @@ final class WorkspaceRow: NSTableRowView {
       x: visible.minX + SidebarGeometry.statusLeading + SidebarGeometry.statusSize / 2 - 5,
       y: bounds.midY - 5, width: 10, height: 10)
     loadingSpinner.frame = NSRect(
-      x: visible.maxX - 24, y: bounds.midY + (item?.topInset ?? 0) / 2 - 7,
+      x: visible.maxX - WorkspaceOutline.scrollerGutter - WorkspaceOutline.disclosureWidth / 2 - 7,
+      y: bounds.midY + (item?.topInset ?? 0) / 2 - 7,
       width: 14, height: 14)
   }
   override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
@@ -1068,17 +1091,20 @@ final class WorkspaceScrollView: NSScrollView {
 
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
-    scrollerStyle = .overlay
     hasVerticalScroller = true
     hasHorizontalScroller = false
+    scrollerStyle = .overlay
     autohidesScrollers = true
-    verticalScroller?.alphaValue = 0
+    if scrollerStyle == .overlay { verticalScroller?.alphaValue = 0 }
   }
   required init?(coder: NSCoder) { fatalError("unsupported") }
-  deinit { scrollerTimer?.invalidate() }
+
+  deinit {
+    scrollerTimer?.invalidate()
+  }
 
   override func scrollWheel(with event: NSEvent) {
-    if event.scrollingDeltaY != 0,
+    if scrollerStyle == .overlay, event.scrollingDeltaY != 0,
       let documentView, documentView.frame.height > contentView.bounds.height
     {
       verticalScroller?.alphaValue = 1
@@ -1092,6 +1118,18 @@ final class WorkspaceScrollView: NSScrollView {
       }
     }
     super.scrollWheel(with: event)
+  }
+
+  override func tile() {
+    super.tile()
+    // AppKit may choose a legacy scroller when the user requests Always.
+    // Keep its native thumb and hit testing, but lay it over the clip view.
+    if contentView.frame.width != bounds.width {
+      var frame = contentView.frame
+      frame.origin.x = bounds.minX
+      frame.size.width = bounds.width
+      contentView.frame = frame
+    }
   }
 
   override func rightMouseDown(with event: NSEvent) {

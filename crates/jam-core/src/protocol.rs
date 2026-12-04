@@ -85,6 +85,8 @@ pub struct Pane {
     pub reports: Vec<StatusRecord>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub progress: Vec<ProgressStep>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::pane_links::PaneLink>,
     #[serde(default)]
     pub workspace: String,
 }
@@ -120,6 +122,8 @@ impl Node {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Tab {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<String>,
     #[serde(default)]
     pub agent_role: Option<String>,
     pub id: String,
@@ -128,6 +132,11 @@ pub struct Tab {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Workspace {
+    #[serde(default)]
+    pub linked_checkout: bool,
+    /// Existing agent teams retain their board and task scope when a checkout is regrouped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_root: Option<String>,
     #[serde(default)]
     pub coordinator: Option<serde_json::Value>,
     pub id: String,
@@ -152,6 +161,14 @@ pub struct Workspace {
     pub parent: Option<String>,
     #[serde(default)]
     pub context: Option<RepositoryContext>,
+}
+impl Workspace {
+    pub fn coordination_root(&self) -> &str {
+        self.team_root
+            .as_deref()
+            .or(self.parent.as_deref())
+            .unwrap_or(&self.id)
+    }
 }
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Debug)]
 pub struct RepositoryContext {
@@ -263,6 +280,14 @@ pub enum Request {
     NewPane {
         tab: String,
     },
+    RenameTab {
+        tab: String,
+        name: String,
+    },
+    TintTab {
+        tab: String,
+        color: String,
+    },
     CloseTab {
         tab: String,
     },
@@ -329,6 +354,12 @@ pub enum Request {
         path: String,
         #[serde(default)]
         workspace: Option<String>,
+    },
+    RegroupWorktree {
+        workspace: String,
+        from: Option<String>,
+        parent: Option<String>,
+        children: Vec<String>,
     },
     WorktreeRemove {
         workspace: String,
@@ -441,6 +472,12 @@ pub enum Request {
     Attach {
         pane: String,
     },
+    PaneLinks {
+        pane: String,
+        #[serde(default)]
+        generation: Option<String>,
+        action: crate::pane_links::LinkAction,
+    },
     TaskProgress {
         pane: String,
         steps: Vec<ProgressStep>,
@@ -453,6 +490,8 @@ pub enum Request {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub enum Message {
+    PaneLinks(Vec<crate::pane_links::PaneLink>),
+    PaneLink(crate::pane_links::PaneLink),
     FilePreview(crate::file_preview::PreviewFile),
     AgentModels(crate::model_catalog::Catalog),
     CreatedWorkspace {

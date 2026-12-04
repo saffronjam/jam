@@ -48,7 +48,7 @@ struct UsageDetails: View {
             .lineLimit(1).truncationMode(.middle).help(account).textSelection(.enabled)
         }
       }
-      Divider()
+      Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
       ScrollView {
         details.onGeometryChange(for: CGFloat.self) {
           $0.size.height
@@ -56,7 +56,7 @@ struct UsageDetails: View {
           detailsHeight = $0
         }
       }.scrollBounceBehavior(.basedOnSize).frame(height: min(detailsHeight, 395))
-      Divider()
+      Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
       HStack {
         if let updated = report.lastSuccessAt {
           Text("Updated \(timestamp(updated))").font(.caption).foregroundStyle(.secondary)
@@ -65,7 +65,10 @@ struct UsageDetails: View {
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }
     }
+    .foregroundStyle(Color(nsColor: .labelColor))
+    .buttonStyle(UsageActionStyle(theme: store.theme))
     .padding(16).frame(width: 400).frame(maxHeight: 550)
+    .background(Color(nsColor: store.theme.background))
     .onChange(of: credits?.redeemable.map(\.id)) {
       if let confirmation, credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
       {
@@ -105,7 +108,7 @@ struct UsageDetails: View {
         Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
           .secondary)
       }
-      Divider()
+      Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
       VStack(alignment: .leading, spacing: 7) {
         Text("Free resets").font(.headline)
         if let source = resetSource, source.endpoint != selection.endpoint {
@@ -227,5 +230,20 @@ struct UsageDetails: View {
     cache.finishRedemption(
       cacheKey, invalidate: outcome != "nothingToReset" && outcome != "cooldown")
     await loadCredits(force: true)
+  }
+}
+
+private struct UsageActionStyle: ButtonStyle {
+  let theme: JamTheme
+  @Environment(\.isEnabled) private var enabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(.callout.weight(.medium))
+      .foregroundStyle(Color(nsColor: theme.accent))
+      .padding(.horizontal, 10).padding(.vertical, 4)
+      .background(
+        Color(nsColor: theme.accent).opacity(configuration.isPressed ? 0.22 : 0.10),
+        in: RoundedRectangle(cornerRadius: 6)
+      )
+      .opacity(enabled ? 1 : 0.45)
   }
 }

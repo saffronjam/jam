@@ -54,7 +54,7 @@ def macos_tests():
         run(str(executable))
 
 
-def macos_ui_tests():
+def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only', '--workspace-only')):
     run('cargo', 'build', '--locked', '-p', 'jam-native', '-p', 'jam')
     sources = ROOT / 'apps/macos/Sources/Jam'
     with tempfile.TemporaryDirectory(prefix='jam-ui-', dir='/tmp') as temporary:
@@ -71,7 +71,7 @@ def macos_ui_tests():
             '-L', str(ROOT / 'target/debug'), '-ljam_native', '-lc++',
             *(flag for name in frameworks for flag in ('-framework', name)),
             *(str(path) for path in sorted(sources.glob('*.swift')) if path.name != 'Jam.swift'),
-            str(app), str(ROOT / 'apps/macos/Tests/JamUITests/TerminalSwitchTests.swift'),
+            str(app), *(str(path) for path in sorted((ROOT / 'apps/macos/Tests/JamUITests').glob('*.swift'))),
             '-o', str(executable))
         state = directory / 'state'
         state.mkdir(mode=0o700)
@@ -113,7 +113,7 @@ exec /bin/cat
                 if daemon.poll() is not None or time.monotonic() >= deadline:
                     raise RuntimeError('Test daemon did not start')
                 time.sleep(0.01)
-            for suite in ('--controls-only', '--workspace-only'):
+            for suite in suites:
                 subprocess.run([str(executable), '--preview', suite], cwd=ROOT, env=env, check=True, timeout=40)
         finally:
             # A lifecycle test may have replaced the original daemon process.

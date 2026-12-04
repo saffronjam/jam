@@ -545,42 +545,80 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
         panic!("other")
     };
     let other = other.workspaces.last().unwrap().id.clone();
-    let (copy, error) = operation(Request::WorktreeOpen {
+    let (existing, error) = operation(Request::WorktreeOpen {
         path: paths[0].to_string_lossy().into_owned(),
         workspace: Some(other.clone()),
     });
     assert!(error.is_none());
-    let copy = copy.unwrap();
-    assert_ne!(copy, children[0]);
-    let state = d.state();
-    let copy_pane = state
-        .panes
-        .iter()
-        .find(|p| p.workspace == copy)
-        .unwrap()
-        .id
-        .clone();
-    assert_ne!(d.pid(&copy_pane), first_pid);
-    let (same, error) = operation(Request::WorktreeOpen {
+    assert_eq!(existing.as_ref(), Some(&children[0]));
+    assert_eq!(d.state().workspaces.len(), 4);
+    let regroup =
+        |id: &str, from: Option<&String>, parent: Option<&String>, children: Vec<String>| {
+            d.request(Request::RegroupWorktree {
+                workspace: id.into(),
+                from: from.cloned(),
+                parent: parent.cloned(),
+                children,
+            })
+        };
+    assert!(matches!(
+        regroup(&children[0], Some(&root), None, vec![]),
+        Message::State(_)
+    ));
+    assert_eq!(d.state().workspaces.last().unwrap().id, children[0]);
+    assert!(matches!(
+        regroup(&children[1], Some(&root), Some(&children[0]), vec![]),
+        Message::State(_)
+    ));
+    assert!(matches!(
+        regroup(&children[0], None, Some(&other), vec![]),
+        Message::Error(_)
+    ));
+    assert!(matches!(
+        regroup(&children[0], None, Some(&other), vec![children[1].clone()]),
+        Message::State(_)
+    ));
+    let moved = d.state();
+    assert_eq!(
+        moved
+            .workspaces
+            .iter()
+            .filter(|w| w.parent.as_ref() == Some(&other))
+            .map(|w| &w.id)
+            .collect::<Vec<_>>(),
+        children.iter().collect::<Vec<_>>()
+    );
+    assert_eq!(d.pid(&first_pane), first_pid);
+    let Message::Worktrees(repo) = d.request(Request::Worktrees {
+        workspace: children[1].clone(),
+    }) else {
+        panic!("worktree list")
+    };
+    assert_eq!(repo.main_path, repositories[1].to_string_lossy());
+
+    // A legacy independent session for the same path must still block checkout deletion.
+    let Message::State(duplicate) = d.request(Request::NewWorkspace {
         path: paths[0].to_string_lossy().into_owned(),
-        workspace: Some(other.clone()),
-    });
-    assert!(error.is_none());
-    assert_eq!(same.as_deref(), Some(copy.as_str()));
+    }) else {
+        panic!("independent session")
+    };
     let (_, error) = operation(Request::WorktreeRemove {
         workspace: children[0].clone(),
         force: true,
     });
     assert!(error.unwrap().contains("another workspace"));
-    assert_eq!(d.pid(&first_pane), first_pid);
     assert!(matches!(
         d.request(Request::WorkspaceClose {
-            workspace: other,
-            group: true
+            workspace: duplicate.workspaces.last().unwrap().id.clone(),
+            group: false
         }),
         Message::State(_)
     ));
-    assert_eq!(d.state().workspaces.len(), 3);
+    assert!(matches!(
+        regroup(&children[0], Some(&other), Some(&root), vec![]),
+        Message::State(_)
+    ));
+    assert_eq!(d.state().workspaces.len(), 4);
     let _ = d.request(Request::Stop);
     d.child.wait().unwrap();
     let _ = std::fs::remove_file(&d.socket);
@@ -588,17 +626,96 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
     d.until(|| std::os::unix::net::UnixStream::connect(&d.socket).is_ok());
     let state = d.state();
     assert_eq!(state.workspace_model, 1);
-    assert_eq!(state.workspaces.len(), 3);
-    assert_eq!(
+    assert_eq!(state.workspaces.len(), 4);
+    let group_of = |child: &str| {
         state
             .workspaces
             .iter()
-            .filter(|w| w.parent.as_ref() == Some(&root))
-            .count(),
-        2
+            .find(|w| w.id == child)
+            .unwrap()
+            .parent
+            .as_ref()
+    };
+    assert_eq!(group_of(&children[0]), Some(&root));
+    assert_eq!(group_of(&children[1]), Some(&other));
+    let Message::State(closed) = d.request(Request::WorkspaceClose {
+        workspace: other,
+        group: true,
+    }) else {
+        panic!("close moved group")
+    };
+    assert_eq!(
+        closed.workspaces.iter().map(|w| &w.id).collect::<Vec<_>>(),
+        vec![&root, &children[0]]
     );
     assert!(paths.iter().all(|p| p.exists()));
 }
+#[test]
+fn cli_tab_appearance_persists_and_only_targets_tabs() {
+    let mut d = Daemon::start();
+    let state = d.create();
+    let workspace = &state.workspaces[0];
+    let id = &workspace.tabs[0].id;
+    let cli = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_jam"))
+            .env("JAM_SOCKET", &d.socket)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(
+        cli(&["tab", "rename", "--tab", id, "--name", "Review"])
+            .status
+            .success()
+    );
+    assert!(
+        !cli(&["tab", "rename", "--tab", &workspace.id, "--name", "wrong"])
+            .status
+            .success()
+    );
+    assert!(
+        cli(&["tab", "tint", "--tab", id, "--color", "Teal"])
+            .status
+            .success()
+    );
+    assert!(
+        !cli(&["tab", "tint", "--tab", id, "--color", "#123"])
+            .status
+            .success()
+    );
+    assert_eq!(
+        d.state().workspaces[0].tabs[0].tint.as_deref(),
+        Some("#71B9B4")
+    );
+    assert!(
+        cli(&["tab", "tint", "--tab", id, "--color", "#ab453f"])
+            .status
+            .success()
+    );
+    let _ = d.request(Request::Stop);
+    d.child.wait().unwrap();
+    d.child = Daemon::launch(&d.socket, d.dir.path());
+    d.until(|| {
+        matches!(
+            call_at(&d.socket, Request::HostInfo),
+            Ok(Message::HostInfo { .. })
+        )
+    });
+    let restored = &d.state().workspaces[0];
+    assert_eq!(
+        (&restored.name, &restored.tabs[0].id),
+        (&workspace.name, id)
+    );
+    assert_eq!(restored.tabs[0].name, "Review");
+    assert_eq!(restored.tabs[0].tint.as_deref(), Some("#AB453F"));
+    assert!(
+        cli(&["tab", "tint", "--tab", id, "--color", "default"])
+            .status
+            .success()
+    );
+    assert!(d.state().workspaces[0].tabs[0].tint.is_none());
+}
+
 #[test]
 fn provider_hooks_publish_progress_without_an_agent_command() {
     use serde_json::{Value, json};
@@ -2507,4 +2624,270 @@ fn file_preview_reads_the_panes_current_directory_and_rejects_stale_chunks() {
             Message::Error(_)
         ));
     }
+}
+
+#[test]
+fn hosted_preview_pane_cli_and_process_lifecycle() {
+    use pane_links::{CloseMethod, LinkAction};
+    let d = Daemon::start();
+    let pane = d.create().panes.remove(0);
+    let req = |action| {
+        d.request(Request::PaneLinks {
+            pane: pane.id.clone(),
+            generation: pane.session_generation.clone(),
+            action,
+        })
+    };
+    let cli = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_jam"))
+            .args(["--json", "pane", "link"])
+            .args(args)
+            .env("JAM_SOCKET", &d.socket)
+            .env("JAM_PANE_ID", &pane.id)
+            .env(
+                "JAM_PANE_GENERATION",
+                pane.session_generation.as_ref().unwrap(),
+            )
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let file = d.dir.path().join("hosts");
+    d.pid(&pane.id);
+    d.send(
+        &pane.id,
+        &format!(
+            "sleep 80 & echo $! > '{}'; sleep 80 & echo $! >> '{}'\r",
+            file.display(),
+            file.display()
+        ),
+    );
+    d.until(|| std::fs::read_to_string(&file).is_ok_and(|s| s.split_whitespace().count() == 2));
+    let pids: Vec<i32> = std::fs::read_to_string(file)
+        .unwrap()
+        .split_whitespace()
+        .map(|s| s.parse().unwrap())
+        .collect();
+    let url = "http://localhost:9000/dashboard";
+    let add = ["add", "--name", "Preview", "--url", url, "--pid"];
+    let mut args = add.to_vec();
+    let pid = pids[0].to_string();
+    args.extend([pid.as_str(), "--close", "process"]);
+    let published = cli(&args);
+    let id = published["PaneLink"]["id"].as_str().unwrap();
+    let target = || id.to_string();
+    let alive = |pid: i32| {
+        let output = Command::new("ps")
+            .args(["-p", &pid.to_string(), "-o", "stat="])
+            .output()
+            .unwrap();
+        let state = String::from_utf8_lossy(&output.stdout);
+        !state.trim().is_empty() && !state.trim().starts_with('Z')
+    };
+    req(LinkAction::Rename {
+        link: target(),
+        name: "Dashboard".into(),
+    });
+    assert_eq!(cli(&args)["PaneLink"]["name"], "Dashboard");
+    assert_eq!(d.state().panes[0].links[0].id, id);
+    let other = req(LinkAction::Add {
+        name: "Other".into(),
+        url: "http://localhost:9001".into(),
+        pid: Some(std::process::id() as i32),
+        close: Some(CloseMethod::Process),
+    });
+    assert!(matches!(other, Message::Error(_)), "{other:?}");
+    let closing = req(LinkAction::Close { link: target() });
+    assert!(
+        matches!(closing,Message::PaneLink(ref v) if v.closing),
+        "{closing:?}"
+    );
+    d.until(|| d.state().panes[0].links.is_empty());
+    assert!(!alive(pids[0]));
+    assert!(alive(pids[1]));
+    let second = pids[1].to_string();
+    let other = cli(&[
+        "add", "--name", "Docs", "--url", url, "--pid", &second, "--close", "process",
+    ]);
+    let other = other["PaneLink"]["id"].as_str().unwrap();
+    req(LinkAction::Dismiss { link: other.into() });
+    assert_eq!(cli(&["list"])["PaneLinks"], serde_json::json!([]));
+    assert!(alive(pids[1]));
+    assert!(matches!(
+        req(LinkAction::Renew { link: other.into() }),
+        Message::Error(_)
+    ));
+    assert!(matches!(
+        d.request(Request::PaneLinks {
+            pane: pane.id.clone(),
+            generation: Some(jam_core::id()),
+            action: LinkAction::List
+        }),
+        Message::Error(_)
+    ));
+    d.request(Request::Close { pane: pane.id });
+    d.until(|| !alive(pids[1]));
+}
+
+#[test]
+fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement() {
+    use pane_links::{CloseMethod, LinkAction};
+    use serde_json::json;
+    use std::{io::Read, os::unix::net::UnixListener};
+    let d = Daemon::start();
+    let pane = d.create().panes.remove(0).id;
+    let session = jam_core::id();
+    let path = d.dir.path().join("preview-agent.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let register = |event: &str, ready: bool| {
+        let reply = d.request(Request::Coordination(json!({
+            "action":"register","pane":pane,"provider":"claude","session":session,
+            "event":event,"ready":ready,"socket":path,"token":"preview-stub"
+        })));
+        assert!(matches!(reply, Message::Coordination(_)), "{reply:?}");
+    };
+    register("SessionStart", false);
+    let send = |action| {
+        d.request(Request::PaneLinks {
+            pane: pane.clone(),
+            generation: None,
+            action,
+        })
+    };
+    let Message::PaneLink(chip) = send(LinkAction::Add {
+        name: "Private Label".into(),
+        url: "http://localhost:9000/private".into(),
+        pid: None,
+        close: Some(CloseMethod::Agent),
+    }) else {
+        panic!("missing chip")
+    };
+    let close = || {
+        send(LinkAction::Close {
+            link: chip.id.clone(),
+        })
+    };
+    assert!(matches!(close(),Message::PaneLink(ref v) if v.closing));
+    assert!(matches!(close(),Message::PaneLink(ref v) if v.closing));
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    register("Stop", true);
+    let receive = || {
+        let mut bytes = String::new();
+        d.until(|| match listener.accept() {
+            Ok((mut peer, _)) => {
+                peer.set_nonblocking(true).unwrap();
+                d.until(|| match peer.read_to_string(&mut bytes) {
+                    Ok(_) => true,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+                    Err(e) => panic!("{e}"),
+                });
+                true
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
+            Err(e) => panic!("{e}"),
+        });
+        assert!(
+            bytes.contains(&chip.id),
+            "Received {bytes:?}, state {:?}",
+            d.state().panes[0].links
+        );
+        assert!(!bytes.contains("Private Label"));
+        assert!(!bytes.contains("localhost:9000"));
+    };
+    receive();
+    let failed = send(LinkAction::Failed {
+        link: chip.id.clone(),
+    });
+    assert!(matches!(failed,Message::PaneLink(ref v) if !v.closing && v.error.is_some()));
+    close();
+    receive();
+    assert!(matches!(
+        send(LinkAction::Closed { link: chip.id }),
+        Message::Ok
+    ));
+    assert!(d.state().panes[0].links.is_empty());
+}
+
+#[test]
+fn hosted_preview_cleanup_recovers_after_daemon_crash() {
+    use pane_links::{CloseMethod, LinkAction};
+    let mut d = Daemon::start();
+    let state = d.create();
+    let pane = &state.panes[0];
+    d.pid(&pane.id);
+    let pidfile = d.dir.path().join("detached-preview.pid");
+    d.send(
+        &pane.id,
+        &format!(
+            "(trap '' HUP; exec sleep 45) </dev/null >/dev/null 2>&1 & echo $! > '{}'\r",
+            pidfile.display()
+        ),
+    );
+    let mut pid = 0;
+    let running = |pid: i32| -> bool {
+        let out = Command::new("ps")
+            .args(["-p", &pid.to_string(), "-o", "comm="])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .ends_with("sleep")
+    };
+    d.until(|| {
+        pid = std::fs::read_to_string(&pidfile)
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(0);
+        pid > 1 && running(pid)
+    });
+    let url = "http://127.0.0.1:8080/?session=private";
+    let reply = d.request(Request::PaneLinks {
+        pane: pane.id.clone(),
+        generation: None,
+        action: LinkAction::Add {
+            name: "Preview".into(),
+            url: url.into(),
+            pid: Some(pid),
+            close: Some(CloseMethod::Process),
+        },
+    });
+    let Message::PaneLink(chip) = reply else {
+        panic!("{reply:?}")
+    };
+    let receipt = d.dir.path().join("state/preview-processes").join(chip.id);
+    assert!(receipt.is_file());
+    d.state();
+    d.request(Request::RenameTab {
+        tab: state.workspaces[0].tabs[0].id.clone(),
+        name: "Hosting".into(),
+    });
+    assert!(
+        !std::fs::read_to_string(d.dir.path().join("state/layout.json"))
+            .unwrap()
+            .contains(url)
+    );
+    d.child.kill().unwrap();
+    d.child.wait().unwrap();
+    assert!(
+        running(pid),
+        "fixture preview must outlive the daemon crash"
+    );
+    d.child = Daemon::launch(&d.socket, d.dir.path());
+    d.until(|| {
+        matches!(
+            call_at(&d.socket, Request::HostInfo),
+            Ok(Message::HostInfo { .. })
+        )
+    });
+    d.until(|| !running(pid) && !receipt.exists());
+    assert!(d.state().panes.iter().all(|p| p.links.is_empty()));
 }

@@ -40,6 +40,65 @@ pub fn owner(state: &State, id: &str) -> Result<String> {
     Ok(workspace.parent.as_ref().unwrap_or(&workspace.id).clone())
 }
 
+/// Move only the group shown in the picker. A concurrent edit must be shown again.
+pub fn regroup(
+    state: &mut State,
+    id: &str,
+    from: Option<&str>,
+    parent: Option<&str>,
+    children: &[String],
+    agents: &[serde_json::Value],
+) -> Result<()> {
+    let index = state
+        .workspaces
+        .iter()
+        .position(|w| w.id == id)
+        .context("Workspace missing")?;
+    if state.workspaces[index].parent.as_deref() != from || from == parent {
+        anyhow::bail!("Workspace group changed. Reopen the picker.");
+    }
+    if let Some(target) = parent
+        && (target == id
+            || !state
+                .workspaces
+                .iter()
+                .any(|w| w.id == target && w.parent.is_none()))
+    {
+        anyhow::bail!("Choose a different top-level workspace on this machine");
+    }
+    let actual = state
+        .workspaces
+        .iter()
+        .filter(|w| w.parent.as_deref() == Some(id))
+        .map(|w| &w.id);
+    if !actual.eq(children.iter()) {
+        anyhow::bail!("Worktrees in this group changed. Reopen the picker.");
+    }
+    let destination_team = parent
+        .and_then(|id| state.workspaces.iter().find(|w| w.id == id))
+        .map(|w| w.coordination_root().to_owned());
+    let mut group = vec![state.workspaces.remove(index)];
+    group.extend(
+        state
+            .workspaces
+            .extract_if(.., |w| w.parent.as_deref() == Some(id)),
+    );
+    for w in &mut group {
+        let team = if agents
+            .iter()
+            .any(|a| a["workspace"] == w.id && a["closed"] != true)
+        {
+            w.coordination_root().to_owned()
+        } else {
+            destination_team.clone().unwrap_or_else(|| w.id.clone())
+        };
+        w.parent = parent.map(str::to_owned);
+        w.team_root = (team != *w.parent.as_ref().unwrap_or(&w.id)).then_some(team);
+    }
+    state.workspaces.extend(group);
+    Ok(())
+}
+
 /// Convert the old implicit repository groups once, without merging independent
 /// containers on subsequent launches. No terminal or checkout is recreated.
 pub fn migrate(state: &mut State) {
@@ -67,6 +126,8 @@ pub fn migrate(state: &mut State) {
                 .or_insert_with(|| {
                     let id = uuid::Uuid::new_v4().to_string();
                     state.workspaces.push(Workspace {
+                        linked_checkout: false,
+                        team_root: None,
                         coordinator: None,
                         id: id.clone(),
                         name: Path::new(main)
@@ -207,6 +268,27 @@ impl RepositoryContexts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn regroup_preserves_an_active_coordinators_team_and_task_scope() {
+        let mut state: State = serde_json::from_value(serde_json::json!({
+            "revision": 0, "panes": [], "workspaces": [
+                {"id":"repo","name":"repo","path":"/repo","tabs":[]},
+                {"id":"wt","name":"wt","path":"/wt","parent":"repo","tabs":[]},
+                {"id":"other","name":"other","path":"/other","tabs":[]}
+            ]
+        }))
+        .unwrap();
+        let agents = [
+            serde_json::json!({"id":"coordinator","role":"coordinator","workspace":"wt","root":"repo"}),
+        ];
+        regroup(&mut state, "wt", Some("repo"), Some("other"), &[], &agents).unwrap();
+        let wt = state.workspaces.last().unwrap();
+        assert_eq!(wt.parent.as_deref(), Some("other"));
+        assert_eq!(wt.coordination_root(), "repo");
+        regroup(&mut state, "wt", Some("other"), None, &[], &agents).unwrap();
+        assert_eq!(state.workspaces.last().unwrap().coordination_root(), "repo");
+    }
+
     #[test]
     fn legacy_groups_migrate_once_without_merging_new_containers() {
         let mut state: State = serde_json::from_value(serde_json::json!({

@@ -10,8 +10,22 @@ use std::{
     time::Duration,
 };
 
-static BINDINGS: LazyLock<Mutex<HashMap<String, (String, String)>>> =
-    LazyLock::new(Default::default);
+#[derive(Clone)]
+struct ClaudeBinding {
+    session: String,
+    path: String,
+    token: String,
+}
+static BINDINGS: LazyLock<Mutex<HashMap<String, ClaudeBinding>>> = LazyLock::new(Default::default);
+fn claude_binding(agent: &Value) -> Option<ClaudeBinding> {
+    BINDINGS
+        .lock()
+        .unwrap()
+        .get(agent["id"].as_str()?)
+        .filter(|binding| agent["session"] == binding.session)
+        .cloned()
+}
+
 pub struct AgentSpec<'a> {
     pub workspace: &'a str,
     pub root: &'a str,
@@ -733,7 +747,11 @@ impl Board {
                 if let Some(socket) = v["socket"].as_str() {
                     BINDINGS.lock().unwrap().insert(
                         field(&a, "id")?.into(),
-                        (socket.into(), v["token"].as_str().unwrap_or("").into()),
+                        ClaudeBinding {
+                            session: field(&a, "session")?.into(),
+                            path: socket.into(),
+                            token: v["token"].as_str().unwrap_or("").into(),
+                        },
                     );
                 }
                 self.put("agent", &a)?;
@@ -1093,10 +1111,7 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
                     if agent["provider"] == "claude"
                         && ready_for_notification(agent)
                         && crate::config::agent_enabled("claude")
-                        && let Some((path, _)) = BINDINGS
-                            .lock()
-                            .unwrap()
-                            .get(agent["id"].as_str().unwrap_or(""))
+                        && let Some(ClaudeBinding { path, .. }) = claude_binding(agent)
                     {
                         task["peer_address"] = json!(format!("uds:{path}"));
                     }
@@ -1133,7 +1148,7 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
     task["delivery_status"] = json!(status);
 }
 
-fn ready_for_notification(agent: &Value) -> bool {
+pub(crate) fn ready_for_notification(agent: &Value) -> bool {
     agent["ready"] == true
         && agent["paused"] != true
         && agent["closed"] != true
@@ -1263,7 +1278,7 @@ fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .filter(|s| !s.is_empty())
         .with_context(|| format!("Missing {key}"))
 }
-const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Resolve the target repository first. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Create the feature worktree and first worker together with jam worktree create. Always set --name to a short, sentence-case description of the work. Lead with the issue ID when one exists, for example 'EDGE-7400 Fix link flap'. Use a few words and preserve acronyms. Set --tab-name separately for the worker’s assignment. Assign the task using the returned workspace and agent IDs.";
+const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Create the feature worktree and first worker together with jam worktree create. Always set --name to a short, sentence-case description of the work. Lead with the issue ID when one exists, for example 'EDGE-7400 Fix link flap'. Use a few words and preserve acronyms. Set --tab-name separately for the worker’s assignment. Assign the task using the returned workspace and agent IDs.";
 
 fn instructions(a: &Value) -> Result<Value> {
     let home = std::env::var("HOME")?;
@@ -1807,8 +1822,7 @@ fn deliver(board: &mut Board) -> Result<()> {
 
 pub(crate) fn notify_agent(agent: &Value, nudge: &str) -> Result<()> {
     if agent["provider"] == "claude" {
-        let binding = BINDINGS.lock().unwrap().get(field(agent, "id")?).cloned();
-        let (path, token) = binding.context(
+        let ClaudeBinding { path, token, .. } = claude_binding(agent).context(
             "Claude's messaging connection is not registered. Restart the agent to reconnect it.",
         )?;
         let mut socket = std::os::unix::net::UnixStream::connect(path)

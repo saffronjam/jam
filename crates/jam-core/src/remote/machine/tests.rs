@@ -150,6 +150,7 @@ fn exercise_host(root: &Path) -> Result<()> {
     let incarnation = live["sessions"]["incarnation"].clone();
     assert_eq!(execute(&live, "connect")?["id"], endpoint);
     let path = connect(&endpoint)?;
+    check_preview_forwarding(&endpoint, &path, pane)?;
     call_at(
         &path,
         Request::Send {
@@ -245,5 +246,92 @@ fn exercise_host(root: &Path) -> Result<()> {
     );
     local(&["daemon", "stop"])?;
     disconnect(&endpoint);
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn check_preview_forwarding(endpoint: &str, path: &Path, pane: &str) -> Result<()> {
+    use crate::pane_links::LinkAction;
+    use crate::remote::previews;
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::{TcpListener, TcpStream};
+    let listener = TcpListener::bind(("127.0.0.1", 0))?;
+    let port = listener.local_addr()?.port();
+    let action = |action| {
+        call_at(
+            path,
+            Request::PaneLinks {
+                pane: pane.into(),
+                generation: None,
+                action,
+            },
+        )
+    };
+    let publish = |url: String| -> Result<_> {
+        let Message::PaneLink(chip) = action(LinkAction::Add {
+            name: "Docs".into(),
+            url,
+            pid: None,
+            close: None,
+        })?
+        else {
+            bail!("Missing preview chip");
+        };
+        Ok(chip.id)
+    };
+    let resolve = |id: &str| {
+        previews::resolve(
+            endpoint,
+            &format!("{endpoint}|{pane}"),
+            &format!("{endpoint}|{id}"),
+        )
+    };
+    let first = publish(format!("http://127.0.0.1:{port}/docs?q=hello#top"))?;
+    let second = publish(format!("http://127.0.0.1:{port}/api"))?;
+    let external = publish("https://example.org/report".into())?;
+    assert_eq!(resolve(&external)?, "https://example.org/report");
+    let resolved = url::Url::parse(&resolve(&first)?)?;
+    assert_eq!(resolved.path(), "/docs");
+    assert_eq!(resolved.query(), Some("q=hello"));
+    assert_eq!(resolved.fragment(), Some("top"));
+    let forwarded = resolved.port_or_known_default().unwrap();
+    assert_ne!(forwarded, port);
+    assert_eq!(url::Url::parse(&resolve(&second)?)?.port(), Some(forwarded));
+    let mut client = TcpStream::connect(("127.0.0.1", forwarded))?;
+    let timeout = std::time::Duration::from_secs(5);
+    client.set_read_timeout(Some(timeout))?;
+    client.write_all(b"GET /docs?q=hello HTTP/1.0\r\n\r\n")?;
+    listener.set_nonblocking(true)?;
+    let start = std::time::Instant::now();
+    let mut host = loop {
+        match listener.accept() {
+            Ok((connection, _)) => break connection,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && start.elapsed() < timeout => {
+                std::thread::sleep(std::time::Duration::from_millis(10))
+            }
+            Err(e) => return Err(e.into()),
+        }
+    };
+    host.set_read_timeout(Some(timeout))?;
+    let mut request = String::new();
+    BufReader::new(&host).read_line(&mut request)?;
+    assert_eq!(request, "GET /docs?q=hello HTTP/1.0\r\n");
+    host.write_all(b"HTTP/1.0 200 OK\r\nContent-Length: 6\r\n\r\nhosted")?;
+    drop(host);
+    let mut body = String::new();
+    client.read_to_string(&mut body)?;
+    assert!(body.ends_with("hosted"));
+    for (id, reachable) in [(&first, true), (&second, false)] {
+        action(LinkAction::Dismiss { link: id.clone() })?;
+        let Message::State(state) = call_at(path, Request::State)? else {
+            bail!("Missing state")
+        };
+        previews::retain(endpoint, &state);
+        assert!(resolve(id).is_err());
+        assert_eq!(
+            TcpStream::connect(("127.0.0.1", forwarded)).is_ok(),
+            reachable
+        );
+    }
     Ok(())
 }

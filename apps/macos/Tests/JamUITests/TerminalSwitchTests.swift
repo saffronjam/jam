@@ -62,8 +62,19 @@ struct WorktreeListFixture: View {
   static func main() throws {
     setbuf(stdout, nil)
     let application = NSApplication.shared
-    application.setActivationPolicy(.accessory)
+    if CommandLine.arguments.contains("--sidebar-only") {
+      application.setActivationPolicy(.prohibited)
+      SidebarInteractionTests.main()
+      return
+    }
+    let headerOnly = CommandLine.arguments.contains("--header-only")
+    application.setActivationPolicy(headerOnly ? .prohibited : .accessory)
     application.finishLaunching()
+    if headerOnly {
+      try checkWorkspaceToolbar()
+      try checkHostedLinks()
+      return
+    }
     if CommandLine.arguments.contains("--mouse-gestures") {
       try checkTerminalMouseGestures()
       return
@@ -419,9 +430,16 @@ struct WorktreeListFixture: View {
     defer { window.orderOut(nil) }
 
     var cached: [String: (TerminalNSView, UnsafeMutableRawPointer, NSRect)] = [:]
+    func geometryDetails(_ ids: [String]) -> String {
+      ids.map { id in
+        guard let view = store.terminalViews.existing(id) else { return "missing view" }
+        return
+          "visible=\(view.window === window), ready=\(String(describing: view.meta["ready"])), bounds=\(view.bounds.size), cached=\(String(describing: cached[id]?.2.size)), grid=\(String(describing: view.meta["cols"]))x\(String(describing: view.meta["rows"])), owns=\(view.ownsGeometry), key=\(window.isKeyWindow), active=\(application.isActive)"
+      }.joined(separator: " / ")
+    }
     for (workspace, tab, ids) in destinations {
       store.select(workspace, tab: tab)
-      try wait {
+      try wait("first terminal layout", details: geometryDetails(ids)) {
         ids.allSatisfy { id in
           guard let view = store.terminalViews.existing(id), view.window != nil,
             view.meta["ready"] as? Bool == true
@@ -440,7 +458,7 @@ struct WorktreeListFixture: View {
       let (workspace, tab, ids) = destinations[index % destinations.count]
       let start = Date()
       store.select(workspace, tab: tab)
-      try wait {
+      try wait("cached terminal layout", details: geometryDetails(ids)) {
         ids.allSatisfy { id in
           guard let view = store.terminalViews.existing(id), let previous = cached[id] else {
             return false
@@ -485,7 +503,7 @@ struct WorktreeListFixture: View {
     checkEmptyGroups(store: store, window: window)
     checkReconnectingMachine(store: store, window: window)
     checkWorkspaceHandoff(store: store, window: window)
-    checkWorktreeMembership(window: window, store: store)
+    try checkWorktreeMembership(window: window, store: store)
     store.serverStatuses[""] = ServerStatus(
       running: true, compatible: true, build: "old", availableBuild: "new", updateAvailable: true,
       terminals: 2, error: nil)
@@ -525,6 +543,16 @@ struct WorktreeListFixture: View {
     assert(scroll.verticalScroller?.alphaValue == 1, "User scrolling reveals the scrollbar")
     try wait("workspace scrollbar fades when scrolling stops") {
       scroll.verticalScroller?.alphaValue == 0
+    }
+    for style in [NSScroller.Style.legacy, .overlay] {
+      scroll.scrollerStyle = style
+      for height: CGFloat in [100, 1000, 100] {
+        scroll.documentView!.setFrameSize(NSSize(width: 200, height: height))
+        scroll.tile()
+        assert(
+          scroll.contentView.frame.width == scroll.bounds.width,
+          "The scrollbar must never consume the disclosure column")
+      }
     }
   }
 
@@ -1269,9 +1297,12 @@ struct WorktreeListFixture: View {
     let tab = store.workspaces[0].tabs[0].id
     store.select(workspace, tab: tab)
     let originalSize = window.frame.size
-    window.setContentSize(NSSize(width: 1024, height: 674))
-    try wait("workspace tabs on a compact desktop") {
-      toolbarTabs(window).contains { $0.tabID == tab && $0.visibleRect.width > 0 }
+    for width: CGFloat in [1274, 800, 1024] {
+      window.setContentSize(NSSize(width: width, height: 674))
+      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+      try wait("visible workspace tab at width \(width)") {
+        toolbarTabs(window).contains { $0.tabID == tab && $0.visibleRect.width > 0 }
+      }
     }
     window.setFrame(NSRect(origin: window.frame.origin, size: originalSize), display: true)
     try wait("tab for rename") {
@@ -1279,6 +1310,7 @@ struct WorktreeListFixture: View {
     }
     // Both entry points show a numbered tab while waiting for the daemon,
     // then deliver typing directly to its terminal.
+    store.config = .defaults
     var created: [String] = []
     for index in 0..<2 {
       let oldTabs = Set(store.current!.tabs.map(\.id))
@@ -1287,7 +1319,16 @@ struct WorktreeListFixture: View {
       var released = false
       defer { if !released { replyGate.signal() } }
       endpointQueue("").async { replyGate.wait() }
-      if index == 0 { store.newTab() } else { store.execute("new_tab") }
+      if index == 0 {
+        store.newTab()
+      } else {
+        let shortcut = NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [.control, .shift],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: "\u{14}", charactersIgnoringModifiers: "T", isARepeat: false,
+          keyCode: 17)!
+        assert(MainActor.assumeIsolated { store.handleShortcut(shortcut, keyWindow: window) })
+      }
       let placeholder = store.tab
       let initialTitle = store.currentTab!.name
       let number = (1...).first { !previousNames.contains("Tab \($0)") }!
@@ -1890,6 +1931,7 @@ struct WorktreeListFixture: View {
         NSApp.windows.first { $0.isVisible && !existing.contains(ObjectIdentifier($0)) }
       }
       try wait("meter opens \(report.name) usage popover") { popover() != nil }
+      try captureDialog(popover(), name: "usage-" + report.provider)
       let selected = store.usageSelection!
       assert(selected.report == report && selected.endpoint == "" && TerminalInputGate.blocked)
       let expectedTime = Date(timeIntervalSince1970: Double(nextRenewal)).formatted(
@@ -2417,7 +2459,7 @@ struct WorktreeListFixture: View {
     print("Sidebar alignment remains stable when repository metadata arrives after restart.")
   }
 
-  static func checkWorktreeMembership(window: NSWindow, store: Store) {
+  static func checkWorktreeMembership(window: NSWindow, store: Store) throws {
     let parent = "container-test"
     let other = "other-container-test"
     func workspace(_ id: String, _ repository: String?, _ owner: String?) -> [String: Any] {
@@ -2427,7 +2469,10 @@ struct WorktreeListFixture: View {
         row["main_path"] = repository
         row["branch"] = "feature"
       }
-      if let owner { row["parent"] = owner }
+      if let owner {
+        row["parent"] = owner
+        row["linked_checkout"] = true
+      }
       return row
     }
     var roots = [workspace(parent, nil, nil), workspace(other, nil, nil)]
@@ -2446,6 +2491,16 @@ struct WorktreeListFixture: View {
     let root = outline.coordinator!.items[":" + parent]!
     assert(root.children.count == 1 && root.children[0].workspace?.id == "a-worktree")
     assert(!root.children[0].repositoryGroup)
+    let child = root.children[0]
+    store.capabilitiesByEndpoint["", default: []].insert("worktree_regroup")
+    let menu = outline.coordinator!.menu(child)
+    assert(menu.item(withTitle: "Convert to Workspace") != nil)
+    let move = menu.item(withTitle: "Move to Workspace…")!
+    _ = NSApp.sendAction(move.action!, to: move.target, from: move)
+    try wait("worktree destination sheet") { window.attachedSheet != nil }
+    try captureDialog(window.attachedSheet, name: "worktree-destination")
+    store.regrouping = nil
+    try wait("dismiss worktree destination") { window.attachedSheet == nil }
     children.insert(workspace("b-worktree", "/repo-b", parent), at: 1)
     apply()
     assert(root.children.count == 2 && root.children.allSatisfy(\.repositoryGroup))
@@ -2612,6 +2667,166 @@ struct WorktreeListFixture: View {
     store.dismissCreation(failed)
     assert(store.selected == created && !store.isCreatingWorkspace(failed.id))
     print("Workspace handoff, navigation, concurrent layout, and inline failure checks passed.")
+  }
+
+  static func checkWorkspaceToolbar() throws {
+    let store = Store()
+    store.preview()
+    store.theme = .midnight
+    let preview = FilePreview(
+      reader: PreviewReader(pane: "preview-a"), location: PreviewLocation(path: "preview.png"))
+    let window = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 1400, height: 550),
+      styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+    window.titleVisibility = .hidden
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.toolbarStyle = .unifiedCompact
+    let hosting = NSHostingController(rootView: ServerSheetFixture(store: store))
+    hosting.sceneBridgingOptions = .toolbars
+    hosting.sizingOptions = []
+    window.contentViewController = hosting
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    func item(_ id: String) -> NSRect? {
+      guard
+        let view = window.toolbar?.visibleItems?.first(where: { $0.itemIdentifier.rawValue == id })?
+          .view
+      else { return nil }
+      return view.convert(view.bounds, to: nil)
+    }
+    var plainActions: CGFloat = 0
+    for (width, upgrade, drawer) in [
+      (1400, false, false), (1400, true, true), (800, true, true), (800, false, true),
+    ] {
+      window.setContentSize(NSSize(width: width, height: 550))
+      store.appUpgrade.managed = upgrade
+      store.appUpgrade.available =
+        upgrade
+        ? AppRelease(
+          schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: []) : nil
+      let surface = store.previewSurface!
+      store.filePreviews[surface] = drawer ? preview : nil
+      try wait("tabs and settings at opposite toolbar edges (\(width) points)") {
+        guard let tabs = item("workspace-tabs"), let actions = item("workspace-settings") else {
+          return false
+        }
+        return toolbarTabs(window).contains { $0.tabID == store.tab && $0.visibleRect.width >= 60 }
+          && (0...22).contains(window.frame.width - actions.maxX) && tabs.maxX < actions.minX
+          && actions.width >= (upgrade ? plainActions + 60 : 1)
+      }
+      if !upgrade { plainActions = item("workspace-settings")!.width }
+      if drawer && width == 1400 {
+        // AppKit draws toolbar controls separately. Sample the window backing beneath
+        // them, across the sidebar, workspace and drawer, in the same color space.
+        for theme in [JamTheme.warm, .midnight] {
+          store.theme = theme
+          try wait("window adopts \(theme.title) background") {
+            window.backgroundColor == theme.background && window.titlebarAppearsTransparent
+          }
+          RunLoop.current.run(until: Date().addingTimeInterval(0.12))
+          // Include the native frame so transparent regions are composited onto the window.
+          let view = window.contentView!.superview!
+          view.layoutSubtreeIfNeeded()
+          let bounds = NSRect(
+            x: view.bounds.minX, y: view.isFlipped ? view.bounds.minY : view.bounds.maxY - 76,
+            width: view.bounds.width, height: 76)
+          let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds)!
+          view.cacheDisplay(in: bounds, to: bitmap)
+          if let dir = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"] {
+            try bitmap.representation(using: .png, properties: [:])?.write(
+              to: URL(fileURLWithPath: dir).appendingPathComponent(
+                "workspace-toolbar-" + theme.rawValue + ".png"))
+          }
+          let y = Int(16 * CGFloat(bitmap.pixelsHigh) / bounds.height)
+          let samples = [0.1, 0.5, 0.80].map {
+            bitmap.colorAt(x: Int(CGFloat(bitmap.pixelsWide) * $0), y: y)!.usingColorSpace(.sRGB)!
+          }
+          for sample in samples.dropFirst() {
+            assert(
+              abs(sample.redComponent - samples[0].redComponent) < 0.012
+                && abs(sample.blueComponent - samples[0].blueComponent) < 0.012,
+              "Window toolbar differs above the drawer: \(samples)")
+          }
+        }
+      }
+    }
+    print("Workspace toolbar passed at 800 and 1400 points, with the drawer and upgrade control.")
+  }
+
+  static func checkHostedLinks() throws {
+    let store = Store()
+    let response = rpc([
+      "CreateWorkspace": ["path": NSTemporaryDirectory(), "name": "Preview links"]
+    ])
+    guard let state = response["State"] as? [String: Any],
+      let workspace = (state["workspaces"] as? [[String: Any]])?.last?["id"] as? String,
+      let pane = (state["panes"] as? [[String: Any]])?.first(where: {
+        $0["workspace"] as? String == workspace
+      })?["id"] as? String
+    else { throw NSError(domain: "Could not create preview link fixture", code: 1) }
+    defer { _ = rpc(["WorkspaceClose": ["workspace": workspace, "group": false]]) }
+    let url = "http://localhost:8080/docs?tab=api#start"
+    for (name, address) in [("Preview", url), ("API docs", "https://example.test/api")] {
+      let action = ["op": "add", "name": name, "url": address]
+      let result = rpc(["PaneLinks": ["pane": pane, "action": action] as [String: Any]])
+      assert(result["PaneLink"] != nil, "\(result)")
+    }
+    func refresh() { apply(rpc("State"), to: store) }
+    refresh()
+    let item = store.panes[pane]!.links[0]
+    func chips(_ width: CGFloat) -> PaneLinkChips {
+      PaneLinkChips(store: store, pane: store.panes[pane]!, width: width)
+    }
+    assert(chips(640).inlineCount == 2 && chips(180).inlineCount == 0)
+    let menu = chips(640).menu(item)
+    assert(menu.items.map(\.title) == ["Copy URL", "Rename…", "Remove Chip"])
+    let closing = HostedLink([
+      "id": item.id, "name": item.name, "url": url, "close": "agent", "closing": true,
+    ])!
+    assert(chips(640).menu(closing).item(withTitle: "Close requested")?.isEnabled == false)
+    let retry = HostedLink([
+      "id": item.id, "name": item.name, "url": url, "close": "agent", "error": "Timed out",
+    ])!
+    assert(chips(640).menu(retry).item(withTitle: "Retry Close Preview")?.isEnabled == true)
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    store.openPreviewLink(item, pane: pane, copy: true, pasteboard: board)
+    try wait("copy resolves the preview URL") { board.string(forType: .string) == url }
+    var opened: URL?
+    store.openPreviewLink(
+      item, pane: pane, copy: false,
+      open: {
+        opened = $0
+        return true
+      })
+    try wait("open resolves the preview URL") { opened?.absoluteString == url }
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename…"))
+    assert(store.renamingPreviewLink?.id == item.id)
+    store.changePreviewLink(item.id, pane: pane, op: "rename", name: "Dashboard")
+    store.renamingPreviewLink = nil
+    try wait("server preserves user chip name") {
+      refresh()
+      return store.panes[pane]?.links.first?.name == "Dashboard"
+    }
+    for width: CGFloat in [640, 218] {
+      let window = NSWindow(
+        contentRect: NSRect(x: -3000, y: -3000, width: width, height: 36), styleMask: [.borderless],
+        backing: .buffered, defer: false)
+      let view = PaneCard(id: pane).environmentObject(store).frame(width: width, height: 160)
+        .frame(width: width, height: 36, alignment: .top).clipped()
+        .background(Color(nsColor: JamTheme.midnight.background)).jamTheme(.midnight)
+      window.contentView = NSHostingView(rootView: view)
+      window.orderFront(nil)
+      try captureDialog(window, name: width == 640 ? "hosted-links" : "hosted-links-compact")
+      window.orderOut(nil)
+    }
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Remove Chip"))
+    try wait("remove affects only the selected chip") {
+      refresh()
+      return store.panes[pane]?.links.map(\.name) == ["API docs"]
+    }
+    print(
+      "Hosted links passed: compact layout, open, copy, rename, remove and shutdown menu states.")
   }
 
   static func checkPaneProgress() throws {
@@ -3305,8 +3520,11 @@ extension TerminalSwitchTests {
     store.filePreviews[from.1] = model
     model.load()
     let input = Array("printf 'preview_%s\\n' typing\r".utf8)
-    _ = rpc(["Send": ["pane": pane, "data": input]])
-    try wait("input reaches the terminal during preview read") {
+    let sent = rpc(["Send": ["pane": pane, "data": input]])
+    try wait(
+      "input reaches the terminal during preview read",
+      details: "send=\(sent), capture=\(rpc(["Capture": ["pane": pane]]))"
+    ) {
       (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("preview_typing") == true
     }
     assert(model.busy)
