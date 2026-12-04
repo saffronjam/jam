@@ -1242,6 +1242,7 @@ struct ContentView: View {
   @EnvironmentObject var store: Store
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var windowWidth: CGFloat = 1100
+  @State private var sidebarInset: CGFloat = 0
   @AppStorage("workspaceSidebarWidth", store: JamDefaults.shared) private var sidebarWidth = 236.0
   @State private var columns = NavigationSplitViewVisibility.automatic
   @State private var detailWidth: CGFloat = 540
@@ -1256,8 +1257,8 @@ struct ContentView: View {
   private var drawerWidth: CGFloat {
     min(max(150, detailWidth - 150), max(150, previewWidth ?? min(560, detailWidth * 0.36)))
   }
-  private var visibleSidebarWidth: CGFloat {
-    min(max(196, sidebarWidth), max(196, windowWidth - 360))
+  private func visibleSidebarWidth(in width: CGFloat) -> CGFloat {
+    min(max(196, sidebarWidth), max(196, width - 360))
   }
 
   var body: some View {
@@ -1270,8 +1271,14 @@ struct ContentView: View {
             Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
           }.buttonStyle(.plain).help("New Workspace")
         }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 5)
-        WorkspaceSidebar(store: store)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+        WorkspaceSidebar(store: store) { width, splitWidth, inset in
+          // SwiftUI sizes the content, while the user's preference is the divider position.
+          if sidebarInset != inset {
+            sidebarInset = inset
+          } else if width >= 196 && abs(width - visibleSidebarWidth(in: splitWidth)) > 0.5 {
+            sidebarWidth = width.rounded()
+          }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
         UsagePanel().environmentObject(store)
         MachineList().environmentObject(store)
       }
@@ -1280,12 +1287,10 @@ struct ContentView: View {
       .padding(.top, 4)
       .padding(.bottom, 8)
       .background(Color(nsColor: store.theme.background))
-      .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
-        // AppKit can temporarily clamp the column as its window narrows.
-        if width >= 196 && abs(width - visibleSidebarWidth) > 0.5 { sidebarWidth = width.rounded() }
-      }
       .navigationSplitViewColumnWidth(
-        min: 196, ideal: visibleSidebarWidth, max: max(196, windowWidth - 360))
+        min: max(0, 196 - sidebarInset),
+        ideal: max(0, visibleSidebarWidth(in: windowWidth) - sidebarInset),
+        max: max(0, max(196, windowWidth - 360) - sidebarInset))
     } detail: {
       HStack(spacing: 0) {
         workspaceContent

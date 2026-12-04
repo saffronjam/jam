@@ -4,6 +4,7 @@ import SwiftUI
 
 struct WorkspaceSidebar: NSViewRepresentable {
   @ObservedObject var store: Store
+  var onColumnResize: ((CGFloat, CGFloat, CGFloat) -> Void)?
   func makeCoordinator() -> Coordinator { Coordinator(store) }
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = WorkspaceScrollView(frame: .zero)
@@ -35,6 +36,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
   }
   func updateNSView(_ view: NSScrollView, context: Context) {
     guard let outline = view.documentView as? WorkspaceOutline else { return }
+    (view as? WorkspaceScrollView)?.onColumnResize = onColumnResize
     context.coordinator.store = store
     context.coordinator.update(outline)
     if context.coordinator.lastTheme != store.theme {
@@ -1101,6 +1103,31 @@ final class WorkspaceScrollView: NSScrollView {
 
   deinit {
     scrollerTimer?.invalidate()
+  }
+
+  var onColumnResize: ((CGFloat, CGFloat, CGFloat) -> Void)?
+  private var measurementPending = false
+
+  override func setFrameSize(_ newSize: NSSize) {
+    super.setFrameSize(newSize)
+    guard window != nil, onColumnResize != nil, !measurementPending else { return }
+    measurementPending = true
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      measurementPending = false
+      guard window != nil else { return }
+      var ancestor = superview
+      while let view = ancestor {
+        if let split = view as? NSSplitView, let column = split.arrangedSubviews.first,
+          split.isVertical, isDescendant(of: column), !split.isSubviewCollapsed(column)
+        {
+          let insets = column.safeAreaInsets
+          onColumnResize?(column.frame.width, split.bounds.width, insets.left + insets.right)
+          return
+        }
+        ancestor = view.superview
+      }
+    }
   }
 
   override func scrollWheel(with event: NSEvent) {

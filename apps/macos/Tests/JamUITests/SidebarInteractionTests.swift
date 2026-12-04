@@ -69,6 +69,8 @@ struct SidebarInteractionTests: App {
     try await Task.sleep(for: .milliseconds(150))
     for style in [NSScroller.Style.legacy, .overlay] {
       scroll.scrollerStyle = style
+      // AppKit can inset the content without moving the divider.
+      split.arrangedSubviews[0].additionalSafeAreaInsets.right = style == .overlay ? 8 : 0
       scroll.layoutSubtreeIfNeeded()
       for dx: CGFloat in [64, -48] {
         let row = outline.row(forItem: parent)
@@ -94,9 +96,8 @@ struct SidebarInteractionTests: App {
         let actual = split.arrangedSubviews[0].frame.maxX
         try require(
           abs(actual - before - dx) < 2, "Divider drag moved \(actual-before) instead of \(dx)")
-        try require(
-          abs(JamDefaults.shared.double(forKey: "workspaceSidebarWidth") - actual) < 1,
-          "Dragged width was not saved")
+        let saved = JamDefaults.shared.double(forKey: "workspaceSidebarWidth")
+        try require(abs(saved - actual) < 1, "Dragged sidebar to \(actual), saved \(saved)")
       }
     }
 
