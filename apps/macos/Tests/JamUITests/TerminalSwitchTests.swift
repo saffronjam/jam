@@ -2724,28 +2724,43 @@ struct WorktreeListFixture: View {
             window.backgroundColor == theme.background && window.titlebarAppearsTransparent
           }
           RunLoop.current.run(until: Date().addingTimeInterval(0.12))
-          // Include the native frame so transparent regions are composited onto the window.
           let view = window.contentView!.superview!
           view.layoutSubtreeIfNeeded()
-          let bounds = NSRect(
+          // AppKit can clear parts of the frame while drawing it. Capture the
+          // frame with alpha, then composite it as WindowServer would.
+          let strip = NSRect(
             x: view.bounds.minX, y: view.isFlipped ? view.bounds.minY : view.bounds.maxY - 76,
             width: view.bounds.width, height: 76)
-          let bitmap = view.bitmapImageRepForCachingDisplay(in: bounds)!
-          view.cacheDisplay(in: bounds, to: bitmap)
+          let frame = view.bitmapImageRepForCachingDisplay(in: strip)!
+          view.cacheDisplay(in: strip, to: frame)
+          let context = CGContext(
+            data: nil, width: frame.pixelsWide, height: frame.pixelsHigh,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+          var background: NSColor = window.backgroundColor
+          window.effectiveAppearance.performAsCurrentDrawingAppearance {
+            background = background.usingColorSpace(.sRGB)!
+          }
+          let pixels = CGRect(x: 0, y: 0, width: context.width, height: context.height)
+          context.setFillColor(background.cgColor)
+          context.fill(pixels)
+          context.draw(frame.cgImage!, in: pixels)
+          let bitmap = NSBitmapImageRep(cgImage: context.makeImage()!)
           if let dir = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"] {
             try bitmap.representation(using: .png, properties: [:])?.write(
               to: URL(fileURLWithPath: dir).appendingPathComponent(
                 "workspace-toolbar-" + theme.rawValue + ".png"))
           }
-          let y = Int(16 * CGFloat(bitmap.pixelsHigh) / bounds.height)
-          let samples = [0.1, 0.5, 0.80].map {
-            bitmap.colorAt(x: Int(CGFloat(bitmap.pixelsWide) * $0), y: y)!.usingColorSpace(.sRGB)!
-          }
-          for sample in samples.dropFirst() {
+          let expected = [
+            background.redComponent, background.greenComponent, background.blueComponent,
+          ]
+          for x in [0.1, 0.5, 0.80] {
+            var pixel = [Int](repeating: 0, count: bitmap.samplesPerPixel)
+            bitmap.getPixel(
+              &pixel, atX: Int(CGFloat(bitmap.pixelsWide) * x), y: 16 * bitmap.pixelsHigh / 76)
             assert(
-              abs(sample.redComponent - samples[0].redComponent) < 0.012
-                && abs(sample.blueComponent - samples[0].blueComponent) < 0.012,
-              "Window toolbar differs above the drawer: \(samples)")
+              zip(pixel, expected).allSatisfy { abs(CGFloat($0.0) / 255 - $0.1) < 0.012 },
+              "\(theme.title) toolbar at \(x): \(pixel), expected \(expected)")
           }
         }
       }
