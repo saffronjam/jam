@@ -62,6 +62,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
         with:
           toolchain: 1.97.1
+      - uses: ./.github/actions/cache-macos-dependencies
       - name: Compile the Mac app and snapshot reader
         run: scripts/release/build-macos.sh --compile-only
       - name: Preserve the compiled executables for packaging
