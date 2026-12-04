@@ -2741,6 +2741,13 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
     use std::{io::Read, os::unix::net::UnixListener};
     let d = Daemon::start();
     let pane = d.create().panes.remove(0).id;
+    // A shell-launched agent registers while its job owns the terminal.
+    // Keep that job alive through both close notifications.
+    d.send(
+        &pane,
+        "sh -c 'echo ready > publisher-ready; read -r line'\r",
+    );
+    d.until(|| d.dir.path().join("publisher-ready").is_file());
     let session = jam_core::id();
     let path = d.dir.path().join("preview-agent.sock");
     let listener = UnixListener::bind(&path).unwrap();
@@ -2773,8 +2780,13 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
             link: chip.id.clone(),
         })
     };
-    assert!(matches!(close(),Message::PaneLink(ref v) if v.closing));
-    assert!(matches!(close(),Message::PaneLink(ref v) if v.closing));
+    for _ in 0..2 {
+        let reply = close();
+        assert!(
+            matches!(reply,Message::PaneLink(ref v) if v.closing),
+            "{reply:?}"
+        );
+    }
     assert_eq!(
         listener.accept().unwrap_err().kind(),
         std::io::ErrorKind::WouldBlock
