@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/jam.svg" width="112" alt="Jam"></p>
+<p align="center"><img src="assets/jam-logo.svg" width="112" alt="Jam"></p>
 <h1 align="center">Jam</h1>
 <p align="center">A native macOS terminal for working with AI agents across projects and machines.</p>
 
