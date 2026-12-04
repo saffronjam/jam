@@ -285,10 +285,7 @@ extension Store {
       if c != config {
         config = c
         appUpgrade.configure(automatic: c.automaticCheckUpdates)
-        NSApp.appearance =
-          c.appearance == "dark"
-          ? NSAppearance(named: .darkAqua)
-          : c.appearance == "light" ? NSAppearance(named: .aqua) : nil
+        applyColorScheme()
       }
     } catch {
       self.error = "Could not load settings: \(error)"
@@ -360,6 +357,17 @@ struct CommandPalette: View {
     let detail: String
     let action: () -> Void
     var enabled: Bool = true
+    var activity: ActivityStatus?
+  }
+  static func paneTitle(_ pane: Pane?) -> String {
+    guard let pane else { return "Terminal" }
+    let title = pane.title
+    guard pane.isAIPane, let first = title.first,
+      "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠁⠂⠄⡀⢀⠠⠐⠈✢✳✶✻✽✺✴◐◓◑◒".contains(first),
+      title.dropFirst().first?.isWhitespace == true
+    else { return title }
+    let name = title.dropFirst().drop(while: \.isWhitespace)
+    return name.isEmpty ? AgentBrand.name(pane.agentProvider ?? "") : String(name)
   }
   var entries: [Entry] {
     var all = JamCommand.all.filter { $0.id != "palette" }.map { c in
@@ -374,7 +382,8 @@ struct CommandPalette: View {
         all.append(
           Entry(
             id: coordinator.id, title: "Coordinator", detail: w.name,
-            action: { store.openCoordinator(w.id) }))
+            action: { store.openCoordinator(w.id) },
+            activity: store.panes[coordinator.pane]?.activityStatus))
       }
       for t in w.tabs {
         all.append(
@@ -382,8 +391,9 @@ struct CommandPalette: View {
         for id in t.root.ids {
           all.append(
             Entry(
-              id: id, title: store.panes[id]?.title ?? "Terminal", detail: "\(w.name) / \(t.name)",
-              action: { store.select(w.id, tab: t.id, pane: id) }))
+              id: id, title: Self.paneTitle(store.panes[id]), detail: "\(w.name) / \(t.name)",
+              action: { store.select(w.id, tab: t.id, pane: id) },
+              activity: store.panes[id].flatMap { $0.isAIPane ? $0.activityStatus : nil }))
         }
       }
     }
@@ -416,11 +426,14 @@ struct CommandPalette: View {
               run(e)
             } label: {
               HStack {
+                if let activity = e.activity {
+                  ActivityIndicator(status: activity).frame(width: 10, height: 10)
+                }
                 Text(e.title)
                 Spacer()
                 Text(e.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
               }.padding(9).contentShape(Rectangle()).background(
-                i == selected ? Color.accentColor.opacity(0.15) : .clear,
+                i == selected ? Color(nsColor: store.theme.selectionFill) : .clear,
                 in: RoundedRectangle(cornerRadius: 6))
             }.buttonStyle(.plain).disabled(!e.enabled)
           }
@@ -495,6 +508,7 @@ struct WorktreeForm: View {
           Text("New branch").tag(WorktreeBranchMode.new)
           Text("Existing branch").tag(WorktreeBranchMode.existing)
         }.pickerStyle(.segmented).labelsHidden().fixedSize()
+          .tint(Color(nsColor: store.theme.segmentFill))
       }
       if mode == .new {
         TextField("Branch name", text: $branch)

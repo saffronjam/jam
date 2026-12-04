@@ -5,6 +5,9 @@ use anyhow::{Context, Result, bail, ensure};
 use process::Process;
 pub(crate) use process::recover;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
+use std::path::PathBuf;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -40,6 +43,13 @@ pub enum LinkAction {
         close: Option<CloseMethod>,
     },
     List,
+    Watch {
+        session: String,
+    },
+    Pending {
+        session: String,
+        path: PathBuf,
+    },
     Renew {
         link: String,
     },
@@ -105,6 +115,7 @@ struct Entry {
     hidden: bool,
     deadline: Option<Instant>,
     delivery: Option<Delivery>,
+    last_request: Option<Instant>,
 }
 
 struct Delivery {
@@ -117,7 +128,7 @@ impl Drop for Delivery {
     }
 }
 impl Delivery {
-    fn queue(agent: String, session: String, link: String) -> Self {
+    fn queue(agent: String, session: String, link: String, watch: Option<PathBuf>) -> Self {
         let cancelled = Arc::new(AtomicBool::new(false));
         let stop = cancelled.clone();
         let (tx, result) = mpsc::channel();
@@ -137,6 +148,19 @@ impl Delivery {
                         "Publishing agent is unavailable"
                     );
                     if crate::coordination::ready_for_notification(&owner) {
+                        if owner["provider"] == "claude" {
+                            let watch = watch.as_ref().context("Update the Jam Claude integration and restart the publishing Claude session to receive preview close requests")?;
+                            if !stop.load(Ordering::Acquire) {
+                                // macOS file watchers deliver the write when this handle closes.
+                                // Keep the session-owned marker alive, open a fresh writer for each wake.
+                                std::fs::OpenOptions::new()
+                                    .write(true)
+                                    .custom_flags(libc::O_NOFOLLOW)
+                                    .open(watch)?
+                                    .write_all(b"1")?;
+                            }
+                            return Ok(());
+                        }
                         let message = format!(
                             "Jam preview close request for link {link}. Run jam pane link list and verify that this ID is still marked closing. Stop only that preview using its original hosting handle, verify shutdown, then run jam pane link closed {link}. If shutdown fails run jam pane link failed {link}. This request authorizes no other work."
                         );
@@ -158,6 +182,7 @@ impl Delivery {
 pub(crate) struct Links {
     entries: Vec<Entry>,
     agent: Option<(String, String)>,
+    watch: Option<tempfile::NamedTempFile>,
     last_check: Option<Instant>,
 }
 impl Links {
@@ -177,6 +202,7 @@ impl Links {
         }
     }
     pub fn end(&mut self) {
+        self.watch = None;
         for entry in self.entries.drain(..) {
             if entry.view.close == Some(CloseMethod::Process)
                 && let Some(proc) = &entry.process
@@ -231,16 +257,15 @@ impl Links {
                 })
             {
                 entry.delivery = None;
-                match result {
-                    Ok(()) => entry.deadline = Some(now + Duration::from_secs(120)),
-                    Err(err) => {
-                        entry.view.closing = false;
-                        entry.view.error = Some(err.to_string());
-                        changed = true;
-                    }
+                if let Err(err) = result {
+                    entry.deadline = None;
+                    entry.view.closing = false;
+                    entry.view.error = Some(err.to_string());
+                    changed = true;
                 }
             }
             if entry.deadline.is_some_and(|deadline| now >= deadline) {
+                entry.delivery = None;
                 entry.view.closing = false;
                 entry.view.error = Some("Preview shutdown was not confirmed".into());
                 entry.deadline = None;
@@ -310,10 +335,53 @@ impl Links {
                 hidden: false,
                 deadline: None,
                 delivery: None,
+                last_request: None,
             });
             return Ok(Message::PaneLink(view));
         }
         let id = match &action {
+            LinkAction::Watch { session } => {
+                ensure!(
+                    self.agent
+                        .as_ref()
+                        .is_some_and(|(_, current)| current == session),
+                    "Publishing session has ended"
+                );
+                if self.watch.is_none() {
+                    let dir = crate::state_dir().join("preview-wakes");
+                    crate::server::private_dir(&dir)?;
+                    self.watch = Some(
+                        tempfile::Builder::new()
+                            .prefix("preview-")
+                            .tempfile_in(dir.canonicalize()?)?,
+                    );
+                }
+                return Ok(Message::PreviewWatch(
+                    self.watch.as_ref().unwrap().path().into(),
+                ));
+            }
+            LinkAction::Pending { session, path } => {
+                let current = self
+                    .agent
+                    .as_ref()
+                    .is_some_and(|(_, current)| current == session)
+                    && self
+                        .watch
+                        .as_ref()
+                        .is_some_and(|watch| watch.path() == path);
+                let pending = self
+                    .entries
+                    .iter()
+                    .filter(|e| {
+                        current
+                            && !e.hidden
+                            && e.view.closing
+                            && e.view.close == Some(CloseMethod::Agent)
+                    })
+                    .map(|e| e.view.clone())
+                    .collect();
+                return Ok(Message::PaneLinks(pending));
+            }
             LinkAction::List => return Ok(Message::PaneLinks(self.visible())),
             LinkAction::Add { .. } => unreachable!(),
             LinkAction::Renew { link }
@@ -372,7 +440,15 @@ impl Links {
                 e.deadline = None;
                 e.delivery = None;
             }
-            LinkAction::Close { .. } if !e.view.closing => {
+            LinkAction::Close { .. } => {
+                if e.view.closing
+                    && (e.view.close == Some(CloseMethod::Process)
+                        || e.last_request.is_some_and(|last| {
+                            now.duration_since(last) < Duration::from_millis(350)
+                        }))
+                {
+                    return Ok(Message::PaneLink(e.view.clone()));
+                }
                 match e
                     .view
                     .close
@@ -390,13 +466,17 @@ impl Links {
                             .agent
                             .clone()
                             .context("Publishing agent is unavailable")?;
-                        e.delivery = Some(Delivery::queue(agent, session, e.view.id.clone()));
+                        let watch = self.watch.as_ref().map(|w| w.path().to_owned());
+                        e.delivery = None;
+                        e.delivery =
+                            Some(Delivery::queue(agent, session, e.view.id.clone(), watch));
+                        e.deadline = Some(now + Duration::from_secs(120));
+                        e.last_request = Some(now);
                     }
                 }
                 e.view.closing = true;
                 e.view.error = None;
             }
-            LinkAction::Close { .. } => {}
             _ => unreachable!(),
         }
         Ok(Message::PaneLink(e.view.clone()))

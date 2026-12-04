@@ -79,6 +79,7 @@ struct Workspace: Identifiable {
   var name: String
   var path: String
   var tabs: [Tab]
+  var tint: String? = nil
   var linkedCheckout = false
   var coordinator: WorkspaceCoordinator? = nil
   var hasCoordinator: Bool { coordinator != nil }
@@ -228,6 +229,10 @@ final class Store: ObservableObject {
   }
   @Published var workspaces: [Workspace] = [] {
     didSet {
+      sharedWorkspaceTints = Dictionary(
+        uniqueKeysWithValues: workspaces.compactMap { workspace in
+          workspace.tint.map { (workspace.id, $0) }
+        })
       invalidateLayoutProjection()
       guard !filePreviews.isEmpty else { return }
       let live = Set(
@@ -349,9 +354,26 @@ final class Store: ObservableObject {
   let terminalViews = TerminalViewPool()
   @Published var availableAgents: [String: Set<String>] = [:]
   @Published var config: JamConfig?
-  @Published var theme = JamTheme.saved
-  {
-    didSet { JamDefaults.shared.set(theme.rawValue, forKey: "theme") }
+  @Published private var savedTheme = JamTheme.saved
+  @Published var appearancePreview: (theme: JamTheme, scheme: String)? {
+    didSet { applyColorScheme() }
+  }
+  func applyColorScheme() {
+    NSApp.appearance = colorScheme.flatMap { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
+  }
+  var theme: JamTheme {
+    get { appearancePreview?.theme ?? savedTheme }
+    set {
+      savedTheme = newValue
+      JamDefaults.shared.set(newValue.rawValue, forKey: "theme")
+    }
+  }
+  var colorScheme: ColorScheme? {
+    switch appearancePreview?.scheme ?? config?.appearance {
+    case "dark": return .dark
+    case "light": return .light
+    default: return nil
+    }
   }
   var monitor: Any?
   var selections: [String: (String, String)] =
@@ -366,14 +388,21 @@ final class Store: ObservableObject {
       }
     }
   }
-  @Published var workspaceTints =
+  @Published var localWorkspaceTints =
     JamDefaults.shared.dictionary(forKey: "workspaceTints") as? [String: String] ?? [:]
   {
     didSet {
       if !CommandLine.arguments.contains("--preview") {
-        JamDefaults.shared.set(workspaceTints, forKey: "workspaceTints")
+        JamDefaults.shared.set(localWorkspaceTints, forKey: "workspaceTints")
       }
     }
+  }
+  private var sharedWorkspaceTints: [String: String] = [:]
+  var workspaceTints: [String: String] {
+    localWorkspaceTints.merging(sharedWorkspaceTints) { _, shared in shared }
+  }
+  func workspaceTintValue(_ id: String) -> String? {
+    sharedWorkspaceTints[id] ?? localWorkspaceTints[id]
   }
   @Published var gitSummaries: [String: GitSummary] = [:]
   var canReadGitSummary = false
@@ -801,7 +830,8 @@ final class Store: ObservableObject {
           directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home)
         return Workspace(
           id: id, name: name, path: path,
-          tabs: tabs, linkedCheckout: w["linked_checkout"] as? Bool ?? false,
+          tabs: tabs, tint: w["tint"] as? String,
+          linkedCheckout: w["linked_checkout"] as? Bool ?? false,
           coordinator: coordinator,
           repository: w["repository"] as? String, mainPath: w["main_path"] as? String,
           branch: w["branch"] as? String, parent: w["parent"] as? String,
@@ -1197,10 +1227,7 @@ final class Store: ObservableObject {
           ServerActionSheet(action: action).environmentObject(store)
         }
         .jamTheme(store.theme)
-        .preferredColorScheme(
-          store.config?.appearance == "dark"
-            ? .dark : store.config?.appearance == "light" ? .light : nil
-        )
+        .preferredColorScheme(store.colorScheme)
     }.defaultSize(width: 1100, height: 760).windowToolbarStyle(
       .unifiedCompact(showsTitle: false)
     ).commands {
@@ -1347,7 +1374,10 @@ struct ContentView: View {
         let tabs = ToolbarItem(id: "workspace-tabs", placement: .navigation) {
           WorkspaceTitleBar(
             store: store, current: current,
-            tabWidthLimit: min(detailWidth * 0.62, detailWidth - toolbarActionsWidth - 68))
+            tabWidthLimit: min(detailWidth * 0.62, detailWidth - toolbarActionsWidth - 68)
+          )
+          // The toolbar host otherwise animates its entire intrinsic-width change.
+          .transaction { $0.animation = nil }
         }
         if #available(macOS 26, *) { tabs.sharedBackgroundVisibility(.hidden) } else { tabs }
       }
@@ -1486,112 +1516,127 @@ private struct WorkspaceTitleBar: View {
   let tabWidthLimit: CGFloat
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  private struct Chip: Identifiable {
+  private struct Chip: Identifiable, Equatable {
     let id: String
-    let tab: Tab
+    let tabID: String
+    let name: String
     let status: ActivityStatus?
     let width: CGFloat
-    let tint: NSColor?
+    let tint: String?
+    let selected: Bool
   }
 
   var body: some View {
     let chips = current.tabs.map { tab in
       let status = store.activityStatus(for: tab)
       return Chip(
-        id: store.tabCreationOrigins[tab.id] ?? tab.id, tab: tab, status: status,
+        id: store.tabCreationOrigins[tab.id] ?? tab.id, tabID: tab.id, name: tab.name,
+        status: status,
         width: TabDragView.preferredWidth(for: tab.name, showsStatus: status != nil),
-        tint: tab.tint.flatMap(WorkspaceTint.color))
+        tint: tab.tint, selected: store.currentTab?.id == tab.id)
     }
-    let naturalWidth =
-      chips.reduce(CGFloat.zero) { $0 + $1.width } + CGFloat(max(0, chips.count - 1)) * 3
-    HStack(spacing: 4) {
-      tabStrip(chips)
-        .frame(width: min(naturalWidth, max(80, tabWidthLimit)))
-      if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
-        Button(action: store.newTab) {
-          Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("New Tab").accessibilityLabel("New Tab")
-          .disabled(store.isCreatingWorkspace(current.id))
-      }
-    }.frame(height: 32)
+    let targetWidth = max(0, chips.reduce(CGFloat(0)) { $0 + $1.width + 3 } - 3)
+    let availableWidth = max(80, tabWidthLimit)
+    return ChipRow(
+      items: chips, spacing: 3, width: { $0.width },
+      enclosingWidth: { min($0, availableWidth) + 32 }
+    ) { cells, naturalWidth in
+      let visibleWidth = min(naturalWidth, availableWidth)
+      Color.clear.frame(width: visibleWidth + 32, height: 32)
+        .overlay(alignment: .leading) {
+          ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+              Color.clear.frame(width: naturalWidth, height: 32)
+                .overlay(alignment: .leading) { tabStrip(cells) }
+            }
+            .defaultScrollAnchor(.leading)
+            .onChange(
+              of: naturalWidth == targetWidth ? chips.first(where: \.selected)?.id : nil
+            ) {
+              _, selected in
+              if let selected, targetWidth > visibleWidth { proxy.scrollTo(selected) }
+            }
+          }.frame(width: visibleWidth)
+        }
+        .overlay(alignment: .leading) {
+          if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
+            Button(action: store.newTab) {
+              Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("New Tab").accessibilityLabel("New Tab")
+              .disabled(store.isCreatingWorkspace(current.id))
+              .offset(x: visibleWidth + 4)
+          }
+        }
+    }.id(current.id)
   }
 
-  private func tabStrip(_ chips: [Chip]) -> some View {
-    ScrollViewReader { proxy in
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 3) {
-          ForEach(chips) { entry in
-            let t = entry.tab
-            let selected = store.currentTab?.id == t.id
-            DraggableTab(
-              id: t.id, title: t.name,
-              selected: selected, tint: entry.tint,
-              activityStatus: entry.status,
-              editing: store.editingTab == t.id,
-              edit: { if !Store.layoutPlaceholder(t.id) { store.editingTab = t.id } },
-              rename: { value in
-                guard store.editingTab == t.id else { return }
-                store.editingTab = nil
-                if let name = value?.trimmingCharacters(
-                  in: .whitespacesAndNewlines),
-                  !name.isEmpty
-                {
-                  store.rename(t.id, to: name)
-                }
-                store.focusTerminal()
-              },
-              click: { if let w = store.current { store.select(w.id, tab: t.id) } },
-              close: { store.closeTab(t) },
-              begin: { store.beginTabDrag(t.id) }, end: { store.cancelTabDrag() },
-              siblings: current.tabs.map(\.id),
-              reorder: { store.previewTabMove(to: $0) },
-              drop: {
-                guard let id = store.draggingTab,
-                  let w = store.workspaces.first(where: {
-                    $0.tabs.contains { $0.id == id }
-                  }
-                  )
-                else { return false }
-                return store.finishTabDrag(workspace: w.id)
-              }
-            )
-            .frame(width: entry.width, height: 28)
-            .background {
-              let shape = Capsule()
-              shape.fill(Color(nsColor: store.theme.tabFill(selected: selected, tint: entry.tint)))
-              if !selected {
-                shape.strokeBorder(
-                  Color(nsColor: entry.tint ?? store.theme.paneBorder(focused: false)), lineWidth: 1
-                )
-              }
+  private func tabStrip(_ cells: [PositionedChip<Chip>]) -> some View {
+    ZStack(alignment: .leading) {
+      ForEach(cells) { cell in
+        let entry = cell.item
+        let id = entry.tabID
+        let selected = entry.selected
+        let tint = entry.tint.flatMap(WorkspaceTint.color)
+        DraggableTab(
+          id: id, title: entry.name,
+          selected: selected, tint: tint,
+          activityStatus: entry.status,
+          editing: store.editingTab == id,
+          tintMenu: { store.tintEntry(for: .tab(id)) },
+          edit: { if !Store.layoutPlaceholder(id) { store.editingTab = id } },
+          rename: { value in
+            guard store.editingTab == id else { return }
+            store.editingTab = nil
+            if let name = value?.trimmingCharacters(
+              in: .whitespacesAndNewlines),
+              !name.isEmpty
+            {
+              store.rename(id, to: name)
             }
-            .overlay {
-              if store.editingTab == t.id {
-                Capsule().strokeBorder(Color(nsColor: store.theme.accent), lineWidth: 1.5)
-                  .allowsHitTesting(false)
+            store.focusTerminal()
+          },
+          click: { if let w = store.current { store.select(w.id, tab: id) } },
+          close: {
+            if let tab = current.tabs.first(where: { $0.id == id }) { store.closeTab(tab) }
+          },
+          begin: { store.beginTabDrag(id) }, end: { store.cancelTabDrag() },
+          siblings: current.tabs.map(\.id),
+          reorder: { store.previewTabMove(to: $0) },
+          drop: {
+            guard let id = store.draggingTab,
+              let w = store.workspaces.first(where: {
+                $0.tabs.contains { $0.id == id }
               }
-            }
-            .opacity(store.draggingTab == t.id ? 0 : 1)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            .id(entry.id).accessibilityLabel(t.name).accessibilityValue(
-              selected ? "Selected" : ""
-            )
+              )
+            else { return false }
+            return store.finishTabDrag(workspace: w.id)
           }
-        }
-        .animation(
-          reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
-          value: chips.map(\.id)
         )
-        .id(current.id)
-      }.scrollIndicators(.never).frame(height: 34)
-        .onChange(of: store.tabCreationOrigins[store.tab] ?? store.tab) { _, value in
-          withAnimation(
-            reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22)
-          ) {
-            proxy.scrollTo(value, anchor: .trailing)
+        .frame(width: cell.width, height: 28)
+        .background {
+          let shape = Capsule()
+          shape.fill(Color(nsColor: store.theme.tabFill(selected: selected, tint: tint)))
+          if !selected {
+            shape.strokeBorder(
+              Color(nsColor: tint ?? store.theme.paneBorder(focused: false)), lineWidth: 1
+            )
           }
         }
+        .overlay {
+          if store.editingTab == id {
+            Capsule().strokeBorder(Color(nsColor: store.theme.accent), lineWidth: 1.5)
+              .allowsHitTesting(false)
+          }
+        }
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: entry.tint)
+        .opacity(store.draggingTab == id ? 0 : 1)
+        .chipPosition(cell, height: 28)
+        .id(entry.id).accessibilityLabel(entry.name).accessibilityValue(
+          selected ? "Selected" : ""
+        )
+      }
     }
+    .frame(width: 0, height: 32, alignment: .leading)
   }
 
 }
@@ -1674,6 +1719,7 @@ struct PaneTree: View {
   }
 }
 struct PaneCard: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @EnvironmentObject var store: Store
   @Environment(\.displayScale) private var displayScale
   let id: String
@@ -1694,36 +1740,44 @@ struct PaneCard: View {
   var pane: Pane? { store.panes[id] }
   private func header(width: CGFloat) -> some View {
     HStack(spacing: 8) {
-      HStack(spacing: 8) {
-        if let pane, pane.isAIPane {
-          ActivityIndicator(status: pane.activityStatus).frame(width: 10, height: 10)
+      HStack(spacing: 0) {
+        HStack(spacing: 8) {
+          HStack(spacing: 8) {
+            if let pane, pane.isAIPane {
+              ActivityIndicator(status: pane.activityStatus).frame(width: 10, height: 10)
+            }
+            AgentBrandIcon(provider: pane?.agentProvider)
+            Text(
+              pane?.agentProvider.map {
+                AgentBrand.name($0)
+                  + (pane?.agentRole == "coordinator"
+                    ? " · Coordinator" : pane?.agentRole == "reviewer" ? " · Reviewer" : "")
+              } ?? pane?.title ?? "Terminal"
+            )
+            .font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(
+              .secondary
+            )
+            .lineLimit(1).truncationMode(.middle)
+          }
+          .id(pane?.agentProvider)
+          .transition(.opacity)
+          if let pane {
+            // Remote directories are display strings. File URL inference probes the Mac filesystem.
+            Text((pane.cwd as NSString).lastPathComponent)
+              .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+          }
+          Spacer()
         }
-        AgentBrandIcon(provider: pane?.agentProvider)
-        Text(
-          pane?.agentProvider.map {
-            AgentBrand.name($0)
-              + (pane?.agentRole == "coordinator"
-                ? " · Coordinator" : pane?.agentRole == "reviewer" ? " · Reviewer" : "")
-          } ?? pane?.title ?? "Terminal"
-        )
-        .font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
-        .lineLimit(1)
-        .truncationMode(.middle)
-        if let pane {
-          // Remote directories are display strings. File URL inference probes the Mac filesystem.
-          Text((pane.cwd as NSString).lastPathComponent)
-            .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: pane?.agentProvider)
+        .overlay {
+          if !starting && pane?.agentRole != "coordinator" {
+            PaneDragHandle(pane: id, store: store)
+          }
         }
-        Spacer()
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-      .overlay {
-        if !starting && pane?.agentRole != "coordinator" {
-          PaneDragHandle(pane: id, store: store)
+        if let pane, !starting, !pane.needsResume {
+          PaneLinkChips(store: store, pane: pane, width: width)
         }
-      }
-      if let pane, !starting, !pane.needsResume, !pane.links.isEmpty {
-        PaneLinkChips(store: store, pane: pane, width: width)
       }
       if let pane, !starting, !pane.needsResume, !pane.progress.isEmpty,
         width >= PaneProgress.minimumPaneWidth
@@ -1766,7 +1820,7 @@ struct PaneCard: View {
       }
     }.buttonStyle(.plain).font(.system(size: 10)).padding(.horizontal, 12)
       .frame(height: headerHeight)
-      .background(Color.primary.opacity(0.025))
+      .background(store.theme.panelFill(overlayOpacity: 0.025))
   }
 
   var body: some View {
@@ -2208,8 +2262,9 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   private func updateTerminalAppearance() {
     effectiveAppearance.performAsCurrentDrawingAppearance {
       guard let background = theme.terminalBackground.usingColorSpace(.sRGB),
-        let foreground = NSColor.labelColor.usingColorSpace(.sRGB)
+        let foreground = theme.foreground.usingColorSpace(.sRGB)
       else { return }
+      composition.textColor = theme.foreground
       layer?.backgroundColor = background.cgColor
       func rgb(_ color: NSColor) -> UInt32 {
         let r = UInt32((color.redComponent * 255).rounded())
@@ -2310,6 +2365,25 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       extend ? "extend" : "select", Int32(max(0, p.x / cellSize.width)),
       Int32(max(0, (bounds.height - p.y) / cellSize.height)))
   }
+  private func selectWord(at event: NSEvent) -> Bool {
+    let point = convert(event.locationInWindow, from: nil)
+    guard bounds.contains(point) else { return false }
+    let raw = action(
+      "text_at", Int32(point.x / cellSize.width),
+      Int32((bounds.height - point.y) / cellSize.height))
+    guard let context = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
+      let line = context["line"] as? String, let offset = context["offset"] as? Int,
+      let offsets = context["offsets"] as? [Int], let base = context["start"] as? Int,
+      let cols = context["cols"] as? Int, cols > 0, offset < line.utf16.count
+    else { return false }
+    let word = NSAttributedString(string: line).doubleClick(at: offset)
+    guard word.length > 0, let first = offsets.firstIndex(where: { $0 >= word.location }),
+      let last = offsets.lastIndex(where: { $0 < NSMaxRange(word) }), last >= first
+    else { return false }
+    _ = action("select", Int32((base + first) % cols), Int32((base + first) / cols))
+    _ = action("extend", Int32((base + last) % cols), Int32((base + last) / cols))
+    return true
+  }
   private func openLink(at event: NSEvent) -> Bool {
     clickSequence &+= 1
     guard event.modifierFlags.contains(.control) else { return false }
@@ -2356,6 +2430,9 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     selectionOrigin = event
     selecting = false
     _ = action("clear_selection")
+    if event.clickCount == 2 && (!applicationDrag || copyOnSelect) {
+      selecting = selectWord(at: event)
+    }
     if applicationDrag { mouse(event, 0, 0) }
   }
   override func mouseDragged(with event: NSEvent) {

@@ -20,6 +20,7 @@ struct PaneProgressStep: Equatable {
 
 struct PaneProgress: View {
   let steps: [PaneProgressStep]
+  @Environment(\.jamTheme) private var theme
   @State private var showsSteps = false
 
   static let minimumPaneWidth: CGFloat = 360
@@ -41,16 +42,16 @@ struct PaneProgress: View {
       .accessibilityValue("\(Int(average.rounded())) percent across \(steps.count) steps")
       .help("Show task progress")
       .popover(isPresented: $showsSteps, arrowEdge: .bottom) {
-        VStack(alignment: .leading, spacing: 10) {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
           ForEach(steps, id: \.label) { step in
-            HStack(spacing: 14) {
-              Text(step.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-              Spacer(minLength: 0)
-              ProgressTrack(percent: Double(step.percent)).frame(width: 76, height: 12)
-            }
-            .accessibilityRepresentation { step.accessibilityProgress }
+            GridRow {
+              Text(step.label).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                .foregroundStyle(.primary).help(step.label)
+              ProgressTrack(percent: Double(step.percent)).frame(width: 82, height: 16)
+            }.accessibilityRepresentation { step.accessibilityProgress }
           }
-        }.padding(12).frame(width: 270)
+        }.padding(12)
+          .presentationBackground(Color(nsColor: theme.menuBackground))
       }
     } else if let step = steps.first {
       HStack(spacing: 6) {
@@ -66,14 +67,16 @@ struct PaneProgress: View {
 private struct ProgressTrack: View {
   let percent: Double
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.jamTheme) private var theme
   var body: some View {
     GeometryReader { geometry in
       ZStack(alignment: .leading) {
-        Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.17) : Color.black.opacity(0.42))
-        Capsule().fill(.white).frame(width: geometry.size.width * percent / 100)
-          .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: percent)
-      }.frame(height: 3).frame(maxHeight: .infinity)
+        Capsule().fill(Color.primary.opacity(0.20))
+        Capsule().fill(Color(nsColor: theme.usageFill(percent: 0))).frame(
+          width: geometry.size.width * percent / 100
+        )
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: percent)
+      }.frame(height: 5).frame(maxHeight: .infinity)
     }
   }
 }

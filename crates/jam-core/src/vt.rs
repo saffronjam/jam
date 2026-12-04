@@ -79,6 +79,15 @@ impl TerminalFrame {
                 serde_json::json!({"url":link.uri,"start":link.start,"end":link.end,"cols":cols}),
             );
         }
+        self.text_at(x, y)
+    }
+
+    pub fn text_at(&self, x: usize, y: usize) -> Option<serde_json::Value> {
+        let cols = usize::from(self.cols);
+        if x >= cols || y >= self.rows.into() {
+            return None;
+        }
+        let index = y * cols + x;
         let mut first = y;
         while first > 0 && self.wrapped_rows.get(first - 1) == Some(&true) {
             first -= 1;

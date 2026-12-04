@@ -500,15 +500,15 @@ pub unsafe extern "C" fn jam_view_action(
                     action == "extend",
                 )
             }
-            "link" if x >= 0 && y >= 0 => {
-                return Ok(v
-                    .mirror
-                    .display
-                    .lock()
-                    .unwrap()
-                    .frame
-                    .link_at(x as usize, y as usize)
-                    .unwrap_or_default());
+            "link" | "text_at" if x >= 0 && y >= 0 => {
+                let display = v.mirror.display.lock().unwrap();
+                let frame = &display.frame;
+                return Ok(if action == "link" {
+                    frame.link_at(x as usize, y as usize)
+                } else {
+                    frame.text_at(x as usize, y as usize)
+                }
+                .unwrap_or_default());
             }
             "copy" => return Ok(serde_json::json!({"text":v.mirror.selected_text()})),
             "clipboard_gesture" => v.mirror.display.lock().unwrap().clipboard_gesture(x != 0),

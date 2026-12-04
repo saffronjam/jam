@@ -81,6 +81,7 @@ struct DraggableTab: NSViewRepresentable {
   var tint: NSColor? = nil
   var activityStatus: ActivityStatus? = nil
   let editing: Bool
+  var tintMenu: (() -> NSMenuItem)? = nil
   let edit: () -> Void
   let rename: (String?) -> Void
   let click: () -> Void
@@ -92,6 +93,7 @@ struct DraggableTab: NSViewRepresentable {
   let drop: () -> Bool
   func makeNSView(context: Context) -> TabDragView { TabDragView() }
   func updateNSView(_ view: TabDragView, context: Context) {
+    view.interactive = context.environment.isEnabled
     view.theme = theme
     view.selected = selected
     view.tint = tint
@@ -99,7 +101,7 @@ struct DraggableTab: NSViewRepresentable {
     view.activityStatus = activityStatus
     view.tabID = id
     view.label.stringValue = title
-    view.label.textColor = selected ? .white : .labelColor
+    view.label.textColor = selected ? .white : theme.foreground
     view.editor?.textColor = view.label.textColor
     view.icon.contentTintColor = selected ? .white : .secondaryLabelColor
     view.setAccessibilityLabel(title)
@@ -111,6 +113,7 @@ struct DraggableTab: NSViewRepresentable {
     view.siblings = siblings
     view.reorder = reorder
     view.drop = drop
+    view.tintMenu = tintMenu
     view.edit = edit
     if editing && view.editor == nil {
       view.beginRename(rename)
@@ -128,6 +131,8 @@ final class TabDragView: NSView {
     let extra: CGFloat = showsStatus ? 14 : 0
     return min(260, max(80 + extra, ceil(field.intrinsicContentSize.width) + 40 + extra))
   }
+  var tintMenu: (() -> NSMenuItem)?
+  var interactive = true
   var tabID = ""
   var theme = JamTheme.midnight
   var selected = false
@@ -192,16 +197,18 @@ final class TabDragView: NSView {
     NSRect(x: 10, y: bounds.midY - 8, width: max(0, bounds.width - 20), height: 16)
   }
   override func hitTest(_ point: NSPoint) -> NSView? {
-    guard bounds.contains(convert(point, from: superview)) else { return nil }
+    guard interactive, bounds.contains(convert(point, from: superview)) else { return nil }
     if editor != nil { return super.hitTest(point) }
     return super.hitTest(point) == nil ? nil : self
   }
   override func menu(for event: NSEvent) -> NSMenu? {
+    guard interactive else { return nil }
     let menu = NSMenu()
     menu.allowsContextMenuPlugIns = false
     menu.autoenablesItems = false
     if let edit, let close {
       menu.addItem(SidebarMenuItem(title: "Rename", action: edit))
+      if let tintMenu { menu.addItem(tintMenu()) }
       menu.addItem(.separator())
       menu.addItem(SidebarMenuItem(title: "Close Tab", action: close))
       for item in menu.items where item.action != nil {

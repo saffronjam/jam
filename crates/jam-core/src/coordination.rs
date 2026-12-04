@@ -262,7 +262,10 @@ impl Board {
     }
     pub fn snapshot(&self) -> Result<Value> {
         let agents = self.all("agent")?;
-        let messages = self.all("message")?;
+        let mut messages = self.all("message")?;
+        for message in &mut messages {
+            describe_peer_handoff(message, &agents);
+        }
         let mut tasks = self.all("task")?;
         for task in &mut tasks {
             annotate_delivery(task, &messages, &agents);
@@ -582,7 +585,11 @@ impl Board {
                 && message["archived"] != true
             {
                 message["to"] = successor["id"].clone();
-                message["state"] = json!("queued");
+                if message["state"] != "awaiting_peer_notification"
+                    || successor["provider"] != "claude"
+                {
+                    message["state"] = json!("queued");
+                }
                 message["error"] = Value::Null;
                 self.put("message", &message)?;
             }
@@ -636,11 +643,28 @@ impl Board {
             if let Some(key) = &operation
                 && let Ok(receipt) = self.get(key)
             {
-                return Ok(receipt["result"].clone());
+                let mut record = receipt["result"].clone();
+                if let Some(record_id) = receipt["record_id"].as_str() {
+                    record = self.get(record_id)?;
+                    match v["action"].as_str() {
+                        Some("assign") => return self.task_with_delivery(record),
+                        Some("result") => return self.result_with_handoff(record),
+                        Some("send") => describe_peer_handoff(&mut record, &self.agents()?),
+                        _ => (),
+                    }
+                }
+                return Ok(record);
             }
+            let handoff = matches!(v["action"].as_str(), Some("assign" | "send" | "result"));
             let result = self.action_inner(v)?;
             if let Some(key) = operation {
-                self.put("receipt", &json!({"id":key,"result":result}))?;
+                let receipt = if handoff {
+                    // A replay must resolve the recipient's current session address.
+                    json!({"id":key,"record_id":result["id"]})
+                } else {
+                    json!({"id":key,"result":result})
+                };
+                self.put("receipt", &receipt)?;
             }
             Ok(result)
         })();
@@ -843,19 +867,50 @@ impl Board {
             }
             "task" => {
                 if v["review_of"].is_string() {
-                    let parent = self.get(field(&v, "review_of")?)?;
+                    let mut parent = self.get(field(&v, "review_of")?)?;
                     if parent["owner"] != v["owner"]
                         || parent["archived"] == true
                         || parent["state"] == "cancelled"
                     {
                         bail!("Review must belong to an active task owned by this coordinator");
                     }
+                    if parent["review_of"].is_string() {
+                        bail!("A review task cannot require another reviewer");
+                    }
+                    parent["review_policy"] = json!("independent");
+                    self.put("task", &parent)?;
+                }
+                let policy = review_policy(v.get("review_policy"))?;
+                if v["review_of"].is_string() && policy == "independent" {
+                    bail!("A review task cannot require another reviewer");
                 }
                 let owner = self.get(field(&v, "owner")?)?;
                 if owner["role"] != "coordinator" {
                     bail!("Task owner must be a coordinator")
                 }
-                let task = json!({"id":id(),"owner":owner["id"],"root":owner["root"],"objective":field(&v,"objective")?,"state":"pending","assignee":null,"parent":v["parent"],"review_of":v["review_of"],"result":null});
+                let task = json!({"id":id(),"owner":owner["id"],"root":owner["root"],"objective":field(&v,"objective")?,"state":"pending","assignee":null,"parent":v["parent"],"review_of":v["review_of"],"review_policy":policy,"result":null});
+                self.put("task", &task)?;
+                Ok(task)
+            }
+            "review_policy" => {
+                let mut task = self.get(field(&v, "task")?)?;
+                if task["owner"] != v["agent"]
+                    || task["archived"] == true
+                    || task["review_of"].is_string()
+                    || matches!(task["state"].as_str(), Some("done" | "cancelled"))
+                {
+                    bail!("Only the owner can set review policy for an open task");
+                }
+                let policy = review_policy(Some(&v["review_policy"]))?;
+                if policy == "coordinator"
+                    && self.all("task")?.iter().any(|r| {
+                        r["review_of"] == task["id"]
+                            && !matches!(r["state"].as_str(), Some("done" | "cancelled"))
+                    })
+                {
+                    bail!("Finish or cancel the open review before changing the policy");
+                }
+                task["review_policy"] = json!(policy);
                 self.put("task", &task)?;
                 Ok(task)
             }
@@ -927,27 +982,34 @@ impl Board {
                     bail!("Task was cancelled")
                 }
                 if t["result"].is_string() {
-                    return Ok(t);
+                    return self.result_with_handoff(t);
                 }
                 t["state"] = json!(if t["review_of"].is_string() {
                     "done"
                 } else {
                     "review"
                 });
-                t["result"] = json!(field(&v, "text")?);
-                self.put("task", &t)?;
-                self.send(
+                let evidence = field(&v, "text")?;
+                anyhow::ensure!(
+                    !evidence.trim().is_empty(),
+                    "A worker result must contain evidence"
+                );
+                t["result"] = json!(evidence);
+                let message = self.send(
                     field(&v, "agent")?,
                     field(&t, "owner")?,
                     &format!(
-                        "Task {} is ready for review: {}",
+                        "Task {} has a result: {}",
                         field(&t, "id")?,
                         field(&v, "text")?
                     ),
                     Some(field(&t, "id")?),
+                    t["peer_handoff"] == true || v["peer_sender"] == v["agent"],
                 )?;
+                t["result_message"] = message["id"].clone();
+                self.put("task", &t)?;
                 self.archive_finished()?;
-                self.get(field(&t, "id")?)
+                self.result_with_handoff(self.get(field(&t, "id")?)?)
             }
             "complete" | "cancel" => {
                 let mut t = self.get(field(&v, "task")?)?;
@@ -962,7 +1024,9 @@ impl Board {
                     && (t["state"] != "review"
                         || v["text"].as_str().unwrap_or("").trim().is_empty())
                 {
-                    bail!("Completion requires a reviewed result and review evidence")
+                    bail!(
+                        "Completion requires a worker result and the coordinator’s acceptance evidence"
+                    )
                 };
                 t["state"] = json!(if v["action"] == "cancel" {
                     "cancelled"
@@ -970,6 +1034,7 @@ impl Board {
                     "done"
                 });
                 if v["action"] == "complete"
+                    && t["review_policy"] != "coordinator"
                     && !self.all("task")?.iter().any(|review| {
                         review["review_of"] == t["id"]
                             && review["state"] == "done"
@@ -994,6 +1059,7 @@ impl Board {
                 field(&v, "to")?,
                 field(&v, "text")?,
                 v["task"].as_str(),
+                v["peer_sender"] == v["agent"],
             ),
             "inbox" => Ok(json!(
                 self.all("message")?
@@ -1030,20 +1096,38 @@ impl Board {
         let text = format!(
             "Task {id}: {objective}. Read the task, perform the work, and report evidence with jam coordinate result."
         );
-        let mut message = self.send(
+        self.send(
             field(task, "owner")?,
             field(task, "assignee")?,
             &text,
             Some(id),
+            task["peer_handoff"] == true,
         )?;
-        if task["peer_handoff"] == true {
-            message["state"] = json!("awaiting_peer_notification");
-            message["ack_wait_since"] = json!(crate::recovery::now());
-            self.put("message", &message)?;
-        }
         Ok(())
     }
-    fn send(&self, from: &str, to: &str, text: &str, task: Option<&str>) -> Result<Value> {
+
+    fn result_with_handoff(&self, mut task: Value) -> Result<Value> {
+        if let Some(id) = task["result_message"].as_str() {
+            let mut message = self.get(id)?;
+            if message["state"] == "awaiting_peer_notification" {
+                describe_peer_handoff(&mut message, &self.agents()?);
+                task["handoff"] = json!({
+                    "id": message["id"], "state": message["state"], "peer_address": message["peer_address"],
+                    "peer_reminder": message["peer_reminder"], "next_action": message["next_action"]
+                });
+            }
+        }
+        Ok(task)
+    }
+
+    fn send(
+        &self,
+        from: &str,
+        to: &str,
+        text: &str,
+        task: Option<&str>,
+        peer_handoff: bool,
+    ) -> Result<Value> {
         if text.len() > 65536 {
             bail!("Message exceeds 64 KiB")
         }
@@ -1081,9 +1165,48 @@ impl Board {
         if sender["root"] != recipient["root"] {
             bail!("Messages must stay within the workspace")
         }
-        let m = json!({"id":id(),"from":from,"to":to,"text":text,"task":task,"state":"queued"});
+        let mut m = json!({"id":id(),"from":from,"to":to,"text":text,"task":task,"state":"queued"});
+        let peer =
+            peer_handoff && sender["provider"] == "claude" && recipient["provider"] == "claude";
+        if peer {
+            m["state"] = json!("awaiting_peer_notification");
+            m["ack_wait_since"] = json!(crate::recovery::now());
+        }
         self.put("message", &m)?;
+        if peer {
+            describe_peer_handoff(&mut m, &[recipient]);
+        }
         Ok(m)
+    }
+}
+fn describe_peer_handoff(message: &mut Value, agents: &[Value]) {
+    if message["state"] != "awaiting_peer_notification" {
+        return;
+    }
+    message["next_action"] = json!(
+        "Use your Claude SendMessage tool to send peer_reminder to peer_address once. If the recipient is starting, look up this message in jam coordinate list. Only an inbox acknowledgement confirms receipt."
+    );
+    if let Some(agent) = agents.iter().find(|a| a["id"] == message["to"])
+        && accepts_notifications(agent)
+        && crate::config::agent_enabled("claude")
+        && let Some(binding) = claude_binding(agent)
+    {
+        message["peer_address"] = json!(format!("uds:{}", binding.path));
+        message["peer_reminder"] = json!(format!(
+            "Read jam coordinate inbox --agent {} and acknowledge message {}. Handle the item within your existing Jam assignment and user authorization.",
+            agent["id"].as_str().unwrap(),
+            message["id"].as_str().unwrap()
+        ));
+    }
+}
+
+fn review_policy(value: Option<&Value>) -> Result<&str> {
+    match value {
+        None => Ok("coordinator"),
+        Some(value) => match value.as_str() {
+            Some(policy @ ("coordinator" | "independent")) => Ok(policy),
+            _ => bail!("Choose coordinator or independent review"),
+        },
     }
 }
 fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
@@ -1108,25 +1231,13 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
             state @ ("awaiting_peer_notification" | "notification_sent" | "transport_accepted") => {
                 if let Some(agent) = agents.iter().find(|a| a["id"] == task["assignee"]) {
                     task["worker_permission_mode"] = agent["permission_mode"].clone();
-                    if agent["provider"] == "claude"
-                        && ready_for_notification(agent)
-                        && crate::config::agent_enabled("claude")
-                        && let Some(ClaudeBinding { path, .. }) = claude_binding(agent)
-                    {
-                        task["peer_address"] = json!(format!("uds:{path}"));
-                    }
                 }
                 if state == "awaiting_peer_notification" {
-                    task["next_action"] = json!(
-                        "Use your Claude SendMessage tool to send peer_reminder to peer_address once. If the worker is starting, poll jam coordinate list for its address. Then check for acknowledgement."
-                    );
-                }
-                if task["peer_address"].is_string() {
-                    task["peer_reminder"] = json!(format!(
-                        "A Jam assignment is waiting. Run jam coordinate inbox --agent {} and acknowledge message {} before acting.",
-                        task["assignee"].as_str().unwrap_or(""),
-                        message["id"].as_str().unwrap_or("")
-                    ));
+                    let mut reminder = message.clone();
+                    describe_peer_handoff(&mut reminder, agents);
+                    for key in ["peer_address", "peer_reminder", "next_action"] {
+                        task[key] = reminder[key].clone();
+                    }
                 }
                 if crate::recovery::now()
                     .saturating_sub(message["ack_wait_since"].as_u64().unwrap_or(0))
@@ -1149,8 +1260,11 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
 }
 
 pub(crate) fn ready_for_notification(agent: &Value) -> bool {
-    agent["ready"] == true
-        && agent["paused"] != true
+    agent["ready"] == true && accepts_notifications(agent)
+}
+
+fn accepts_notifications(agent: &Value) -> bool {
+    agent["paused"] != true
         && agent["closed"] != true
         && agent["archived"] != true
         && agent["cancel_hold"] != true
@@ -1315,10 +1429,10 @@ fn instructions(a: &Value) -> Result<Value> {
             }
         }
     }
-    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task only queues delivery. For a Claude peer handoff, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Create tasks with `jam coordinate task --owner YOUR_ID OBJECTIVE`, launch workers with `jam coordinate start --workspace WORKSPACE --provider claude|codex --role worker --parent YOUR_ID --tab-name TASK_TITLE`, and assign with `jam coordinate assign --task TASK --agent AGENT`. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Create independent review tasks with `jam coordinate task --owner YOUR_ID --review-of TASK OBJECTIVE`, start an independent agent with `--role reviewer --parent YOUR_ID --tab-name REVIEW_TITLE`, assign the review to it, then finish with `jam coordinate complete --task TASK REVIEW_EVIDENCE`. Include command outcomes and changed files in evidence. Create a worktree and its first agent in one command: `jam worktree create --workspace ROOT_WORKSPACE --branch BRANCH --agent claude --role worker --parent YOUR_ID --tab-name NAME` (or `--agent codex`). Its CreatedWorkspace response gives workspace, tab, pane, and agent IDs. Use the returned agent ID when assigning a task. This avoids a spare shell tab. Use `jam coordinate start` only to add another agent to an existing workspace. Give every worker and reviewer a concise task-specific tab name (for example Implement README or Review README), not Worker. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits. Use your own provider for all children: a Claude coordinator starts Claude workers and reviewers, and a Codex coordinator starts Codex workers and reviewers. Omit --provider when starting an agent with --parent to inherit it. For worktree creation use --agent with your own provider. Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Arrange independent review before completing coding tasks. Default delivery is reviewed local changes. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
+    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Create tasks with `jam coordinate task --owner YOUR_ID OBJECTIVE`, launch workers with `jam coordinate start --workspace WORKSPACE --provider claude|codex --role worker --parent YOUR_ID --tab-name TASK_TITLE`, and assign with `jam coordinate assign --task TASK --agent AGENT`. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Create independent review tasks with `jam coordinate task --owner YOUR_ID --review-of TASK OBJECTIVE`, start an independent agent with `--role reviewer --parent YOUR_ID --tab-name REVIEW_TITLE`, assign the review to it, then finish with `jam coordinate complete --task TASK REVIEW_EVIDENCE`. Include command outcomes and changed files in evidence. Create a worktree and its first agent in one command: `jam worktree create --workspace ROOT_WORKSPACE --branch BRANCH --agent claude --role worker --parent YOUR_ID --tab-name NAME` (or `--agent codex`). Its CreatedWorkspace response gives workspace, tab, pane, and agent IDs. Use the returned agent ID when assigning a task. This avoids a spare shell tab. Use `jam coordinate start` only to add another agent to an existing workspace. Give every worker and reviewer a concise task-specific tab name (for example Implement README or Review README), not Worker. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits. Use your own provider for all children: a Claude coordinator starts Claude workers and reviewers, and a Codex coordinator starts Codex workers and reviewers. Omit --provider when starting an agent with --parent to inherit it. For worktree creation use --agent with your own provider. Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --review independent on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
     if a["role"] == "coordinator" {
         result["guidance"] = json!(format!(
-            "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Complete reviewed work with jam coordinate complete. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
+            "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Accept a finished result with jam coordinate complete and evidence. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
             result["guidance"].as_str().unwrap()
         ));
     }
@@ -1953,6 +2067,7 @@ mod tests {
                 a["id"].as_str().unwrap(),
                 "hello",
                 None,
+                false,
             )
             .unwrap();
         for state in ["waiting_for_input", "cancelled", "failed"] {
@@ -1997,6 +2112,7 @@ mod tests {
                 a["id"].as_str().unwrap(),
                 "second",
                 None,
+                false,
             )
             .unwrap();
         let delivery = b
@@ -2200,6 +2316,94 @@ mod boundary_tests {
     }
 
     #[test]
+    fn result_and_direct_reply_use_the_workers_own_claude_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut b = Board::at(&dir.path().join("db")).unwrap();
+        let c = add(&mut b, "coordinator-pane", "coordinator", "root");
+        let w = add(&mut b, "worker-pane", "worker", "root");
+        let task = b
+            .action(json!({"action":"task","owner":c["id"],"objective":"write a poem"}))
+            .unwrap();
+        b.action(
+            json!({"action":"assign","task":task["id"],"agent":w["id"],"peer_sender":c["id"]}),
+        )
+        .unwrap();
+        let submit = json!({"action":"result","agent":w["id"],"task":task["id"],"text":"four lines","operation":"poem-result"});
+        let first = b.action(submit.clone()).unwrap();
+        let message = first["result_message"].as_str().unwrap();
+        assert_eq!(first["handoff"]["state"], "awaiting_peer_notification");
+        assert!(first["handoff"]["peer_address"].is_null());
+        b.action(json!({"action":"register","pane":"coordinator-pane","session":"current","socket":"/fixture/coordinator","token":"private-secret","permission_mode":"bypassPermissions","ready":true})).unwrap();
+        let handoff = &b.action(submit).unwrap()["handoff"];
+        assert_eq!(handoff["id"], message);
+        assert_eq!(handoff["peer_address"], "uds:/fixture/coordinator");
+        assert!(handoff["peer_reminder"].as_str().unwrap().contains(message));
+        assert!(
+            !handoff["peer_reminder"]
+                .as_str()
+                .unwrap()
+                .contains("four lines")
+        );
+        assert!(
+            !b.get("operation:poem-result")
+                .unwrap()
+                .to_string()
+                .contains("/fixture")
+        );
+        assert!(
+            b.claim_delivery(message).unwrap().is_none(),
+            "The daemon must never send a duplicate peer reminder"
+        );
+        let msg = b
+            .action(json!({"action":"send","agent":w["id"],"peer_sender":w["id"],"to":c["id"],"text":"hello"}))
+            .unwrap();
+        assert_eq!(msg["peer_address"], "uds:/fixture/coordinator");
+        assert!(
+            b.action(json!({"action":"ack","agent":w["id"],"message":message}))
+                .is_err()
+        );
+        b.action(json!({"action":"ack","agent":c["id"],"message":message}))
+            .unwrap();
+        assert_eq!(b.get(message).unwrap()["state"], "acknowledged");
+        let done = b.action(json!({"action":"complete","task":task["id"],"agent":c["id"],"text":"Read all four lines"})).unwrap();
+        assert_eq!(done["state"], "done");
+    }
+
+    #[test]
+    fn only_the_owner_can_change_an_open_tasks_review_requirement() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut b = Board::at(&dir.path().join("db")).unwrap();
+        let c = add(&mut b, "c", "coordinator", "root");
+        let w = add(&mut b, "w", "worker", "root");
+        let mut t = b
+            .action(json!({"action":"task","owner":c["id"],"objective":"check a result"}))
+            .unwrap();
+        assert_eq!(t["review_policy"], "coordinator");
+        t.as_object_mut().unwrap().remove("review_policy"); // Pre-policy task, previously required independent review.
+        b.put("task", &t).unwrap();
+        b.action(json!({"action":"assign","task":t["id"],"agent":w["id"]}))
+            .unwrap();
+        b.action(json!({"action":"result","task":t["id"],"agent":w["id"],"text":"verified"}))
+            .unwrap();
+        let finish = json!({"action":"complete","task":t["id"],"agent":c["id"],"text":"accepted"});
+        assert!(b.action(finish.clone()).is_err());
+        let change = json!({"action":"review_policy","task":t["id"],"agent":c["id"],"review_policy":"coordinator"});
+        let mut wrong_actor = change.clone();
+        wrong_actor["agent"] = w["id"].clone();
+        assert!(b.action(wrong_actor).is_err());
+        let mut invalid_policy = change.clone();
+        invalid_policy["review_policy"] = json!("automatic");
+        assert!(b.action(invalid_policy).is_err());
+        let review=b.action(json!({"action":"task","owner":c["id"],"objective":"read result","review_of":t["id"]})).unwrap();
+        assert!(b.action(change.clone()).is_err());
+        b.action(json!({"action":"cancel","agent":c["id"],"task":review["id"]}))
+            .unwrap();
+        b.action(change.clone()).unwrap();
+        assert_eq!(b.action(finish).unwrap()["state"], "done");
+        assert!(b.action(change).is_err());
+    }
+
+    #[test]
     fn launch_flags_respect_argument_boundaries() {
         let args = [
             "codex",
@@ -2292,7 +2496,7 @@ mod boundary_tests {
             .is_err()
         );
         let task = b
-            .action(json!({"action":"task","owner":c["id"],"objective":"implement"}))
+            .action(json!({"action":"task","owner":c["id"],"objective":"implement","review_policy":"independent"}))
             .unwrap();
         b.action(json!({"action":"assign","task":task["id"],"agent":workers[0]["id"]}))
             .unwrap();
@@ -2627,7 +2831,7 @@ mod archive_tests {
         let w = add(&mut b, "w", "worker", c["id"].as_str());
         let r = add(&mut b, "r", "reviewer", c["id"].as_str());
         let t = b
-            .action(json!({"action":"task","owner":c["id"],"objective":"implement"}))
+            .action(json!({"action":"task","owner":c["id"],"objective":"implement","review_policy":"independent"}))
             .unwrap();
         b.action(json!({"action":"assign","task":t["id"],"agent":w["id"]}))
             .unwrap();

@@ -73,19 +73,22 @@ struct WorktreeListFixture: View {
     if headerOnly {
       try checkWorkspaceToolbar()
       try checkHostedLinks()
+      try checkPaneHeaderTransition()
       return
     }
     if CommandLine.arguments.contains("--mouse-gestures") {
       try checkTerminalMouseGestures()
       return
     }
-    if !CommandLine.arguments.contains("--workspace-only") {
+    let workspaceOnly = CommandLine.arguments.contains("--workspace-only")
+    let previewsOnly = CommandLine.arguments.contains("--previews-only")
+    if !workspaceOnly && !previewsOnly {
       try checkControls()
     }
     if !CommandLine.arguments.contains("--controls-only") {
       _ = nativeString(jam_start(""))
       defer { _ = rpc("Stop") }
-      try checkWorkspaceWindow()
+      try checkWorkspaceWindow(runPreviews: !workspaceOnly, runWorkspaces: !previewsOnly)
     }
   }
 
@@ -236,7 +239,7 @@ struct WorktreeListFixture: View {
     assert(store.directoryLocation?.endpoint == "fixture-machine")
     store.directoryLocation = nil
     print(
-      "Workspace dialogs passed: both themes, window attachment, cancellation and folder destination."
+      "Workspace dialogs passed: all themes, window attachment, cancellation and folder destination."
     )
   }
 
@@ -340,7 +343,7 @@ struct WorktreeListFixture: View {
     assert(JamContextMenu.active!.menu.items.contains { $0.action == #selector(NSText.copy(_:)) })
     JamContextMenu.active?.dismiss()
     print(
-      "Jam context menus passed: both themes, disabled actions, checked tint submenu, keyboard invocation and Escape."
+      "Jam context menus passed: all themes, disabled actions, checked tint submenu, keyboard invocation and Escape."
     )
   }
 
@@ -393,7 +396,7 @@ struct WorktreeListFixture: View {
     try checkSettings(store: store)
   }
 
-  static func checkWorkspaceWindow() throws {
+  static func checkWorkspaceWindow(runPreviews: Bool, runWorkspaces: Bool) throws {
     let store = Store()
     let directory = ProcessInfo.processInfo.environment["JAM_STATE_DIR"]!
     for name in ["first", "second"] {
@@ -404,7 +407,7 @@ struct WorktreeListFixture: View {
     let first = store.workspaces[0].id
     let second = store.workspaces[1].id
     let pane = store.workspaces[0].tabs[0].root.ids[0]
-    checkTerminalEviction(pane: pane)
+    if runWorkspaces { checkTerminalEviction(pane: pane) }
     apply(rpc(["Split": ["pane": pane, "vertical": false]]), to: store)
     apply(rpc(["NewTab": ["workspace": first]]), to: store)
     let destinations = store.workspaces.flatMap { workspace in
@@ -429,12 +432,23 @@ struct WorktreeListFixture: View {
     try wait("native PTY geometry owner") { application.isActive && window.isKeyWindow }
     defer { window.orderOut(nil) }
 
-    var cached: [String: (TerminalNSView, UnsafeMutableRawPointer, NSRect)] = [:]
+    if runPreviews {
+      try wait("preview fixture shell prompt") {
+        (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("jam-test>") == true
+      }
+      try checkPreviewDrawer(
+        store: store, window: window, from: destinations[0], other: destinations[1])
+      try checkRichPreviews(store: store, window: window, from: destinations[0])
+    }
+    guard runWorkspaces else { return }
+
+    var cached: [String: (view: TerminalNSView, handle: UnsafeMutableRawPointer, bounds: NSRect)] =
+      [:]
     func geometryDetails(_ ids: [String]) -> String {
       ids.map { id in
         guard let view = store.terminalViews.existing(id) else { return "missing view" }
         return
-          "visible=\(view.window === window), ready=\(String(describing: view.meta["ready"])), bounds=\(view.bounds.size), cached=\(String(describing: cached[id]?.2.size)), grid=\(String(describing: view.meta["cols"]))x\(String(describing: view.meta["rows"])), owns=\(view.ownsGeometry), key=\(window.isKeyWindow), active=\(application.isActive)"
+          "visible=\(view.window === window), ready=\(String(describing: view.meta["ready"])), bounds=\(view.bounds.size), cached=\(String(describing: cached[id]?.bounds.size)), grid=\(String(describing: view.meta["cols"]))x\(String(describing: view.meta["rows"])), owns=\(view.ownsGeometry), key=\(window.isKeyWindow), active=\(application.isActive)"
       }.joined(separator: " / ")
     }
     for (workspace, tab, ids) in destinations {
@@ -453,33 +467,50 @@ struct WorktreeListFixture: View {
       }
     }
 
+    // Four panes share a cache that normally keeps only two hidden renderers.
+    // Exercise a real eviction even when the fixture finishes before the scheduled trim.
+    store.trimTerminalViewsNow(keepHidden: 2)
+    var remounted = 0
     var timings: [Double] = []
     for index in 0..<18 {
       let (workspace, tab, ids) = destinations[index % destinations.count]
+      let retained = Set(ids.filter { store.terminalViews.existing($0) != nil })
       let start = Date()
       store.select(workspace, tab: tab)
-      try wait("cached terminal layout", details: geometryDetails(ids)) {
+      try wait("terminal layout after switching", details: geometryDetails(ids)) {
         ids.allSatisfy { id in
           guard let view = store.terminalViews.existing(id), let previous = cached[id] else {
             return false
           }
-          assert(view === previous.0 && view.handle == previous.1, "Cached renderer was rebuilt")
-          return view.window === window && view.bounds == previous.2 && matchesGeometry(view)
+          if retained.contains(id) {
+            assert(
+              view === previous.view && view.handle == previous.handle,
+              "Cached renderer was rebuilt")
+          } else {
+            assert(
+              previous.view.handle == nil && view !== previous.view,
+              "Evicted renderer was not retired")
+          }
+          return view.window === window && view.meta["ready"] as? Bool == true
+            && view.bounds == previous.bounds && matchesGeometry(view)
         }
       }
-      timings.append(Date().timeIntervalSince(start) * 1000)
+      if retained.count == ids.count { timings.append(Date().timeIntervalSince(start) * 1000) }
+      for id in ids where !retained.contains(id) {
+        let view = store.terminalViews.existing(id)!
+        cached[id] = (view, view.handle!, view.bounds)
+        remounted += 1
+      }
       RunLoop.current.run(until: Date().addingTimeInterval(0.03))
     }
+    assert(!timings.isEmpty && remounted > 0, "Switching must exercise cache reuse and remount")
     try checkRapidFocus(store: store, window: window)
     try checkInlineRename(store: store, window: window)
     try checkAutomaticFocusAcknowledgement(store: store, window: window)
-    try checkPreviewDrawer(
-      store: store, window: window, from: destinations[0], other: destinations[1])
-    try checkRichPreviews(store: store, window: window, from: destinations[0])
     try checkServerRecovery(store: store, destinations: destinations, window: window)
     // A departing SwiftUI host may still receive layout. It must not steal the
     // pooled view back from its new destination or resize it to stale bounds.
-    let view = cached.values.first!.0
+    let view = store.terminalViews.existing(destinations[0].2.last!)!
     let old = TerminalSurfaceHost(terminal: view)
     old.frame.size = NSSize(width: 500, height: 400)
     view.desiredSize = old.bounds.size
@@ -638,7 +669,7 @@ struct WorktreeListFixture: View {
     window.makeFirstResponder(view)
     func event(
       _ type: NSEvent.EventType, _ col: Int, _ row: Int = 0,
-      _ flags: NSEvent.ModifierFlags = []
+      _ flags: NSEvent.ModifierFlags = [], clicks: Int = 1
     ) -> NSEvent {
       let point = NSPoint(
         x: (CGFloat(col) + 0.5) * view.cellSize.width,
@@ -646,7 +677,7 @@ struct WorktreeListFixture: View {
       return NSEvent.mouseEvent(
         with: type, location: view.convert(point, to: nil),
         modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil,
-        eventNumber: 0, clickCount: 1, pressure: 1)!
+        eventNumber: 0, clickCount: clicks, pressure: 1)!
     }
     func send(_ command: String) {
       _ = rpc(["Send": ["pane": pane, "data": Array((command + "\r").utf8)]])
@@ -678,6 +709,18 @@ struct WorktreeListFixture: View {
     assert(selectionCopies == 1, "Automatic copy should show one confirmation")
     view.copy(nil)
     assert(selectionCopies == 1, "Manual Copy should not show a confirmation")
+    for enabled in [false, true] {
+      view.copyOnSelect = enabled
+      board.clearContents()
+      board.setString("unchanged", forType: .string)
+      view.mouseDown(with: event(.leftMouseDown, 3, 1, clicks: 2))
+      view.mouseUp(with: event(.leftMouseUp, 3, 1, clicks: 2))
+      assert(
+        view.selectedText() == "Review",
+        "Double-click should select the displayed word inside an OSC 8 link")
+      assert(board.string(forType: .string) == (enabled ? "Review" : "unchanged"))
+      assert(selectionCopies == (enabled ? 2 : 1))
+    }
     view.mouseDown(with: event(.leftMouseDown, 4, 0, .control))
     view.mouseUp(with: event(.leftMouseUp, 4, 0, .control))
     view.rightMouseDown(with: event(.rightMouseDown, 1, 1, .control))
@@ -696,9 +739,18 @@ struct WorktreeListFixture: View {
     view.mouseUp(with: event(.leftMouseUp, 5, 0, .control))
     assert(clicked == PreviewLocation(path: "/tmp/example.log", line: 42, column: 3))
     // A mouse-reporting app supplies different clipboard text on button release.
-    send(
-      #"python3 -c 'import os,tty; tty.setraw(0); os.write(1,b"\x1b[2J\x1b[HDrag here\r\n/tmp/example.log:5:2\x1b[?1002h\x1b[?1006h"); exec("while os.read(0,1) != b\"m\": pass"); os.write(1,b"\x1b]52;c;ZnJvbSBhcHA=\x07\x1b[?1002l\x1b[?1006l")'; stty sane"#
-    )
+    let app = """
+      import os, tty
+      tty.setraw(0)
+      def write(s): os.write(1, s.encode())
+      write('\\x1b[2J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
+      for _ in range(2):
+          while os.read(0, 1) != b'm': pass
+          write('\\x1b]52;c;ZnJvbSBhcHA=\\x07')
+      write('\\x1b[?1002l\\x1b[?1006l')
+      """
+    let encoded = Data(app.utf8).base64EncodedString()
+    send("python3 -c \"import base64; exec(base64.b64decode('\(encoded)'))\"; stty sane")
     try wait("mouse reporting enabled") {
       view.render()
       return view.meta["mouse"] as? Bool == true
@@ -707,14 +759,23 @@ struct WorktreeListFixture: View {
     view.rightMouseDown(with: event(.rightMouseDown, 5, 1, .control))
     view.rightMouseUp(with: event(.rightMouseUp, 5, 1, .control))
     assert(clicked == PreviewLocation(path: "/tmp/example.log", line: 5, column: 2))
-    view.mouseDown(with: event(.leftMouseDown, 0))
-    view.mouseDragged(with: event(.leftMouseDragged, 3))
-    view.mouseUp(with: event(.leftMouseUp, 3))
-    try wait("application selection reached the client pasteboard") {
-      view.render()
-      return board.string(forType: .string) == "from app"
+    for clicks in [1, 2] {
+      board.clearContents()
+      view.mouseDown(with: event(.leftMouseDown, 0, clicks: clicks))
+      if clicks == 1 { view.mouseDragged(with: event(.leftMouseDragged, 3)) }
+      view.mouseUp(with: event(.leftMouseUp, clicks == 2 ? 0 : 3, clicks: clicks))
+      try wait(
+        "application clipboard after \(clicks) clicks",
+        details:
+          "local=\(view.selectedText()), board=\(board.string(forType: .string) ?? "empty"), mouse=\(String(describing: view.meta["mouse"]))"
+      ) {
+        view.render()
+        return board.string(forType: .string) == "from app"
+      }
+      assert(
+        selectionCopies == 2 + clicks,
+        "An app clipboard reply must not repeat the same confirmation")
     }
-    assert(selectionCopies == 2, "An app clipboard reply must not repeat the same confirmation")
     print("Client drag-copy, quick toast events, OSC 52 and hyperlink gestures passed")
   }
 
@@ -1308,9 +1369,40 @@ struct WorktreeListFixture: View {
     try wait("tab for rename") {
       toolbarTabs(window).contains { $0.tabID == tab }
     }
+    // Let the preceding window resize complete before measuring tab-only motion.
+    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
     // Both entry points show a numbered tab while waiting for the daemon,
     // then deliver typing directly to its terminal.
     store.config = .defaults
+    func tabOrigins() -> [String: CGFloat] {
+      Dictionary(
+        uniqueKeysWithValues: toolbarTabs(window).map {
+          ($0.tabID, $0.convert(NSPoint.zero, to: nil).x)
+        })
+    }
+    func checkStationary(
+      _ expected: [String: CGFloat], changing tab: String, during operation: String
+    ) {
+      let end = Date().addingTimeInterval(0.27)
+      var opacities = Set<Int>()
+      repeat {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.008))
+        let positions = tabOrigins()
+        for (id, x) in expected {
+          assert(
+            positions[id].map { abs($0 - x) <= 1 } == true,
+            "Unchanged tab moved during \(operation): \(id) at \(x) became \(String(describing: positions[id]))"
+          )
+        }
+        if let moving = toolbarTabs(window).first(where: { $0.tabID == tab }) {
+          opacities.insert(Int((presentationOpacity(moving) * 100).rounded()))
+        }
+      } while Date() < end
+      if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        assert(
+          opacities.contains { 1..<99 ~= $0 }, "Expected a visible transition during \(operation)")
+      }
+    }
     var created: [String] = []
     for index in 0..<2 {
       let oldTabs = Set(store.current!.tabs.map(\.id))
@@ -1319,6 +1411,7 @@ struct WorktreeListFixture: View {
       var released = false
       defer { if !released { replyGate.signal() } }
       endpointQueue("").async { replyGate.wait() }
+      let origins = tabOrigins()
       if index == 0 {
         store.newTab()
       } else {
@@ -1329,6 +1422,7 @@ struct WorktreeListFixture: View {
           keyCode: 17)!
         assert(MainActor.assumeIsolated { store.handleShortcut(shortcut, keyWindow: window) })
       }
+      checkStationary(origins, changing: store.tab, during: "opening tab \(index)")
       let placeholder = store.tab
       let initialTitle = store.currentTab!.name
       let number = (1...).first { !previousNames.contains("Tab \($0)") }!
@@ -1378,6 +1472,20 @@ struct WorktreeListFixture: View {
       origin: mouse(.leftMouseDown, in: previousView, point: center), window: window)
     assert(previousView.siblings.count > 1 && previousView.reorderSession != nil)
     let previousMenu = try openTabMenu(previousView)
+    let tintMenu = previousMenu.item(withTitle: "Tint")!
+    assert(tintMenu.isEnabled)
+    let colors = tintMenu.submenu!
+    colors.performActionForItem(at: colors.indexOfItem(withTitle: "Teal"))
+    try wait("tab context menu updates the intended tab") {
+      store.current?.tabs.first { $0.id == previousView.tabID }?.tint == "#71B9B4"
+    }
+    assert(store.tab == previousView.tabID)
+    let updatedColors = try openTabMenu(previousView).item(withTitle: "Tint")!.submenu!
+    assert(updatedColors.item(withTitle: "Teal")?.state == .on)
+    updatedColors.performActionForItem(at: updatedColors.indexOfItem(withTitle: "Default"))
+    try wait("tab tint resets to the theme") {
+      store.current?.tabs.first { $0.id == previousView.tabID }?.tint == nil
+    }
     previousMenu.performActionForItem(at: previousMenu.indexOfItem(withTitle: "Rename"))
     let (_, previousText) = try liveEditor("previous tab") { previousView.editor }
     previousText.insertText(
@@ -1402,7 +1510,9 @@ struct WorktreeListFixture: View {
       toolbarTabs(window).first { $0.tabID == naming }?.editor?.currentEditor() != nil
     }
     let namingMenu = try openTabMenu(namingView)
+    let survivorOrigins = tabOrigins().filter { $0.key != naming }
     namingMenu.performActionForItem(at: namingMenu.indexOfItem(withTitle: "Close Tab"))
+    checkStationary(survivorOrigins, changing: naming, during: "closing the last tab")
     assert(store.current?.tabs.contains { $0.id == naming } == false && store.tab == created.last)
     try wait("closing inline rename releases keyboard focus") {
       store.editingTab == nil && store.pendingLayoutEdits.isEmpty
@@ -1716,13 +1826,79 @@ struct WorktreeListFixture: View {
     )
   }
 
+  static func checkAppearancePicker(store: Store) throws {
+    let saved = store.theme
+    let window = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 860, height: 600),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = NSHostingView(
+      rootView:
+        AppSettingsView(store: store, initialSection: "Appearance", close: {})
+        .modifier(JamSheetSurface()).jamTheme(saved))
+    window.orderFront(nil)
+    defer {
+      window.contentView = nil
+      window.orderOut(nil)
+    }
+    func controls(_ view: NSView) -> [NSSegmentedControl] {
+      if let picker = view as? NSSegmentedControl { return [picker] }
+      return view.subviews.flatMap(controls)
+    }
+    func choose(_ label: String) throws {
+      let pickers = controls(window.contentView!)
+      for picker in pickers {
+        if let index = (0..<picker.segmentCount).first(where: {
+          picker.label(forSegment: $0) == label
+        }) {
+          picker.selectedSegment = index
+          picker.sendAction(picker.action, to: picker.target)
+          return
+        }
+      }
+      throw PreviewFailure("Appearance picker missing option " + label)
+    }
+    try wait("appearance pickers ready") {
+      controls(window.contentView!).filter(\.isEnabled).count == 2
+    }
+    for theme in [JamTheme.nightOwl, .afterglow] {
+      try choose(theme.title)
+      for (label, scheme) in [("Dark", ColorScheme.dark), ("Light", .light)] {
+        try choose(label)
+        try wait("preview " + theme.title + " in " + label) {
+          store.theme == theme && store.colorScheme == scheme && JamTheme.saved == saved
+        }
+        try captureDialog(window, name: "appearance-" + theme.rawValue + "-" + label.lowercased())
+      }
+    }
+  }
+
   static func checkSettings(store: Store) throws {
+    try checkAppearancePicker(store: store)
+    try wait("dismissing appearance restores the saved theme") { store.appearancePreview == nil }
     let previousTheme = store.theme
-    store.theme = .warm
-    assert(Store().theme == .warm, "Theme selection should survive reopening the app")
+    for theme in JamTheme.allCases {
+      store.theme = theme
+      assert(Store().theme == theme, "\(theme.title) should survive reopening the app")
+    }
     store.theme = previousTheme
+    let savedScheme = store.colorScheme
+    let previewTheme: JamTheme = previousTheme == .warm ? .midnight : .warm
+    store.appearancePreview = (previewTheme, "light")
+    assert(
+      store.theme == previewTheme && store.colorScheme == .light && NSApp.appearance?.name == .aqua)
+    assert(JamTheme.saved == previousTheme)
+    store.appearancePreview = nil
+    assert(store.theme == previousTheme && store.colorScheme == savedScheme)
     let dark = NSAppearance(named: .darkAqua)!
     dark.performAsCurrentDrawingAppearance {
+      let color = JamTheme.midnight.segmentFill.usingColorSpace(.sRGB)!
+      func linear(_ channel: CGFloat) -> CGFloat {
+        channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+      }
+      let luminance =
+        0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722
+        * linear(color.blueComponent)
+      assert(1.05 / (luminance + 0.05) >= 4.5, "White segment titles must remain legible")
       let border = JamTheme.midnight.paneBorder(focused: false).usingColorSpace(.sRGB)!
       assert(border.blueComponent > border.redComponent)
       assert(JamTheme.midnight.background != JamTheme.midnight.terminalBackground)
@@ -1769,7 +1945,7 @@ struct WorktreeListFixture: View {
     modelsWindow.orderFront(nil)
     func modelFields(_ view: NSView) -> [NSTextField] {
       (view as? NSTextField).map {
-        $0.placeholderString?.hasPrefix("Jam default") == true ? [$0] : []
+        $0.isEditable && $0.placeholderString?.isEmpty == false ? [$0] : []
       }
         ?? view.subviews.flatMap(modelFields)
     }
@@ -2101,6 +2277,19 @@ struct WorktreeListFixture: View {
   }
 
   static func checkUpgradeChip(store: Store) throws {
+    let upToDate = AppUpgradeController { _ in
+      try JSONEncoder().encode(AppUpgradeCheck(current: "0.0.15", available: false, release: nil))
+    }
+    var receivedFeedback = false
+    upToDate.check { error in
+      assert(error == nil)
+      receivedFeedback = true
+    }
+    try wait("settings receives its own update result") { receivedFeedback }
+    assert(upToDate.notice.isEmpty && upToDate.error.isEmpty)
+    upToDate.check()
+    try wait("menu check still reports its result") { !upToDate.notice.isEmpty }
+
     let release = AppRelease(
       schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
     JamDefaults.shared.removeObject(forKey: "appUpgradeState")
@@ -2718,7 +2907,7 @@ struct WorktreeListFixture: View {
       if drawer && width == 1400 {
         // AppKit draws toolbar controls separately. Sample the window backing beneath
         // them, across the sidebar, workspace and drawer, in the same color space.
-        for theme in [JamTheme.warm, .midnight] {
+        for theme in JamTheme.allCases {
           store.theme = theme
           try wait("window adopts \(theme.title) background") {
             window.backgroundColor == theme.background && window.titlebarAppearsTransparent
@@ -2765,7 +2954,111 @@ struct WorktreeListFixture: View {
         }
       }
     }
+    window.setContentSize(NSSize(width: 1400, height: 550))
+    store.filePreviews[store.previewSurface!] = nil
+    let original = store.current!.tabs[0]
+    let owner = store.workspaces.firstIndex { $0.id == store.current!.id }!
+    let sample = ["first", "closing", "third", "fourth"].map {
+      Tab(id: $0, name: $0, root: original.root)
+    }
+    store.workspaces[owner].tabs = sample
+    store.tab = "closing"
+    try wait("four visible tabs before closing the middle one") {
+      toolbarTabs(window).filter { $0.visibleRect.width >= $0.bounds.width - 1 }.count == 4
+    }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+    try checkMiddleRemoval(
+      views: { Dictionary(uniqueKeysWithValues: toolbarTabs(window).map { ($0.tabID, $0) }) },
+      remove: {
+        store.workspaces[owner].tabs.remove(at: 1)
+        store.tab = "third"
+      })
     print("Workspace toolbar passed at 800 and 1400 points, with the drawer and upgrade control.")
+  }
+
+  static func checkMiddleRemoval(views: () -> [String: NSView], remove: () -> Void) throws {
+    func x(_ view: NSView) -> CGFloat { view.convert(view.bounds, to: nil).minX }
+    let before = views().mapValues(x)
+    let target = before["closing"]!
+    remove()
+    var sawFade = false
+    var sawSlide = false
+    var lastX = before["third"]!
+    let end = Date().addingTimeInterval(0.52)
+    repeat {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.006))
+      let current = views()
+      for id in ["first", "third", "fourth"] {
+        guard let view = current[id] else { preconditionFailure("Missing surviving item: \(id)") }
+        assert(view.visibleRect.width >= view.bounds.width - 1, "Trailing item clipped: \(id)")
+      }
+      let third = x(current["third"]!)
+      assert(abs(x(current["first"]!) - before["first"]!) <= 1, "Leading item shifted")
+      assert(
+        abs((x(current["fourth"]!) - third) - (before["fourth"]! - before["third"]!)) <= 1,
+        "Trailing items separated")
+      assert(third <= lastX + 1 && third >= target - 1, "Trailing items reversed or overshot")
+      if let outgoing = current["closing"], presentationOpacity(outgoing) > 0.02 {
+        assert(
+          abs(x(outgoing) - target) <= 1 && abs(third - before["third"]!) <= 1,
+          "The gap closed before the outgoing item faded")
+        sawFade = sawFade || presentationOpacity(outgoing) < 0.98
+      }
+      sawSlide = sawSlide || (third < before["third"]! - 1 && third > target + 1)
+      lastX = third
+    } while Date() < end
+    assert(abs(lastX - target) <= 1 && views()["closing"] == nil)
+    assert(
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || (sawFade && sawSlide),
+      "Expected a fade followed by a slide")
+  }
+
+  static func presentationOpacity(_ view: NSView) -> Float {
+    var opacity: Float = 1
+    var layer = view.layer
+    while let current = layer {
+      opacity *= (current.presentation() ?? current).opacity
+      layer = current.superlayer
+    }
+    return opacity
+  }
+
+  static func checkPaneHeaderTransition() throws {
+    let store = Store()
+    let id = "preview-a"
+    store.panes[id] = Pane(id: id, title: "Terminal", cwd: "/tmp", status: "idle", exited: false)
+    let window = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 520, height: 140),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    let host = NSHostingView(rootView: PaneCard(id: id).environmentObject(store))
+    window.contentView = host
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+    func indicator(_ view: NSView) -> ActivityDotView? {
+      if let dot = view as? ActivityDotView { return dot }
+      for child in view.subviews {
+        if let dot = indicator(child) { return dot }
+      }
+      return nil
+    }
+    for provider: String? in ["claude", nil, "codex", nil] {
+      store.panes[id]?.agentProvider = provider
+      let end = Date().addingTimeInterval(0.32)
+      var fading = false
+      repeat {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.008))
+        if let dot = indicator(host) {
+          let opacity = presentationOpacity(dot)
+          fading = fading || (opacity > 0.01 && opacity < 0.99)
+        }
+      } while Date() < end
+      assert((indicator(host) != nil) == (provider != nil))
+      assert(
+        fading || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+        "Pane header should crossfade when switching to \(provider ?? "shell")")
+    }
+    print("Pane header crossfades on Claude and Codex launch and exit.")
   }
 
   static func checkHostedLinks() throws {
@@ -2798,11 +3091,17 @@ struct WorktreeListFixture: View {
     let closing = HostedLink([
       "id": item.id, "name": item.name, "url": url, "close": "agent", "closing": true,
     ])!
-    assert(chips(640).menu(closing).item(withTitle: "Close requested")?.isEnabled == false)
+    assert(chips(640).menu(closing).item(withTitle: "Close Preview")?.isEnabled == true)
+    let stoppingProcess = HostedLink([
+      "id": "process", "name": "Process", "url": "http://localhost", "close": "process",
+      "closing": true,
+    ])!
+    assert(chips(640).menu(stoppingProcess).item(withTitle: "Close Preview")?.isEnabled == false)
     let retry = HostedLink([
       "id": item.id, "name": item.name, "url": url, "close": "agent", "error": "Timed out",
     ])!
-    assert(chips(640).menu(retry).item(withTitle: "Retry Close Preview")?.isEnabled == true)
+    assert(chips(640).menu(retry).item(withTitle: "Close Preview")?.isEnabled == true)
+    try checkHostedLinkMotion()
     let board = NSPasteboard.withUniqueName()
     defer { board.releaseGlobally() }
     store.openPreviewLink(item, pane: pane, copy: true, pasteboard: board)
@@ -2842,6 +3141,66 @@ struct WorktreeListFixture: View {
     }
     print(
       "Hosted links passed: compact layout, open, copy, rename, remove and shutdown menu states.")
+  }
+
+  static func checkHostedLinkMotion() throws {
+    let store = Store()
+    let id = "preview-a"
+    let links = ["first", "closing", "third", "fourth"].map {
+      HostedLink(["id": $0, "name": $0, "url": "https://example.test/\($0)"])!
+    }
+    store.panes[id] = Pane(
+      id: id, title: "Terminal", cwd: "/tmp", status: "idle", exited: false,
+      links: links)
+    let window = NSWindow(
+      contentRect: NSRect(x: -3000, y: -3000, width: 650, height: 140),
+      styleMask: [.borderless], backing: .buffered, defer: false)
+    let host = NSHostingView(rootView: PaneCard(id: id).environmentObject(store))
+    window.contentView = host
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    func anchors(_ view: NSView) -> [ContextMenuAnchor.Anchor] {
+      if let anchor = view as? ContextMenuAnchor.Anchor { return [anchor] }
+      return view.subviews.flatMap(anchors)
+    }
+    try wait("four hosted-link chips in the pane header") {
+      anchors(host).filter { $0.items?().item(withTitle: "Remove Chip") != nil }.count == 4
+    }
+    let ordered = anchors(host).filter { $0.items?().item(withTitle: "Remove Chip") != nil }
+      .sorted { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    let chips = Dictionary(uniqueKeysWithValues: zip(links.map(\.id), ordered))
+    try checkMiddleRemoval(
+      views: { chips.filter { $0.value.isDescendant(of: host) }.mapValues { $0 as NSView } },
+      remove: { store.panes[id]?.links.remove(at: 1) })
+    func verifyRestoredChip() throws {
+      try wait("restored chip is the only visible, actionable link") {
+        let current = anchors(host)
+        guard current.count == 1, let anchor = current.first, !anchor.visibleRect.isEmpty,
+          let menu = anchor.items?(), menu.item(withTitle: "Remove Chip") != nil
+        else { return false }
+        let rename = menu.indexOfItem(withTitle: "Rename…")
+        guard rename >= 0 else { return false }
+        menu.performActionForItem(at: rename)
+        return store.renamingPreviewLink?.pane == id && store.renamingPreviewLink?.link == links[0]
+      }
+      store.renamingPreviewLink = nil
+    }
+
+    // Restore the link while its previous removal is underway.
+    store.panes[id]?.links.removeFirst()
+    try wait("removing link stops accepting menu actions") {
+      guard let first = chips["first"] else { return false }
+      return !first.isDescendant(of: host) || first.items == nil
+    }
+    store.panes[id]?.links = [links[0]]
+    try verifyRestoredChip()
+
+    // A later restore can legitimately mount a new native menu anchor.
+    store.panes[id]?.links = []
+    try wait("last link releases the pane header") { anchors(host).isEmpty }
+    store.panes[id]?.links = [links[0]]
+    try verifyRestoredChip()
+    print("Pane links fade, slide as a group and recover from overlapping removals.")
   }
 
   static func checkPaneProgress() throws {
@@ -2949,6 +3308,12 @@ struct WorktreeListFixture: View {
         id: "ai-\($0)", title: "Agent", cwd: "/tmp", status: "done", exited: false,
         agentProvider: "codex")
     }
+    var titledAgent = panes[0]
+    titledAgent.title = "⠋ Review docs"
+    assert(CommandPalette.paneTitle(titledAgent) == "Review docs")
+    var titledShell = shell
+    titledShell.title = titledAgent.title
+    assert(CommandPalette.paneTitle(titledShell) == titledShell.title)
     panes[10].status = "error"
     store.panes = Dictionary(uniqueKeysWithValues: ([shell] + panes).map { ($0.id, $0) })
     let tabs = panes.map { Tab(id: "tab-" + $0.id, name: "Agent", root: .leaf($0.id)) }

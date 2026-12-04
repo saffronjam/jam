@@ -42,7 +42,14 @@ struct WorkspaceSidebar: NSViewRepresentable {
     if context.coordinator.lastTheme != store.theme {
       context.coordinator.lastTheme = store.theme
       for case let editor as InlineNameEditor in outline.subviews { editor.theme = store.theme }
-      outline.enumerateAvailableRowViews { row, _ in row.needsDisplay = true }
+      outline.enumerateAvailableRowViews { row, index in
+        row.needsDisplay = true
+        if let item = outline.item(atRow: index) as? Item, item.workspace != nil,
+          let cell = outline.view(atColumn: 0, row: index, makeIfNecessary: false) as? WorkspaceCell
+        {
+          cell.nameField.textColor = store.theme.foreground
+        }
+      }
     }
   }
   final class Item {
@@ -331,7 +338,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
           }
         }
       }
-      if lastTints != store.workspaceTints {
+      let currentTints = store.workspaceTints
+      if lastTints != currentTints {
         for index in 0..<outline.numberOfRows {
           guard let row = outline.rowView(atRow: index, makeIfNecessary: false) as? WorkspaceRow,
             let item = row.item
@@ -339,8 +347,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
           let own = item.tintID ?? ""
           let root = row.group?.workspace?.id ?? ""
           guard
-            lastTints[own] != store.workspaceTints[own]
-              || lastTints[root] != store.workspaceTints[root]
+            lastTints[own] != currentTints[own]
+              || lastTints[root] != currentTints[root]
           else { continue }
           if row.window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             row.wantsLayer = true
@@ -355,7 +363,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
           cell?.updateTint(store.tint(for: own) ?? store.tint(for: root))
           row.needsDisplay = true
         }
-        lastTints = store.workspaceTints
+        lastTints = currentTints
       }
       let selectionKey =
         store.selected.isEmpty
@@ -497,7 +505,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
         image: item.isCoordinator
           ? CoordinatorMark.image
           : item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
-      if item.workspace == nil { cell.nameField.textColor = .secondaryLabelColor }
+      cell.nameField.textColor =
+        item.workspace == nil ? .secondaryLabelColor : store.theme.foreground
       let endpoint = w?.id.split(separator: "|").first.map(String.init) ?? ""
       if w?.id.contains("|") == true && store.remoteMessages[endpoint] != "Connected" {
         cell.alphaValue = 0.5
@@ -659,12 +668,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
       if let endpoint = item.machine { return store.machineMenu(endpoint) }
       guard let w = item.workspace else { return menu }
       guard !store.isWorkspacePending(w.id) else { return menu }
-      func tintEntry(_ id: String) -> NSMenuItem {
-        let entry = NSMenuItem(title: "Tint", action: nil, keyEquivalent: "")
-        entry.submenu = store.tintMenu(for: id)
-        if let color = store.tint(for: id) { entry.image = WorkspaceTint.swatch(color) }
-        return entry
-      }
       if item.isCoordinator {
         if let pane = w.coordinator?.pane {
           let resume = SidebarMenuItem(title: "Resume") { self.store.restartPane(pane) }
@@ -673,7 +676,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
               $0.needsResume && store.resumeState(for: $0)?.canResume == true
             } ?? false
           menu.addItem(resume)
-          if let id = item.tintID { menu.addItem(tintEntry(id)) }
+          if let id = item.tintID { menu.addItem(store.tintEntry(for: .sidebar(id))) }
           menu.addItem(.separator())
           menu.addItem(SidebarMenuItem(title: "Close Coordinator") { self.store.close(pane) })
         }
@@ -707,7 +710,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
           "coordination_v1") == true && !w.hasCoordinator
         && !store.startingCoordinators.contains(w.id)
       menu.addItem(coordinator)
-      menu.addItem(tintEntry(w.id))
+      menu.addItem(store.tintEntry(for: .sidebar(w.id)))
       if w.activeRepository != nil {
         let reason = store.worktreeReason(w)
         let create = SidebarMenuItem(title: "New Worktree…") {
@@ -982,7 +985,6 @@ final class WorkspaceRow: NSTableRowView {
     color.withAlphaComponent(opacity).setFill()
     let viewport = enclosingScrollView?.contentView
     let visible = viewport.map { convert($0.bounds, from: $0) } ?? bounds
-    var rect = bounds.intersection(visible).insetBy(dx: 4, dy: 0)
     var leading: CGFloat = item?.machine != nil ? 4 : SidebarGeometry.workspaceHighlightLeading
     if let item, let group, item !== group,
       let outline = enclosingScrollView?.documentView as? WorkspaceOutline
@@ -995,9 +997,11 @@ final class WorkspaceRow: NSTableRowView {
           + SidebarGeometry.worktreeIconInset - SidebarGeometry.selectionPadding
       }
     }
-    let right = rect.maxX
-    rect.origin.x = max(rect.minX, leading)
-    rect.size.width = max(0, right - rect.minX)
+    let left = max(leading, max(bounds.minX, visible.minX) + 4)
+    let right = min(bounds.maxX, visible.maxX) - 4
+    guard right > left else { return }
+    // AppKit clips each exposed band during scrolling. Keep the corners at the row's ends.
+    let rect = NSRect(x: left, y: bounds.minY, width: right - left, height: bounds.height)
     NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).fill()
   }
   override func drawBackground(in dirtyRect: NSRect) {

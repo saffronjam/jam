@@ -8,6 +8,7 @@ struct PreviewMarkdown: NSViewRepresentable {
   var openFile: (String) -> Void
   var onError: (String) -> Void
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.jamTheme) private var theme
 
   nonisolated static let document: URL? = {
     if Bundle.main.bundleURL.pathExtension == "app" {
@@ -25,6 +26,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     var page: PreviewPage?
     var path = ""
     var dark = false
+    var theme: JamTheme = .midnight
     var onError: ((String) -> Void)?
     var openFile: ((String) -> Void)?
 
@@ -40,8 +42,20 @@ struct PreviewMarkdown: NSViewRepresentable {
       }
     }
 
+    func applyColors(in view: WKWebView) {
+      guard ready else { return }
+      NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
+        let ink = theme.foregroundOverride.flatMap(WorkspaceTint.hex)
+        let accent = ink == nil ? nil : WorkspaceTint.hex(theme.accent)
+        view.callAsyncJavaScript(
+          "document.body.style.color = ink; document.body.style.setProperty('--jam-link', accent)",
+          arguments: ["ink": ink ?? "", "accent": accent ?? ""], in: nil, in: .page)
+      }
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
       ready = true
+      applyColors(in: webView)
       render(in: webView)
     }
 
@@ -95,9 +109,14 @@ struct PreviewMarkdown: NSViewRepresentable {
     state.onError = onError
     state.openFile = openFile
     state.path = file.path
-    guard state.page?.id != page.id || state.dark != (scheme == .dark) else { return }
+    let schemeChanged = state.dark != (scheme == .dark)
+    if state.theme != theme || schemeChanged {
+      state.theme = theme
+      state.dark = scheme == .dark
+      state.applyColors(in: view)
+    }
+    guard state.page?.id != page.id || schemeChanged else { return }
     state.page = page
-    state.dark = scheme == .dark
     state.render(in: view)
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {

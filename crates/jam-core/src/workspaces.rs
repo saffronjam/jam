@@ -137,6 +137,7 @@ pub fn migrate(state: &mut State) {
                             .into_owned(),
                         path: main.clone(),
                         tabs: vec![],
+                        tint: None,
                         auto_name: Some(true),
                         active_pane: None,
                         last_cwd: None,

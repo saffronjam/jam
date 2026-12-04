@@ -161,6 +161,9 @@ pub struct Workspace {
     pub parent: Option<String>,
     #[serde(default)]
     pub context: Option<RepositoryContext>,
+    /// An explicit default overrides desktop-local tints from older clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<String>,
 }
 impl Workspace {
     pub fn coordination_root(&self) -> &str {
@@ -279,6 +282,14 @@ pub enum Request {
     },
     NewPane {
         tab: String,
+    },
+    RenameWorkspace {
+        workspace: String,
+        name: String,
+    },
+    TintWorkspace {
+        workspace: String,
+        color: String,
     },
     RenameTab {
         tab: String,
@@ -490,6 +501,7 @@ pub enum Request {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub enum Message {
+    PreviewWatch(PathBuf),
     PaneLinks(Vec<crate::pane_links::PaneLink>),
     PaneLink(crate::pane_links::PaneLink),
     FilePreview(crate::file_preview::PreviewFile),

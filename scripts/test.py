@@ -54,7 +54,8 @@ def macos_tests():
         run(str(executable))
 
 
-def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only', '--workspace-only')):
+def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only',
+                           '--workspace-only', '--previews-only')):
     run('cargo', 'build', '--locked', '-p', 'jam-native', '-p', 'jam')
     sources = ROOT / 'apps/macos/Sources/Jam'
     with tempfile.TemporaryDirectory(prefix='jam-ui-', dir='/tmp') as temporary:
@@ -73,9 +74,6 @@ def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only',
             *(str(path) for path in sorted(sources.glob('*.swift')) if path.name != 'Jam.swift'),
             str(app), *(str(path) for path in sorted((ROOT / 'apps/macos/Tests/JamUITests').glob('*.swift'))),
             '-o', str(executable))
-        state = directory / 'state'
-        state.mkdir(mode=0o700)
-        socket = directory / 'socket'
         # Keep login/profile customizations out of terminal lifecycle tests.
         shell = directory / 'test-shell'
         shell.write_text("#!/bin/sh\nPS1='jam-test> ' exec /bin/bash --noprofile --norc -i\n")
@@ -96,40 +94,50 @@ printf '\nJam fixture agent ready\n'
 exec /bin/cat
 """)
         claude.chmod(0o700)
-        env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL=str(shell),
-                   JAM_DAEMON=str(ROOT / 'target/debug/jamd'),
-                   PATH=f'{directory}{os.pathsep}{os.environ["PATH"]}',
-                   XDG_CONFIG_HOME=str(directory / 'config'),
-                   JAM_DEFAULTS_SUITE='dev.saffronjam.fixture.' + directory.name)
-        # Usage discovery can include configured logins without a running agent.
-        # Use fixture-owned profile directories for every provider.
-        env.update(CODEX_HOME=str(directory / 'codex'), CLAUDE_CONFIG_DIR=str(directory / 'claude-home'),
-                   CLAUDE_SECURESTORAGE_CONFIG_DIR=str(directory / 'claude-home'))
-        env.pop('CLAUDE_CODE_OAUTH_TOKEN', None)
-        daemon = subprocess.Popen([str(ROOT / 'target/debug/jamd')], env=env)
+        for suite in suites:
+            started = time.monotonic()
+            with tempfile.TemporaryDirectory(prefix='jam-ui-case-', dir='/tmp') as fixture:
+                run_macos_ui_suite(executable, shell, Path(fixture), suite)
+            print(f'{suite} passed in {time.monotonic() - started:.1f}s', flush=True)
+
+
+def run_macos_ui_suite(executable, shell, fixture, suite):
+    state = fixture / 'state'
+    state.mkdir(mode=0o700)
+    socket = fixture / 'socket'
+    env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL=str(shell),
+               JAM_DAEMON=str(ROOT / 'target/debug/jamd'),
+               PATH=f'{shell.parent}{os.pathsep}{os.environ["PATH"]}',
+               XDG_CONFIG_HOME=str(fixture / 'config'),
+               JAM_DEFAULTS_SUITE='dev.saffronjam.fixture.' + fixture.name)
+    # Usage discovery can include configured logins without a running agent.
+    # Use fixture-owned profile directories for every provider.
+    env.update(CODEX_HOME=str(fixture / 'codex'), CLAUDE_CONFIG_DIR=str(fixture / 'claude-home'),
+               CLAUDE_SECURESTORAGE_CONFIG_DIR=str(fixture / 'claude-home'))
+    env.pop('CLAUDE_CODE_OAUTH_TOKEN', None)
+    daemon = subprocess.Popen([str(ROOT / 'target/debug/jamd')], env=env)
+    try:
+        deadline = time.monotonic() + 10
+        while not socket.exists():
+            if daemon.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError('Test daemon did not start')
+            time.sleep(0.01)
+        subprocess.run([str(executable), '--preview', suite], cwd=ROOT, env=env, check=True, timeout=40)
+    finally:
+        # A lifecycle test may have replaced the original daemon process.
+        # Stop whichever instance now owns this private fixture socket.
         try:
-            deadline = time.monotonic() + 10
-            while not socket.exists():
-                if daemon.poll() is not None or time.monotonic() >= deadline:
-                    raise RuntimeError('Test daemon did not start')
-                time.sleep(0.01)
-            for suite in suites:
-                subprocess.run([str(executable), '--preview', suite], cwd=ROOT, env=env, check=True, timeout=40)
-        finally:
-            # A lifecycle test may have replaced the original daemon process.
-            # Stop whichever instance now owns this private fixture socket.
-            try:
-                subprocess.run([str(ROOT / 'target/debug/jam'), 'daemon', 'stop'],
-                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               timeout=5, check=False)
-            except subprocess.TimeoutExpired:
-                pass
-            daemon.terminate()
-            try:
-                daemon.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                daemon.kill()
-                daemon.wait()
+            subprocess.run([str(ROOT / 'target/debug/jam'), 'daemon', 'stop'],
+                           env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=5, check=False)
+        except subprocess.TimeoutExpired:
+            pass
+        daemon.terminate()
+        try:
+            daemon.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            daemon.kill()
+            daemon.wait()
 
 
 def main():
@@ -155,7 +163,12 @@ def main():
         return
     if args.remote:
         parser.error('a remote name is only valid in remote mode')
-    run('cargo', 'test', '--locked', *(['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam']))
+    # Coordination unit tests use the server's saved policy. Keep the developer's
+    # configured worker limit and provider choices outside this test run.
+    with tempfile.TemporaryDirectory(prefix='jam-test-policy-') as policy:
+        env = dict(os.environ, JAM_STATE_DIR=policy, XDG_CONFIG_HOME=str(Path(policy) / 'config'))
+        packages = ['--workspace'] if args.mode == 'all' else ['-p', 'jam-core', '-p', 'jam']
+        subprocess.run(['cargo', 'test', '--locked', *packages], cwd=ROOT, env=env, check=True)
     run('python3', '-m', 'unittest', 'discover', '-s', 'scripts/tests', '-v')
     if platform.system() == 'Darwin':
         macos_tests()

@@ -55,6 +55,7 @@ struct SidebarInteractionTests: App {
     try await Task.sleep(for: .milliseconds(300))
     let outline = TerminalSwitchTests.sidebar(in: window)
     let parent = outline.coordinator!.items[":jam"]!
+    try checkScrolledSelection(outline, item: parent)
     var ancestor: NSView? = outline
     while ancestor != nil && !(ancestor is NSSplitView) { ancestor = ancestor?.superview }
     guard let split = ancestor as? NSSplitView else {
@@ -122,6 +123,64 @@ struct SidebarInteractionTests: App {
         schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
       try await checkTitleBar(window)
     }
+  }
+
+  @MainActor private func checkScrolledSelection(
+    _ outline: WorkspaceOutline, item: WorkspaceSidebar.Item
+  ) throws {
+    let scroll = outline.enclosingScrollView!
+    let clip = scroll.contentView
+    let origin = clip.bounds.origin
+    let expanded = outline.isItemExpanded(item)
+    outline.expandItem(item)
+    defer {
+      if !expanded { outline.collapseItem(item) }
+      clip.scroll(to: origin)
+      scroll.reflectScrolledClipView(clip)
+    }
+    let index = outline.row(forItem: item)
+    let frame = outline.rect(ofRow: index)
+    func scrollTo(_ y: CGFloat) {
+      clip.scroll(to: NSPoint(x: origin.x, y: y))
+      scroll.reflectScrolledClipView(clip)
+      outline.layoutSubtreeIfNeeded()
+    }
+    func selectedRow() throws -> WorkspaceRow {
+      guard let row = outline.rowView(atRow: index, makeIfNecessary: true) as? WorkspaceRow,
+        row.isSelected
+      else { throw failure("Missing selected workspace row") }
+      return row
+    }
+    // Render just the newly exposed band, as AppKit does during incremental scrolling.
+    func pixels(_ row: WorkspaceRow, in band: NSRect) -> Data {
+      let bitmap = CGContext(
+        data: nil, width: Int(band.width), height: Int(band.height), bitsPerComponent: 8,
+        bytesPerRow: Int(band.width) * 4, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      bitmap.clear(CGRect(origin: .zero, size: band.size))
+      bitmap.translateBy(x: -band.minX, y: -band.minY)
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmap, flipped: row.isFlipped)
+      row.drawSelection(in: band)
+      NSGraphicsContext.restoreGraphicsState()
+      return Data(bytes: bitmap.data!, count: bitmap.bytesPerRow * bitmap.height)
+    }
+
+    scrollTo(frame.maxY + 10)
+    try require(clip.documentVisibleRect.minY >= frame.maxY, "Workspace did not scroll out of view")
+    scrollTo(floor(frame.midY))
+    let partial = try selectedRow()
+    let band = partial.bounds.intersection(partial.convert(clip.bounds, from: clip)).integral
+    try require(
+      band.height > 8 && band.height < partial.bounds.height, "Expected a partially visible row")
+    let scrolled = pixels(partial, in: band)
+    scrollTo(frame.minY)
+    let full = try selectedRow()
+    try require(clip.documentVisibleRect.contains(frame), "Workspace did not fully return to view")
+    let reference = pixels(full, in: band)
+    try require(
+      reference.contains { $0 != 0 } && scrolled == reference,
+      "Scrolling repainted the exposed selection band with different corners")
   }
 
   private static func event(_ type: NSEvent.EventType, _ p: NSPoint, _ window: Int) -> NSEvent {

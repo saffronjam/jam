@@ -134,7 +134,18 @@ fn owned_hook(value: &Value) -> bool {
         .is_some_and(|s| s.ends_with(HOOK_MARKER))
 }
 fn update_hooks(document: &mut Value, desired: Option<Value>, agent: Agent) -> Result<()> {
-    update_event(document, "SessionStart", desired.clone())?;
+    let mut start = desired.clone();
+    if agent == Agent::Claude {
+        if let Some(start) = &mut start {
+            start["hooks"][0]["command"] =
+                json!(hook_command("context --agent claude --watch-previews"));
+        }
+        let changed = desired.as_ref().map(|_| json!({"hooks":[{
+            "type":"command", "command":hook_command("preview-wake"), "asyncRewake":true, "timeout":5
+        }]}));
+        update_event(document, "FileChanged", changed)?;
+    }
+    update_event(document, "SessionStart", start)?;
     let stop = desired.map(|mut v| {
         v.as_object_mut().unwrap().remove("matcher");
         v
@@ -160,6 +171,11 @@ fn update_hooks(document: &mut Value, desired: Option<Value>, agent: Agent) -> R
         update_event(document, "Notification", stop)?;
     }
     Ok(())
+}
+fn hook_command(arguments: &str) -> String {
+    format!(
+        "if [ -n \"${{JAM_PANE_ID:-}}\" ] && [ -n \"${{JAM_SOCKET:-}}\" ]; then jam skill {arguments}; fi{HOOK_MARKER}"
+    )
 }
 fn update_event(document: &mut Value, event: &str, desired: Option<Value>) -> Result<()> {
     let root = document
@@ -265,9 +281,6 @@ pub fn manage(
     } else {
         None
     };
-    let group = json!({"matcher":"startup|resume|clear|compact|fork","hooks":[{
-        "type":"command", "command":format!("if [ -n \"${{JAM_PANE_ID:-}}\" ] && [ -n \"${{JAM_SOCKET:-}}\" ]; then jam skill context; fi{HOOK_MARKER}"), "timeout":5
-    }]});
     let agents: Vec<_> = if selected.is_empty() {
         Agent::ALL
             .into_iter()
@@ -285,13 +298,9 @@ pub fn manage(
     let mut reports = Vec::new();
     let mut changes = Vec::new();
     for agent in agents {
-        let mut group = group.clone();
-        if let Some(command) = group["hooks"][0]["command"].as_str() {
-            group["hooks"][0]["command"] = json!(command.replace(
-                "jam skill context;",
-                &format!("jam skill context --agent {};", agent.name())
-            ));
-        }
+        let group = json!({"matcher":"startup|resume|clear|compact|fork","hooks":[{
+            "type":"command", "command":hook_command(&format!("context --agent {}", agent.name())), "timeout":5
+        }]});
         let (skill_dir, hook_path) = locations.paths(agent);
         let skill_path = skill_dir.join("SKILL.md");
         let marker_path = skill_dir.join(".jam-managed");

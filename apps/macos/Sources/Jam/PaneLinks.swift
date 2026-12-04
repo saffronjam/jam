@@ -9,6 +9,8 @@ struct HostedLink: Identifiable, Equatable {
   let closing: Bool
   let error: String?
 
+  var canRequestClose: Bool { close != nil && (!closing || close == "agent") }
+
   init?(_ record: [String: Any]) {
     guard let id = record["id"] as? String, let name = record["name"] as? String,
       let source = record["url"] as? String, let url = TerminalTarget.web(URL(string: source))
@@ -69,56 +71,106 @@ struct PaneLinkChips: View {
   let width: CGFloat
   @State private var showOverflow = false
   @Environment(\.jamTheme) private var theme
+  private func chipWidth(_ link: HostedLink) -> CGFloat {
+    let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+    return min(130, ceil((link.name as NSString).size(withAttributes: [.font: font]).width) + 12)
+  }
+
   var inlineCount: Int {
     let reserve: CGFloat =
       pane.progress.isEmpty || width < PaneProgress.minimumPaneWidth ? 200 : 340
     // Include the overflow button when allocating the last few points.
     var remaining = width - reserve
     for (index, link) in pane.links.enumerated() {
-      let size = min(
-        130,
-        ceil(
-          (link.name as NSString).size(withAttributes: [
-            .font: NSFont.systemFont(ofSize: 10, weight: .medium)
-          ]).width) + 32)
+      let size = chipWidth(link)
       if remaining < size + (index + 1 < pane.links.count ? 36 : 0) { return index }
       remaining -= size + 4
     }
     return pane.links.count
   }
-  var body: some View {
-    let count = inlineCount
-    HStack(spacing: 4) {
-      ForEach(pane.links.prefix(count)) { chip($0) }
-      if count < pane.links.count {
-        Button("+\(pane.links.count - count)") { showOverflow.toggle() }
-          .font(.system(size: 10, weight: .medium)).padding(.horizontal, 5)
-          .accessibilityLabel("More preview links")
-          .popover(isPresented: $showOverflow) {
-            ScrollView {
-              VStack(alignment: .leading, spacing: 6) {
-                ForEach(pane.links.dropFirst(count)) { chip($0) }
-              }.padding(9)
-            }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
-              .presentationBackground(Color(nsColor: theme.background))
-          }
+  private enum Entry: Identifiable, Equatable {
+    case link(HostedLink)
+    case overflow(Int)
+    var id: String {
+      switch self {
+      case .link(let link): link.id
+      case .overflow: "overflow"
       }
-    }.buttonStyle(.plain)
+    }
   }
 
-  private func chip(_ link: HostedLink) -> some View {
+  private func entryWidth(_ entry: Entry) -> CGFloat {
+    switch entry {
+    case .link(let link): return chipWidth(link)
+    case .overflow(let count):
+      let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+      return ceil(("+\(count)" as NSString).size(withAttributes: [.font: font]).width) + 10
+    }
+  }
+
+  // The pane controls are right-aligned. Keep the link row's leading edge anchored
+  // as links are removed so the surviving links can slide left within that space.
+  @State private var reservedWidth: CGFloat = 0
+  @State private var lastPopulatedWidth: CGFloat = 0
+  var body: some View {
+    let count = inlineCount
+    var entries = pane.links.prefix(count).map(Entry.link)
+    if count < pane.links.count { entries.append(.overflow(pane.links.count - count)) }
+    let targetWidth = max(0, entries.reduce(CGFloat(0)) { $0 + entryWidth($1) + 4 } - 4)
+    return ChipRow(items: entries, spacing: 4, width: entryWidth) { cells, rowWidth in
+      let footprint = max(rowWidth, reservedWidth)
+      let visibleFootprint =
+        entries.isEmpty && lastPopulatedWidth > 0
+        ? footprint * min(1, rowWidth / lastPopulatedWidth) : footprint
+      ZStack(alignment: .leading) {
+        ForEach(cells) { cell in
+          Group {
+            switch cell.item {
+            case .link(let link): chip(link, width: cell.width, retiring: cell.retiring)
+            case .overflow(let total): overflowButton(total, from: count)
+            }
+          }
+          .chipPosition(cell, height: 20)
+        }
+      }
+      .frame(width: 0, height: 20, alignment: .leading)
+      .frame(width: visibleFootprint, alignment: .leading)
+      .padding(.leading, min(8, rowWidth))
+    }
+    .onChange(of: targetWidth) { old, new in
+      if new == 0 { lastPopulatedWidth = old }
+      if new < old && new > 0 { reservedWidth = max(reservedWidth, old) }
+    }
+    .onChange(of: pane.links.isEmpty) { if !pane.links.isEmpty { reservedWidth = 0 } }
+    .onChange(of: width) { reservedWidth = 0 }
+    .onChange(of: pane.progress.isEmpty) { reservedWidth = 0 }
+    .onChange(of: count == pane.links.count) {
+      if count == pane.links.count { showOverflow = false }
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func overflowButton(_ total: Int, from count: Int) -> some View {
+    Button("+\(total)") { showOverflow.toggle() }
+      .font(.system(size: 10, weight: .medium))
+      .accessibilityLabel("More preview links")
+      .popover(isPresented: $showOverflow) {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
+          }.padding(9)
+        }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
+          .presentationBackground(Color(nsColor: theme.menuBackground))
+      }
+  }
+
+  private func chip(_ link: HostedLink, width: CGFloat, retiring: Bool = false) -> some View {
     Button {
       store.openPreviewLink(link, pane: pane.id, copy: false)
     } label: {
-      HStack(spacing: 4) {
-        Image(
-          systemName: link.error != nil ? "exclamationmark.circle" : link.closing ? "clock" : "link"
-        )
-        Text(link.name).lineLimit(1).truncationMode(.tail)
-      }.font(.system(size: 10, weight: .medium))
-        .padding(.horizontal, 6).frame(maxWidth: 130, alignment: .leading).fixedSize().frame(
-          height: 20
-        )
+      Text(link.name).lineLimit(1).truncationMode(.tail)
+        .font(.system(size: 10, weight: .medium))
+        .padding(.horizontal, 6).frame(width: width, height: 20)
         .foregroundStyle(Color(nsColor: theme.accent))
         .background(Color(nsColor: theme.accent).opacity(0.13), in: Capsule())
     }.buttonStyle(.plain)
@@ -126,12 +178,12 @@ struct PaneLinkChips: View {
         link.error ?? (link.closing ? "Close requested" : link.url.absoluteString)
       )
       .help(link.error ?? (link.closing ? "Close requested" : link.url.absoluteString))
-      .jamContextMenu { menu(link) }
+      .jamContextMenu(enabled: !retiring) { menu(link) }
       .accessibilityActions {
         Button("Copy URL") { store.openPreviewLink(link, pane: pane.id, copy: true) }
         Button("Rename") { rename(link) }
         Button("Remove Chip") { store.changePreviewLink(link.id, pane: pane.id, op: "dismiss") }
-        if link.close != nil && !link.closing {
+        if link.canRequestClose {
           Button("Close Preview") { store.changePreviewLink(link.id, pane: pane.id, op: "close") }
         }
       }
@@ -152,13 +204,10 @@ struct PaneLinkChips: View {
       })
     if link.close != nil {
       menu.addItem(.separator())
-      let close = SidebarMenuItem(
-        title: link.closing
-          ? "Close requested" : link.error == nil ? "Close Preview" : "Retry Close Preview"
-      ) {
+      let close = SidebarMenuItem(title: "Close Preview") {
         store.changePreviewLink(link.id, pane: pane.id, op: "close")
       }
-      close.isEnabled = !link.closing
+      close.isEnabled = link.canRequestClose
       menu.addItem(close)
     }
     return menu

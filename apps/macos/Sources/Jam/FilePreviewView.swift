@@ -250,6 +250,7 @@ struct FilePreviewView: View {
             Text("Raw").tag(MarkdownMode.raw)
             Text("Formatted").tag(MarkdownMode.formatted)
           }.pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.small)
+            .tint(Color(nsColor: store.theme.segmentFill))
         }
         if gitFile != nil, model.gitChange != nil {
           Button {

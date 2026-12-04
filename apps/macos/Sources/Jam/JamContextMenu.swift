@@ -317,8 +317,8 @@ private struct MenuSurface: View {
         .onChange(of: level.selected) { _, _ in
           if let item = level.selectedItem { reader.scrollTo(item) }
         }
-    }.font(.system(size: 12, weight: .medium)).padding(6)
-      .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: theme.background)))
+    }.font(.system(size: 12, weight: .medium)).padding(6).jamTheme(theme)
+      .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: theme.menuBackground)))
       .overlay(
         RoundedRectangle(cornerRadius: 9).strokeBorder(
           Color(nsColor: theme.paneBorder(focused: false))))
@@ -326,13 +326,13 @@ private struct MenuSurface: View {
 }
 
 extension View {
-  func jamContextMenu(_ items: @escaping () -> NSMenu) -> some View {
-    background(ContextMenuAnchor(items: items))
+  func jamContextMenu(enabled: Bool = true, _ items: @escaping () -> NSMenu) -> some View {
+    background(ContextMenuAnchor(items: enabled ? items : nil))
   }
 }
 
-private struct ContextMenuAnchor: NSViewRepresentable {
-  let items: () -> NSMenu
+struct ContextMenuAnchor: NSViewRepresentable {
+  let items: (() -> NSMenu)?
   @Environment(\.jamTheme) var theme
   final class Anchor: NSView {
     var items: (() -> NSMenu)?

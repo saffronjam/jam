@@ -1172,6 +1172,7 @@ fn create_workspace(
         parent: None,
         context: None,
         id: workspace.clone(),
+        tint: None,
         auto_name: Some(name.is_empty()),
         active_pane: Some(p.clone()),
         last_cwd: None,
@@ -1196,6 +1197,13 @@ fn create_workspace(
     });
     Ok(workspace)
 }
+fn find_workspace<'a>(state: &'a mut State, id: &str) -> Result<&'a mut Workspace> {
+    state
+        .workspaces
+        .iter_mut()
+        .find(|w| w.id == id)
+        .context("Workspace not found")
+}
 fn find_tab<'a>(state: &'a mut State, id: &str) -> Result<&'a mut Tab> {
     state
         .workspaces
@@ -1205,7 +1213,7 @@ fn find_tab<'a>(state: &'a mut State, id: &str) -> Result<&'a mut Tab> {
         .context("Tab not found")
 }
 
-fn tab_tint(color: &str) -> Result<Option<String>> {
+fn parse_tint(color: &str) -> Result<Option<String>> {
     let color = color.trim();
     let hex = match color.to_ascii_lowercase().as_str() {
         "default" => return Ok(None),
@@ -1565,10 +1573,12 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "workspace_initial_tab".into(),
                 "worktree_regroup".into(),
                 "tab_appearance".into(),
+                "workspace_appearance".into(),
                 "agent_launch_permissions".into(),
                 "task_progress".into(),
                 "pane_links".into(),
                 "coordination_models".into(),
+                "task_review_policy".into(),
                 "app_settings_v1".into(),
                 "worktree_templates".into(),
             ]));
@@ -2061,6 +2071,17 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 bail!("not a split")
             }
         }
+        Request::RenameWorkspace { workspace, name } => {
+            let name = name.trim();
+            anyhow::ensure!(!name.is_empty(), "Workspace name cannot be empty");
+            let target = find_workspace(&mut s.state, &workspace)?;
+            target.name = name.to_owned();
+            target.auto_name = Some(false);
+        }
+        Request::TintWorkspace { workspace, color } => {
+            let target = find_workspace(&mut s.state, &workspace)?;
+            target.tint = Some(parse_tint(&color)?.unwrap_or_else(|| "default".into()));
+        }
         Request::RenameTab { tab, name } => {
             let name = name.trim();
             if name.is_empty() {
@@ -2069,7 +2090,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
             find_tab(&mut s.state, &tab)?.name = name.to_owned();
         }
         Request::TintTab { tab, color } => {
-            find_tab(&mut s.state, &tab)?.tint = tab_tint(&color)?;
+            find_tab(&mut s.state, &tab)?.tint = parse_tint(&color)?;
         }
         Request::Rename { id, name } => {
             for w in &mut s.state.workspaces {
@@ -2290,6 +2311,7 @@ fn create_with_initial_tab(
         parent: owner,
         team_root,
         context: None,
+        tint: None,
         auto_name: Some(automatic),
         active_pane: None,
         last_cwd: None,

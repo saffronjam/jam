@@ -1,5 +1,6 @@
 :root { color-scheme: light dark; font: 14px/1.55 -apple-system, sans-serif; overflow-wrap: anywhere; }
 body { margin: 0; }
+a { color: var(--jam-link, revert); }
 main { max-width: 80ch; padding: 16px clamp(12px, 4%, 36px); margin: auto; }
 main > :first-child { margin-top: 0; }
 h1, h2, h3, h4 { line-height: 1.2; margin: 1.3em 0 .45em; }

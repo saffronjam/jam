@@ -101,8 +101,8 @@ struct SettingsChoiceButton: View {
             height: min(320, options.reduce(CGFloat.zero) { $0 + ($1.detail == nil ? 28 : 40) })
           )
           .padding(6)
-          .background(Color(nsColor: theme.background))
-          .presentationBackground(Color(nsColor: theme.background))
+          .background(Color(nsColor: theme.menuBackground))
+          .presentationBackground(Color(nsColor: theme.menuBackground))
           .onExitCommand { presented = false }
       }
   }

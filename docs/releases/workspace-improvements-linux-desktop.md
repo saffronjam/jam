@@ -37,7 +37,7 @@ jam tab tint --tab "$tab" --color default
 
 Endpoints advertising `tab_appearance` accept `RenameTab {tab, name}` and `TintTab {tab, color}`. The resulting tab carries an optional uppercase `#RRGGBB` in `tint`. Clearing the tint removes the field. Read older state with a missing tint as the theme default. The CLI reports a server upgrade requirement for these commands on older endpoints.
 
-The presets are red, orange, yellow, green, teal, blue, purple and pink. The server resolves the preset to a color. Render that color from state so other clients see changes and the tab retains its appearance after restart. macOS mixes 25% tint into the selected tab fill and 15% into the inactive fill, uses the tint for the inactive outline, and carries the color into the drag preview. See [tab rendering](../../apps/macos/Sources/Jam/Jam.swift) and [drag handling](../../apps/macos/Sources/Jam/TabDragging.swift).
+The presets are red, orange, yellow, green, teal, blue, purple and pink. The server resolves the preset to a color. Render that color from state so other clients see changes and the tab retains its appearance after restart. An inactive tab mixes 15% tint into the theme background and uses the tint for its outline. A selected tab uses the chosen hue and darkens bright tints for contrast with its white label. The drag preview uses the same fill. See [tab rendering](../../apps/macos/Sources/Jam/Jam.swift) and [drag handling](../../apps/macos/Sources/Jam/TabDragging.swift).
 
 ## Sidebar and toolbar
 
@@ -48,6 +48,10 @@ The presets are red, orange, yellow, green, teal, blue, purple and pink. The ser
 - Ctrl+Shift+T on a remote workspace selects one new tab on that endpoint. When the daemon replies, the new terminal takes keyboard focus. The original tab keeps its live pane. Resizing the window keeps the selected tab reachable.
 
 ![Upgrade and Settings at the right edge above the preview drawer](workspace-improvements/toolbar-drawer.png)
+
+## Appearance
+
+Night Owl and Afterglow are desktop appearance preferences. Use the same theme with System, Light or Dark, preview it across the window while Settings is open, and persist the choice on Save. Night Owl uses charcoal and silver in dark mode and neutral paper and graphite in light mode. Afterglow uses aubergine and periwinkle in dark mode and pale lavender and indigo in light mode. The full sRGB values for terminal, sidebar, panels, selection, text, accent and borders are in [apps/macos/Sources/Jam/TerminalAppearance.swift](../../apps/macos/Sources/Jam/TerminalAppearance.swift). Apply the terminal colors to default cells and preserve explicit ANSI colors.
 
 ## Claude and Codex usage
 
@@ -61,7 +65,7 @@ Both providers use the same popover. Inherit the active Jam theme and window col
 
 The [bundled Jam skill](../../skills/jam/SKILL.md) and coordinator instructions use Jam's own CLI. Match the repository path and workspace ID on the requested machine, pass that workspace to worktree create or open, and verify each resulting parent and worker pane. An agent's coordinator ID and the checkout's sidebar parent are distinct. These steps also work on machines with no external Git skill.
 
-The [daemon integration tests](../../crates/jam/tests/persistence.rs) exercise moves across repositories, promotion, stale picker rejection, shell PID continuity, rollback on rejected requests, close behavior and restart persistence. The [native fixtures](../../apps/macos/Tests/JamUITests/TerminalSwitchTests.swift) cover overlay width, compact toolbar layout, keyboard focus, both usage popovers and the destination picker. The [sidebar interaction fixture](../../apps/macos/Tests/JamUITests/SidebarInteractionTests.swift) exercises the actual window hit targets and divider tracking and samples the WindowServer image above the open drawer. The screenshots come from native fixtures. The header checks also cover the minimum 800-point window, the visible upgrade control and the native window background in both themes.
+The [daemon integration tests](../../crates/jam/tests/persistence.rs) exercise moves across repositories, promotion, stale picker rejection, shell PID continuity, rollback on rejected requests, close behavior and restart persistence. The [native fixtures](../../apps/macos/Tests/JamUITests/TerminalSwitchTests.swift) cover overlay width, compact toolbar layout, keyboard focus, both usage popovers and the destination picker. The [sidebar interaction fixture](../../apps/macos/Tests/JamUITests/SidebarInteractionTests.swift) exercises the actual window hit targets and divider tracking and samples the WindowServer image above the open drawer. The screenshots come from native fixtures. The header checks also cover the minimum 800-point window, the visible upgrade control and the native window background in all four themes.
 
 ## Hosted previews in pane headers
 
@@ -71,6 +75,10 @@ Read `Pane.links` on local and remote snapshots. Show a compact, themed link but
 | --- | --- |
 | ![Pane header with Dashboard and API docs chips](workspace-improvements/hosted-links.png) | ![Narrow pane header with chip overflow](workspace-improvements/hosted-links-compact.png) |
 
-Offer **Close Preview** only for links with a shutdown method. While `closing` is true, show **Close requested** and disable duplicate requests. Surface `error` in the tooltip and offer **Retry Close Preview**. Keep the chip visible while awaiting shutdown. Both open and copy call the native `preview_url` action with `id` (the endpoint), `pane` and `link`. It returns a ready-to-use `url`. This preserves paths, query strings and fragments and supports authenticated SSH connections. The normal native state request retires unused forwards. A client calling Rust directly should pass raw remote snapshots to `remote::previews::retain`.
+Show **Close Preview** for links with a shutdown method. Keep the label and chip visible while awaiting shutdown. Agent-managed previews accept another click at any time. Process-managed previews disable the action until shutdown succeeds or fails. Show any error in the tooltip. Both open and copy call the native `preview_url` action with `id` (the endpoint), `pane` and `link`. It returns a ready-to-use `url`. This preserves paths, query strings and fragments and supports authenticated SSH connections. The normal native state request retires unused forwards. A client calling Rust directly should pass raw remote snapshots to `remote::previews::retain`.
 
 See the [protocol contract](../protocol.md), [agent commands and cleanup rules](../../skills/jam/SKILL.md), and [Swift chip and context menu](../../apps/macos/Sources/Jam/PaneLinks.swift).
+
+Workspace and worktree sidebar tints now travel with the workspace snapshot. Prefer its `tint` value to a previously saved desktop color, including an explicit `default` reset. Gate the shared picker on `workspace_appearance`. A selected tab with a custom tint keeps its hue. Tab context menus expose the same preset, custom and reset choices as the sidebar. Opening and closing tabs leave earlier tabs stationary. Closing a tab or hosted link fades it in place, then moves the items to its right together. The tab viewport and New Tab button follow the same motion. Launching or exiting a provider crossfades the header icon, title and activity indicator together. Both transitions respect Reduce Motion.
+
+Claude result and direct-message handoffs follow the same sender-authenticated path as assignments. The worker receives a `handoff` with its result. Tasks support coordinator acceptance or a required independent review through `task_review_policy`.

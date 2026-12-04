@@ -68,7 +68,7 @@ struct UsageDetails: View {
     .foregroundStyle(Color(nsColor: .labelColor))
     .buttonStyle(UsageActionStyle(theme: store.theme))
     .padding(16).frame(width: 400).frame(maxHeight: 550)
-    .background(Color(nsColor: store.theme.background))
+    .background(Color(nsColor: store.theme.menuBackground))
     .onChange(of: credits?.redeemable.map(\.id)) {
       if let confirmation, credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
       {
@@ -86,18 +86,18 @@ struct UsageDetails: View {
 
   private var details: some View {
     VStack(alignment: .leading, spacing: 14) {
-      if !report.windows.isEmpty { UsageBars(windows: report.windows, detailed: true) }
-      if report.windows.isEmpty && report.error == nil {
+      if !report.windows.isEmpty || report.extra?.percent != nil {
+        UsageBars(windows: report.windows, detailed: true, extra: report.extra)
+      }
+      if report.windows.isEmpty && report.extra?.percent == nil && report.error == nil {
         Text(report.availabilityText).foregroundStyle(.secondary)
       }
       if let extra = report.extra {
         if let balance = extra.balance {
           Text("\(balance.formatted()) \(extra.unit)").foregroundStyle(.secondary)
         }
-        if let used = extra.used {
-          Text(
-            "\(extra.label) · \(used.formatted())\(extra.limit.map { " / " + $0.formatted() } ?? "") \(extra.unit)"
-          ).foregroundStyle(.secondary)
+        if extra.percent == nil, let amount = extra.amount {
+          Text("\(extra.label) · \(amount)").foregroundStyle(.secondary)
         }
       }
       if let error = report.error { ErrorNotice(message: error) }
@@ -108,57 +108,61 @@ struct UsageDetails: View {
         Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
           .secondary)
       }
-      Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
-      VStack(alignment: .leading, spacing: 7) {
-        Text("Free resets").font(.headline)
-        if let source = resetSource, source.endpoint != selection.endpoint {
-          Text("Using this account on \(source.machine)").font(.caption).foregroundStyle(.secondary)
-        }
-        if credits == nil && resetError == nil && report.accountKey != nil && !redeeming {
-          ProgressView("Checking availability…").controlSize(.small)
-        }
-        if let credits {
-          Text(
-            credits.available == 1 ? "1 reset available" : "\(credits.available) resets available")
-          ForEach(credits.redeemable) { credit in
-            HStack {
-              VStack(alignment: .leading, spacing: 3) {
-                Text(credit.title ?? "\(report.name) limit reset").fontWeight(.medium)
-                if let expires = credit.expiresAt {
-                  Text("Expires \(timestamp(expires))").font(.caption).foregroundStyle(.secondary)
-                }
-              }
-              Spacer()
-              if confirmation == nil {
-                Button("Use reset…") { confirmation = credit }.disabled(redeeming)
+      if credits?.available != 0 || resetError != nil || redeeming || feedback != nil {
+        Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
+        resetSection
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var resetSection: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      Text("Free resets").font(.headline)
+      if let source = resetSource, source.endpoint != selection.endpoint {
+        Text("Using this account on \(source.machine)").font(.caption).foregroundStyle(.secondary)
+      }
+      if credits == nil && resetError == nil && report.accountKey != nil && !redeeming {
+        ProgressView("Checking availability…").controlSize(.small)
+      }
+      if let credits {
+        ForEach(credits.redeemable) { credit in
+          HStack {
+            VStack(alignment: .leading, spacing: 3) {
+              Text(credit.title ?? "\(report.name) limit reset").fontWeight(.medium)
+              if let expires = credit.expiresAt {
+                Text("Expires \(timestamp(expires))").font(.caption).foregroundStyle(.secondary)
               }
             }
-            if let selected = confirmation, selected.id == credit.id {
-              Text("Use one free reset for \(report.accountLabel ?? "this account")?")
-              HStack {
-                Spacer()
-                Button("Cancel") { confirmation = nil }
-                Button("Use free reset") {
-                  confirmation = nil
-                  Task { await redeem(credit) }
-                }
+            Spacer()
+            if confirmation == nil {
+              Button("Use reset…") { confirmation = credit }.disabled(redeeming)
+            }
+          }
+          if let selected = confirmation, selected.id == credit.id {
+            Text("Use one free reset for \(report.accountLabel ?? "this account")?")
+            HStack {
+              Spacer()
+              Button("Cancel") { confirmation = nil }
+              Button("Use free reset") {
+                confirmation = nil
+                Task { await redeem(credit) }
               }
             }
           }
         }
-        if redeeming { ProgressView("Redeeming reset…").controlSize(.small) }
-        if let feedback { Text(feedback) }
-        if let resetError {
-          Text(resetError).font(.caption).foregroundStyle(.secondary)
-          Button("Retry") { Task { await loadCredits(force: true) } }.disabled(redeeming)
-        } else if report.accountKey == nil {
-          Text("Account identity unavailable. Refresh usage after signing in.").font(.caption)
-            .foregroundStyle(.secondary)
-        } else if let credits, credits.available > 0 && credits.redeemable.isEmpty {
-          Text("No reset is currently claimable.").font(.caption).foregroundStyle(.secondary)
-        }
       }
-    }.frame(maxWidth: .infinity, alignment: .leading)
+      if redeeming { ProgressView("Redeeming reset…").controlSize(.small) }
+      if let feedback { Text(feedback) }
+      if let resetError {
+        Text(resetError).font(.caption).foregroundStyle(.secondary)
+        Button("Retry") { Task { await loadCredits(force: true) } }.disabled(redeeming)
+      } else if report.accountKey == nil {
+        Text("Account identity unavailable. Refresh usage after signing in.").font(.caption)
+          .foregroundStyle(.secondary)
+      } else if let credits, credits.available > 0 && credits.redeemable.isEmpty {
+        Text("No reset is currently claimable.").font(.caption).foregroundStyle(.secondary)
+      }
+    }
   }
 
   private func timestamp(_ seconds: Int64) -> String {

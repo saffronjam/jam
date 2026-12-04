@@ -133,7 +133,7 @@ struct TemplateTextInput: NSViewRepresentable {
       let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
       storage.beginEditing()
       storage.setAttributes(
-        [.font: font, .foregroundColor: NSColor.labelColor],
+        [.font: font, .foregroundColor: theme.foreground],
         range: NSRange(location: 0, length: storage.length))
       if let regex = try? NSRegularExpression(
         pattern: "\\{\\{\\s*([A-Za-z_][A-Za-z_0-9]*)\\s*\\}\\}")
@@ -153,7 +153,7 @@ struct TemplateTextInput: NSViewRepresentable {
         }
       }
       storage.endEditing()
-      editor.typingAttributes = [.font: font, .foregroundColor: NSColor.labelColor]
+      editor.typingAttributes = [.font: font, .foregroundColor: theme.foreground]
       editor.selectedRanges = selection
       let width = (editor.string as NSString).size(withAttributes: [.font: font]).width + 24
       editor.setFrameSize(
@@ -189,17 +189,9 @@ struct WorktreeTemplateEditor: View {
       if let error = preview.error {
         Text(error).font(.caption).foregroundStyle(.red)
       } else if let path = preview.path {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Example · repo: jam · branch: feature/login").font(.caption).foregroundStyle(
-            .secondary)
-          Text(path).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-            .lineLimit(2).truncationMode(.middle).help(path)
-        }
+        Text(path).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+          .lineLimit(2).truncationMode(.middle).help(path)
       }
-      Text(
-        "{{worktree}} replaces / with -. ~ uses each machine’s home directory. Existing worktrees stay where they are."
-      )
-      .font(.caption).foregroundStyle(.secondary)
     }
   }
 }

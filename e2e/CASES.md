@@ -2299,15 +2299,16 @@ Fixture: `usage-configured-login`.
 
 Behaviors: `accounts`.
 
-1. `('target_visible', 'Show usage details', 'button')`
-2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', 'Codex usage')`
-4. `('visible', 'fixture@example.invalid')`
-5. `('visible', 'Free resets')`
-6. `('key', 'ESCAPE')`
-7. `('pane_field', 'agent_provider', None)`
-8. `('run', 'printf configured-account-shell-usable')`
-9. `('output', 'configured-account-shell-usable')`
+1. `('target_visible', 'Show Codex usage details', 'button')`
+2. `('no_control', 'Show usage details', 'button')`
+3. `('click', 'Show Codex usage details', 'button')`
+4. `('visible', 'Codex usage')`
+5. `('visible', 'fixture@example.invalid')`
+6. `('target_visible', 'Done', 'button')`
+7. `('key', 'ESCAPE')`
+8. `('pane_field', 'agent_provider', None)`
+9. `('run', 'printf configured-account-shell-usable')`
+10. `('output', 'configured-account-shell-usable')`
 
 ## RENDER-001: Synchronized output hides partial redraws
 
@@ -2656,12 +2657,12 @@ Behaviors: `accounts`.
 4. `('visible', 'Claude')`
 5. `('absent', 'Next usage account')`
 6. `('click', 'Show Codex usage details', 'button')`
-7. `('visible', 'Free resets')`
+7. `('visible', 'Codex usage')`
 8. `('key', 'ESCAPE')`
 9. `('context', 'Fixture', 'machine')`
 10. `('click', 'Disconnect', 'menu')`
 11. `('click', 'Show Codex usage details', 'button')`
-12. `('visible', 'Free resets')`
+12. `('visible', 'Codex usage')`
 13. `('absent', 'Showing last known usage from Fixture.')`
 14. `('key', 'ESCAPE')`
 15. `('remote_workspace_preserved',)`
@@ -2681,7 +2682,7 @@ Behaviors: `accounts`.
 7. `('click', 'Previous usage account', 'button')`
 8. `('visible', 'second@example.invalid')`
 9. `('click', 'Show Codex usage details', 'button')`
-10. `('visible', 'Free resets')`
+10. `('visible', 'Codex usage')`
 11. `('key', 'ESCAPE')`
 12. `('context', 'Fixture', 'machine')`
 13. `('click', 'Disconnect', 'menu')`
@@ -3677,16 +3678,16 @@ Behaviors: `free-resets`.
 
 1. `('reset_offer', 'listed')`
 2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', '1 reset available')`
+3. `('visible', 'Use reset…')`
 4. `('click', 'Use reset…', 'button')`
 5. `('visible', 'Use one free reset for fixture@example.invalid?')`
 6. `('click', 'Cancel', 'button')`
 7. `('reset_receipts', 'codex', 0, 'listed')`
-8. `('visible', '1 reset available')`
+8. `('visible', 'Use reset…')`
 9. `('click', 'Use reset…', 'button')`
 10. `('click', 'Use free reset', 'button')`
 11. `('visible', 'Free reset applied.')`
-12. `('visible', '0 resets available')`
+12. `('absent', '0 resets available')`
 13. `('no_control', 'Use reset…', 'button')`
 14. `('reset_receipts', 'codex', 1, 'listed')`
 15. `('click', 'Done', 'button')`
@@ -3699,16 +3700,16 @@ Behaviors: `free-resets`.
 
 1. `('reset_offer', 'count')`
 2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', '1 reset available')`
+3. `('visible', 'Use reset…')`
 4. `('click', 'Use reset…', 'button')`
 5. `('visible', 'Use one free reset for fixture@example.invalid?')`
 6. `('click', 'Cancel', 'button')`
 7. `('reset_receipts', 'codex', 0, 'count')`
-8. `('visible', '1 reset available')`
+8. `('visible', 'Use reset…')`
 9. `('click', 'Use reset…', 'button')`
 10. `('click', 'Use free reset', 'button')`
 11. `('visible', 'Free reset applied.')`
-12. `('visible', '0 resets available')`
+12. `('absent', '0 resets available')`
 13. `('no_control', 'Use reset…', 'button')`
 14. `('reset_receipts', 'codex', 1, 'count')`
 15. `('click', 'Done', 'button')`
@@ -3721,16 +3722,16 @@ Behaviors: `free-resets`.
 
 1. `('reset_offer', 'claude')`
 2. `('click', 'Show Claude usage details', 'button')`
-3. `('visible', '1 reset available')`
+3. `('visible', 'Use reset…')`
 4. `('click', 'Use reset…', 'button')`
 5. `('visible', 'Use one free reset for fixture@example.invalid?')`
 6. `('click', 'Cancel', 'button')`
 7. `('reset_receipts', 'claude', 0, 'claude')`
-8. `('visible', '1 reset available')`
+8. `('visible', 'Use reset…')`
 9. `('click', 'Use reset…', 'button')`
 10. `('click', 'Use free reset', 'button')`
 11. `('visible', 'Free reset applied.')`
-12. `('visible', '0 resets available')`
+12. `('absent', '0 resets available')`
 13. `('no_control', 'Use reset…', 'button')`
 14. `('reset_receipts', 'claude', 1, 'claude')`
 15. `('click', 'Done', 'button')`
@@ -3743,7 +3744,7 @@ Behaviors: `free-resets`.
 
 1. `('reset_offer', 'unconfirmed')`
 2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', '1 reset available')`
+3. `('visible', 'Use reset…')`
 4. `('click', 'Use reset…', 'button')`
 5. `('click', 'Use free reset', 'button')`
 6. `('visible', 'Codex did not confirm this reset.')`
@@ -3764,12 +3765,12 @@ Behaviors: `free-resets`.
 
 1. `('reset_offer', 'listed')`
 2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', '1 reset available')`
+3. `('visible', 'Use reset…')`
 4. `('remember_reset_reads',)`
 5. `('click', 'Done', 'button')`
 6. `('relaunch',)`
 7. `('click', 'Show Codex usage details', 'button')`
-8. `('stable_visible', '1 reset available', 2)`
+8. `('stable_visible', 'Use reset…', 2)`
 9. `('same_reset_reads',)`
 10. `('reset_receipts', 'codex', 0, 'listed')`
 
@@ -3786,7 +3787,7 @@ Behaviors: `free-resets`.
 5. `('reset_receipts', 'codex', 0, 'mismatch')`
 6. `('reset_offer', 'listed')`
 7. `('click', 'Retry', 'button')`
-8. `('visible', '1 reset available')`
+8. `('visible', 'Use reset…')`
 9. `('enabled', 'Use reset…', 'button')`
 
 ## RECOVERY-008: An interrupted working Claude session gets one continuation in its original conversation

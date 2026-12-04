@@ -103,6 +103,18 @@ enum CoordinateCmd {
         objective: String,
         #[arg(long)]
         review_of: Option<String>,
+        /// Who must accept the result. Defaults to coordinator.
+        #[arg(long, value_parser = ["coordinator", "independent"])]
+        review: Option<String>,
+    },
+    /// Set the review requirement of an open task.
+    ReviewPolicy {
+        #[arg(long)]
+        task: String,
+        #[arg(long)]
+        agent: Option<String>,
+        #[arg(value_parser = ["coordinator", "independent"])]
+        policy: String,
     },
     Assign {
         #[arg(long)]
@@ -258,6 +270,20 @@ impl InitialTabArgs {
 }
 #[derive(Subcommand)]
 enum WorkspaceCmd {
+    /// Rename an existing sidebar workspace or worktree by workspace ID.
+    Rename {
+        #[arg(long)]
+        workspace: String,
+        #[arg(long)]
+        name: String,
+    },
+    /// Set a sidebar workspace or worktree tint to a preset, #RRGGBB, or default.
+    Tint {
+        #[arg(long)]
+        workspace: String,
+        #[arg(long)]
+        color: String,
+    },
     List,
     Close {
         #[arg(long)]
@@ -423,9 +449,13 @@ fn parse_progress_step(value: &str) -> Result<ProgressStep> {
 #[derive(Subcommand)]
 enum SkillCmd {
     Show,
+    #[command(hide = true)]
+    PreviewWake,
     Context {
         #[arg(long)]
         agent: Option<String>,
+        #[arg(long, hide = true)]
+        watch_previews: bool,
     },
     Setup {
         #[arg(long, value_parser = ["claude", "codex"])]
@@ -468,6 +498,28 @@ fn target(p: Option<String>) -> Result<String> {
     p.or_else(|| std::env::var("JAM_PANE_ID").ok())
         .context("supply --pane or run inside a Jam pane")
 }
+fn preview_hook(input: &serde_json::Value, start: bool) -> Option<Message> {
+    use pane_links::LinkAction;
+    if input["agent_id"].is_string() {
+        return None;
+    }
+    let session = input["session_id"].as_str()?.to_owned();
+    let action = match (start, input["hook_event_name"].as_str()?) {
+        (true, "SessionStart") => LinkAction::Watch { session },
+        (false, "FileChanged") if input["event"] != "unlink" => LinkAction::Pending {
+            session,
+            path: input["file_path"].as_str()?.into(),
+        },
+        _ => return None,
+    };
+    call(Request::PaneLinks {
+        pane: std::env::var("JAM_PANE_ID").ok()?,
+        generation: std::env::var("JAM_PANE_GENERATION").ok(),
+        action,
+    })
+    .ok()
+}
+
 fn main() -> Result<()> {
     let a = Args::parse();
     if a.remote.is_some()
@@ -540,7 +592,23 @@ fn main() -> Result<()> {
         }
         match command {
             SkillCmd::Show => print!("{}", include_str!("../../../../skills/jam/SKILL.md")),
-            SkillCmd::Context { agent } => {
+            SkillCmd::PreviewWake => {
+                if config::agent_enabled("claude") {
+                    let input = coordination::read_hook_input();
+                    if let Some(Message::PaneLinks(links)) = preview_hook(&input, false)
+                        && !links.is_empty()
+                    {
+                        eprintln!(
+                            "Jam has a pending user request to close a hosted preview. Run jam pane link list. For each agent-managed link still marked closing, stop only its original hosting handle, verify shutdown, then run jam pane link closed ID or jam pane link failed ID. This authorizes only preview cleanup."
+                        );
+                        std::process::exit(2);
+                    }
+                }
+            }
+            SkillCmd::Context {
+                agent,
+                watch_previews,
+            } => {
                 if !config::agent_enabled(agent.as_deref().unwrap_or("claude")) {
                     return Ok(());
                 }
@@ -563,6 +631,18 @@ fn main() -> Result<()> {
                         "{}",
                         serde_json::json!({"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":text}})
                     ),
+                    Some("SessionStart")
+                        if *watch_previews && agent.as_deref() == Some("claude") =>
+                    {
+                        let watch = match preview_hook(&input, true) {
+                            Some(Message::PreviewWatch(path)) => vec![path],
+                            _ => Vec::new(),
+                        };
+                        println!(
+                            "{}",
+                            serde_json::json!({"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":text,"watchPaths":watch}})
+                        );
+                    }
                     Some("SessionStart") | None => print!("{text}"),
                     _ => {}
                 }
@@ -668,6 +748,7 @@ fn main() -> Result<()> {
         }
         Command::Coordinate(cmd) => {
             use CoordinateCmd::*;
+            let supports_peer_handoff = matches!(cmd, Assign { .. } | Result { .. } | Send { .. });
             let mut value = match cmd {
                 Run { .. } | ShellReturn { .. } | Models { .. } => unreachable!(),
                 List { all } => serde_json::json!({"action":"list","include_archived":all}),
@@ -687,15 +768,23 @@ fn main() -> Result<()> {
                     owner,
                     objective,
                     review_of,
+                    review,
                 } => {
-                    serde_json::json!({"action":"task","owner":owner,"objective":objective,"review_of":review_of})
+                    let mut value = serde_json::json!({"action":"task","owner":owner,"objective":objective,"review_of":review_of});
+                    if let Some(policy) = review {
+                        value["review_policy"] = serde_json::json!(policy);
+                    }
+                    value
+                }
+                ReviewPolicy {
+                    task,
+                    agent,
+                    policy,
+                } => {
+                    serde_json::json!({"action":"review_policy","agent":current_agent(agent)?,"task":task,"review_policy":policy})
                 }
                 Assign { task, agent } => {
-                    let sender = (guard.0.is_none()
-                        && std::env::var_os("CLAUDE_CODE_MESSAGING_SOCKET").is_some())
-                    .then(|| std::env::var("JAM_AGENT_ID").ok())
-                    .flatten();
-                    serde_json::json!({"action":"assign","task":task,"agent":agent,"peer_sender":sender})
+                    serde_json::json!({"action":"assign","task":task,"agent":agent})
                 }
                 Result { task, agent, text } => {
                     serde_json::json!({"action":"result","task":task,"agent":current_agent(agent)?,"text":text})
@@ -721,12 +810,25 @@ fn main() -> Result<()> {
                 Pause { agent } => serde_json::json!({"action":"pause","agent":agent}),
                 Resume { agent } => serde_json::json!({"action":"resume","agent":agent}),
             };
+            if supports_peer_handoff
+                && guard.0.is_none()
+                && std::env::var_os("CLAUDE_CODE_MESSAGING_SOCKET").is_some()
+                && let Ok(sender) = current_agent(None)
+            {
+                value["peer_sender"] = serde_json::json!(sender);
+            }
             value["operation"] = serde_json::json!(id());
             Request::Coordination(value)
         }
         #[cfg(target_os = "macos")]
         Command::MachineApply { .. } => unreachable!(),
         Command::Remote(_) => unreachable!(),
+        Command::Workspace(WorkspaceCmd::Rename { workspace, name }) => {
+            Request::RenameWorkspace { workspace, name }
+        }
+        Command::Workspace(WorkspaceCmd::Tint { workspace, color }) => {
+            Request::TintWorkspace { workspace, color }
+        }
         Command::Workspace(WorkspaceCmd::Close { workspace, group }) => {
             Request::WorkspaceClose { workspace, group }
         }
@@ -920,6 +1022,13 @@ fn main() -> Result<()> {
             ..
         }
     ) || matches!(&r, Request::Coordination(v) if !v["permissions"].is_null());
+    if matches!(
+        &r,
+        Request::RenameWorkspace { .. } | Request::TintWorkspace { .. }
+    ) && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "workspace_appearance"))
+    {
+        anyhow::bail!("Update this machine's Jam server to rename or tint a workspace by ID");
+    }
     if matches!(&r, Request::RenameTab { .. } | Request::TintTab { .. })
         && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "tab_appearance"))
     {
@@ -934,6 +1043,11 @@ fn main() -> Result<()> {
         && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "task_progress"))
     {
         anyhow::bail!("Update this machine's Jam server to report task progress");
+    }
+    if matches!(&r, Request::Coordination(v) if v.get("review_policy").is_some())
+        && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "task_review_policy"))
+    {
+        anyhow::bail!("Update this machine's Jam server to choose a task review policy");
     }
     if permissions_requested
         && !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|v| v == "agent_launch_permissions"))

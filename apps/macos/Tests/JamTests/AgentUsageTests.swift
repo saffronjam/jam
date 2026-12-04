@@ -21,6 +21,16 @@ struct AgentUsageTests {
       AgentUsageReport.self, from: JSONSerialization.data(withJSONObject: value))
   }
   static func run() throws {
+    for used in [0.0, 90, 91, 100, 120] {
+      let extra = AgentUsageExtra(
+        label: "Extra usage", unit: "EUR", used: used, limit: 100, balance: nil)
+      assert(extra.percent == used && extra.amount!.hasSuffix(" EUR"))
+    }
+    for limit: Double? in [0, nil] {
+      assert(
+        AgentUsageExtra(label: "Extra usage", unit: "EUR", used: 1, limit: limit, balance: nil)
+          .percent == nil)
+    }
     let local = try report("codex", account: "account-a", profile: "local")
     let shared = try report("codex", account: "account-a", profile: "remote", active: 2)
     let other = try report("codex", account: "account-b", profile: "remote")

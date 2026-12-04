@@ -45,9 +45,12 @@ final class WorkspaceFinder: ObservableObject {
       store.focusTerminal()
     }
   }
+  static let motionDuration = 0.2
+  static let motionCurve = UnitCurve.bezier(
+    startControlPoint: UnitPoint(x: 0.22, y: 1), endControlPoint: UnitPoint(x: 0.36, y: 1))
   static var animation: Animation? {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-      ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.2)
+      ? nil : .timingCurve(motionCurve, duration: motionDuration)
   }
   private func visibleTerminals() -> [TerminalNSView] {
     guard let store, let root = NSApp.keyWindow?.contentView else { return [] }

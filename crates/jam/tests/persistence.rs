@@ -531,6 +531,31 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
             Some(root.as_str())
         );
     }
+    let child = children[0].clone();
+    assert!(matches!(
+        d.request(Request::RenameWorkspace {
+            workspace: child.clone(),
+            name: "Sidebar child".into()
+        }),
+        Message::State(_)
+    ));
+    assert!(matches!(
+        d.request(Request::TintWorkspace {
+            workspace: child.clone(),
+            color: "#447799".into()
+        }),
+        Message::State(_)
+    ));
+    for w in d.state().workspaces {
+        if w.id == child {
+            assert_eq!(w.parent.as_deref(), Some(root.as_str()));
+            assert_eq!(w.name, "Sidebar child");
+            assert_eq!(w.tint.as_deref(), Some("#447799"));
+        } else {
+            assert!(w.tint.is_none());
+            assert_ne!(w.name, "Sidebar child");
+        }
+    }
     let first_pane = state
         .panes
         .iter()
@@ -651,7 +676,7 @@ fn worktree_membership_survives_directory_changes_and_is_container_scoped() {
     assert!(paths.iter().all(|p| p.exists()));
 }
 #[test]
-fn cli_tab_appearance_persists_and_only_targets_tabs() {
+fn cli_workspace_and_tab_appearance_persist_and_target_their_own_ids() {
     let mut d = Daemon::start();
     let state = d.create();
     let workspace = &state.workspaces[0];
@@ -692,6 +717,28 @@ fn cli_tab_appearance_persists_and_only_targets_tabs() {
             .status
             .success()
     );
+    for (command, flag, value) in [
+        ("rename", "--name", "Sidebar name"),
+        ("tint", "--color", "red"),
+    ] {
+        assert!(
+            cli(&[
+                "workspace",
+                command,
+                "--workspace",
+                &workspace.id,
+                flag,
+                value
+            ])
+            .status
+            .success()
+        );
+        assert!(
+            !cli(&["workspace", command, "--workspace", id, flag, value])
+                .status
+                .success()
+        );
+    }
     let _ = d.request(Request::Stop);
     d.child.wait().unwrap();
     d.child = Daemon::launch(&d.socket, d.dir.path());
@@ -702,10 +749,22 @@ fn cli_tab_appearance_persists_and_only_targets_tabs() {
         )
     });
     let restored = &d.state().workspaces[0];
-    assert_eq!(
-        (&restored.name, &restored.tabs[0].id),
-        (&workspace.name, id)
+    assert_eq!(restored.tabs[0].id, *id);
+    assert_eq!(restored.name, "Sidebar name");
+    assert_eq!(restored.tint.as_deref(), Some("#E46B6B"));
+    assert!(
+        cli(&[
+            "workspace",
+            "tint",
+            "--workspace",
+            &workspace.id,
+            "--color",
+            "default"
+        ])
+        .status
+        .success()
     );
+    assert_eq!(d.state().workspaces[0].tint.as_deref(), Some("default"));
     assert_eq!(restored.tabs[0].name, "Review");
     assert_eq!(restored.tabs[0].tint.as_deref(), Some("#AB453F"));
     assert!(
@@ -2738,24 +2797,18 @@ fn hosted_preview_pane_cli_and_process_lifecycle() {
 fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement() {
     use pane_links::{CloseMethod, LinkAction};
     use serde_json::json;
-    use std::{io::Read, os::unix::net::UnixListener};
     let d = Daemon::start();
     let pane = d.create().panes.remove(0).id;
-    // A shell-launched agent registers while its job owns the terminal.
-    // Keep that job alive through both close notifications.
     d.send(
         &pane,
         "sh -c 'echo ready > publisher-ready; read -r line'\r",
     );
     d.until(|| d.dir.path().join("publisher-ready").is_file());
     let session = jam_core::id();
-    let path = d.dir.path().join("preview-agent.sock");
-    let listener = UnixListener::bind(&path).unwrap();
-    listener.set_nonblocking(true).unwrap();
     let register = |event: &str, ready: bool| {
         let reply = d.request(Request::Coordination(json!({
             "action":"register","pane":pane,"provider":"claude","session":session,
-            "event":event,"ready":ready,"socket":path,"token":"preview-stub"
+            "event":event,"ready":ready
         })));
         assert!(matches!(reply, Message::Coordination(_)), "{reply:?}");
     };
@@ -2766,6 +2819,11 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
             generation: None,
             action,
         })
+    };
+    let Message::PreviewWatch(path) = send(LinkAction::Watch {
+        session: session.clone(),
+    }) else {
+        panic!("session failed to subscribe");
     };
     let Message::PaneLink(chip) = send(LinkAction::Add {
         name: "Private Label".into(),
@@ -2787,45 +2845,57 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
             "{reply:?}"
         );
     }
-    assert_eq!(
-        listener.accept().unwrap_err().kind(),
-        std::io::ErrorKind::WouldBlock
-    );
+    assert!(std::fs::read(&path).unwrap().is_empty());
     register("Stop", true);
-    let receive = || {
-        let mut bytes = String::new();
-        d.until(|| match listener.accept() {
-            Ok((mut peer, _)) => {
-                peer.set_nonblocking(true).unwrap();
-                d.until(|| match peer.read_to_string(&mut bytes) {
-                    Ok(_) => true,
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
-                    Err(e) => panic!("{e}"),
-                });
-                true
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => false,
-            Err(e) => panic!("{e}"),
-        });
-        assert!(
-            bytes.contains(&chip.id),
-            "Received {bytes:?}, state {:?}",
-            d.state().panes[0].links
-        );
-        assert!(!bytes.contains("Private Label"));
-        assert!(!bytes.contains("localhost:9000"));
+    let received = || std::fs::read(&path).unwrap() == b"1";
+    d.until(received);
+    let hook = |session: &str, path: &std::path::Path| {
+        use std::{io::Write, process::Stdio};
+        let mut child = Command::new(env!("CARGO_BIN_EXE_jam"))
+            .args(["skill", "preview-wake"])
+            .env("JAM_SOCKET", &d.socket)
+            .env("JAM_STATE_DIR", d.dir.path().join("state"))
+            .env("JAM_PANE_ID", &pane)
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let event = json!({"hook_event_name":"FileChanged","event":"change","session_id":session,"file_path":path});
+        write!(child.stdin.take().unwrap(), "{event}").unwrap();
+        child.wait_with_output().unwrap()
     };
-    receive();
+    assert!(hook(&jam_core::id(), &path).status.success());
+    assert!(hook(&session, d.dir.path()).status.success());
+    let wake = hook(&session, &path);
+    assert_eq!(wake.status.code(), Some(2));
+    let reminder = String::from_utf8(wake.stderr).unwrap();
+    assert!(reminder.contains("jam pane link list"));
+    assert!(!reminder.contains("Private Label") && !reminder.contains("localhost:9000"));
+    // The first wake was missed. Retrying while closing must send a new wake.
+    std::fs::write(&path, []).unwrap();
+    d.until(|| {
+        close();
+        received()
+    });
     let failed = send(LinkAction::Failed {
         link: chip.id.clone(),
     });
     assert!(matches!(failed,Message::PaneLink(ref v) if !v.closing && v.error.is_some()));
+    assert!(hook(&session, &path).status.success());
+    std::fs::write(&path, []).unwrap();
     close();
-    receive();
+    d.until(received);
+    assert!(matches!(
+        send(LinkAction::Closed {
+            link: chip.id.clone()
+        }),
+        Message::Ok
+    ));
     assert!(matches!(
         send(LinkAction::Closed { link: chip.id }),
         Message::Ok
     ));
+    assert!(hook(&session, &path).status.success());
     assert!(d.state().panes[0].links.is_empty());
 }
 

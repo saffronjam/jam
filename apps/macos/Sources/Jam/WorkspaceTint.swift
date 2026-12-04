@@ -38,55 +38,88 @@ struct WorkspaceTint {
   }
 }
 
+enum TintTarget {
+  case sidebar(String)
+  case tab(String)
+}
+
 extension Store {
   func tint(for workspace: String?) -> NSColor? {
-    guard let workspace, let value = workspaceTints[workspace] else { return nil }
-    return WorkspaceTint.color(value)
+    workspace.flatMap(workspaceTintValue).flatMap(WorkspaceTint.color)
   }
   func setTint(_ hex: String?, for workspace: String) {
     if let hex, WorkspaceTint.color(hex) == nil { return }
-    workspaceTints[workspace] = hex
+    // Older servers and coordinator rows keep their desktop-local colors.
+    if workspaces.contains(where: { $0.id == workspace }),
+      capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: workspace)]?.contains(
+        "workspace_appearance") == true
+    {
+      request(["TintWorkspace": ["workspace": workspace, "color": hex ?? "default"]])
+    } else {
+      localWorkspaceTints[workspace] = hex
+    }
   }
-  func tintMenu(for workspace: String) -> NSMenu {
+  private func setTint(_ hex: String?, target: TintTarget) {
+    switch target {
+    case .sidebar(let id): setTint(hex, for: id)
+    case .tab(let id): request(["TintTab": ["tab": id, "color": hex ?? "default"]])
+    }
+  }
+  func tintEntry(for target: TintTarget) -> NSMenuItem {
+    let entry = NSMenuItem(title: "Tint", action: nil, keyEquivalent: "")
+    let value: String?
+    switch target {
+    case .sidebar(let id): value = workspaceTintValue(id)
+    case .tab(let id):
+      value = workspaces.lazy.compactMap { $0.tabs.first { $0.id == id } }.first?.tint
+      entry.isEnabled =
+        !Store.layoutPlaceholder(id)
+        && capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: id)]?.contains("tab_appearance")
+          == true
+    }
+    let color = value.flatMap(WorkspaceTint.color)
+    entry.image = color.map(WorkspaceTint.swatch)
     let menu = NSMenu(title: "Tint")
     menu.allowsContextMenuPlugIns = false
-    let reset = SidebarMenuItem(title: "Default") { self.setTint(nil, for: workspace) }
-    reset.state = workspaceTints[workspace] == nil ? .on : .off
+    menu.autoenablesItems = false
+    entry.submenu = menu
+    let reset = SidebarMenuItem(title: "Default") { self.setTint(nil, target: target) }
+    reset.state = color == nil ? .on : .off
     menu.addItem(reset)
     for preset in WorkspaceTint.presets {
-      let item = SidebarMenuItem(title: preset.name) { self.setTint(preset.hex, for: workspace) }
+      let item = SidebarMenuItem(title: preset.name) { self.setTint(preset.hex, target: target) }
       item.image = WorkspaceTint.swatch(WorkspaceTint.color(preset.hex)!)
-      item.state = workspaceTints[workspace] == preset.hex ? .on : .off
+      item.state = value?.uppercased() == preset.hex ? .on : .off
       menu.addItem(item)
     }
     menu.addItem(.separator())
-    menu.addItem(
-      SidebarMenuItem(title: "Custom…") {
-        if self.tintPicker == nil { self.tintPicker = WorkspaceTintPicker(store: self) }
-        self.tintPicker?.show(workspace: workspace)
-      })
-    return menu
+    let custom = SidebarMenuItem(title: "Custom…") {
+      if self.tintPicker == nil { self.tintPicker = WorkspaceTintPicker() }
+      self.tintPicker?.show(color: color) { [weak self] hex in self?.setTint(hex, target: target) }
+    }
+    custom.state =
+      color != nil && !WorkspaceTint.presets.contains(where: { $0.hex == value?.uppercased() })
+      ? .on : .off
+    menu.addItem(custom)
+    return entry
   }
 }
 
 final class WorkspaceTintPicker: NSObject {
-  weak var store: Store?
-  var workspace: String?
-  init(store: Store) { self.store = store }
-  func show(workspace: String) {
-    self.workspace = workspace
+  private var change: ((String) -> Void)?
+  func show(color: NSColor?, change: @escaping (String) -> Void) {
+    self.change = change
     let panel = NSColorPanel.shared
     panel.setTarget(nil)
-    panel.color = store?.tint(for: workspace) ?? .controlAccentColor
+    panel.color = color ?? .controlAccentColor
     panel.showsAlpha = false
-    panel.isContinuous = true
+    panel.isContinuous = false
     panel.setTarget(self)
     panel.setAction(#selector(changed(_:)))
     NSApp.activate()
     panel.makeKeyAndOrderFront(nil)
   }
   @objc func changed(_ panel: NSColorPanel) {
-    guard let workspace, let hex = WorkspaceTint.hex(panel.color) else { return }
-    store?.setTint(hex, for: workspace)
+    if let hex = WorkspaceTint.hex(panel.color) { change?(hex) }
   }
 }

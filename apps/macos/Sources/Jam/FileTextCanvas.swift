@@ -17,7 +17,7 @@ struct FileTextCanvas: NSViewRepresentable {
     text.isSelectable = true
     text.isRichText = false
     text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-    text.textColor = .labelColor
+    text.textColor = theme.foreground
     text.textContainerInset = NSSize(width: 6, height: 8)
     text.drawsBackground = false
     scroll.drawsBackground = false
@@ -64,6 +64,7 @@ struct FileTextCanvas: NSViewRepresentable {
       self.model = canvas.model
       self.drawer = !canvas.expanded
       self.visible = canvas.visible
+      if theme != canvas.theme { text?.textColor = canvas.theme.foreground }
       self.theme = canvas.theme
       guard initialID != canvas.page.id, let text else {
         schedule()

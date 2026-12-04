@@ -945,6 +945,9 @@ pub fn scope(value: &mut serde_json::Value, endpoint: &str, encode: bool) -> Res
                     "assignee",
                     "root",
                     "review_of",
+                    "result_message",
+                    "delivery_message",
+                    "message",
                     "cancelled_with",
                 ]
                 .contains(&key) =>

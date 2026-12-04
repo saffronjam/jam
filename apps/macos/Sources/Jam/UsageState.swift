@@ -23,6 +23,13 @@ struct AgentUsageExtra: Decodable, Equatable {
   let used: Double?
   let limit: Double?
   let balance: Double?
+  var percent: Double? {
+    guard let used, let limit, used.isFinite, limit.isFinite, limit > 0 else { return nil }
+    return used / limit * 100
+  }
+  var amount: String? {
+    used.map { $0.formatted() + (limit.map { " / " + $0.formatted() } ?? "") + " " + unit }
+  }
 }
 struct AgentUsageReport: Decodable, Equatable, Identifiable {
   let provider: String

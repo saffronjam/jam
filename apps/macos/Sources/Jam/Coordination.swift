@@ -111,6 +111,10 @@ struct CoordinationView: View {
   }
   private func taskState(_ task: [String: Any]) -> String {
     if task["archived"] as? Bool == true { return task["state"] as? String ?? "Archived" }
+    if task["state"] as? String == "review" {
+      return task["review_policy"] as? String == "coordinator"
+        ? "Awaiting coordinator acceptance" : "Independent review required"
+    }
     switch task["delivery_status"] as? String {
     case "waiting_for_agent": return "Waiting for agent readiness"
     case "queued": return "Queued for delivery"

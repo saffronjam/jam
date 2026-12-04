@@ -105,6 +105,7 @@ struct AppSettingsView: View {
   let close: () -> Void
   @StateObject private var draft: SettingsDraft
   @State private var section = "General"
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var theme: JamTheme
   @State private var modelProvider = "claude"
   @State private var modelEndpoint = ""
@@ -181,7 +182,21 @@ struct AppSettingsView: View {
           recording = nil
           return nil
         }
-      }.onDisappear { if let recorder { NSEvent.removeMonitor(recorder) } }
+      }
+      .onChange(of: theme) { previewAppearance() }
+      .onChange(of: draft.config.appearance) { previewAppearance() }
+      .onDisappear {
+        if let recorder { NSEvent.removeMonitor(recorder) }
+        withAnimation(reduceMotion ? nil : WorkspaceFinder.animation) {
+          store.appearancePreview = nil
+        }
+      }
+  }
+  private func previewAppearance() {
+    guard draft.loaded else { return }
+    withAnimation(reduceMotion ? nil : WorkspaceFinder.animation) {
+      store.appearancePreview = (theme, draft.config.appearance)
+    }
   }
   private func categoryButton(_ title: String, icon: Image) -> some View {
     Button {
@@ -213,17 +228,17 @@ struct AppSettingsView: View {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: draft.path)])
       } label: {
         Label {
-          Text("Settings File").font(.system(size: 12))
+          Text("Settings File").font(.system(size: 13, weight: .medium))
         } icon: {
           Image(systemName: "doc.text").font(.system(size: 13)).frame(width: 20)
-        }.foregroundStyle(.secondary)
+        }.foregroundStyle(.primary)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 10).frame(height: 32).contentShape(Rectangle())
+          .padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
       }.buttonStyle(.plain).disabled(draft.path.isEmpty).help(draft.path)
     }.padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 8)
       .frame(width: 180, alignment: .leading)
       .frame(maxHeight: .infinity)
-      .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12))
+      .background(theme.panelFill(), in: RoundedRectangle(cornerRadius: 12))
       .padding(.leading, 8).padding(.vertical, 8)
   }
   private var footer: some View {
@@ -269,8 +284,6 @@ struct AppSettingsView: View {
         Divider()
         settingToggle("Allow deleting checkout files", isOn: $draft.config.allowWorkspaceDeletion)
       }
-      settingsNote(
-        "Closing a workspace preserves its files. The deletion setting controls Delete Checkout.")
       settingsGroup("Terminal") {
         settingToggle("Copy text on selection", isOn: $draft.config.copyOnSelect)
       }
@@ -300,9 +313,6 @@ struct AppSettingsView: View {
           }
         }
       }
-      settingsNote(
-        "Applies to all connected machines. Disabled integrations hide usage and coordination. Terminal commands still work."
-      )
     case "Coordination":
       settingsGroup("Team") {
         HStack {
@@ -397,6 +407,7 @@ struct AppSettingsView: View {
           Text("Claude").tag("claude")
           Text("Codex").tag("codex")
         }.pickerStyle(.segmented).labelsHidden().fixedSize()
+          .tint(Color(nsColor: theme.segmentFill))
           .onChange(of: modelProvider) { _, _ in loadModels() }
         Spacer()
         if !store.remotes.isEmpty {
@@ -434,7 +445,7 @@ struct AppSettingsView: View {
           let resolved = choices.effective(field, fallback: catalogs[catalogKey]?.defaultModel)
           HStack(spacing: 12) {
             Text(label).frame(width: 105, alignment: .leading)
-            TextField("Jam default · \(resolved)", text: model)
+            TextField(resolved, text: model)
               .font(.system(size: 12, design: .monospaced)).accessibilityLabel("\(label) model")
             SettingsChoiceButton(
               label: "Choose \(label.lowercased()) model", selection: model,
@@ -466,7 +477,7 @@ struct AppSettingsView: View {
       VStack(alignment: .leading, spacing: 12, content: content)
         .font(.system(size: 13)).controlSize(.small).toggleStyle(.switch)
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        .background(theme.panelFill(), in: RoundedRectangle(cornerRadius: 10))
     }
   }
   private func settingsNote(_ text: String) -> some View {
