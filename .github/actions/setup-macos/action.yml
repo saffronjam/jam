@@ -5,6 +5,4 @@ runs:
   steps:
     - name: Select pinned Xcode and SDK
       shell: bash
-      run: |
-        python3 scripts/macos_toolchain.py --github-actions
-        echo "ZIG=$GITHUB_WORKSPACE/scripts/macos_ci_zig.py" >> "$GITHUB_ENV"
+      run: python3 scripts/macos_toolchain.py --github-actions

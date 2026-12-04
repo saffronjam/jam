@@ -1,6 +1,34 @@
 #!/usr/bin/env python3
 """Install the pinned Zig toolchain into the project cache, never globally."""
-import hashlib, io, os, pathlib, platform, tarfile, urllib.request
+import hashlib, io, os, pathlib, platform, tarfile, tempfile, urllib.request
+
+
+def cache_ghostty_aro():
+    # translate-c fetches Aro from Codeberg. Ghostty mirrors the same pinned
+    # Zig package as a ready-to-use cache archive for offline builds.
+    if os.environ.get('GHOSTTY_ZIG_SYSTEM_DIR'):
+        return
+    xdg_cache = pathlib.Path(os.environ.get('XDG_CACHE_HOME') or pathlib.Path.home() / '.cache')
+    zig_cache = pathlib.Path(os.environ.get('ZIG_GLOBAL_CACHE_DIR') or xdg_cache / 'zig')
+    package = zig_cache / 'p' / 'aro-0.0.0-JSD1QtuBNwCASyBtNF3pqTl_W3oAJQGEVyFAtrBSE_Pa.tar.gz'
+    checksum = 'cbe70387fdec7ba9bdaea4c28f1ea4a09a771eec03fd8165bff1f9ae9f604daa'
+    if package.is_file() and hashlib.sha256(package.read_bytes()).hexdigest() == checksum:
+        return
+    request = urllib.request.Request(
+        'https://deps.files.ghostty.org/aro-d0c8c4d9c55daa7ef6e40cf0f630a5b5e900989b.tar.gz',
+        headers={'User-Agent': 'jam-bootstrap/1'},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != checksum:
+        raise RuntimeError('Ghostty Aro checksum mismatch')
+    package.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=package.parent) as temp:
+        archive = pathlib.Path(temp) / package.name
+        archive.write_bytes(data)
+        archive.replace(package)
+
+
 root = pathlib.Path(__file__).resolve().parent.parent
 os_name = {'Darwin': 'macos', 'Linux': 'linux'}[platform.system()]
 arch = {'arm64': 'aarch64', 'aarch64': 'aarch64', 'x86_64': 'x86_64'}[platform.machine()]
@@ -33,3 +61,4 @@ if link.is_symlink():
 if not link.exists():
     link.symlink_to(name, target_is_directory=True)
 print(f'Zig 0.17.0: {directory}')
+cache_ghostty_aro()

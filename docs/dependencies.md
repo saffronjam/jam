@@ -25,6 +25,8 @@ Jam ships the upstream browser distributions and their LICENSE files in `assets/
 
 All Rust transitive versions are recorded in Cargo.lock. Building the bindings fetches Ghostty's pinned source into the Cargo build cache. There is no Ghostty app submodule or patched Ghostty renderer. Only `jam-core` uses terminal APIs; only `jam-render` implements terminal graphics; `jam-native` exposes the small C bridge used by Swift.
 
+The bootstrap script caches Ghostty's checksum-verified Aro archive on macOS and Linux. When updating Ghostty, match the Aro URL and Zig package hash in its `build.zig.zon` and update the archive checksum. Builds that supply `GHOSTTY_ZIG_SYSTEM_DIR` use their own offline packages.
+
 Use official rustup builds for macOS deployment compatibility. Some package-manager Rust distributions build their standard library for the host OS, defeating an older deployment target. The justfile puts rustup's shims before package-manager binaries.
 
 Primary source references: [Ghostty library](https://github.com/ghostty-org/ghostty/tree/108cacb17ed8990840cd14abfce43d8ed8503ca1), [bindings](https://github.com/Uzaaft/libghostty-rs/tree/483ea3d5247b214060da58ef6037a95f30ae89fb), [glyphon](https://github.com/grovesNL/glyphon), [cosmic-text](https://github.com/pop-os/cosmic-text), [wgpu](https://github.com/gfx-rs/wgpu), [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
