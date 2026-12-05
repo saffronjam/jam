@@ -689,7 +689,10 @@ pub fn open(
     dialog.connect_closed(glib::clone!(
         #[weak]
         desktop,
-        move |_| desktop.preview_theme(None)
+        move |_| {
+            desktop.preview_theme(None);
+            desktop.restore_focus();
+        }
     ));
     let expected = revision.clone();
     save.connect_clicked(glib::clone!(

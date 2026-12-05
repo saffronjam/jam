@@ -264,7 +264,7 @@ Fixture: `isolated local installation`.
 Fixture: `isolated local installation`.
 
 1. `('remember_pids',)`
-2. `('context', 'Local')`
+2. `('context', 'Local', 'machine')`
 3. `('click', 'Restart Server…')`
 4. `('click', 'Cancel')`
 5. `('same_pids',)`

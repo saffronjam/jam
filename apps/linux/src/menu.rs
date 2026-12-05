@@ -62,7 +62,11 @@ pub fn popup_with_providers(
             .sync_create()
             .build();
         let action = action.clone();
-        mapped.connect_activate(move |_, _| action.activate(None));
+        mapped.connect_activate(move |_, _| {
+            // Let the popover return keyboard focus before opening an inline editor or dialog.
+            let action = action.clone();
+            glib::idle_add_local_once(move || action.activate(None));
+        });
         group.add_action(&mapped);
         menu.append_item(&item);
     };

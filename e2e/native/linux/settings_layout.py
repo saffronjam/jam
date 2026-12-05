@@ -38,8 +38,13 @@ def check_settings(desktop, showing, origin, output):
     desktop.chord(1)
     click(button("Settings"))
     click(button("Agents"))
-    cancel, save = rect(button("Cancel")), rect(button("Save"))
-    assert abs(cancel.y - save.y) <= 1 and cancel.x + cancel.width <= save.x
+    def aligned_footer():
+        cancel, save = rect(button("Cancel")), rect(button("Save"))
+        if cancel.width > 0 and save.width > 0 and abs(cancel.y - save.y) <= 1 and cancel.x + cancel.width <= save.x:
+            return save
+        return None
+
+    save = wait(aligned_footer, "aligned Cancel and Save buttons after the dialog opens")
     assert rect(button("Tasks and Agents")).y > rect(button("Keyboard")).y + 60
     assert rect(button("Settings File")).y > rect(button("Tasks and Agents")).y
     assert save.y > rect(button("Tasks and Agents")).y - 10

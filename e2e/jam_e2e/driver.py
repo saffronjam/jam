@@ -684,6 +684,10 @@ class Desktop:
                       "or self::switch or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
             # GtkMenuButton wraps a toggle carrying the same accessible name.
             query += f"[not(self::toggle_button and parent::*[self::button or self::push_button][@name={value}])]"
+        if self.platform == "linux" and role == "toggle":
+            # AdwSwitchRow exposes the whole row and its nested switch with the
+            # same role and name. The row handles clicks across its full width.
+            query += f"[not(ancestor::*[self::switch or self::check_box or self::toggle_button][@name={value}])]"
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"
         # The active upgrade sheet nests inside the Settings sheet, which can
         # still report its own Cancel button as displayed in the native tree.

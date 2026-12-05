@@ -987,7 +987,7 @@ done
         receipt = profile.socket.parent / "release.json"
         if op == "restart_server":
             before = json.loads(receipt.read_text())
-            ui.context("Local")
+            ui.context("Local", "machine")
             ui.click("Restart Server…")
             ui.click("Restart Server", "button")
         else:

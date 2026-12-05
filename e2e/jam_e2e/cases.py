@@ -225,7 +225,7 @@ case(
     "LIFE-004",
     "Cancelled server restart leaves the shell alive",
     ("remember_pids",),
-    ("context", "Local"),
+    ("context", "Local", "machine"),
     ("click", "Restart Server…"),
     ("click", "Cancel"),
     ("same_pids",),

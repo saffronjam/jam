@@ -48,6 +48,13 @@ pub fn install(
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
+    let empty = gtk::Label::builder()
+        .label("No matching commands")
+        .css_classes(["dim-label"])
+        .margin_top(8)
+        .margin_bottom(8)
+        .build();
+    list.set_placeholder(Some(&empty));
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .max_content_height(320)
@@ -86,8 +93,8 @@ pub fn install(
 
         move |query: &str| {
             choices.borrow_mut().clear();
-            while let Some(child) = list.first_child() {
-                list.remove(&child);
+            while let Some(row) = list.row_at_index(0) {
+                list.remove(&row);
             }
             let Some(desktop) = weak.upgrade() else {
                 return;
