@@ -1,6 +1,7 @@
 use crate::{session::Selection, window::Desktop};
 use adw::prelude::*;
 use anyhow::{Result, bail};
+use futures_util::future::{Either, select};
 use gtk::{gio, glib};
 use jam_core::{Message, Request, State};
 use std::{rc::Rc, time::Duration};
@@ -108,9 +109,6 @@ fn confirm(
 }
 
 fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
-    if desktop.removing.borrow().contains(id) {
-        return;
-    }
     let ids: Vec<_> = desktop
         .layout
         .borrow()
@@ -123,6 +121,9 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
         })
         .map(|w| w.id.clone())
         .collect();
+    if ids.is_empty() || ids.iter().any(|id| desktop.removing.borrow().contains(id)) {
+        return;
+    }
     desktop.removing.borrow_mut().extend(ids.iter().cloned());
     desktop.select(Selection::Keep);
     let id = id.to_owned();
@@ -139,7 +140,23 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
             },
         };
         let endpoint = jam_client::endpoint::of(&id).to_owned();
-        let result = gio::spawn_blocking(move || finish(&endpoint, request)).await;
+        let operation = gio::spawn_blocking(move || finish(&endpoint, request));
+        let delay = glib::timeout_future(Duration::from_millis(300));
+        let result = match select(operation, delay).await {
+            Either::Left((result, _)) => result,
+            Either::Right(((), operation)) => {
+                if let Some(desktop) = weak.upgrade() {
+                    let label = match action {
+                        Removal::Close { .. } => "Closing workspace",
+                        Removal::Delete { .. } => "Deleting checkout",
+                    };
+                    for id in &ids {
+                        desktop.sidebar.show_operation(id, Some(label));
+                    }
+                }
+                operation.await
+            }
+        };
         let Some(desktop) = weak.upgrade() else {
             return;
         };
@@ -158,6 +175,9 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
             Err(_) => desktop.error("Could not confirm workspace removal"),
         }
         desktop.select(Selection::Keep);
+        for id in &ids {
+            desktop.sidebar.show_operation(id, None);
+        }
     });
 }
 

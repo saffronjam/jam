@@ -20,65 +20,45 @@ async fn query(machine: String, args: Value) -> anyhow::Result<Value> {
     }
 }
 
-pub fn chooser(desktop: &Rc<Desktop>, workspace: &str) {
-    let dialog = adw::AlertDialog::builder()
-        .heading("Add Coordinator")
-        .build();
-    dialog.add_response("cancel", "Cancel");
-    for (id, name) in [("claude", "Claude"), ("codex", "Codex")] {
-        if desktop.provider_enabled(id) {
-            dialog.add_response(id, name);
-        }
+pub fn start(desktop: &Rc<Desktop>, workspace: &str, provider: &str) {
+    if !desktop
+        .pending_coordinators
+        .borrow_mut()
+        .insert(workspace.to_owned())
+    {
+        return;
     }
-    dialog.set_close_response("cancel");
-    let id = workspace.to_owned();
-    dialog.connect_response(
-        None,
-        glib::clone!(
-            #[weak]
-            desktop,
-            move |_, response| {
-                if matches!(response, "claude" | "codex")
-                    && desktop.pending_coordinators.borrow_mut().insert(id.clone())
+    let workspace = workspace.to_owned();
+    let provider = provider.to_owned();
+    let desktop = desktop.clone();
+    glib::spawn_future_local(async move {
+        let machine = endpoint::of(&workspace);
+        let result = query(
+            machine.into(),
+            json!({"action":"start","workspace":workspace,"provider":provider}),
+        )
+        .await;
+        desktop.pending_coordinators.borrow_mut().remove(&workspace);
+        match result.and_then(|data| Ok(serde_json::from_value::<State>(data["State"].clone())?)) {
+            Ok(state) => {
+                let selected = state
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == workspace)
+                    .and_then(pane)
+                    .map(str::to_owned);
+                desktop.merge(machine, state);
+                if *desktop.workspace.borrow() == workspace
+                    && let Some(id) = selected
                 {
-                    let workspace = id.clone();
-                    let provider = response.to_owned();
-                    let desktop = desktop.clone();
-                    glib::spawn_future_local(async move {
-                        let machine = endpoint::of(&workspace);
-                        let result = query(
-                            machine.into(),
-                            json!({"action":"start","workspace":workspace,"provider":provider}),
-                        )
-                        .await;
-                        desktop.pending_coordinators.borrow_mut().remove(&workspace);
-                        match result.and_then(|data| {
-                            Ok(serde_json::from_value::<State>(data["State"].clone())?)
-                        }) {
-                            Ok(state) => {
-                                let selected = state
-                                    .workspaces
-                                    .iter()
-                                    .find(|w| w.id == workspace)
-                                    .and_then(pane)
-                                    .map(str::to_owned);
-                                desktop.merge(machine, state);
-                                if *desktop.workspace.borrow() == workspace
-                                    && let Some(id) = selected
-                                {
-                                    desktop.select(Selection::Pane(id));
-                                } else {
-                                    desktop.select(Selection::Keep);
-                                }
-                            }
-                            Err(e) => desktop.error(&e.to_string()),
-                        }
-                    });
+                    desktop.select(Selection::Pane(id));
+                } else {
+                    desktop.select(Selection::Keep);
                 }
             }
-        ),
-    );
-    dialog.present(Some(&desktop.view));
+            Err(e) => desktop.error(&e.to_string()),
+        }
+    });
 }
 
 pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {

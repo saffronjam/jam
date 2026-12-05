@@ -77,6 +77,16 @@ The probe measures 80 keystrokes and 80 warm tab clicks against actual
 composited pixels and records idle CPU and RSS with one and sixteen visible
 panes. The results directory contains the individual timings and screenshots.
 
+Use `--layout-motion` before the paths to check inline workspace and tab rename,
+row height and focus during editing, the rendered worktree guides,
+horizontal and nested vertical pane closures, keyboard focus after closing,
+workspace placement during creation, and the movement of neighbouring rows
+when worktrees, workspaces and machines are added or removed. A held pointer
+drag also checks worktree and workspace-group insertion, reversals, cancellation
+and the stationary machine headings. The normal run saves the worktree drag as a GIF.
+Add `--reduced-motion` after `--layout-motion` to check immediate resizing
+on the private GNOME desktop.
+
 For a manually provisioned Linux runner, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
 and screenshot/input synthesis dependencies. Use its `selenium-webdriver-at-spi-run`
 wrapper to run the command below inside its private Wayland session. The driver

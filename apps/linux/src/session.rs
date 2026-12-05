@@ -21,6 +21,7 @@ pub enum Event {
     Layout(String, Box<State>, Selection),
     Error(String),
     CreateFailed(String),
+    ReorderFailed(String),
 }
 
 #[expect(
@@ -76,6 +77,8 @@ impl Session {
                         &action,
                         Action::Request(Request::NewTab { .. } | Request::Split { .. })
                     );
+                    let reordering =
+                        matches!(&action, Action::Request(Request::ReorderWorkspaces { .. }));
                     let result = match action {
                         Action::Request(request) => dispatch(request),
                         Action::Paste(pane, text) => (|| {
@@ -91,6 +94,7 @@ impl Session {
                     let event = match result {
                         Ok(Some(event)) => event,
                         Ok(None) => continue,
+                        Err(e) if reordering => Event::ReorderFailed(format!("{e:#}")),
                         Err(e) if creating => Event::CreateFailed(format!("{e:#}")),
                         Err(e) => Event::Error(format!("{e:#}")),
                     };
@@ -201,7 +205,15 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
             endpoint::call(&host, request)?;
             return Ok(None);
         }
-        Request::Configure { .. } | Request::Acknowledge { .. } => {
+        Request::Acknowledge { .. } => {
+            // Selection can outlive the terminal. A background acknowledgement
+            // has no user action to retry when the pane closes in transit.
+            if let Err(error) = endpoint::call(&host, request) {
+                gtk::glib::g_debug!("Jam", "Could not acknowledge pane activity: {error}");
+            }
+            return Ok(None);
+        }
+        Request::Configure { .. } => {
             endpoint::call(&host, request)?;
             return Ok(None);
         }
@@ -215,6 +227,7 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
     }
     let layout = state(endpoint::call(&host, request.clone())?)?;
     let selection = match request {
+        Request::MovePane { pane, .. } => Selection::Pane(pane),
         Request::NewTab { workspace } => {
             let tab = layout
                 .workspaces

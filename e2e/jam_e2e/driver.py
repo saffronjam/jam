@@ -674,7 +674,7 @@ class Desktop:
             ),
             "toggle": (
                 "*[self::XCUIElementTypeSwitch or self::XCUIElementTypeCheckBox]",
-                "*[self::check_box or self::toggle_button]",
+                "*[self::switch or self::check_box or self::toggle_button]",
             ),
         }
         tag = roles[role][self.platform == "linux"] if role else "*"
@@ -686,7 +686,7 @@ class Desktop:
             # Sibling controls with the same name must still be ambiguous.
             query += (f"[not(self::label and ancestor::*[@name={value}]"
                       "[self::button or self::push_button or self::toggle_button or self::menu_item "
-                      "or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
+                      "or self::switch or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
             # GtkMenuButton wraps a toggle carrying the same accessible name.
             query += f"[not(self::toggle_button and parent::*[self::button or self::push_button][@name={value}])]"
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"

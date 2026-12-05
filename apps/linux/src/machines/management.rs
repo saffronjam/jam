@@ -26,21 +26,51 @@ enum Action {
 }
 
 impl Machine {
+    pub(super) fn open_status(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+        if self.control.busy.get() || self.interactive.get() {
+            return;
+        }
+        if self.paused.get() {
+            self.reconnect();
+            return;
+        }
+        let info = self.control.info.borrow();
+        match info["state"].as_str() {
+            Some("client_update_required") => {
+                desktop.updates.check();
+                desktop.command("settings");
+            }
+            Some("unsupported" | "recovery_required" | "takeover_required") => {
+                if info["can_takeover"] == true {
+                    self.confirm_takeover(desktop);
+                }
+            }
+            Some("inspection_failed") => self.inspect(desktop),
+            _ if self.offline.get() && self.endpoint.is_empty() => self.inspect(desktop),
+            _ if self.offline.get() => self.reconnect(),
+            Some("update_available") => self.confirm(desktop, Action::Update),
+            _ => {}
+        }
+    }
+
     pub(super) fn show_server_status(&self) {
-        if self.control.busy.get() || self.paused.get() {
+        if self.control.busy.get() || self.paused.get() || self.interactive.get() {
             return;
         }
         let status = self.control.info.borrow();
-        let label = match status["state"].as_str() {
-            Some("client_update_required") => "Update Jam required",
-            Some("unsupported" | "takeover_required" | "recovery_required") => "Takeover required",
-            _ if self.offline.get() && self.endpoint.is_empty() => "Not responding",
-            _ if self.offline.get() => "Server unavailable",
-            Some("update_available") => "Update available",
-            _ if self.endpoint.is_empty() => "",
-            _ => "Connected",
+        let (label, indicator) = match status["state"].as_str() {
+            Some("client_update_required") => ("Update Jam required", "attention"),
+            Some("unsupported" | "takeover_required" | "recovery_required") => {
+                ("Takeover required", "attention")
+            }
+            _ if self.offline.get() && self.endpoint.is_empty() => ("Not responding", "attention"),
+            Some("inspection_failed") => ("Server unavailable", "attention"),
+            _ if self.offline.get() => ("Server unavailable", "offline"),
+            Some("update_available") => ("Update available", "attention"),
+            _ if self.endpoint.is_empty() => ("", "connected"),
+            _ => ("Connected", "connected"),
         };
-        self.status.set_label(label);
+        self.set_status(label, indicator);
     }
 
     pub(super) fn watch_server(self: &Rc<Self>, desktop: &Rc<Desktop>) {
@@ -101,6 +131,20 @@ impl Machine {
         items: &mut Vec<(&'static str, gio::SimpleAction)>,
     ) {
         let status = self.control.info.borrow();
+        if status["state"] == "inspection_failed"
+            || (self.endpoint.is_empty() && self.offline.get())
+        {
+            let inspect = gio::SimpleAction::new("inspect", None);
+            inspect.set_enabled(!self.control.busy.get());
+            inspect.connect_activate(glib::clone!(
+                #[weak(rename_to=machine)]
+                self,
+                #[weak]
+                desktop,
+                move |_, _| machine.inspect(&desktop)
+            ));
+            items.push(("Server Details…", inspect));
+        }
         let manageable = !self.offline.get()
             && !self.control.busy.get()
             && !self.paused.get()

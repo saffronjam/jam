@@ -477,6 +477,8 @@ case(
     ("visible", "Server unavailable", 60),
     ("context", "Fixture", "machine"),
     ("enabled", "Reconnect", "menu"), ("disabled", "Restart Server…", "menu"),
+    ("enabled", "Remove Remote", "menu"), ("click", "Remove Remote", "menu"),
+    ("machine_absent", "Fixture"),
     fixture="remote-offline", behavior_ids=("diagnostics",),
 )
 case(
@@ -3150,4 +3152,26 @@ case(
     ("remote_file_text", "remote-tabs", "xyz"),
     fixture="remote-connected",
     behavior_ids=("toolbar-tabs", "optimistic-layout"),
+)
+
+case(
+    "CREATE-016",
+    "Sidebar plus creates a home workspace and transfers focus to its terminal",
+    ("click", "New Workspace", "button"),
+    ("created_workspace", ".", False),
+    ("target_visible", "~", "row"),
+    ("run_focused", "printf sidebar-home > sidebar-home.txt"),
+    ("home_file_text", "sidebar-home.txt", "sidebar-home"),
+    ("settle_count", "workspaces", 2),
+    behavior_ids=("creation",),
+)
+case(
+    "KEY-008",
+    "New Worktree shortcut from the terminal opens the focused branch field",
+    ("click", "Terminal", "terminal"),
+    ("chord", "ctrl+shift+m"),
+    ("target_visible", "Branch name", "field"),
+    ("click", "Cancel", "button"),
+    ("settle_count", "workspaces", 1),
+    behavior_ids=("creation",),
 )

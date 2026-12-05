@@ -13,9 +13,17 @@ use std::{
     rc::Rc,
 };
 
+struct SplitPreview {
+    tab: String,
+    pane: String,
+    path: Vec<bool>,
+    original: Node,
+    split: gtk::Paned,
+}
 pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
     title: adw::WindowTitle,
+    theme_css: gtk::CssProvider,
     cards: RefCell<HashMap<String, crate::pane_card::PaneCard>>,
     rendered: RefCell<Option<(String, Node)>>,
     stopped: RefCell<Vec<String>>,
@@ -23,6 +31,8 @@ pub(super) struct Desktop {
     pub(super) removing: RefCell<std::collections::HashSet<String>>,
     pub(super) pending_coordinators: RefCell<std::collections::HashSet<String>>,
     starting: Cell<bool>,
+    split_preview: RefCell<Option<SplitPreview>>,
+    closing_split: glib::WeakRef<gtk::Paned>,
     hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
     tab_buttons: RefCell<Vec<(String, String, gtk::Button)>>,
     find: Rc<crate::find::FindBar>,
@@ -58,15 +68,28 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let updates = crate::updates::Updates::new();
     header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
-    view.add_css_class("jam-desktop");
+    window.add_css_class("jam-desktop");
     view.add_top_bar(&header);
     let tabs = gtk::Box::new(Orientation::Horizontal, 2);
     tabs.set_margin_start(6);
     tabs.set_margin_end(6);
+    let strip = gtk::Box::new(Orientation::Horizontal, 3);
+    strip.append(&tabs);
+    let new_tab = gtk::Button::builder()
+        .icon_name("list-add-symbolic")
+        .has_frame(false)
+        .tooltip_text("New Tab")
+        .action_name("win.new_tab")
+        .build();
+    new_tab.update_property(&[gtk::accessible::Property::Label("New Tab")]);
+    tabs.bind_property("visible", &new_tab, "visible")
+        .sync_create()
+        .build();
+    strip.append(&new_tab);
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::External)
         .vscrollbar_policy(gtk::PolicyType::Never)
-        .child(&tabs)
+        .child(&strip)
         .build();
     view.add_top_bar(&scroll);
     let find = crate::find::FindBar::new();
@@ -99,15 +122,24 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     breakpoint.add_setter(&columns, "show-sidebar", Some(&false.to_value()));
     window.add_breakpoint(breakpoint);
     toasts.set_child(Some(&columns));
-    window.set_content(Some(&toasts));
+    let overlay = gtk::Overlay::new();
+    overlay.set_child(Some(&toasts));
+    window.set_content(Some(&overlay));
     let (session, mut events) = Session::open(directory, daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
     sidebar.footer.prepend(&usage.view);
+    let theme_css = gtk::CssProvider::new();
+    gtk::style_context_add_provider_for_display(
+        &gtk::prelude::WidgetExt::display(&window),
+        &theme_css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
     let desktop = Rc::new(Desktop {
         updates,
         usage,
         daemon,
         title,
+        theme_css,
         cards: Default::default(),
         find,
         sidebar,
@@ -116,6 +148,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         recovering_shells: Default::default(),
         removing: Default::default(),
         pending_coordinators: Default::default(),
+        split_preview: Default::default(),
+        closing_split: Default::default(),
         starting: Default::default(),
         hidden_panes: Default::default(),
         tab_buttons: Default::default(),
@@ -252,12 +286,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         }
     ));
     window.add_action(&close_find);
-    let new_tab = gtk::Button::builder()
-        .icon_name("tab-new-symbolic")
-        .tooltip_text("New Tab")
-        .action_name("win.new_tab")
-        .build();
-    header.pack_end(&new_tab);
     let palette = crate::palette::install(&desktop, &window, &header);
     for (name, _) in crate::palette::COMMANDS {
         let action = gio::SimpleAction::new(name, None);
@@ -270,6 +298,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         window.add_action(&action);
     }
     window.add_action(&palette);
+    crate::rename::install(&window);
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed(glib::clone!(
@@ -309,6 +338,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         while let Some(event) = events.next().await {
             match event {
                 Event::Error(error) => desktop.error(&error),
+                Event::ReorderFailed(error) => desktop.reorder_failed(&error),
                 Event::CreateFailed(error) => {
                     desktop.end_preview();
                     desktop.select(Selection::Keep);
@@ -489,7 +519,11 @@ impl Desktop {
             self.config_error.set_tooltip_text(Some(error));
             self.config_error.set_revealed(true);
         } else {
-            self.toasts.add_toast(adw::Toast::new(error));
+            let message = match error {
+                "pane is stopped or missing" => "This terminal session is no longer running.",
+                other => other,
+            };
+            self.toasts.add_toast(adw::Toast::new(message));
         }
     }
     fn apply_appearance(&self) {
@@ -502,16 +536,31 @@ impl Desktop {
         self.apply_theme();
     }
     fn apply_theme(&self) {
+        let Some(window) = self.view.root().and_downcast::<gtk::Window>() else {
+            return;
+        };
         for (class, active) in [
             ("warm", self.session.warm.get()),
             ("dark", adw::StyleManager::default().is_dark()),
         ] {
             if active {
-                self.view.add_css_class(class);
+                window.add_css_class(class);
             } else {
-                self.view.remove_css_class(class);
+                window.remove_css_class(class);
             }
         }
+        let (background, surface, accent, selection) = match (
+            self.session.warm.get(),
+            adw::StyleManager::default().is_dark(),
+        ) {
+            (false, false) => ("#f0f3fa", "#f8faff", "#285db1", "#285db1"),
+            (false, true) => ("#10141d", "#0b0e15", "#8bb5f2", "#344f76"),
+            (true, false) => ("@window_bg_color", "#f3eee9", "#a94f0a", "#934d20"),
+            (true, true) => ("@window_bg_color", "#272422", "#ff9b45", "#78421e"),
+        };
+        self.theme_css.load_from_string(&format!(
+            "@define-color jam_bg {background}; @define-color jam_surface {surface}; @define-color jam_accent {accent}; @define-color jam_selection {selection};"
+        ));
         for p in self.panes.borrow().values() {
             p.apply_colors();
         }
@@ -526,6 +575,17 @@ impl Desktop {
         self.session.warm.set(warm);
         self.apply_appearance();
         self.config_error.set_revealed(false);
+    }
+    fn reorder_failed(self: &Rc<Self>, error: &str) {
+        self.sidebar.record_visible_order();
+        self.select(Selection::Keep);
+        self.error(error);
+    }
+
+    pub(super) fn reorder_workspaces(self: &Rc<Self>, workspaces: Vec<String>) {
+        if let Err(e) = self.session.send(Request::ReorderWorkspaces { workspaces }) {
+            self.reorder_failed(&e.to_string());
+        }
     }
     pub(super) fn request(&self, request: Request) {
         if let Err(e) = self.session.send(request) {
@@ -580,7 +640,7 @@ impl Desktop {
                     if let Err(e) = crate::settings::open(
                         &window,
                         &self.workspace.borrow(),
-                        &self.updates,
+                        self,
                         move |cfg, warm| {
                             if let Some(d) = weak.upgrade() {
                                 d.apply_config(cfg, warm);
@@ -653,7 +713,7 @@ impl Desktop {
             "new_workspace" => {
                 crate::creation::begin(
                     self,
-                    "New Workspace",
+                    "~",
                     Request::NewWorkspace {
                         path: String::new(),
                     },
@@ -701,10 +761,17 @@ impl Desktop {
         }
         let pane = id.to_owned();
         if name == "close_pane" {
-            if let Some((tab, root)) = self.rendered.borrow().as_ref()
-                && let Some(next) = neighbour(root, &pane)
+            let next = self
+                .rendered
+                .borrow()
+                .as_ref()
+                .and_then(|(_, root)| neighbour(root, &pane));
+            if self.current_pane().as_deref() == Some(id)
+                && let Some(next) = next
             {
-                self.focus.borrow_mut().insert(tab.clone(), next);
+                // Route modifier releases and subsequent typing to the survivor
+                // before the daemon removes the focused PTY.
+                self.focus_card(&next);
             }
             self.request(Request::Close { pane });
         } else {
@@ -748,6 +815,19 @@ impl Desktop {
                 return;
             };
             let frame = &card.view;
+            let Some((tab_id, original)) = self.rendered.borrow().clone() else {
+                return;
+            };
+            let mut path = Vec::new();
+            let mut node = &original;
+            while let Node::Split { a, b, .. } = node {
+                let second = !a.contains(id);
+                path.push(second);
+                node = if second { b } else { a };
+            }
+            if !node.contains(id) {
+                return;
+            }
             let split = gtk::Paned::new(if vertical {
                 Orientation::Vertical
             } else {
@@ -759,20 +839,42 @@ impl Desktop {
             } else {
                 frame.width()
             };
-            if let Some(parent) = frame.parent().and_downcast::<gtk::Paned>() {
-                if parent.start_child().as_ref() == Some(frame.upcast_ref()) {
-                    parent.set_start_child(Some(&split));
-                } else {
-                    parent.set_end_child(Some(&split));
-                }
-            } else if let Some(canvas) = frame.parent().and_downcast::<gtk::Box>() {
-                canvas.remove(frame);
-                canvas.append(&split);
-                split.set_vexpand(true);
+            if !replace_pane_widget(frame.upcast_ref(), split.upcast_ref()) {
+                return;
             }
+            frame.set_margin_top(1);
+            frame.set_margin_bottom(1);
+            frame.set_margin_start(1);
+            frame.set_margin_end(1);
             split.set_start_child(Some(frame));
             split.set_end_child(Some(&placeholder));
-            split.set_position(extent / 2);
+            split.set_shrink_end_child(true);
+            track_divider(&split, &tab_id, &self.session);
+            crate::motion::animate(
+                &split,
+                200,
+                glib::clone!(
+                    #[weak]
+                    split,
+                    move |progress| {
+                        let current = if vertical {
+                            split.height()
+                        } else {
+                            split.width()
+                        };
+                        let full = if current > 1 { current } else { extent };
+                        split
+                            .set_position((f64::from(full) * (1. - 0.5 * progress)).round() as i32);
+                    }
+                ),
+            );
+            self.split_preview.replace(Some(SplitPreview {
+                tab: tab_id,
+                pane: id.into(),
+                path,
+                original,
+                split,
+            }));
         } else {
             let labels = self.tab_buttons.borrow();
             let title = (1..)
@@ -790,7 +892,9 @@ impl Desktop {
     fn end_preview(&self) {
         if self.starting.replace(false) {
             self.rendered.take();
-            self.tab_buttons.borrow_mut().clear();
+            if self.split_preview.borrow().is_none() {
+                self.tab_buttons.borrow_mut().clear();
+            }
         }
     }
     pub(super) fn navigation(&self) -> Vec<(String, Selection)> {
@@ -869,7 +973,7 @@ impl Desktop {
         self.sidebar
             .sync(&layout, selected_row, &self.creations.rows());
         self.usage.select(jam_client::endpoint::of(&w.id));
-        self.title.set_title(&w.name);
+        self.title.set_title(crate::sidebar::display_name(w));
         self.workspace.replace(w.id.clone());
         if self.removing.borrow().contains(&w.id) {
             self.rendered.take();
@@ -935,7 +1039,13 @@ impl Desktop {
                     .filter(|id| t.root.contains(id))
                     .or(ids.first()),
             };
-            if let Some(id) = selected {
+            if let Some(id) = selected
+                && layout
+                    .panes
+                    .iter()
+                    .any(|p| p.id == *id && !p.exited && p.status != "recovery_failed")
+                && self.sidebar.connected(jam_client::endpoint::of(id))
+            {
                 self.request(Request::Acknowledge {
                     pane: id.to_owned(),
                 });
@@ -1003,11 +1113,13 @@ impl Desktop {
 
     fn update_strip(self: &Rc<Self>, workspace: Option<&Workspace>) {
         let tabs = workspace.map_or(&[][..], |w| w.tabs.as_slice());
+        self.tabs
+            .set_visible(tabs.iter().any(|t| t.root != Node::Empty));
         let mut buttons = self.tab_buttons.borrow_mut();
         if !buttons
             .iter()
-            .map(|(id, title, _)| (id, title))
-            .eq(tabs.iter().map(|tab| (&tab.id, &tab.name)))
+            .map(|(id, _, _)| id)
+            .eq(tabs.iter().map(|tab| &tab.id))
         {
             while let Some(child) = self.tabs.first_child() {
                 self.tabs.remove(&child);
@@ -1021,7 +1133,29 @@ impl Desktop {
                 .collect();
         }
         let selected = self.tab.borrow();
-        for (id, _, button) in buttons.iter() {
+        for ((id, name, button), tab) in buttons.iter_mut().zip(tabs) {
+            if name != &tab.name {
+                if let Some(label) = button
+                    .child()
+                    .and_then(|c| c.last_child())
+                    .and_downcast::<gtk::Label>()
+                {
+                    label.set_text(&tab.name);
+                }
+                button.set_tooltip_text(Some(&tab.name));
+                button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
+                name.clone_from(&tab.name);
+            }
+            if let Some(indicator) = button
+                .child()
+                .and_then(|c| c.first_child())
+                .and_downcast::<gtk::Stack>()
+            {
+                crate::activity::update(
+                    &indicator,
+                    crate::activity::Status::tab(tab, &self.layout.borrow()),
+                );
+            }
             if id == &*selected && !button.has_css_class("raised") {
                 button.remove_css_class("flat");
                 button.add_css_class("raised");
@@ -1032,7 +1166,164 @@ impl Desktop {
         }
     }
 
+    fn animate_removed_pane(self: &Rc<Self>, tab: &Tab, preferred: Option<&String>) -> bool {
+        let rendered = self.rendered.borrow();
+        let Some((id, previous)) = rendered.as_ref() else {
+            return false;
+        };
+        if id != &tab.id {
+            return false;
+        }
+        let Some(removed) = removed_split_leaf(previous, &tab.root) else {
+            return false;
+        };
+        if self
+            .layout
+            .borrow()
+            .panes
+            .iter()
+            .any(|pane| pane.id == removed)
+        {
+            return false;
+        }
+        let Some(frame) = self
+            .cards
+            .borrow()
+            .get(removed)
+            .map(|card| card.view.clone())
+        else {
+            return false;
+        };
+        let Some(split) = frame
+            .parent()
+            .and_downcast::<gtk::Paned>()
+            .filter(|w| w.is_mapped())
+        else {
+            return false;
+        };
+        let close_start = split.start_child().as_ref() == Some(frame.upcast_ref());
+        let start = f64::from(split.position());
+        let focus = preferred
+            .filter(|id| tab.root.contains(id))
+            .cloned()
+            .or_else(|| neighbour(previous, removed));
+        let removed = removed.to_owned();
+        drop(rendered);
+        if let Some(pane) = self.panes.borrow().get(&removed) {
+            pane.stop_rendering();
+        }
+        frame.set_sensitive(false);
+        if let Some(focus) = focus {
+            self.focus_card(&focus);
+        }
+        self.closing_split.set(Some(&split));
+        crate::motion::animate(
+            &split,
+            200,
+            glib::clone!(
+                #[weak]
+                split,
+                #[weak(rename_to = desktop)]
+                self,
+                move |progress| {
+                    if desktop.closing_split.upgrade().as_ref() != Some(&split) {
+                        return;
+                    }
+                    let end = if close_start {
+                        0
+                    } else if split.orientation() == Orientation::Vertical {
+                        split.height()
+                    } else {
+                        split.width()
+                    };
+                    split
+                        .set_position((start + (f64::from(end) - start) * progress).round() as i32);
+                    frame.set_opacity(1. - progress);
+                    if progress == 1. && split.is_mapped() {
+                        desktop.closing_split.set(None);
+                        let sibling = if close_start {
+                            split.end_child()
+                        } else {
+                            split.start_child()
+                        };
+                        if let Some(sibling) = sibling {
+                            let root = split.root();
+                            let restore = root
+                                .as_ref()
+                                .and_then(|r| r.focus())
+                                .is_some_and(|focus| focus.is_ancestor(&split));
+                            if restore && let Some(root) = &root {
+                                root.set_focus(None::<&gtk::Widget>);
+                            }
+                            split.set_start_child(None::<&gtk::Widget>);
+                            split.set_end_child(None::<&gtk::Widget>);
+                            if replace_pane_widget(split.upcast_ref(), &sibling) {
+                                desktop.cards.borrow_mut().remove(&removed);
+                                desktop.panes.borrow_mut().remove(&removed);
+                                if restore || root.as_ref().is_some_and(|r| r.focus().is_none()) {
+                                    desktop.restore_focus();
+                                }
+                                return;
+                            }
+                        }
+                        desktop.rendered.take();
+                        desktop.select(Selection::Keep);
+                    }
+                }
+            ),
+        );
+        true
+    }
+
     fn show(self: &Rc<Self>, tab: &Tab, preferred: Option<&String>) -> anyhow::Result<()> {
+        if let Some(preview) = self.split_preview.take()
+            && preview.tab == tab.id
+            && preview.split.is_mapped()
+        {
+            let current = preview
+                .path
+                .iter()
+                .try_fold(&tab.root, |node, &right| match node {
+                    Node::Split { a, b, .. } => Some(if right { b.as_ref() } else { a.as_ref() }),
+                    _ => None,
+                });
+            let mut expected = preview.original;
+            let original = preview
+                .path
+                .iter()
+                .try_fold(&mut expected, |node, &right| match node {
+                    Node::Split { a, b, .. } => Some(if right { b.as_mut() } else { a.as_mut() }),
+                    _ => None,
+                });
+            if let Some(original) = original
+                && let Some(current @ Node::Split { a, b, vertical, .. }) = current
+                && matches!(&**a, Node::Leaf(id) if id == &preview.pane)
+                && let Node::Leaf(created) = &**b
+                && *vertical == (preview.split.orientation() == Orientation::Vertical)
+            {
+                *original = current.clone();
+                if expected == tab.root {
+                    let child = build(
+                        b,
+                        &tab.id,
+                        self,
+                        &mut self.panes.borrow_mut(),
+                        &self.stopped.borrow(),
+                    )?;
+                    preview.split.set_end_child(Some(&child));
+                    let focus = preferred.unwrap_or(created);
+                    self.focus_card(focus);
+                    return Ok(());
+                }
+            }
+        }
+        // A second structural change supersedes an in-flight collapse. Rebuild from
+        // the latest daemon tree before animating any subsequent removal.
+        let collapsing = self.closing_split.upgrade().is_some_and(|w| w.is_mapped());
+        self.closing_split.set(None);
+        if !collapsing && self.animate_removed_pane(tab, preferred) {
+            return Ok(());
+        }
         let mut ids = Vec::new();
         tab.root.ids(&mut ids);
         let focus = preferred
@@ -1067,14 +1358,7 @@ impl Desktop {
         while hidden.len() > 2 {
             hidden.pop_front();
         }
-        let widget = build(
-            &tab.root,
-            &tab.id,
-            &mut Vec::new(),
-            self,
-            &mut panes,
-            &stopped,
-        )?;
+        let widget = build(&tab.root, &tab.id, self, &mut panes, &stopped)?;
         for (id, pane) in panes.iter() {
             pane.set_sensitive(self.sidebar.connected(jam_client::endpoint::of(id)));
         }
@@ -1112,6 +1396,42 @@ impl Desktop {
         Ok(())
     }
 }
+/// Identify a single removed leaf whose sibling was promoted in the same tab.
+fn removed_split_leaf<'a>(before: &'a Node, after: &Node) -> Option<&'a str> {
+    let Node::Split { a, b, vertical, .. } = before else {
+        return None;
+    };
+    if b.as_ref() == after
+        && let Node::Leaf(id) = a.as_ref()
+    {
+        return Some(id);
+    }
+    if a.as_ref() == after
+        && let Node::Leaf(id) = b.as_ref()
+    {
+        return Some(id);
+    }
+    let Node::Split {
+        a: next_a,
+        b: next_b,
+        vertical: next_vertical,
+        ..
+    } = after
+    else {
+        return None;
+    };
+    if vertical != next_vertical {
+        return None;
+    }
+    if a == next_a {
+        removed_split_leaf(b, next_b)
+    } else if b == next_b {
+        removed_split_leaf(a, next_a)
+    } else {
+        None
+    }
+}
+
 fn neighbour(root: &Node, pane: &str) -> Option<String> {
     let Node::Split { a, b, .. } = root else {
         return None;
@@ -1133,14 +1453,23 @@ fn neighbour(root: &Node, pane: &str) -> Option<String> {
 fn build(
     root: &Node,
     tab: &str,
-    path: &mut Vec<bool>,
     desktop: &Rc<Desktop>,
     panes: &mut HashMap<String, TerminalPane>,
     stopped: &[String],
 ) -> anyhow::Result<gtk::Widget> {
     let session = &desktop.session;
     let content: gtk::Widget = match root {
-        Node::Empty => gtk::Box::new(Orientation::Horizontal, 0).upcast(),
+        Node::Empty => {
+            let empty = gtk::Box::new(Orientation::Horizontal, 0);
+            crate::pane_card::dock_destination(
+                &empty,
+                desktop,
+                jam_core::PaneDestination::Tab {
+                    tab: tab.to_owned(),
+                },
+            );
+            empty.upcast()
+        }
         Node::Leaf(id) if stopped.contains(id) => {
             if let Some(pane) = desktop
                 .layout
@@ -1188,12 +1517,9 @@ fn build(
             };
             let split = gtk::Paned::new(orientation);
             split.add_css_class("jam-split");
-            path.push(false);
-            split.set_start_child(Some(&build(a, tab, path, desktop, panes, stopped)?));
-            *path.last_mut().unwrap() = true;
-            split.set_end_child(Some(&build(b, tab, path, desktop, panes, stopped)?));
-            path.pop();
-            track_divider(&split, tab, path, session);
+            split.set_start_child(Some(&build(a, tab, desktop, panes, stopped)?));
+            split.set_end_child(Some(&build(b, tab, desktop, panes, stopped)?));
+            track_divider(&split, tab, session);
             let ratio = ratio.clamp(0.05, 0.95);
             split.add_tick_callback(move |w, _| {
                 let extent = if orientation == Orientation::Vertical {
@@ -1221,11 +1547,45 @@ fn build(
     Ok(content)
 }
 
-fn track_divider(split: &gtk::Paned, tab: &str, path: &[bool], session: &Session) {
+// Keep unaffected terminal surfaces mounted while changing one split.
+fn replace_pane_widget(old: &gtk::Widget, new: &gtk::Widget) -> bool {
+    if let Some(parent) = old.parent().and_downcast::<gtk::Paned>() {
+        if parent.start_child().as_ref() == Some(old) {
+            parent.set_start_child(Some(new));
+        } else {
+            parent.set_end_child(Some(new));
+        }
+    } else if let Some(canvas) = old.parent().and_downcast::<gtk::Box>() {
+        canvas.remove(old);
+        let inset = if new.is::<gtk::Paned>() { 5 } else { 6 };
+        new.set_margin_top(inset);
+        new.set_margin_bottom(inset);
+        new.set_margin_start(inset);
+        new.set_margin_end(inset);
+        new.set_vexpand(true);
+        canvas.append(new);
+    } else {
+        return false;
+    }
+    true
+}
+
+// A surviving divider can change ancestry when its neighbour is closed.
+fn divider_path(split: &gtk::Paned) -> Vec<bool> {
+    let mut path = Vec::new();
+    let mut child = split.clone();
+    while let Some(parent) = child.parent().and_downcast::<gtk::Paned>() {
+        path.push(parent.end_child().as_ref() == Some(child.upcast_ref()));
+        child = parent;
+    }
+    path.reverse();
+    path
+}
+
+fn track_divider(split: &gtk::Paned, tab: &str, session: &Session) {
     let initial = Cell::new(None);
     let session = session.clone();
     let tab = tab.to_owned();
-    let path = path.to_owned();
     let events = gtk::EventControllerLegacy::new();
     events.set_propagation_phase(gtk::PropagationPhase::Capture);
     events.connect_event(glib::clone!(
@@ -1253,7 +1613,7 @@ fn track_divider(split: &gtk::Paned, tab: &str, path: &[bool], session: &Session
                             let ratio = (split.position() as f32 / extent as f32).clamp(0.1, 0.9);
                             if let Err(e) = session.send(Request::Ratio {
                                 tab: tab.clone(),
-                                path: path.clone(),
+                                path: divider_path(&split),
                                 ratio,
                             }) {
                                 split.set_tooltip_text(Some(&e.to_string()));

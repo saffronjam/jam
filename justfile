@@ -24,7 +24,12 @@ build: bootstrap
 [doc('Build Linux app')]
 [group('build')]
 [linux]
-build: bootstrap
+build: _linux-desktop
+    python3 scripts/package-linux.py --dev-servers available
+
+[linux]
+[private]
+_linux-desktop: bootstrap
     bash scripts/build-linux-desktop
 
 [private]
@@ -41,11 +46,13 @@ _build-macos:
 dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
 
+# OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
 [doc('Build and launch the Linux app')]
 [group('dev')]
 [linux]
-dev: build
-    exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
+dev: _linux-desktop
+    python3 scripts/package-linux.py --dev-servers required
+    GSK_RENDERER="${GSK_RENDERER:-gl}" exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]
 [group('dev')]

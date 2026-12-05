@@ -1,4 +1,5 @@
 //! Jam's Wayland desktop client.
+mod activity;
 mod askpass;
 mod clipboard;
 mod coordinator;
@@ -8,6 +9,7 @@ mod integrations;
 mod machines;
 mod markdown;
 mod menu;
+mod motion;
 mod palette;
 mod pane_card;
 mod pointer;
@@ -15,6 +17,7 @@ mod preview;
 mod preview_integrations;
 mod progress;
 mod removal;
+mod rename;
 mod session;
 mod settings;
 mod sidebar;
@@ -49,6 +52,18 @@ fn launch_directory() -> Result<Option<PathBuf>> {
     Ok(Some(path.canonicalize()?))
 }
 
+fn install_style(_: &adw::Application) {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(include_str!("desktop.css"));
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
 fn main() -> Result<()> {
     if let Some(accepted) = askpass::handle()? {
         std::process::exit(if accepted { 0 } else { 1 });
@@ -62,17 +77,7 @@ fn main() -> Result<()> {
         .application_id("dev.saffronjam.Jam")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
-    app.connect_startup(|_| {
-        let provider = gtk::CssProvider::new();
-        provider.load_from_string(include_str!("desktop.css"));
-        if let Some(display) = gtk::gdk::Display::default() {
-            gtk::style_context_add_provider_for_display(
-                &display,
-                &provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-            );
-        }
-    });
+    app.connect_startup(install_style);
     app.connect_activate(move |app| window::open(app, directory.clone(), daemon.clone()));
     app.run_with_args::<&str>(&[]);
     Ok(())

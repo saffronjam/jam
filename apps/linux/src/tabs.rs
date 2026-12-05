@@ -60,17 +60,17 @@ fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
 }
 
 pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button {
-    let stack = gtk::Stack::new();
-    let button = gtk::Button::with_label(&tab.name);
+    let host = gtk::Overlay::new();
+    let button = gtk::Button::new();
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    content.append(&crate::activity::indicator());
+    content.append(&gtk::Label::new(Some(&tab.name)));
+    button.set_child(Some(&content));
+    button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
     button.add_css_class("jam-tab");
     button.set_tooltip_text(Some(&tab.name));
-    let entry = gtk::Entry::new();
-    entry.update_property(&[gtk::accessible::Property::Label("Tab name")]);
-    stack.add_named(&button, Some("tab"));
-    stack.add_named(&entry, Some("rename"));
-    stack.set_hhomogeneous(false);
-    stack.set_visible_child_name("tab");
-    strip.append(&stack);
+    host.set_child(Some(&button));
+    strip.append(&host);
     let id = tab.id.clone();
     let weak = Rc::downgrade(desktop);
     button.connect_clicked(glib::clone!(
@@ -88,18 +88,34 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
     let rename = gio::SimpleAction::new("rename", None);
     rename.connect_activate(glib::clone!(
         #[weak]
-        entry,
+        desktop,
         #[weak]
-        stack,
+        host,
         #[weak]
         button,
+        #[weak]
+        content,
+        #[strong]
+        id,
         move |_, _| {
-            entry.set_text(&button.label().unwrap_or_default());
-            stack.set_visible_child_name("rename");
-            entry.grab_focus();
-            entry.select_region(0, -1);
+            crate::rename::begin(
+                &desktop,
+                &host,
+                &content,
+                crate::rename::Target::Tab,
+                &id,
+                &button.tooltip_text().unwrap_or_default(),
+            );
         }
     ));
+    crate::rename::on_double_click(
+        &host,
+        glib::clone!(
+            #[strong]
+            rename,
+            move || rename.activate(None)
+        ),
+    );
     let close = gio::SimpleAction::new("close", None);
     close.connect_activate(glib::clone!(
         #[strong]
@@ -113,6 +129,11 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
         }
     ));
     install_drag(&button, desktop, &id);
+    crate::pane_card::dock_destination(
+        &button,
+        desktop,
+        jam_core::PaneDestination::Tab { tab: id.clone() },
+    );
     let click = gtk::GestureClick::new();
     click.set_button(0);
     click.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -129,7 +150,10 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
                         &button,
                         x,
                         y,
-                        &[("Rename", rename.clone()), ("Close Tab", close.clone())],
+                        &[
+                            &[("Rename", rename.clone())],
+                            &[("Close Tab", close.clone())],
+                        ],
                     );
                 }
                 _ => return,
@@ -139,42 +163,5 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
     ));
     button.add_controller(click);
 
-    entry.connect_activate(glib::clone!(
-        #[strong]
-        weak,
-        #[weak]
-        stack,
-        move |e| {
-            if let Some(d) = weak.upgrade() {
-                let name = e.text().trim().to_string();
-                if !name.is_empty() {
-                    d.request(Request::Rename {
-                        id: id.clone(),
-                        name,
-                    });
-                }
-                stack.set_visible_child_name("tab");
-                d.restore_focus();
-            }
-        }
-    ));
-    let keys = gtk::EventControllerKey::new();
-    keys.connect_key_pressed(glib::clone!(
-        #[weak]
-        stack,
-        #[upgrade_or]
-        glib::Propagation::Proceed,
-        move |_, key, _, _| {
-            if key != gdk::Key::Escape {
-                return glib::Propagation::Proceed;
-            }
-            stack.set_visible_child_name("tab");
-            if let Some(d) = weak.upgrade() {
-                d.restore_focus();
-            }
-            glib::Propagation::Stop
-        }
-    ));
-    entry.add_controller(keys);
     button
 }

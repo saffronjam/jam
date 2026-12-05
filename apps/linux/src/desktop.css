@@ -1,3 +1,6 @@
+/* Tooltip popups have their own native surface, outside the Jam window node. */
+tooltip { opacity: 0; }
+
 .jam-pane-canvas { background-color: #f0f3fa; }
 .jam-desktop.dark .jam-pane-canvas { background-color: #10141d; }
 .jam-desktop.warm .jam-pane-canvas { background-color: @window_bg_color; }
@@ -11,6 +14,12 @@
 .jam-desktop.warm.dark .jam-pane.selected { border-color: alpha(#ff9b45, .55); }
 .jam-pane-header { min-height: 33px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
+.jam-pane-header button.jam-pane-close:hover {
+  background: radial-gradient(circle, alpha(currentColor, .12) 8px, transparent 9px);
+}
+.jam-pane-header button.jam-pane-close:active {
+  background: radial-gradient(circle, alpha(currentColor, .22) 8px, transparent 9px);
+}
 .jam-pane-header button image { -gtk-icon-size: 12px; }
 .jam-split-down image { transform: rotate(90deg); }
 paned.jam-split > separator { background: transparent; box-shadow: none; }
@@ -25,4 +34,97 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-desktop.dark .jam-tab.raised { background-color: #344f76; }
 .jam-desktop.warm .jam-tab.raised { background-color: #934d20; }
 .jam-desktop.warm.dark .jam-tab.raised { background-color: #78421e; }
-.jam-machine-heading { margin: 6px 8px 2px; }
+.jam-machine-heading {
+  min-height: 32px; margin: 0 8px 0 2px;
+  font-size: 12px; color: alpha(currentColor, .72);
+}
+.jam-machine-heading.remote { margin-top: 12px; }
+.jam-machine-heading .jam-machine-detail { font-size: 10px; opacity: .78; }
+.jam-usage-heading { padding-left: 0; }
+.jam-palette-body { padding: 16px; }
+.jam-machine-row { min-height: 32px; padding: 0 10px; border-radius: 6px; }
+.jam-machine-row:hover { background-color: alpha(currentColor, .055); }
+.jam-machine-status { min-height: 0; min-width: 0; padding: 0 2px; }
+.jam-machine-row button.jam-machine-status:hover,
+.jam-machine-row button.jam-machine-status:active {
+  background: transparent;
+  box-shadow: none;
+}
+.jam-machine-dot {
+  min-width: 6px; min-height: 6px; border-radius: 50%;
+  background-color: alpha(currentColor, .45);
+  transition: background-color 140ms ease-out;
+}
+.jam-machine-dot.connected { background-color: @success_color; }
+.jam-machine-dot.attention { background-color: @warning_color; }
+
+window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
+.jam-desktop overlaysplitview > sidebar, .jam-desktop .navigation-sidebar,
+.jam-desktop dialog > contents, .jam-desktop popover > contents {
+  background-color: @jam_bg;
+}
+.jam-desktop entry, .jam-desktop textview, .jam-desktop .boxed-list {
+  background-color: @jam_surface;
+}
+.jam-desktop .navigation-sidebar > row:selected,
+.jam-desktop list > row:selected,
+.jam-desktop button.suggested-action {
+  color: white;
+  background-color: @jam_selection;
+}
+.jam-desktop button:focus-visible, .jam-desktop switch:focus-visible { outline-color: @jam_accent; }
+.jam-desktop entry:focus-within { outline-color: @jam_accent; }
+.jam-desktop dialog floating-sheet > sheet { outline: none; background-color: @jam_bg; }
+.jam-desktop .jam-palette-body entry:focus-within { outline: none; }
+.jam-desktop button.jam-settings-category.selected { color: white; background-color: @jam_selection; }
+.jam-desktop switch:checked { background-color: @jam_selection; }
+.jam-usage-meter { font-variant-numeric: tabular-nums; }
+.jam-usage-meter trough, .jam-usage-meter progress { min-height: 4px; border-radius: 99px; border: 0; }
+.jam-usage-meter.detailed trough, .jam-usage-meter.detailed progress { min-height: 8px; }
+.jam-usage-meter trough { background: alpha(currentColor, .09); }
+.jam-usage-meter progress { background: #252830; }
+.jam-desktop.dark .jam-usage-meter progress { background: #fff; }
+.jam-usage-meter .warning progress { background: #866810; }
+.jam-desktop.dark .jam-usage-meter .warning progress { background: #c3a03a; }
+.jam-usage-meter .limit progress { background: #982f3b; }
+.jam-desktop.dark .jam-usage-meter .limit progress { background: #c55258; }
+.jam-desktop.warm .jam-usage-meter .warning progress { background: #896210; }
+.jam-desktop.warm.dark .jam-usage-meter .warning progress { background: #c89b32; }
+.jam-desktop.warm .jam-usage-meter .limit progress { background: #9b3429; }
+.jam-desktop.warm.dark .jam-usage-meter .limit progress { background: #c65546; }
+.jam-desktop entry.jam-inline-rename {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+}
+.jam-desktop entry.jam-tab-rename {
+  margin: 0 8px;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.jam-desktop selection { background-color: @jam_selection; color: white; }
+.jam-desktop button.link { color: @jam_accent; }
+.jam-status-dot { min-width: 6px; min-height: 6px; border-radius: 50%; }
+.jam-status-dot.quiet { box-shadow: inset 0 0 0 1px alpha(currentColor, .45); }
+.jam-status-dot.done { background-color: @success_color; }
+.jam-status-dot.blocked { background-color: @warning_color; }
+.jam-status-dot.error { background-color: @error_color; }
+.jam-working { color: #4588dd; -gtk-icon-size: 9px; min-width: 9px; min-height: 9px; }
+.jam-dock-target { outline: 2px solid @jam_accent; outline-offset: -2px; background-color: alpha(@jam_accent, .18); }
+
+/* Keep the full hit target inside the revealer so a closed row takes zero space. */
+.jam-desktop .navigation-sidebar > row {
+  min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0;
+}
+.jam-desktop .navigation-sidebar > row.jam-workspace-row {
+  padding-right: 0; color: inherit; background-color: transparent;
+}
+.jam-workspace-content { min-height: 22px; padding: 7px 8px; border-radius: 7px; }
+.jam-workspace-row:hover .jam-workspace-content { background-color: alpha(currentColor, .055); }
+.jam-workspace-row:selected .jam-workspace-content { background-color: alpha(@jam_accent, .10); }
+
+.jam-sidebar-transition { opacity: 0; transition: opacity 220ms cubic-bezier(.22, 1, .36, 1); }
+.jam-sidebar-transition.open { opacity: 1; }

@@ -11,10 +11,11 @@ struct DraggedPane(String);
 
 mod imp {
     use super::*;
-    use std::cell::OnceCell;
+    use std::cell::{Cell, OnceCell};
 
     #[derive(Default)]
     pub struct CardFrame {
+        pub(super) docking: Cell<Option<PanePlacement>>,
         pub(super) controls: OnceCell<(gtk::Button, gtk::Button, gtk::Box)>,
     }
     #[glib::object_subclass]
@@ -31,6 +32,38 @@ mod imp {
         }
     }
     impl WidgetImpl for CardFrame {
+        fn snapshot(&self, snapshot: &gtk::Snapshot) {
+            self.parent_snapshot(snapshot);
+            if let Some(edge) = self.docking.get() {
+                let widget = self.obj();
+                let (w, h) = (widget.width() as f32, widget.height() as f32);
+                let (x, y, width, height) = match edge {
+                    PanePlacement::Left => (0., 0., w / 2., h),
+                    PanePlacement::Right => (w / 2., 0., w / 2., h),
+                    PanePlacement::Above => (0., 0., w, h / 2.),
+                    PanePlacement::Below => (0., h / 2., w, h / 2.),
+                    PanePlacement::Swap => (0., 0., w, h),
+                };
+                let rect = gtk::graphene::Rect::new(
+                    x + 2.,
+                    y + 2.,
+                    (width - 4.).max(0.),
+                    (height - 4.).max(0.),
+                );
+                let outline = gtk::gsk::RoundedRect::from_rect(rect, 8.);
+                #[allow(deprecated)]
+                let mut color = widget
+                    .style_context()
+                    .lookup_color("jam_accent")
+                    .unwrap_or(gdk::RGBA::WHITE);
+                color.set_alpha(0.18);
+                snapshot.push_rounded_clip(&outline);
+                snapshot.append_color(&color, &rect);
+                snapshot.pop();
+                color.set_alpha(0.8);
+                snapshot.append_border(&outline, &[2.; 4], &[color; 4]);
+            }
+        }
         fn measure(&self, _: Orientation, _: i32) -> (i32, i32, i32, i32) {
             // A saved split tree can be smaller than its controls or terminal.
             (0, 32, -1, -1)
@@ -42,6 +75,11 @@ mod imp {
                 progress.set_child_visible(width >= 360);
             }
             if let Some(child) = self.obj().first_child() {
+                // The card clips the last few pixels during a collapse. Keep its
+                // children above their minimum so their margins cannot make
+                // the terminal allocation negative.
+                let width = width.max(child.measure(Orientation::Horizontal, -1).0);
+                let height = height.max(child.measure(Orientation::Vertical, width).0);
                 child.allocate(width, height, baseline, None);
             }
         }
@@ -56,7 +94,8 @@ pub struct PaneCard {
     pub view: CardFrame,
     title: gtk::Label,
     directory: gtk::Label,
-    activity: gtk::Label,
+    activity: gtk::Stack,
+    brand: gtk::Image,
     progress: Progress,
     split_right: gtk::Button,
     split_down: gtk::Button,
@@ -78,8 +117,11 @@ impl PaneCard {
         let handle = gtk::Box::new(Orientation::Horizontal, 8);
         handle.set_hexpand(true);
         handle.set_margin_start(12);
-        let activity = gtk::Label::new(Some("●"));
+        let activity = crate::activity::indicator();
         handle.append(&activity);
+        let brand = gtk::Image::new();
+        brand.set_pixel_size(13);
+        handle.append(&brand);
         let title = gtk::Label::builder()
             .xalign(0.)
             .ellipsize(gtk::pango::EllipsizeMode::Middle)
@@ -98,6 +140,7 @@ impl PaneCard {
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
         let close = header_button(&header, "Close terminal", "window-close-symbolic");
+        close.add_css_class("jam-pane-close");
         close.set_margin_end(12);
         for (button, action) in [
             (&split_right, "split_right"),
@@ -147,6 +190,7 @@ impl PaneCard {
             title,
             directory,
             activity,
+            brand,
             progress,
             split_right,
             split_down,
@@ -181,15 +225,15 @@ impl PaneCard {
                 .unwrap_or(&pane.cwd),
         );
         self.directory.set_tooltip_text(Some(&pane.cwd));
-        self.activity
-            .set_visible(pane.agent_provider.is_some() || pane.agent_role.is_some());
-        self.activity.set_tooltip_text(Some(&pane.status));
-        self.activity.set_css_classes(&[match pane.status.as_str() {
-            "running" | "working" => "success",
-            "waiting" | "blocked" => "warning",
-            "recovery_failed" => "error",
-            _ => "dim-label",
-        }]);
+        crate::activity::update(&self.activity, crate::activity::Status::pane(pane));
+        let icon = pane
+            .agent_provider
+            .as_deref()
+            .and_then(crate::activity::brand);
+        self.brand.set_visible(icon.is_some());
+        if let Some(icon) = icon {
+            self.brand.set_from_gicon(&icon);
+        }
         self.split_right.set_visible(!coordinator);
         self.split_down.set_visible(!coordinator);
         self.close.set_tooltip_text(Some(if coordinator {
@@ -212,6 +256,21 @@ fn header_button(header: &gtk::Box, label: &str, icon: &str) -> gtk::Button {
     b
 }
 
+fn placement(target: &CardFrame, x: f64, y: f64) -> PanePlacement {
+    let x = x / f64::from(target.width().max(1));
+    let y = y / f64::from(target.height().max(1));
+    [
+        (x, PanePlacement::Left),
+        (1. - x, PanePlacement::Right),
+        (y, PanePlacement::Above),
+        (1. - y, PanePlacement::Below),
+    ]
+    .into_iter()
+    .min_by(|a, b| a.0.total_cmp(&b.0))
+    .unwrap()
+    .1
+}
+
 fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<Desktop>) {
     let source = gtk::DragSource::builder()
         .actions(gdk::DragAction::MOVE)
@@ -219,44 +278,198 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
     source.set_content(Some(&gdk::ContentProvider::for_value(
         &DraggedPane(id.into()).to_value(),
     )));
-    handle.add_controller(source);
-    let drop = gtk::DropTarget::new(DraggedPane::static_type(), gdk::DragAction::MOVE);
-    let id = id.to_owned();
-    drop.connect_drop(glib::clone!(
-        #[weak]
-        desktop,
+    handle.set_cursor_from_name(Some("grab"));
+    let hot = std::rc::Rc::new(std::cell::Cell::new(16.));
+    source.connect_prepare(glib::clone!(
+        #[strong]
+        hot,
+        move |s, x, _| {
+            hot.set(x);
+            s.content()
+        }
+    ));
+    source.connect_drag_begin(glib::clone!(
         #[weak]
         target,
+        move |_, drag| {
+            let paintable = gtk::WidgetPaintable::new(Some(&target)).current_image();
+            let picture = gtk::Picture::for_paintable(&paintable);
+            picture.set_can_shrink(true);
+            let width = (target.width() * 7 / 10).clamp(180, 400);
+            let height = (target.height() * 7 / 10).clamp(110, 260);
+            picture.set_size_request(width, height);
+            gtk::DragIcon::for_drag(drag).set_child(Some(&picture));
+            drag.set_hotspot(
+                (hot.get() * f64::from(width) / f64::from(target.width().max(1))) as i32,
+                16,
+            );
+            target.set_opacity(0.65);
+        }
+    ));
+    let origin = id.to_string();
+    source.connect_drag_end(glib::clone!(
+        #[weak]
+        target,
+        #[weak]
+        desktop,
+        move |_, drag, _| {
+            target.set_opacity(1.);
+            if drag.selected_action().is_empty() {
+                desktop.select(crate::session::Selection::Pane(origin.clone()));
+            }
+        }
+    ));
+    handle.add_controller(source);
+    let drop = gtk::DropTarget::new(DraggedPane::static_type(), gdk::DragAction::MOVE);
+    drop.set_preload(true);
+    let id = id.to_string();
+    drop.connect_motion(glib::clone!(
+        #[weak]
+        target,
+        #[strong]
+        id,
+        #[upgrade_or]
+        gdk::DragAction::empty(),
+        move |drop, x, y| {
+            if drop
+                .value()
+                .and_then(|v| v.get::<DraggedPane>().ok())
+                .is_some_and(|p| {
+                    p.0 != id && jam_client::endpoint::of(&p.0) == jam_client::endpoint::of(&id)
+                })
+            {
+                target.imp().docking.set(Some(placement(&target, x, y)));
+                target.queue_draw();
+                gdk::DragAction::MOVE
+            } else {
+                gdk::DragAction::empty()
+            }
+        }
+    ));
+    drop.connect_leave(glib::clone!(
+        #[weak]
+        target,
+        move |_| {
+            target.imp().docking.set(None);
+            target.queue_draw();
+        }
+    ));
+    drop.connect_drop(glib::clone!(
+        #[weak]
+        target,
+        #[weak]
+        desktop,
         #[upgrade_or]
         false,
-        move |_, v, x, y| {
-            let Ok(DraggedPane(source)) = v.get() else {
+        move |_, value, x, y| {
+            let Ok(DraggedPane(source)) = value.get() else {
                 return false;
             };
+            target.imp().docking.set(None);
+            target.queue_draw();
             if source == id || jam_client::endpoint::of(&source) != jam_client::endpoint::of(&id) {
                 return false;
             }
-            let x = x / f64::from(target.width().max(1));
-            let y = y / f64::from(target.height().max(1));
-            let Some((_, placement)) = [
-                (x, PanePlacement::Left),
-                (1. - x, PanePlacement::Right),
-                (y, PanePlacement::Above),
-                (1. - y, PanePlacement::Below),
-            ]
-            .into_iter()
-            .min_by(|a, b| a.0.total_cmp(&b.0)) else {
-                return false;
-            };
             desktop.request(Request::MovePane {
                 pane: source,
                 destination: PaneDestination::Pane {
                     pane: id.clone(),
-                    placement,
+                    placement: placement(&target, x, y),
                 },
             });
             true
         }
     ));
     target.add_controller(drop);
+}
+
+pub fn dock_destination(
+    widget: &impl IsA<gtk::Widget>,
+    desktop: &Rc<Desktop>,
+    destination: PaneDestination,
+) {
+    let (id, selection) = match &destination {
+        PaneDestination::Workspace { workspace } => (
+            workspace.clone(),
+            crate::session::Selection::Workspace(workspace.clone()),
+        ),
+        PaneDestination::Tab { tab } => (tab.clone(), crate::session::Selection::Tab(tab.clone())),
+        _ => return,
+    };
+    let target = gtk::DropTarget::new(DraggedPane::static_type(), gdk::DragAction::MOVE);
+    target.set_preload(true);
+    let timer = Rc::new(std::cell::RefCell::new(None::<glib::SourceId>));
+    let view = widget.as_ref();
+    target.connect_motion(glib::clone!(
+        #[weak]
+        desktop,
+        #[weak]
+        view,
+        #[strong]
+        timer,
+        #[strong]
+        id,
+        #[upgrade_or]
+        gdk::DragAction::empty(),
+        move |drop, _, _| {
+            if !drop
+                .value()
+                .and_then(|v| v.get::<DraggedPane>().ok())
+                .is_some_and(|p| jam_client::endpoint::of(&p.0) == jam_client::endpoint::of(&id))
+            {
+                return gdk::DragAction::empty();
+            }
+            if !view.has_css_class("jam-dock-target") {
+                view.add_css_class("jam-dock-target");
+                timer.replace(Some(glib::timeout_add_local_once(
+                    std::time::Duration::from_millis(450),
+                    glib::clone!(
+                        #[weak]
+                        desktop,
+                        #[strong]
+                        timer,
+                        #[strong]
+                        selection,
+                        move || {
+                            timer.take();
+                            desktop.select(selection);
+                        }
+                    ),
+                )));
+            }
+            gdk::DragAction::MOVE
+        }
+    ));
+    target.connect_leave(glib::clone!(
+        #[weak]
+        view,
+        #[strong]
+        timer,
+        move |_| {
+            view.remove_css_class("jam-dock-target");
+            if let Some(source) = timer.take() {
+                source.remove();
+            }
+        }
+    ));
+    target.connect_drop(glib::clone!(
+        #[weak]
+        desktop,
+        #[upgrade_or]
+        false,
+        move |_, value, _, _| {
+            let Ok(DraggedPane(pane)) = value.get() else {
+                return false;
+            };
+            if jam_client::endpoint::of(&pane) != jam_client::endpoint::of(&id) {
+                return false;
+            }
+            desktop.request(Request::MovePane {
+                pane,
+                destination: destination.clone(),
+            });
+            true
+        }
+    ));
+    view.add_controller(target);
 }

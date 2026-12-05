@@ -24,6 +24,10 @@ impl Creation {
         }
     }
 
+    pub fn proposed_id(&self) -> &str {
+        &self.proposed
+    }
+
     /// Keep this object after an error. Only a confirmed rejection permits a
     /// fresh submission. A lost reply resumes the same operation or receipt.
     pub fn run(&mut self, socket: &Path) -> Result<(State, String)> {

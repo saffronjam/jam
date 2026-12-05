@@ -137,6 +137,11 @@ impl TerminalPane {
         }
     }
 
+    /// The daemon has closed the PTY. Keep its last texture for the collapsing card.
+    pub(super) fn stop_rendering(&self) {
+        self.imp().terminal.take();
+    }
+
     fn refresh(&self) {
         let Some(native) = self.native() else { return };
         let Some(surface) = native.surface() else {
@@ -378,8 +383,9 @@ impl TerminalPane {
             #[weak(rename_to=pane)]
             self,
             move |_| {
-                pane.imp().im.reset();
+                // A pane can lose focus after its surface has already been detached.
                 pane.imp().im.focus_out();
+                pane.imp().im.reset();
                 pane.imp().pressed.borrow_mut().clear();
                 pane.with_mirror(|m| m.display.lock().unwrap().clipboard_gesture(false));
             }

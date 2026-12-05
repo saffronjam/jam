@@ -38,10 +38,7 @@ pub fn install(
         .build();
     header.pack_start(&button);
     let content = gtk::Box::new(Orientation::Vertical, 8);
-    content.set_margin_top(16);
-    content.set_margin_bottom(16);
-    content.set_margin_start(16);
-    content.set_margin_end(16);
+    content.add_css_class("jam-palette-body");
     let hint = "Search commands, workspaces, tabs, and panes";
     let field = gtk::Entry::builder()
         .placeholder_text(hint)
@@ -61,6 +58,26 @@ pub fn install(
     content.append(&scroll);
     pop.set_child(Some(&content));
     pop.set_focus(Some(&field));
+    let backdrop_click = gtk::GestureClick::new();
+    backdrop_click.set_button(gtk::gdk::BUTTON_PRIMARY);
+    backdrop_click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    backdrop_click.connect_pressed(glib::clone!(
+        #[weak]
+        pop,
+        #[weak]
+        content,
+        move |gesture, _, x, y| {
+            let point = gtk::graphene::Point::new(x as f32, y as f32);
+            if content
+                .compute_bounds(&pop)
+                .is_some_and(|bounds| !bounds.contains_point(&point))
+            {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                pop.close();
+            }
+        }
+    ));
+    pop.add_controller(backdrop_click);
     let weak = Rc::downgrade(desktop);
     let choices = Rc::new(RefCell::new(Vec::new()));
     let fill = {

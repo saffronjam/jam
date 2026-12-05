@@ -1,6 +1,6 @@
 # Desktop acceptance cases
 
-228 cases; identical collection on macOS and Linux. No skips or expected failures.
+230 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
@@ -669,6 +669,9 @@ Behaviors: `diagnostics`.
 2. `('context', 'Fixture', 'machine')`
 3. `('enabled', 'Reconnect', 'menu')`
 4. `('disabled', 'Restart Server…', 'menu')`
+5. `('enabled', 'Remove Remote', 'menu')`
+6. `('click', 'Remove Remote', 'menu')`
+7. `('machine_absent', 'Fixture')`
 
 ## REMOTE-003: A rejected public key leaves the remote offline without prompting
 
@@ -3865,3 +3868,28 @@ Behaviors: `toolbar-tabs`, `optimistic-layout`.
 17. `('target_visible', 'Tab 2', 'button')`
 18. `('same_remote_tabs',)`
 19. `('remote_file_text', 'remote-tabs', 'xyz')`
+
+## CREATE-016: Sidebar plus creates a home workspace and transfers focus to its terminal
+
+Fixture: `isolated local installation`.
+
+Behaviors: `creation`.
+
+1. `('click', 'New Workspace', 'button')`
+2. `('created_workspace', '.', False)`
+3. `('target_visible', '~', 'row')`
+4. `('run_focused', 'printf sidebar-home > sidebar-home.txt')`
+5. `('home_file_text', 'sidebar-home.txt', 'sidebar-home')`
+6. `('settle_count', 'workspaces', 2)`
+
+## KEY-008: New Worktree shortcut from the terminal opens the focused branch field
+
+Fixture: `isolated local installation`.
+
+Behaviors: `creation`.
+
+1. `('click', 'Terminal', 'terminal')`
+2. `('chord', 'ctrl+shift+m')`
+3. `('target_visible', 'Branch name', 'field')`
+4. `('click', 'Cancel', 'button')`
+5. `('settle_count', 'workspaces', 1)`

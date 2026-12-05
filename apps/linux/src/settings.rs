@@ -61,15 +61,13 @@ fn toggle(
     initial: bool,
     change: impl Fn(bool) + 'static,
 ) {
-    let check = gtk::CheckButton::with_label(title);
-    check.set_active(initial);
-    check.set_margin_start(12);
-    check.set_margin_end(12);
-    check.set_margin_top(9);
-    check.set_margin_bottom(9);
-    check.connect_toggled(move |c| change(c.is_active()));
-    let row = adw::PreferencesRow::new();
-    row.set_child(Some(&check));
+    let row = adw::SwitchRow::builder()
+        .title(title)
+        .active(initial)
+        .build();
+    row.upcast_ref::<gtk::Widget>()
+        .update_property(&[gtk::accessible::Property::Label(title)]);
+    row.connect_active_notify(move |row| change(row.is_active()));
     group.add(&row);
 }
 
@@ -78,7 +76,7 @@ fn field(
     title: &str,
     initial: &str,
     change: impl Fn(&str) + 'static,
-) {
+) -> gtk::Entry {
     let row = adw::ActionRow::builder().title(title).build();
     let entry = gtk::Entry::builder()
         .text(initial)
@@ -115,6 +113,7 @@ fn field(
     row.add_suffix(&entry);
     row.set_activatable_widget(Some(&entry));
     group.add(&row);
+    entry
 }
 
 fn segment(
@@ -194,7 +193,73 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
     }
 }
 
-fn coordination(group: &adw::PreferencesGroup, draft: &Draft) {
+fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::SingleSelection) {
+    let mut hosts = vec![(String::from("Local"), String::new())];
+    hosts.extend(
+        jam_core::remote::list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| (r.name, r.id)),
+    );
+    let ids = gtk::StringList::new(&hosts.iter().map(|(_, id)| id.as_str()).collect::<Vec<_>>());
+    let selected = gtk::SingleSelection::new(Some(ids));
+    let button = gtk::MenuButton::builder()
+        .label("Local")
+        .valign(gtk::Align::Center)
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label("Models on")]);
+    let menu = gio::Menu::new();
+    let actions = gio::SimpleActionGroup::new();
+    for (index, (name, id)) in hosts.into_iter().enumerate() {
+        let index = index as u32;
+        let key = format!("host{index}");
+        let action = gio::SimpleAction::new_stateful(
+            &key,
+            Some(glib::VariantTy::UINT32),
+            &selected.selected().to_variant(),
+        );
+        desktop.sidebar.bind_available(&id, &action);
+        action.connect_enabled_notify(glib::clone!(
+            #[weak]
+            selected,
+            move |action| {
+                if !action.is_enabled() && selected.selected() == index {
+                    selected.set_selected(0);
+                }
+            }
+        ));
+        action.connect_activate(glib::clone!(
+            #[strong]
+            selected,
+            move |_, _| selected.set_selected(index)
+        ));
+        let item = gio::MenuItem::new(Some(&name), None);
+        item.set_action_and_target_value(Some(&format!("hosts.{key}")), Some(&index.to_variant()));
+        menu.append_item(&item);
+        actions.add_action(&action);
+        selected.connect_selected_notify(glib::clone!(
+            #[weak]
+            action,
+            #[weak]
+            button,
+            move |s| {
+                action.set_state(&s.selected().to_variant());
+                if s.selected() == index {
+                    button.set_label(&name);
+                }
+            }
+        ));
+    }
+    button.insert_action_group("hosts", Some(&actions));
+    button.set_menu_model(Some(&menu));
+    if let Some(popover) = button.popover() {
+        popover.connect_map(|p| crate::menu::configure_menu_items(p.upcast_ref()));
+    }
+    button.set_sensitive(menu.n_items() > 1);
+    (button, selected)
+}
+
+fn coordination(group: &adw::PreferencesGroup, draft: &Draft, desktop: &crate::window::Desktop) {
     let initial = draft.borrow().resume_interrupted_work;
     toggle(
         group,
@@ -233,6 +298,16 @@ fn coordination(group: &adw::PreferencesGroup, draft: &Draft) {
             move |name| models.set_visible_child_name(name)
         ),
     );
+    let (machine_button, machine) = model_hosts(desktop);
+    let tools = adw::ActionRow::builder().title("Models on").build();
+    tools.add_suffix(&machine_button);
+    let refresh = gtk::Button::builder()
+        .icon_name("view-refresh-symbolic")
+        .tooltip_text("Refresh available models")
+        .valign(gtk::Align::Center)
+        .build();
+    tools.add_suffix(&refresh);
+    group.add(&tools);
     for (provider, title) in [("claude", "Claude"), ("codex", "Codex")] {
         let fields = adw::PreferencesGroup::new();
         type ModelField = fn(&mut config::AgentModels) -> &mut String;
@@ -248,9 +323,11 @@ fn coordination(group: &adw::PreferencesGroup, draft: &Draft) {
             .get(provider)
             .cloned()
             .unwrap_or_default();
+        let mut pickers = Vec::new();
+        let entry_sizes = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
         for &(label, member) in choices {
             let draft = draft.clone();
-            field(&fields, label, member(&mut initial), move |s| {
+            let entry = field(&fields, label, member(&mut initial), move |s| {
                 let mut d = draft.borrow_mut();
                 let model = d.agent_models.entry(provider.into()).or_default();
                 *member(model) = s.trim().to_owned();
@@ -258,16 +335,140 @@ fn coordination(group: &adw::PreferencesGroup, draft: &Draft) {
                     d.agent_models.remove(provider);
                 }
             });
+            entry.set_hexpand(false);
+            entry.set_width_chars(23);
+            entry_sizes.add_widget(&entry);
+            let pick = gtk::MenuButton::builder()
+                .icon_name("pan-down-symbolic")
+                .valign(gtk::Align::Center)
+                .tooltip_text("Choose a discovered model")
+                .build();
+            pick.update_property(&[gtk::accessible::Property::Label(&format!("Choose {label}"))]);
+            let row = entry
+                .ancestor(adw::ActionRow::static_type())
+                .and_downcast::<adw::ActionRow>()
+                .unwrap();
+            row.add_suffix(&pick);
+            pickers.push((entry, pick));
         }
+        let generation = Rc::new(Cell::new(0_u64));
+        let load = Rc::new(glib::clone!(
+            #[weak]
+            fields,
+            #[weak]
+            machine,
+            move |force: bool| {
+                if !fields.is_mapped() {
+                    return;
+                }
+                let token = generation.get().wrapping_add(1);
+                generation.set(token);
+                let Some(id) = machine.selected_item().and_downcast::<gtk::StringObject>() else {
+                    return;
+                };
+                let endpoint = id.string().to_string();
+                for (_, pick) in &pickers {
+                    pick.set_sensitive(false);
+                }
+                glib::spawn_future_local(glib::clone!(
+                    #[strong]
+                    generation,
+                    #[strong]
+                    pickers,
+                    async move {
+                        let result = gio::spawn_blocking(move || {
+                            jam_client::endpoint::call(
+                                &endpoint,
+                                jam_core::Request::AgentModels {
+                                    provider: provider.into(),
+                                    refresh: force,
+                                },
+                            )
+                        })
+                        .await;
+                        if generation.get() != token {
+                            return;
+                        }
+                        let catalog = match result {
+                            Ok(Ok(jam_core::Message::AgentModels(catalog))) => Some(catalog),
+                            _ => None,
+                        };
+                        for (entry, pick) in pickers {
+                            let menu = gio::Menu::new();
+                            let actions = gio::SimpleActionGroup::new();
+                            let select =
+                                gio::SimpleAction::new("select", Some(glib::VariantTy::STRING));
+                            select.connect_activate(glib::clone!(
+                                #[weak]
+                                entry,
+                                move |_, value| {
+                                    if let Some(id) = value.and_then(|v| v.str()) {
+                                        entry.set_text(id);
+                                    }
+                                }
+                            ));
+                            actions.add_action(&select);
+                            let append = |name: &str, id: &str| {
+                                let item = gio::MenuItem::new(Some(name), None);
+                                item.set_action_and_target_value(
+                                    Some("model.select"),
+                                    Some(&id.to_variant()),
+                                );
+                                menu.append_item(&item);
+                            };
+                            append("Jam default", "");
+                            if let Some(c) = &catalog {
+                                entry.set_placeholder_text(c.default_model.as_deref());
+                                for m in &c.models {
+                                    append(&m.name, &m.id);
+                                }
+                            } else {
+                                entry.set_placeholder_text(None);
+                            }
+                            pick.insert_action_group("model", Some(&actions));
+                            pick.set_menu_model(Some(&menu));
+                            pick.set_sensitive(
+                                catalog.as_ref().is_some_and(|c| !c.models.is_empty()),
+                            );
+                        }
+                    }
+                ));
+            }
+        ));
+        fields.connect_map(glib::clone!(
+            #[strong]
+            load,
+            move |_| load(false)
+        ));
+        machine.connect_selected_notify(glib::clone!(
+            #[strong]
+            load,
+            move |_| load(false)
+        ));
+        refresh.connect_clicked(move |_| load(true));
         models.add_named(&fields, Some(title));
     }
     group.add(&models);
 }
 
+fn nav_button(name: &str, icon: &str) -> gtk::Button {
+    let content = gtk::Box::new(Orientation::Horizontal, 10);
+    let image = gtk::Image::from_icon_name(icon);
+    image.set_pixel_size(16);
+    content.append(&image);
+    content.append(&gtk::Label::new(Some(name)));
+    let button = gtk::Button::builder()
+        .css_classes(["flat", "jam-settings-category"])
+        .child(&content)
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    button
+}
+
 pub fn open(
     parent: &adw::ApplicationWindow,
     workspace: &str,
-    updates: &Rc<crate::updates::Updates>,
+    desktop: &crate::window::Desktop,
     saved: impl Fn(Config, bool) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
@@ -279,16 +480,19 @@ pub fn open(
         .content_height(510)
         .build();
     let shell = adw::ToolbarView::new();
-    let header = adw::HeaderBar::new();
-    header.set_show_start_title_buttons(false);
-    header.set_show_end_title_buttons(false);
-    header.set_title_widget(Some(&adw::WindowTitle::new("Settings", "")));
     let cancel = gtk::Button::with_label("Cancel");
     let save = gtk::Button::with_label("Save");
     save.add_css_class("suggested-action");
-    header.pack_start(&cancel);
-    header.pack_end(&save);
-    shell.add_top_bar(&header);
+    let footer = gtk::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(8)
+        .halign(gtk::Align::End)
+        .margin_top(12)
+        .margin_bottom(16)
+        .margin_end(22)
+        .build();
+    footer.append(&cancel);
+    footer.append(&save);
     let error = adw::Banner::new("");
     shell.add_top_bar(&error);
     let body = gtk::Box::new(Orientation::Horizontal, 0);
@@ -297,37 +501,46 @@ pub fn open(
         .spacing(2)
         .margin_start(8)
         .margin_end(8)
-        .margin_top(12)
+        .margin_top(16)
+        .margin_bottom(8)
+        .width_request(166)
         .build();
     body.append(&nav);
     body.append(&gtk::Separator::new(Orientation::Vertical));
     let pages = gtk::Stack::builder().hexpand(true).vexpand(true).build();
-    body.append(&pages);
+    let detail = gtk::Box::new(Orientation::Vertical, 0);
+    detail.set_hexpand(true);
+    detail.append(&pages);
+    detail.append(&footer);
+    body.append(&detail);
     shell.set_content(Some(&body));
     dialog.set_child(Some(&shell));
-    for name in [
-        "General",
-        "Agents",
-        "Coordination",
-        "Appearance",
-        "Keyboard",
-        "Tasks and Agents",
-        "Integrations",
+    for (name, icon) in [
+        ("General", "preferences-system-symbolic"),
+        ("Agents", "system-users-symbolic"),
+        ("Coordination", "network-workgroup-symbolic"),
+        ("Integrations", "application-x-addon-symbolic"),
+        ("Appearance", "applications-graphics-symbolic"),
+        ("Keyboard", "input-keyboard-symbolic"),
+        ("Tasks and Agents", "checkbox-checked-symbolic"),
     ] {
-        let label = gtk::Label::builder().label(name).xalign(0.).build();
-        let button = gtk::Button::builder().child(&label).build();
-        button.update_property(&[gtk::accessible::Property::Label(name)]);
-        if name != "General" {
-            button.add_css_class("flat");
+        if name == "Tasks and Agents" {
+            let spacer = gtk::Box::new(Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            nav.append(&spacer);
+        }
+        let button = nav_button(name, icon);
+        if name == "General" {
+            button.add_css_class("selected");
         }
         pages.connect_visible_child_name_notify(glib::clone!(
             #[weak]
             button,
             move |pages| {
                 if pages.visible_child_name().as_deref() == Some(name) {
-                    button.remove_css_class("flat");
+                    button.add_css_class("selected");
                 } else {
-                    button.add_css_class("flat");
+                    button.remove_css_class("selected");
                 }
             }
         ));
@@ -341,10 +554,10 @@ pub fn open(
         match name {
             "General" => {
                 general(&group, &draft);
-                updates.settings(&group);
+                desktop.updates.settings(&group);
             }
             "Agents" => agents(&group, &draft),
-            "Coordination" => coordination(&group, &draft),
+            "Coordination" => coordination(&group, &draft, desktop),
             "Tasks and Agents" => crate::tasks::install(&group, workspace),
             "Integrations" => crate::preview_integrations::install(&group),
             "Appearance" => {
@@ -382,7 +595,7 @@ pub fn open(
                         .unwrap_or_default()
                         .join(", ");
                     let draft = draft.clone();
-                    field(&group, title, &initial, move |s| {
+                    let entry = field(&group, title, &initial, move |s| {
                         draft.borrow_mut().bindings.insert(
                             key.into(),
                             s.split(',')
@@ -392,11 +605,61 @@ pub fn open(
                                 .collect(),
                         );
                     });
+                    entry.set_hexpand(false);
+                    entry.set_width_chars(28);
+                    gtk::prelude::EditableExt::set_alignment(&entry, 1.);
                 }
             }
             _ => unreachable!(),
         }
     }
+    let file = nav_button("Settings File", "text-x-generic-symbolic");
+    let path = config::path();
+    file.add_css_class("dim-label");
+    file.connect_clicked(glib::clone!(
+        #[weak]
+        parent,
+        #[weak]
+        error,
+        move |_| {
+            let file = gio::File::for_path(&path);
+            let done = glib::clone!(
+                #[weak]
+                error,
+                move |result: Result<(), glib::Error>| {
+                    if let Err(e) = result {
+                        error.set_title(&e.to_string());
+                        error.set_revealed(true);
+                    }
+                }
+            );
+            if path.is_file() {
+                gtk::FileLauncher::new(Some(&file)).open_containing_folder(
+                    Some(&parent),
+                    gio::Cancellable::NONE,
+                    done,
+                );
+            } else if let Some(dir) = file.parent() {
+                gtk::FileLauncher::new(Some(&dir)).launch(
+                    Some(&parent),
+                    gio::Cancellable::NONE,
+                    done,
+                );
+            }
+        }
+    ));
+    nav.append(&file);
+    pages.connect_visible_child_name_notify(glib::clone!(
+        #[weak]
+        cancel,
+        #[weak]
+        save,
+        move |pages| {
+            let tasks = pages.visible_child_name().as_deref() == Some("Tasks and Agents");
+            cancel.set_label(if tasks { "Done" } else { "Cancel" });
+            save.set_visible(!tasks);
+        }
+    ));
     pages.set_visible_child_name("General");
     cancel.connect_clicked(glib::clone!(
         #[weak]

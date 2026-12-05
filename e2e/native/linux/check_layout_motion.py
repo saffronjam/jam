@@ -1,0 +1,330 @@
+"""Exercise sidebar tree guides and pane collapse on an isolated GNOME Wayland display."""
+import json
+import os
+import signal
+import socket
+import struct
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from hover_feedback import check_machines, check_pane_hover
+from inline_rename import check_rename
+from settings_layout import check_settings
+from sidebar_reorder import check_reorder, check_workspace_group_drag
+from measure_terminal import Atspi, Desktop, GLib, close, wait, widgets
+
+
+def main(bindir, output):
+    reduced_motion = os.environ.get("JAM_CHECK_REDUCED_MOTION") == "1"
+    preferences = Path(__file__).with_name("preferences.py")
+    actual = json.loads(subprocess.check_output([sys.executable, preferences]))
+    assert actual["reduced_motion"] == reduced_motion, actual
+    config = Path.home() / ".config/jam/config.toml"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    scheme = "dark" if reduced_motion else "light"
+    config.write_text(f'appearance = "{scheme}"\nclose_empty_tabs = false\nclose_empty_workspaces = false\n')
+    project = Path.home() / "project"
+    subprocess.run(["git", "init", "-q", "-b", "main", project], check=True)
+    subprocess.run(["git", "-C", project, "-c", "user.name=Fixture", "-c",
+                    "user.email=fixture@example.invalid", "commit", "-q", "--allow-empty",
+                    "-m", "Fixture"], check=True)
+
+    def cli(*args):
+        result = json.loads(subprocess.check_output([bindir / "jam", "--json", *args], timeout=10))
+        assert "Error" not in result and "error" not in result, result
+        return result
+
+    with ExitStack() as cleanup:
+        desktop = Desktop(cleanup, output)
+        desktop.chord(42)  # Register the headless keyboard before GTK binds the seat.
+        log = cleanup.enter_context((output / "client.log").open("w"))
+        app = subprocess.Popen([bindir / "Jam", "--directory", project], stdout=log, stderr=log)
+        cleanup.callback(subprocess.run, [bindir / "jam", "daemon", "stop"], capture_output=True)
+        cleanup.callback(close, app)
+
+        def showing(role, name=None):
+            def snapshot():
+                try:
+                    found = [w for w in widgets(app.pid) if w.get_role() == role
+                             and (name is None or w.get_name() == name)
+                             and w.get_state_set().contains(Atspi.StateType.SHOWING)]
+                    return (found,)  # An empty, consistent snapshot is valid.
+                except GLib.Error as error:
+                    if not error.message.startswith(("Object does not exist at path",
+                                                     "No such interface “org.a11y.atspi.Accessible” on object at path")):
+                        raise
+                    # GTK may retire a row between enumeration and inspection.
+                    return None
+            return wait(snapshot, "consistent accessibility tree")[0]
+
+        def rect(widget):
+            return widget.get_extents(Atspi.CoordType.WINDOW)
+
+        def row_names():
+            rows = sorted(showing(Atspi.Role.LIST_ITEM), key=lambda row: rect(row).y)
+            return [row.get_name() for row in rows]
+
+        wait(lambda: Path(os.environ["JAM_SOCKET"]).is_socket() and
+             showing(Atspi.Role.TEXT, "Terminal"), "first terminal")
+        workspace = cli("workspace", "list")["State"]["workspaces"][0]["id"]
+        for branch in ("Maple", "Birch"):
+            cli("worktree", "create", "--workspace", workspace, "--branch", branch,
+                "--path", str(Path.home() / branch))
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "Birch"), "both child worktrees")
+        time.sleep(.28)
+        desktop.move_to(2, 2)
+        image = wait(desktop.frame, "worktree screenshot")[1]
+        image.save(output / "worktree-connectors.png")
+        window = rect(showing(Atspi.Role.FRAME)[0])
+        dx, dy = (image.width - window.width) // 2, (image.height - window.height) // 2
+        rows = [rect(showing(Atspi.Role.LIST_ITEM, name)[0]) for name in ("project", "Maple", "Birch")]
+        midpoints = [dy + r.y + r.height // 2 for r in rows]
+        start = midpoints[0] + rows[0].height // 3
+        last = midpoints[-1] - rows[-1].height // 4
+        # A one-pixel trunk differs from the background to its left, including
+        # across the parent/child seam and the margin between the two siblings.
+        def ink(x, y):
+            color = image.getpixel((x, y))
+            return max(abs(a - b) for a, b in zip(color, image.getpixel((x - 3, y)))) >= 12
+
+        x_range = range(dx + rows[0].x + 8, dx + rows[0].x + 55)
+        trunk = next((x for x in x_range if all(ink(x, y) for y in range(start, last))), None)
+        assert trunk is not None, f"Disjoint guides in x={x_range}, y={midpoints} (window origin {dx}, {dy})"
+        for row, middle in zip(rows[1:], midpoints[1:]):
+            # AT-SPI reports window-relative positions. Allow for GTK's native
+            # surface inset when locating the single-pixel horizontal stroke.
+            def elbow_at(y):
+                x = trunk + 4
+                pixel = image.getpixel((x, y))
+                return all(max(abs(a - b) for a, b in zip(pixel, image.getpixel((x, adjacent)))) >= 12
+                           for adjacent in (y - 2, y + 2))
+
+            elbow = next((y for y in range(middle - row.height // 4, middle + row.height // 4)
+                          if elbow_at(y)), None)
+            assert elbow is not None, "Missing worktree elbow"
+            assert all(ink(trunk, y) for y in range(start, elbow + 1))
+        assert not ink(trunk, elbow + 5), "Worktree guide extends past the last sibling"
+
+        check_pane_hover(desktop, showing, (dx, dy), output)
+        check_rename(desktop, showing, (dx, dy), cli)
+
+        def terminals(count):
+            def matching():
+                nodes = showing(Atspi.Role.TEXT, "Terminal")
+                return nodes if len(nodes) == count else None
+            return wait(matching, f"{count} visible terminals")
+
+        # Closing from a nested vertical split should grow its sibling vertically
+        # without changing the width of the independent left pane.
+        desktop.chord(29, 42, 18)
+        terminals(2)
+        time.sleep(.28)
+        state = cli("workspace", "list")["State"]
+        tab = next(w for w in state["workspaces"] if w["id"] == workspace)["tabs"][0]
+        right = tab["root"]["Split"]["b"]["Leaf"]
+        cli("pane", "split", "--pane", right, "--direction", "down")
+        terminals(3)
+        time.sleep(.28)
+
+        def measure_close(axis, close_top_or_left, label):
+            nodes = showing(Atspi.Role.TEXT, "Terminal")
+            if axis == "height":
+                nodes = sorted(nodes, key=lambda w: rect(w).x)[-2:]
+            nodes.sort(key=lambda w: rect(w).y if axis == "height" else rect(w).x)
+            survivor = nodes[1 if close_top_or_left else 0]
+            before = getattr(rect(survivor), axis)
+            closing = rect(nodes[0 if close_top_or_left else 1])
+            if axis == "height":
+                # Click the close button on the top pane of the inner split.
+                buttons = showing(Atspi.Role.PUSH_BUTTON, "Close terminal")
+                button = min(buttons, key=lambda w: abs(rect(w).y + rect(w).height - closing.y)
+                             + abs(rect(w).x + rect(w).width - closing.x - closing.width))
+                bounds = rect(button)
+                desktop.move_to(dx + bounds.x + bounds.width / 2, dy + bounds.y + bounds.height / 2)
+                time.sleep(.06)
+                desktop.click()
+            else:
+                desktop.move_to(dx + closing.x + closing.width / 2, dy + closing.y + closing.height / 2)
+                desktop.click()
+                desktop.chord(29, 42, 17)  # Ctrl+Shift+W
+            samples = []
+            until = time.monotonic() + .65
+            while time.monotonic() < until:
+                try:
+                    size = getattr(rect(survivor), axis)
+                except GLib.Error:
+                    # GTK re-registers accessibility nodes when the split tree
+                    # is promoted. Resolve the final pane in the current tree.
+                    break
+                if size > 0:
+                    samples.append(size)
+                time.sleep(.004)
+            remaining = terminals(2 if axis == "height" else 1)
+            final = max(remaining, key=lambda w: rect(w).x)
+            after = getattr(rect(final), axis)
+            interior = sorted({size for size in samples if before + 2 < size < after - 2})
+            assert after > before * 1.7, (label, before, after)
+            if reduced_motion:
+                assert not interior, (label, interior)
+            else:
+                assert len(interior) >= 2, (label, before, samples, after)
+            return {"initial": before, "intermediate": interior, "final": after}
+
+        measures = {"nested_vertical": measure_close("height", True, "close top pane")}
+        terminals(2)
+        measures["horizontal"] = measure_close("width", False, "close right pane")
+        terminals(1)
+        root = next(w for w in cli("workspace", "list")["State"]["workspaces"] if w["id"] == workspace)
+        assert root["tabs"][0]["root"] == tab["root"]["Split"]["a"], root
+        wait(lambda: any(n.get_state_set().contains(Atspi.StateType.FOCUSED)
+                         for n in showing(Atspi.Role.TEXT, "Terminal")), "surviving terminal focus")
+        # Keep keyboard delivery on the same hardware-keycode path as the close shortcut.
+        codes = {"t": 20, "o": 24, "u": 22, "c": 46, "h": 35, " ": 57, "s": 31,
+                 "r": 19, "v": 47, "i": 23, "e": 18, "d": 32, "\n": 28}
+        for char in "touch survived\n":
+            desktop.chord(codes[char])
+        try:
+            wait((project / "survived").is_file, "keyboard input in the surviving terminal")
+        except RuntimeError:
+            wait(desktop.frame, "final screen")[1].save(output / "focus-failure.png")
+            print(cli("pane", "capture", "--pane", root["tabs"][0]["root"]["Leaf"]), flush=True)
+            print([(w.get_role_name(), w.get_name()) for w in widgets(app.pid)
+                   if w.get_state_set().contains(Atspi.StateType.FOCUSED)], flush=True)
+            raise
+        (output / "close-motion.json").write_text(json.dumps(measures, indent=2) + "\n")
+
+        def measure_sidebar(anchor, trigger, direction, label):
+            # Measure a surviving neighbour. The departing item becomes
+            # inaccessible as soon as it stops accepting input.
+            start = rect(anchor).y
+            positions = [start]
+            until = time.monotonic() + 10
+            changed = time.monotonic()
+            with ThreadPoolExecutor(max_workers=1) as worker:
+                action = worker.submit(trigger)
+                while time.monotonic() < until:
+                    position = rect(anchor).y
+                    if position != positions[-1]:
+                        positions.append(position)
+                        changed = time.monotonic()
+                    if action.done():
+                        action.result()
+                        if start != position and time.monotonic() - changed > .30:
+                            break
+                    time.sleep(.004)
+            end = positions[-1]
+            assert (end - start) * direction >= 10, (label, positions)
+            interior = {pos for pos in positions if min(start, end) + 2 < pos < max(start, end) - 2}
+            if reduced_motion:
+                assert not interior, (label, positions)
+            else:
+                assert len(interior) >= 2, (label, positions)
+            return positions
+
+        local = showing(Atspi.Role.GROUPING, "Local")[0]
+        changes = {"add_machine": measure_sidebar(local, lambda: cli(
+            "remote", "add", "Offline fixture", "jam-fixture@127.0.0.1"), -1, "adding machine")}
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "Offline fixture"), "remote workspace group")
+        remote = showing(Atspi.Role.LIST_ITEM, "Offline fixture")[0]
+        wait(lambda: showing(Atspi.Role.LABEL, "Server unavailable"), "offline machine status")
+        check_machines(desktop, showing, (dx, dy), output)
+        check_settings(desktop, showing, (dx, dy), output)
+        check_reorder(desktop, lambda: showing(Atspi.Role.LIST_ITEM), (dx, dy),
+                      cli, output, reduced_motion)
+        changes["add_worktree"] = measure_sidebar(remote, lambda: cli(
+            "worktree", "create", "--workspace", workspace, "--branch", "Elm",
+            "--path", str(Path.home() / "Elm")), 1, "adding worktree")
+        elm = next(w["id"] for w in cli("workspace", "list")["State"]["workspaces"] if w["name"] == "Elm")
+        changes["close_worktree"] = measure_sidebar(remote, lambda: cli(
+            "workspace", "close", "--workspace", elm), -1, "closing worktree")
+        changes["add_workspace"] = measure_sidebar(remote, lambda: desktop.chord(
+            29, 42, 49), 1, "adding local workspace")  # Ctrl+Shift+N
+        wait(lambda: showing(Atspi.Role.TEXT, "Terminal"), "new local terminal")
+
+        def close_home_workspace():
+            home_id = next(w["id"] for w in cli("workspace", "list")["State"]["workspaces"]
+                           if w["path"] == str(Path.home()))
+            cli("workspace", "close", "--workspace", home_id)
+
+        changes["close_workspace"] = measure_sidebar(remote, close_home_workspace, -1, "closing workspace")
+        before = row_names()
+        remote_index = before.index("Offline fixture")
+        expected = before[:remote_index] + ["~"] + before[remote_index:]
+        # Hold only this private daemon's reply so the pending frame is observable.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.connect(os.environ["JAM_SOCKET"])
+            credentials = peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            pid, uid, _ = struct.unpack("3i", credentials)
+        assert uid == os.getuid() and Path(f"/proc/{pid}/exe").resolve().name == "jamd"
+        def select_row(name):
+            row = showing(Atspi.Role.LIST_ITEM, name)[0]
+            box = rect(row)
+            desktop.move_to(dx + box.x + box.width / 2, dy + box.y + box.height / 2)
+            desktop.click()
+            wait(lambda: row.get_state_set().contains(Atspi.StateType.SELECTED), f"selected {name}")
+
+        @contextmanager
+        def held_reply():
+            os.kill(pid, signal.SIGSTOP)
+            try:
+                yield
+            finally:
+                os.kill(pid, signal.SIGCONT)
+
+        with held_reply():
+            desktop.chord(29, 42, 49)  # Ctrl+Shift+N
+            wait(lambda: showing(Atspi.Role.LIST_ITEM, "~"), "pending local workspace")
+            assert row_names() == expected, ("pending", row_names())
+        wait(lambda: showing(Atspi.Role.TEXT, "Terminal"), "created terminal")
+        assert row_names() == expected, ("created", row_names())
+        select_row("Maple")
+        desktop.chord(29, 42, 50)  # Ctrl+Shift+M from a child checkout
+        wait(lambda: showing(Atspi.Role.TEXT, "Branch name"), "worktree branch field")
+        for ch in "cedar":
+            desktop.key(ord(ch))
+        insert_at = expected.index("~")
+        expected.insert(insert_at, "cedar")
+        with held_reply():
+            desktop.key(0xff0d)
+            pending = wait(lambda: showing(Atspi.Role.LIST_ITEM, "cedar"), "pending child worktree")[0]
+            spinner = wait(lambda: showing(Atspi.Role.IMAGE, "Creating workspace"),
+                           "pending worktree icon")[0]
+            assert rect(spinner).y in range(rect(pending).y, rect(pending).y + rect(pending).height)
+            assert row_names() == expected, ("pending worktree", row_names())
+        wait(lambda: showing(Atspi.Role.TEXT, "Terminal"), "created worktree terminal")
+        assert not showing(Atspi.Role.IMAGE, "Creating workspace")
+        assert showing(Atspi.Role.LIST_ITEM, "cedar") == [pending]
+        assert row_names() == expected, ("created worktree", row_names())
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "cedar")[0].get_extents(
+            Atspi.CoordType.WINDOW).height == rect(showing(Atspi.Role.LIST_ITEM, "Maple")[0]).height,
+            "settled worktree")
+        check_workspace_group_drag(desktop, lambda: showing(Atspi.Role.LIST_ITEM), (dx, dy), cli)
+        remote_id = next(r["id"] for r in cli("remote", "list") if r["name"] == "Offline fixture")
+        changes["remove_machine"] = measure_sidebar(local, lambda: cli(
+            "remote", "remove", remote_id), 1, "removing offline machine")
+        (output / "sidebar-motion.json").write_text(json.dumps(changes, indent=2) + "\n")
+        wait(lambda: not showing(Atspi.Role.LIST_ITEM, "Offline fixture"), "removed remote section")
+
+        select_row("Maple")
+        terminals(1)
+        desktop.type_command("exit")
+        wait(lambda: showing(Atspi.Role.PUSH_BUTTON, "Start Shell"), "stopped worktree")
+        select_row("project")
+        terminals(1)
+        select_row("Maple")
+        wait(lambda: showing(Atspi.Role.PUSH_BUTTON, "Start Shell"), "reselected stopped worktree")
+        # Make a subsequent round trip through the client before examining its log.
+        select_row("project")
+        terminals(1)
+        desktop.type_command("touch reselected")
+        wait((project / "reselected").is_file, "input after selecting a stopped pane")
+        assert "Jam: pane is stopped or missing" not in (output / "client.log").read_text()
+        print("Workspace guides, pane resizing, sidebar motion, pending placement and stopped-pane selection verified.", flush=True)
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]))

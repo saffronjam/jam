@@ -20,6 +20,7 @@ pub fn install(group: &adw::PreferencesGroup) {
         .build();
     pick.update_property(&[gtk::accessible::Property::Label("Local")]);
     let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    header.set_margin_top(10);
     header.append(&pick);
     let again = gtk::Button::with_label("Check again");
     header.append(&again);

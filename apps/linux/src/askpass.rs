@@ -25,6 +25,7 @@ pub fn handle() -> Result<Option<bool>> {
         .application_id("dev.saffronjam.Jam.Askpass")
         .flags(gio::ApplicationFlags::NON_UNIQUE)
         .build();
+    app.connect_startup(crate::install_style);
     let answer = Rc::new(RefCell::new(None));
     app.connect_activate(glib::clone!(
         #[strong]

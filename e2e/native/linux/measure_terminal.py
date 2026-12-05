@@ -95,10 +95,10 @@ class Desktop:
         self.call(INPUT, self.remote, ".Session", "NotifyPointerMotionAbsolute",
                   GLib.Variant("(sdd)", (self.stream, x, y)))
 
-    def click(self):
+    def click(self, button=0x110):
         for down in (True, False):
             self.call(INPUT, self.remote, ".Session", "NotifyPointerButton",
-                      GLib.Variant("(ib)", (0x110, down)))
+                      GLib.Variant("(ib)", (button, down)))
 
     def type_command(self, command):
         for char in command:

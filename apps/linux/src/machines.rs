@@ -1,4 +1,4 @@
-use crate::{session::Selection, window::Desktop};
+use crate::{session::Selection, sidebar::transition, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
@@ -6,32 +6,42 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 mod management;
 
 pub struct Machine {
-    pub view: gtk::Box,
-    button: gtk::Button,
+    pub view: gtk::Revealer,
+    row: gtk::Box,
     pub name: String,
     endpoint: String,
     status: gtk::Label,
+    status_button: gtk::Button,
+    indicator: gtk::Box,
     offline: Cell<bool>,
     paused: Cell<bool>,
     generation: Cell<u64>,
     interactive: Cell<bool>,
     warning: gtk::Button,
+    warning_slide: gtk::Revealer,
     last_error: std::cell::RefCell<String>,
-    details: std::cell::RefCell<Option<adw::AlertDialog>>,
+    details: std::cell::RefCell<Option<(adw::Dialog, gtk::Label)>>,
     control: management::Control,
 }
 
 impl Machine {
     pub fn new(endpoint: &str, name: &str) -> Rc<Self> {
-        let button = gtk::Button::builder()
-            .has_frame(false)
+        let row = gtk::Box::builder()
+            .orientation(Orientation::Horizontal)
+            .spacing(7)
             .hexpand(true)
+            .css_classes(["jam-machine-row"])
+            .accessible_role(gtk::AccessibleRole::Group)
             .build();
-        button.update_property(&[
+        row.update_property(&[
             gtk::accessible::Property::Label(name),
             gtk::accessible::Property::Description(&format!("machine.{name}")),
         ]);
-        let row = gtk::Box::new(Orientation::Horizontal, 7);
+        let indicator = gtk::Box::builder()
+            .valign(gtk::Align::Center)
+            .accessible_role(gtk::AccessibleRole::Img)
+            .build();
+        row.append(&indicator);
         row.append(&gtk::Image::from_icon_name(if endpoint.is_empty() {
             "computer-symbolic"
         } else {
@@ -47,35 +57,56 @@ impl Machine {
         row.append(&label);
         let status = gtk::Label::new(None);
         status.add_css_class("caption");
-        row.append(&status);
+        let status_button = gtk::Button::builder()
+            .has_frame(false)
+            .css_classes(["flat", "jam-machine-status"])
+            .child(&status)
+            .build();
+        status
+            .bind_property("label", &status_button, "visible")
+            .transform_to(|_, label: String| Some(!label.is_empty()))
+            .sync_create()
+            .build();
+        row.append(&status_button);
         let warning = gtk::Button::builder()
             .icon_name("dialog-warning-symbolic")
             .has_frame(false)
-            .visible(false)
             .tooltip_text(format!("Session persistence warning for {name}"))
             .build();
         warning.update_property(&[gtk::accessible::Property::Label(&format!(
             "Session persistence warning for {name}"
         ))]);
-        button.set_child(Some(&row));
-        let view = gtk::Box::new(Orientation::Horizontal, 2);
-        view.append(&button);
-        view.append(&warning);
-        Rc::new(Self {
+        let controls = gtk::Box::new(Orientation::Horizontal, 2);
+        controls.append(&row);
+        let warning_slide = transition::new(gtk::RevealerTransitionType::SlideLeft, 220);
+        warning_slide.set_child(Some(&warning));
+        controls.append(&warning_slide);
+        let view = transition::new(gtk::RevealerTransitionType::SlideUp, 240);
+        view.set_child(Some(&controls));
+        let machine = Rc::new(Self {
             view,
-            button,
+            row,
             name: name.into(),
             endpoint: endpoint.into(),
             status,
+            status_button,
+            indicator,
             offline: Cell::new(!endpoint.is_empty()),
             paused: Cell::default(),
             generation: Cell::default(),
             interactive: Cell::default(),
             warning,
+            warning_slide,
             last_error: Default::default(),
             details: Default::default(),
             control: Default::default(),
-        })
+        });
+        if machine.connected() {
+            machine.set_status("", "connected");
+        } else {
+            machine.set_status("Connecting…", "offline");
+        }
+        machine
     }
 
     pub fn invalidate(&self) {
@@ -83,8 +114,15 @@ impl Machine {
     }
 
     pub fn group_heading(&self) -> gtk::Box {
-        let line = gtk::Box::new(Orientation::Horizontal, 6);
+        let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
+        if !self.endpoint.is_empty() {
+            line.add_css_class("remote");
+        }
+        let icon = gtk::Image::from_icon_name("computer-symbolic");
+        icon.set_pixel_size(14);
+        icon.set_accessible_role(gtk::AccessibleRole::Presentation);
+        line.append(&icon);
         let name = gtk::Label::builder()
             .label(&self.name)
             .xalign(0.)
@@ -92,7 +130,8 @@ impl Machine {
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
         let status = gtk::Label::new(None);
-        status.add_css_class("caption");
+        status.add_css_class("jam-machine-detail");
+        status.set_single_line_mode(true);
         self.status
             .bind_property("label", &status, "label")
             .sync_create()
@@ -106,8 +145,55 @@ impl Machine {
         !self.offline.get()
     }
 
+    pub fn bind_available(self: &Rc<Self>, action: &gio::SimpleAction) {
+        action.set_enabled(self.connected());
+        self.status.connect_closure(
+            "notify::label",
+            false,
+            glib::closure_local!(
+                #[watch]
+                action,
+                #[weak(rename_to=machine)]
+                self,
+                move |_: gtk::Label, _: glib::ParamSpec| {
+                    action.set_enabled(machine.connected());
+                }
+            ),
+        );
+    }
+
+    fn set_status(&self, text: &str, indicator: &str) {
+        self.status.set_label(text);
+        let actionable = indicator != "connected" && text != "Connecting…";
+        self.status_button.set_can_target(actionable);
+        self.status_button.set_focusable(actionable);
+        self.indicator
+            .set_css_classes(&["jam-machine-dot", indicator]);
+        let description = if text.is_empty() { "Connected" } else { text };
+        self.indicator.set_tooltip_text(Some(description));
+        self.indicator
+            .update_property(&[gtk::accessible::Property::Label(description)]);
+    }
+
+    pub fn reconnect(&self) {
+        self.invalidate();
+        self.paused.set(false);
+        self.interactive.set(true);
+        self.set_status("Connecting…", "offline");
+        if let Some((_, status)) = self.details.borrow().as_ref() {
+            status.set_label("Connecting…");
+        }
+    }
+
     pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
         self.watch_server(desktop);
+        self.status_button.connect_clicked(glib::clone!(
+            #[weak(rename_to=machine)]
+            self,
+            #[weak]
+            desktop,
+            move |_| machine.open_status(&desktop)
+        ));
         self.warning.connect_clicked(glib::clone!(#[weak(rename_to=machine)] self, #[weak] desktop, move |_| {
             let dialog = adw::AlertDialog::builder().heading("Keep sessions running after disconnect").body("Enable session persistence on this machine to keep terminals running after logout.").build();
             dialog.add_response("cancel","Cancel");
@@ -116,10 +202,10 @@ impl Machine {
             dialog.connect_response(Some("enable"),glib::clone!(#[weak] machine, #[weak] desktop, move |_,_| {
                 let endpoint=machine.endpoint.clone();
                 let weak=Rc::downgrade(&desktop);
-                let warning=machine.warning.downgrade();
+                let warning=machine.warning_slide.downgrade();
                 glib::spawn_future_local(async move {
                     match gio::spawn_blocking(move || jam_core::remote::enable_persistence(&endpoint)).await {
-                        Ok(Ok(()))=>{if let Some(w)=warning.upgrade(){w.set_visible(false);}}
+                        Ok(Ok(()))=>{if let Some(w)=warning.upgrade(){transition::show(&w, false);}}
                         Ok(Err(e))=>{if let Some(d)=weak.upgrade(){d.error(&e.to_string());}}
                         _=>{}
                     }
@@ -127,26 +213,6 @@ impl Machine {
             }));
             dialog.present(Some(&desktop.view));
         }));
-        self.button.connect_clicked(glib::clone!(
-            #[weak(rename_to=machine)]
-            self,
-            #[weak]
-            desktop,
-            move |_| {
-                let chosen = desktop
-                    .layout
-                    .borrow()
-                    .workspaces
-                    .iter()
-                    .find(|w| jam_client::endpoint::of(&w.id) == machine.endpoint)
-                    .map(|w| w.id.clone());
-                if let Some(id) = chosen {
-                    desktop.select(Selection::Workspace(id));
-                } else {
-                    machine.inspect(&desktop);
-                }
-            }
-        ));
         let menu = gtk::GestureClick::new();
         menu.set_button(3);
         menu.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -156,11 +222,12 @@ impl Machine {
             #[weak]
             desktop,
             move |gesture, _, x, y| {
-                let mut items = Vec::new();
+                let mut connection = Vec::new();
+                let mut removal = Vec::new();
                 if machine.offline.get() {
                     let offline = gio::SimpleAction::new("offline", None);
                     offline.set_enabled(false);
-                    items.push(("Offline", offline));
+                    connection.push(("Offline", offline));
                 }
                 if !machine.endpoint.is_empty() {
                     let reconnect = gio::SimpleAction::new("reconnect", None);
@@ -168,16 +235,9 @@ impl Machine {
                     reconnect.connect_activate(glib::clone!(
                         #[weak]
                         machine,
-                        move |_, _| {
-                            machine
-                                .generation
-                                .set(machine.generation.get().wrapping_add(1));
-                            machine.paused.set(false);
-                            machine.interactive.set(true);
-                            machine.status.set_label("Connecting…");
-                        }
+                        move |_, _| machine.reconnect()
                     ));
-                    items.push(("Reconnect", reconnect));
+                    connection.push(("Reconnect", reconnect));
                     let disconnect = gio::SimpleAction::new("disconnect", None);
                     disconnect.set_enabled(!machine.offline.get());
                     disconnect.connect_activate(glib::clone!(
@@ -193,14 +253,14 @@ impl Machine {
                             machine
                                 .generation
                                 .set(machine.generation.get().wrapping_add(1));
-                            machine.warning.set_visible(false);
-                            machine.status.set_label("Disconnected");
+                            transition::show(&machine.warning_slide, false);
+                            machine.set_status("Disconnected", "offline");
                             desktop.usage.update(&machine.endpoint, &machine.name, None);
                             let id = machine.endpoint.clone();
                             gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
                         }
                     ));
-                    items.push(("Disconnect", disconnect));
+                    connection.push(("Disconnect", disconnect));
                     let edit = gio::SimpleAction::new("edit", None);
                     edit.connect_activate(glib::clone!(
                         #[weak]
@@ -209,7 +269,7 @@ impl Machine {
                         desktop,
                         move |_, _| editor(&desktop, Some(&machine))
                     ));
-                    items.push(("Edit Remote…", edit));
+                    connection.push(("Edit Remote…", edit));
                     let remove = gio::SimpleAction::new("remove", None);
                     remove.connect_activate(glib::clone!(
                         #[weak]
@@ -232,7 +292,7 @@ impl Machine {
                             }
                         }
                     ));
-                    items.push(("Remove Remote", remove));
+                    removal.push(("Remove Remote", remove));
                 } else {
                     let add = gio::SimpleAction::new("add_remote", None);
                     add.connect_activate(glib::clone!(
@@ -240,23 +300,15 @@ impl Machine {
                         desktop,
                         move |_, _| editor(&desktop, None)
                     ));
-                    items.push(("Add Remote…", add));
+                    connection.push(("Add Remote…", add));
                 }
-                let inspect = gio::SimpleAction::new("inspect", None);
-                inspect.connect_activate(glib::clone!(
-                    #[weak]
-                    machine,
-                    #[weak]
-                    desktop,
-                    move |_, _| machine.inspect(&desktop)
-                ));
-                items.push(("Server Details…", inspect));
-                machine.server_menu(&desktop, &mut items);
-                crate::menu::popup(&machine.button, x, y, &items);
+                let mut server = Vec::new();
+                machine.server_menu(&desktop, &mut server);
+                crate::menu::popup(&machine.row, x, y, &[&connection, &server, &removal]);
                 gesture.set_state(gtk::EventSequenceState::Claimed);
             }
         ));
-        self.button.add_controller(menu);
+        self.row.add_controller(menu);
         let weak = Rc::downgrade(desktop);
         let machine = Rc::downgrade(self);
         glib::spawn_future_local(async move {
@@ -278,7 +330,7 @@ impl Machine {
                     .map(|p| p.join("share/jam/servers"))
                     .unwrap_or_default();
                 let generation = machine.generation.get();
-                let interactive = machine.interactive.replace(false);
+                let interactive = machine.interactive.get();
                 let config = desktop.host_settings();
                 let settings_changed = last_config.as_ref() != Some(&config);
                 let next_config = config.clone();
@@ -330,6 +382,7 @@ impl Machine {
                 if generation != machine.generation.get() {
                     continue;
                 }
+                machine.interactive.set(false);
                 match probe {
                     Ok(Ok((current, layout, persistent, usage))) => {
                         last_config = Some(next_config);
@@ -341,11 +394,12 @@ impl Machine {
                             desktop.set_machine_connected(&machine.endpoint, true);
                         }
                         machine.show_server_status();
-                        machine.warning.set_visible(!persistent);
+                        transition::show(&machine.warning_slide, !persistent);
                         machine.last_error.take();
                         let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
                         desktop.refresh_state(&machine.endpoint, layout, replaced);
-                        if recovered && let Some(dialog) = machine.details.take() {
+                        let details = recovered.then(|| machine.details.take()).flatten();
+                        if let Some((dialog, _)) = details {
                             dialog.close();
                         }
                         if incarnation.as_ref().is_some_and(|old| old != &current) || recovered {
@@ -358,11 +412,18 @@ impl Machine {
                         if !machine.offline.replace(true) {
                             desktop.set_machine_connected(&machine.endpoint, false);
                         }
-                        machine.warning.set_visible(false);
+                        transition::show(&machine.warning_slide, false);
                         let error = match result {
-                            Ok(Err(e)) => e.to_string(),
+                            Ok(Err(e)) => format!("{e:#}"),
                             _ => "Server unavailable".into(),
                         };
+                        if !machine.endpoint.is_empty() {
+                            if let Some((_, status)) = machine.details.borrow().as_ref() {
+                                status.set_label(&error);
+                            } else if interactive {
+                                desktop.error(&error);
+                            }
+                        }
                         machine.last_error.replace(error);
                         machine.show_server_status();
                     }
@@ -372,27 +433,25 @@ impl Machine {
     }
 
     fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
-        if let Some(dialog) = self.details.borrow().as_ref() {
+        if let Some((dialog, _)) = self.details.borrow().as_ref() {
             dialog.present(Some(&desktop.view));
             return;
         }
-        let dialog = adw::AlertDialog::builder()
-            .heading(format!("Server — {}", self.name))
+        let (dialog, content, retry) =
+            crate::creation::form(&format!("Server — {}", self.name), "Close", "Retry");
+        let description = gtk::Label::builder()
+            .label("Inspect this server without stopping running sessions.")
+            .wrap(true)
+            .xalign(0.)
             .build();
-        dialog.add_response("close", "Close");
-        dialog.set_close_response("close");
-        let content = gtk::Box::new(Orientation::Vertical, 8);
-        let description = gtk::Label::new(Some(
-            "Inspect this server without stopping running sessions.",
-        ));
-        description.set_wrap(true);
-        let status = gtk::Label::new(None);
-        status.set_wrap(true);
-        let retry = gtk::Button::with_label("Retry");
+        let status = gtk::Label::builder()
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .selectable(true)
+            .xalign(0.)
+            .build();
         content.append(&description);
         content.append(&status);
-        content.append(&retry);
-        dialog.set_extra_child(Some(&content));
         let load = glib::clone!(
             #[weak(rename_to=machine)]
             self,
@@ -401,6 +460,14 @@ impl Machine {
             #[weak]
             status,
             move || {
+                if !machine.endpoint.is_empty() && machine.offline.get() {
+                    if machine.interactive.get() || machine.last_error.borrow().is_empty() {
+                        status.set_label("Connecting…");
+                    } else {
+                        status.set_label(&machine.last_error.borrow());
+                    }
+                    return;
+                }
                 let request = machine.control_request(&desktop, "status");
                 let name = machine.name.clone();
                 let offline = machine.offline.get();
@@ -426,7 +493,19 @@ impl Machine {
             }
         );
         load();
-        retry.connect_clicked(move |_| load());
+        retry.connect_clicked(glib::clone!(
+            #[weak(rename_to=machine)]
+            self,
+            move |_| {
+                if !machine.endpoint.is_empty() && machine.offline.get() {
+                    if !machine.interactive.get() {
+                        machine.reconnect();
+                    }
+                } else {
+                    load();
+                }
+            }
+        ));
         dialog.connect_closed(glib::clone!(
             #[weak(rename_to=machine)]
             self,
@@ -434,7 +513,7 @@ impl Machine {
                 machine.details.take();
             }
         ));
-        self.details.replace(Some(dialog.clone()));
+        self.details.replace(Some((dialog.clone(), status)));
         dialog.present(Some(&desktop.view));
     }
 
@@ -449,21 +528,22 @@ impl Machine {
 }
 
 pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
-    let dialog = adw::AlertDialog::builder()
-        .heading(if machine.is_some() {
+    let (dialog, body, save) = crate::creation::form(
+        if machine.is_some() {
             "Edit Remote"
         } else {
             "Add Remote"
-        })
-        .build();
-    let body = gtk::Box::new(Orientation::Vertical, 8);
-    let name = adw::EntryRow::builder().title("Name").build();
-    let address = adw::EntryRow::builder().title("SSH destination").build();
+        },
+        "Cancel",
+        if machine.is_some() { "Save" } else { "Add" },
+    );
+    let name = crate::creation::field("Name");
+    let address = crate::creation::field("SSH destination");
     let error = gtk::Label::builder().wrap(true).xalign(0.).build();
     error.add_css_class("error");
-    let group = adw::PreferencesGroup::new();
-    group.add(&name);
-    group.add(&address);
+    body.append(&name);
+    body.append(&address);
+    dialog.set_focus(Some(&name));
     if let Some(m) = machine {
         name.set_text(&m.name);
         match jam_core::remote::list() {
@@ -479,12 +559,7 @@ pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
         }
         address.set_editable(false);
     }
-    body.append(&group);
     body.append(&error);
-    // Keep field values and validation feedback visible when saving fails.
-    let save = gtk::Button::with_label(if machine.is_some() { "Save" } else { "Add" });
-    save.add_css_class("suggested-action");
-    body.append(&save);
     let id = machine.map(|m| m.endpoint.clone());
     save.connect_clicked(glib::clone!(
         #[weak]
@@ -494,22 +569,23 @@ pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
         move |_| {
             let label = name.text().trim().to_owned();
             let result = if let Some(id) = &id {
-                jam_core::remote::rename(id, label)
+                jam_core::remote::rename(id, label).map(|()| None)
             } else {
-                jam_core::remote::add(label, address.text().trim().into()).map(|_| ())
+                jam_core::remote::add(label, address.text().trim().into())
+                    .map(|remote| Some(remote.id))
             };
             match result {
-                Ok(()) => {
+                Ok(added) => {
                     dialog.close();
                     desktop.sidebar.load_machines(&desktop);
+                    if let Some(id) = added {
+                        desktop.sidebar.connect_remote(&id);
+                    }
                     desktop.select(Selection::Keep);
                 }
                 Err(e) => error.set_label(&e.to_string()),
             }
         }
     ));
-    dialog.set_extra_child(Some(&body));
-    dialog.add_response("cancel", "Cancel");
-    dialog.set_close_response("cancel");
     dialog.present(Some(&desktop.view));
 }

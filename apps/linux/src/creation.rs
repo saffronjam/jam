@@ -11,10 +11,17 @@ pub struct Creations {
     selected: RefCell<String>,
 }
 
+#[derive(Clone)]
+pub struct PendingRow {
+    pub id: String,
+    pub name: String,
+    pub parent: Option<String>,
+}
+
 struct Pending {
     endpoint: String,
-    id: String,
-    name: String,
+    operation_label: &'static str,
+    row: PendingRow,
     receipt: RefCell<Option<Creation>>,
     page: gtk::Box,
     status: adw::StatusPage,
@@ -37,17 +44,19 @@ impl Creations {
     pub fn selected(&self) -> String {
         self.selected.borrow().clone()
     }
-    pub fn rows(&self) -> Vec<(String, String)> {
+    pub fn rows(&self) -> Vec<PendingRow> {
         self.pending
             .borrow()
             .iter()
-            .map(|p| (p.id.clone(), p.name.clone()))
+            .map(|p| p.row.clone())
             .collect()
     }
     pub fn select(&self, target: &Selection) -> bool {
         if !matches!(target, Selection::Keep) {
             let id = match target {
-                Selection::Workspace(id) if self.pending.borrow().iter().any(|p| &p.id == id) => {
+                Selection::Workspace(id)
+                    if self.pending.borrow().iter().any(|p| &p.row.id == id) =>
+                {
                     id.clone()
                 }
                 _ => String::new(),
@@ -61,7 +70,7 @@ impl Creations {
             .pending
             .borrow()
             .iter()
-            .find(|p| p.id == *self.selected.borrow())
+            .find(|p| p.row.id == *self.selected.borrow())
             && desktop.view.content().as_ref() != Some(pending.page.upcast_ref())
         {
             desktop.view.set_content(Some(&pending.page));
@@ -69,7 +78,7 @@ impl Creations {
         }
     }
     fn remove(&self, id: &str) -> bool {
-        self.pending.borrow_mut().retain(|p| p.id != id);
+        self.pending.borrow_mut().retain(|p| p.row.id != id);
         if self.selected.borrow().as_str() == id {
             self.selected.take();
             true
@@ -85,6 +94,14 @@ pub fn begin(desktop: &Rc<Desktop>, name: &str, request: Request) {
 }
 
 fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Request) {
+    let parent = match &request {
+        Request::WorktreeCreate { workspace, .. }
+        | Request::WorktreeOpen {
+            workspace: Some(workspace),
+            ..
+        } => jam_core::workspaces::owner(&desktop.layout.borrow(), workspace).ok(),
+        _ => None,
+    };
     let request = match jam_client::endpoint::unscoped(&endpoint, request) {
         Ok(request) => request,
         Err(e) => {
@@ -117,11 +134,25 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
     buttons.append(&dismiss);
     buttons.append(&retry);
     page.append(&buttons);
+    let operation_label = match &request {
+        Request::NewWorkspace { .. } | Request::WorktreeCreate { .. } => "Creating workspace",
+        _ => "Opening workspace",
+    };
+    let receipt = Creation::new(request);
+    let id = if endpoint.is_empty() {
+        receipt.proposed_id().to_owned()
+    } else {
+        format!("{endpoint}|{}", receipt.proposed_id())
+    };
     let pending = Rc::new(Pending {
         endpoint,
-        id: format!("pending-{}", jam_core::id()),
-        name: name.into(),
-        receipt: RefCell::new(Some(Creation::new(request))),
+        operation_label,
+        row: PendingRow {
+            id,
+            name: name.into(),
+            parent,
+        },
+        receipt: RefCell::new(Some(receipt)),
         page,
         status,
         spinner,
@@ -141,12 +172,12 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
         #[weak]
         pending,
         move |_| {
-            desktop.creations.remove(&pending.id);
+            desktop.creations.remove(&pending.row.id);
             desktop.select(Selection::Keep);
         }
     ));
     desktop.creations.pending.borrow_mut().push(pending.clone());
-    desktop.select(Selection::Workspace(pending.id.clone()));
+    desktop.select(Selection::Workspace(pending.row.id.clone()));
     run(desktop, &pending);
 }
 
@@ -154,10 +185,13 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
     let Some(mut receipt) = pending.receipt.take() else {
         return;
     };
+    desktop
+        .sidebar
+        .show_operation(&pending.row.id, Some(pending.operation_label));
     pending.buttons.set_visible(false);
     pending.spinner.set_visible(true);
     pending.status.set_title("Opening workspace");
-    pending.status.set_description(Some(&pending.name));
+    pending.status.set_description(Some(&pending.row.name));
     let weak = Rc::downgrade(desktop);
     let pending = pending.clone();
     let endpoint = pending.endpoint.clone();
@@ -188,7 +222,7 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
         };
         match result {
             Ok((layout, id)) => {
-                let selected = desktop.creations.remove(&pending.id);
+                let selected = desktop.creations.remove(&pending.row.id);
                 desktop.merge(&pending.endpoint, layout);
                 desktop.select(if selected {
                     Selection::Workspace(id)
@@ -204,10 +238,15 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
                 pending.buttons.set_visible(true);
             }
         }
+        desktop.sidebar.show_operation(&pending.row.id, None);
     });
 }
 
-fn form(title: &str, primary: &str) -> (adw::Dialog, gtk::Box, gtk::Button) {
+pub(super) fn form(
+    title: &str,
+    dismiss: &str,
+    primary: &str,
+) -> (adw::Dialog, gtk::Box, gtk::Button) {
     let dialog = adw::Dialog::builder()
         .title(title)
         .content_width(440)
@@ -223,7 +262,7 @@ fn form(title: &str, primary: &str) -> (adw::Dialog, gtk::Box, gtk::Button) {
     content.append(&fields);
     let actions = gtk::Box::new(Orientation::Horizontal, 8);
     actions.set_halign(gtk::Align::End);
-    let cancel = gtk::Button::with_label("Cancel");
+    let cancel = gtk::Button::with_label(dismiss);
     cancel.connect_clicked(glib::clone!(
         #[weak]
         dialog,
@@ -242,7 +281,7 @@ fn form(title: &str, primary: &str) -> (adw::Dialog, gtk::Box, gtk::Button) {
     (dialog, fields, accept)
 }
 
-fn field(label: &str) -> gtk::Entry {
+pub(super) fn field(label: &str) -> gtk::Entry {
     let entry = gtk::Entry::builder()
         .placeholder_text(label)
         .activates_default(true)
@@ -252,7 +291,7 @@ fn field(label: &str) -> gtk::Entry {
 }
 
 pub fn open_remote_directory(desktop: &Rc<Desktop>, endpoint: String) {
-    let (dialog, fields, open) = form("Open Remote Workspace", "Open");
+    let (dialog, fields, open) = form("Open Remote Workspace", "Cancel", "Open");
     let navigation = gtk::Box::new(Orientation::Horizontal, 6);
     let path = field("Path");
     path.set_text("~");
@@ -414,7 +453,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>) {
     if workspace.is_empty() {
         return;
     }
-    let (dialog, fields, submit) = form("New Worktree", "Create");
+    let (dialog, fields, submit) = form("New Worktree", "Cancel", "Create");
     let branch = field("Branch name");
     let base = field("Base revision");
     base.set_text("HEAD");
@@ -459,7 +498,7 @@ pub fn open_worktree(desktop: &Rc<Desktop>) {
     if workspace.is_empty() {
         return;
     }
-    let (dialog, fields, open) = form("Open Worktree", "Open");
+    let (dialog, fields, open) = form("Open Worktree", "Cancel", "Open");
     let filter = field("Filter by branch or path");
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");

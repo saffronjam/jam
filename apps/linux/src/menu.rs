@@ -1,37 +1,132 @@
-use gtk::{gdk, gio, glib, prelude::*};
+use adw::prelude::*;
+use gtk::{gdk, gio, glib};
+
+pub(super) fn configure_menu_items(widget: &gtk::Widget) {
+    let is_item = matches!(
+        widget.accessible_role(),
+        gtk::AccessibleRole::MenuItem
+            | gtk::AccessibleRole::MenuItemRadio
+            | gtk::AccessibleRole::MenuItemCheckbox
+    );
+    for child in std::iter::successors(widget.first_child(), |child| child.next_sibling()) {
+        // GTK can mark the model button's label as presentation-only. Expose
+        // the visible text on the item itself for AT-SPI clients.
+        if is_item && let Some(label) = child.downcast_ref::<gtk::Label>() {
+            widget.reset_relation(gtk::AccessibleRelation::LabelledBy);
+            widget.update_property(&[gtk::accessible::Property::Label(&label.text())]);
+        }
+        // GTK normally hides the model icon when an item also has a label.
+        if is_item
+            && let Some(image) = child.downcast_ref::<gtk::Image>()
+            && image.gicon().is_some()
+        {
+            image.set_pixel_size(14);
+            image.set_margin_end(6);
+            image.set_visible(true);
+        }
+        configure_menu_items(&child);
+    }
+}
 
 pub fn popup(
     parent: &impl IsA<gtk::Widget>,
     x: f64,
     y: f64,
-    actions: &[(&str, gio::SimpleAction)],
+    sections: &[&[(&str, gio::SimpleAction)]],
 ) {
-    let menu = gtk::Popover::builder()
-        .accessible_role(gtk::AccessibleRole::Menu)
-        .build();
-    let items = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    for (name, action) in actions {
-        let item = gtk::Button::builder()
-            .label(*name)
-            .accessible_role(gtk::AccessibleRole::MenuItem)
-            .build();
-        item.update_property(&[gtk::accessible::Property::Label(name)]);
-        item.add_css_class("flat");
-        item.set_sensitive(action.is_enabled());
+    popup_with_providers(parent, x, y, sections, &[]);
+}
+
+pub fn popup_with_providers(
+    parent: &impl IsA<gtk::Widget>,
+    x: f64,
+    y: f64,
+    sections: &[&[(&str, gio::SimpleAction)]],
+    providers: &[(&str, gio::SimpleAction)],
+) {
+    let group = gio::SimpleActionGroup::new();
+    let model = gio::Menu::new();
+    let add = |menu: &gio::Menu,
+               name: &str,
+               action: &gio::SimpleAction,
+               id: String,
+               icon: Option<gio::BytesIcon>| {
+        let item = gio::MenuItem::new(Some(name), Some(&format!("context.{id}")));
+        if let Some(icon) = icon {
+            item.set_icon(&icon);
+        }
+        let mapped = gio::SimpleAction::new(&id, None);
+        mapped.set_enabled(action.is_enabled());
         let action = action.clone();
-        item.connect_clicked(glib::clone!(
-            #[weak]
-            menu,
-            move |_| {
-                menu.popdown();
-                action.activate(None);
+        mapped.connect_activate(move |_, _| action.activate(None));
+        group.add_action(&mapped);
+        menu.append_item(&item);
+    };
+    for (section_index, actions) in sections.iter().enumerate() {
+        if actions.is_empty() {
+            continue;
+        }
+        let section = gio::Menu::new();
+        for (i, (name, action)) in actions.iter().enumerate() {
+            if *name == "Add Coordinator" && !providers.is_empty() {
+                let choices = gio::Menu::new();
+                for (label, action) in providers {
+                    let provider = label.to_ascii_lowercase();
+                    add(
+                        &choices,
+                        label,
+                        action,
+                        provider.clone(),
+                        crate::activity::brand(&provider),
+                    );
+                }
+                section.append_submenu(Some(name), &choices);
+            } else {
+                add(
+                    &section,
+                    name,
+                    action,
+                    format!("item-{section_index}-{i}"),
+                    None,
+                );
             }
-        ));
-        items.append(&item);
+        }
+        model.append_section(None, &section);
     }
-    menu.set_child(Some(&items));
-    menu.set_parent(parent);
-    menu.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
-    menu.connect_closed(|menu| menu.unparent());
+    let menu = gtk::PopoverMenu::from_model_full(&model, gtk::PopoverMenuFlags::NESTED);
+    menu.insert_action_group("context", Some(&group));
+    menu.set_has_arrow(false);
+    // The chosen action can destroy the row or tab that opened this menu.
+    let Some(overlay) = parent
+        .root()
+        .and_downcast::<adw::ApplicationWindow>()
+        .and_then(|window| window.content())
+        .and_downcast::<gtk::Overlay>()
+    else {
+        return;
+    };
+    let Some(point) =
+        parent.compute_point(&overlay, &gtk::graphene::Point::new(x as f32, y as f32))
+    else {
+        return;
+    };
+    overlay.add_overlay(&menu);
+    menu.set_pointing_to(Some(&gdk::Rectangle::new(
+        point.x().round() as i32,
+        point.y().round() as i32,
+        1,
+        1,
+    )));
+    menu.connect_closed(glib::clone!(
+        #[weak]
+        overlay,
+        move |menu| {
+            // GTK closes the popover before it dispatches the chosen action.
+            let menu = menu.clone();
+            let overlay = overlay.clone();
+            glib::idle_add_local_once(move || overlay.remove_overlay(&menu));
+        }
+    ));
     menu.popup();
+    configure_menu_items(menu.upcast_ref());
 }
