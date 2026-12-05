@@ -6,6 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+unicode-segmentation = "1"
 jam-core.workspace = true
 jam-render = { path = "../jam-render" }
 anyhow.workspace = true

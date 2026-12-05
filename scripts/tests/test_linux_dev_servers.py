@@ -38,7 +38,7 @@ class DevServerTests(unittest.TestCase):
 
     def write_archive(self, arch, build="current"):
         self.source.mkdir(parents=True, exist_ok=True)
-        manifest = {"arch": arch, "server_build": build, "release_version": "1", "protocol": "p",
+        manifest = {"arch": arch.removeprefix("macos-"), "platform": "macos" if arch == "macos-aarch64" else "linux", "server_build": build, "release_version": "1", "protocol": "p",
                     "files": {k: hashlib.sha256(self.members[k]).hexdigest() for k in ("jam", "jamd", "SKILL.md")}}
         data = json.dumps(manifest).encode()
         (self.source / f"{arch}.json").write_bytes(data)
@@ -59,6 +59,14 @@ class DevServerTests(unittest.TestCase):
             self.assertTrue(packaging.current_server(self.destination, "aarch64", self.info))
             packaging.stage_dev_servers(self.prefix, required=True)
             build.assert_called_once_with(["bash", "scripts/remote-build", "aarch64"], cwd=self.root, check=True)
+
+    def test_matching_macos_archive_is_staged_on_linux(self):
+        self.write_archive("macos-aarch64")
+        packaging.stage_dev_servers(self.prefix, required=False)
+        self.assertTrue(packaging.current_server(self.destination, "macos-aarch64", self.info))
+        self.info["build"] = "newer"
+        packaging.stage_dev_servers(self.prefix, required=False)
+        self.assertFalse((self.destination / "macos-aarch64.tar.gz").exists())
 
     def test_outdated_or_corrupt_archive_is_never_offered_to_a_remote(self):
         self.write_archive("x86_64")

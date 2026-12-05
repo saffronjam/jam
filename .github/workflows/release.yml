@@ -52,7 +52,7 @@ jobs:
             build/remote/${{ matrix.arch }}.snapshot
           if-no-files-found: error
   linux-desktop:
-    needs: linux
+    needs: [linux, macos]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -64,7 +64,7 @@ jobs:
           pattern: remote-*
           merge-multiple: true
           path: build/remote
-      - name: Build the Linux desktop with both matching servers
+      - name: Build the Linux desktop with matching server payloads
         uses: ./.github/actions/build-linux-desktop
         with:
           release: 'true'
@@ -142,6 +142,11 @@ jobs:
               key.chmod(0o600)
               subprocess.run(['python3', 'scripts/tests/upgrade_transaction.py', '--cli', 'target/release/jam', '--signing-key', str(key)], check=True)
           PYCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: remote-macos-aarch64
+          path: build/packaging/Jam.app/Contents/Resources/remote/macos-aarch64.*
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-release

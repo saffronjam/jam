@@ -9,6 +9,7 @@ use std::{
 };
 
 mod git;
+pub use git::Change;
 
 const MAX_CHUNK: usize = 512 * 1024;
 

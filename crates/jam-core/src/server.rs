@@ -8,7 +8,7 @@ use portable_pty::{PtySize, native_pty_system};
 use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
-    io::{Read, Write},
+    io::Read,
     os::unix::{
         fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
         net::UnixListener,

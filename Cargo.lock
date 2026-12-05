@@ -1535,13 +1535,14 @@ dependencies = [
 
 [[package]]
 name = "jam-client"
-version = "0.0.14"
+version = "0.0.16"
 dependencies = [
  "anyhow",
  "jam-core",
  "jam-render",
  "libc",
  "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1576,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "jam-linux"
-version = "0.0.14"
+version = "0.0.16"
 dependencies = [
  "anyhow",
  "futures-channel",

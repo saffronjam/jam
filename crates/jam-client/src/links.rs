@@ -89,9 +89,41 @@ pub fn file(token: &str) -> Option<Location> {
     })
 }
 
+/// Map a Unicode word boundary in the logical line to terminal cells, including wide continuations.
+pub fn word_cells(hit: &serde_json::Value) -> Option<(usize, usize)> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let line = hit["line"].as_str()?;
+    let offset = hit["offset"].as_u64()?;
+    let offsets = hit["offsets"].as_array()?;
+    let base = hit["start"].as_u64()? as usize;
+    let mut start = 0;
+    for segment in line.split_word_bounds() {
+        let end = start + segment.encode_utf16().count() as u64;
+        if offset < end {
+            let first = offsets
+                .iter()
+                .position(|v| v.as_u64().is_some_and(|i| i >= start))?;
+            let last = offsets
+                .iter()
+                .rposition(|v| v.as_u64().is_some_and(|i| i < end))?;
+            return Some((base + first, base + last));
+        }
+        start = end;
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn word_selection_includes_wide_cells_and_counts_utf16() {
+        let mut hit =
+            serde_json::json!({"line":"🦀 café","start":80,"offset":0,"offsets":[0,0,2,3,4,5,6]});
+        assert_eq!(word_cells(&hit), Some((80, 81)));
+        hit["offset"] = 5.into();
+        assert_eq!(word_cells(&hit), Some((83, 86)));
+    }
     #[test]
     fn matches_utf16_inside_quoted_and_escaped_paths() {
         let row = "🦀 \"some file.md\":12:3 another\\ file";

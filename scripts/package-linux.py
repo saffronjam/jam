@@ -18,20 +18,22 @@ root = Path(__file__).resolve().parents[1]
 
 
 ARCHITECTURES = ("x86_64", "aarch64")
+MAC_SERVER = "macos-aarch64"
 
 
 def validate_server(directory, arch, info, check_sources=False):
     archive = directory / f"{arch}.tar.gz"
     manifest = json.loads((directory / f"{arch}.json").read_text())
     with tarfile.open(archive, "r:gz") as tar:
-        if (json.load(tar.extractfile("manifest.json")) != manifest or manifest["arch"] != arch
+        if (json.load(tar.extractfile("manifest.json")) != manifest or manifest["arch"] != arch.removeprefix("macos-")
+                or manifest.get("platform", "linux") != ("macos" if arch == MAC_SERVER else "linux")
                 or manifest["server_build"] != info["build"] or manifest["protocol"] != info["protocol"]
                 or manifest["release_version"] != info["release_version"]):
             raise ValueError(f"The {arch} server archive differs from this desktop build")
         for member in ("jam", "jamd", "SKILL.md"):
             if hashlib.file_digest(tar.extractfile(member), "sha256").hexdigest() != manifest["files"][member]:
                 raise ValueError(f"Invalid {arch} server archive member {member}")
-        if check_sources:
+        if check_sources and arch != MAC_SERVER:
             for member, source in {"SKILL.md": "skills/jam/SKILL.md", "install.py": "scripts/remote-install.py",
                                    "server-inspect.py": "scripts/server-inspect.py"}.items():
                 if tar.extractfile(member).read() != (root / source).read_bytes():
@@ -70,7 +72,7 @@ def prepare_dev_servers(prefix, destination, required):
     info = json.loads(subprocess.check_output([prefix / "bin/jamd", "--build-info"], text=True))
     source = root / "build/remote"
     missing = []
-    for arch in ARCHITECTURES:
+    for arch in (*ARCHITECTURES, MAC_SERVER):
         if current_server(destination, arch, info):
             continue
         if current_server(source, arch, info):
@@ -79,7 +81,8 @@ def prepare_dev_servers(prefix, destination, required):
             # Never offer an old archive alongside a newer development client.
             for suffix in ("tar.gz", "json"):
                 (destination / f"{arch}.{suffix}").unlink(missing_ok=True)
-            missing.append(arch)
+            if arch != MAC_SERVER:
+                missing.append(arch)
     if required and missing:
         print("Building matching Linux servers for remote setup…", flush=True)
         subprocess.run(["bash", "scripts/remote-build", *missing], cwd=root, check=True)
@@ -105,20 +108,28 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
     info = json.loads(subprocess.check_output([bindir / "jamd", "--build-info"], text=True))
     resources = prefix / "share/jam"
     resources.mkdir(parents=True, exist_ok=True)
+    architectures = (*ARCHITECTURES, MAC_SERVER)
+    if fixture_services and servers and not (servers / f"{MAC_SERVER}.tar.gz").exists():
+        architectures = ARCHITECTURES
     if servers is not None:
-        for arch in ARCHITECTURES:
+        for arch in architectures:
             if release_dir is not None or (servers / f"{arch}.tar.gz").exists():
                 stage_server(servers, resources / "servers", arch, info)
     shutil.copytree(root / "assets/file-preview", prefix / "share/jam/file-preview", dirs_exist_ok=True)
     icons = prefix / "share/icons/hicolor/scalable/apps"
     icons.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / "assets/jam.svg", icons / "dev.saffronjam.Jam.svg")
+    symbols = prefix / "share/icons/hicolor/scalable/actions"
+    symbols.mkdir(parents=True, exist_ok=True)
+    for symbol in (root / "assets/machine-icons").glob("*.svg"):
+        shutil.copyfile(symbol, symbols / f"jam-machine-{symbol.stem}-symbolic.svg")
+    shutil.copytree(root / "assets/machine-icons", resources / "machine-icons", dirs_exist_ok=True)
     applications = prefix / "share/applications"
     applications.mkdir(parents=True, exist_ok=True)
     (applications / "dev.saffronjam.Jam.desktop").write_text(desktop_entry(bindir / "Jam"))
     if release_dir is not None:
         if servers is None or platform.machine() != "x86_64":
-            raise ValueError("A desktop release requires x86-64 Linux and both matching server archives")
+            raise ValueError("A desktop release requires x86-64 Linux and matching server archives")
         marker = {"platform": "linux-desktop", "arch": "x86_64", "version": info["release_version"]}
         (resources / "release.json").write_text(json.dumps(marker) + "\n")
         shutil.copy2(root / "LICENSE", resources / "LICENSE")
@@ -128,8 +139,9 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
         target = release_dir / f'Jam-v{marker["version"]}-linux-x86_64.tar.gz'
         with tarfile.open(target, "w:gz") as archive:
             for relative in ("bin/Jam", "bin/jam", "bin/jamd", "share/jam/file-preview",
-                             "share/jam/servers/x86_64.tar.gz", "share/jam/servers/x86_64.json",
-                             "share/jam/servers/aarch64.tar.gz", "share/jam/servers/aarch64.json",
+                             *(f"share/jam/servers/{arch}.{suffix}" for arch in architectures
+                               for suffix in ("tar.gz", "json")),
+                             "share/icons/hicolor/scalable/actions", "share/jam/machine-icons",
                              "share/jam/release.json", "share/jam/LICENSE", "share/jam/DEPENDENCIES.txt",
                              "share/icons/hicolor/scalable/apps/dev.saffronjam.Jam.svg"):
                 archive.add(prefix / relative, arcname="Jam/" + relative)

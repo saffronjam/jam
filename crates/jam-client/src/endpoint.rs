@@ -40,6 +40,9 @@ pub fn scoped(endpoint: &str, reply: Message) -> Result<Message> {
     if endpoint.is_empty() {
         return Ok(reply);
     }
+    if let Message::State(state) = &reply {
+        remote::previews::retain(endpoint, state);
+    }
     let mut value = serde_json::to_value(reply)?;
     remote::scope(&mut value, endpoint, true)?;
     Ok(serde_json::from_value(value)?)

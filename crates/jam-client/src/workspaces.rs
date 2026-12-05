@@ -72,6 +72,16 @@ impl Creation {
                 let Message::Capabilities(caps) = call_at(socket, Request::Capabilities)? else {
                     bail!("Could not read server capabilities")
                 };
+                ensure!(
+                    !matches!(
+                        self.request,
+                        Request::WorktreeCreate {
+                            branch_mode: Some(_),
+                            ..
+                        }
+                    ) || caps.iter().any(|cap| cap == "worktree_branch_modes"),
+                    "Update this machine’s server to select a worktree branch mode."
+                );
                 let request = if caps.iter().any(|cap| cap == "workspace_creation_v1") {
                     Request::WorkspaceCreation {
                         id: self.proposed.clone(),
@@ -83,7 +93,22 @@ impl Creation {
                         self.incarnation.is_none(),
                         "Could not confirm creation. Check the workspace list."
                     );
-                    self.request.clone()
+                    match &self.request {
+                        Request::NewWorkspace { path }
+                            if caps.iter().any(|c| c == "workspace_initial_tab") =>
+                        {
+                            Request::CreateWorkspaceWithTab {
+                                location: jam_core::WorkspaceLocation::Directory {
+                                    path: path.clone(),
+                                    name: String::new(),
+                                },
+                                tab: jam_core::InitialTab::Terminal {
+                                    name: Some("Tab 1".into()),
+                                },
+                            }
+                        }
+                        request => request.clone(),
+                    }
                 };
                 self.incarnation = Some(incarnation);
                 call_at(socket, request)?
