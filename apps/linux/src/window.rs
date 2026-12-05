@@ -621,14 +621,6 @@ impl Desktop {
             combined.revision = local.revision;
             combined.workspace_model = local.workspace_model;
         }
-        self.session.agent_panes.replace(
-            combined
-                .panes
-                .iter()
-                .filter(|p| p.agent_provider.is_some() || p.agent_role.is_some())
-                .map(|p| p.id.clone())
-                .collect(),
-        );
         self.drawers.borrow_mut().retain(|id, _| {
             combined.workspaces.iter().any(|w| {
                 w.tabs.iter().any(|t| &t.id == id)

@@ -120,6 +120,9 @@ pub fn begin(
     entry.add_css_class("jam-inline-rename");
     if matches!(target, Target::Tab) {
         entry.add_css_class("jam-tab-rename");
+        entry.set_valign(gtk::Align::Fill);
+        entry.set_margin_start(8);
+        entry.set_margin_end(8);
     }
     entry.update_property(&[gtk::accessible::Property::Label(match target {
         Target::Workspace => "Workspace name",

@@ -430,7 +430,7 @@ impl TerminalPane {
                                 gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SUPER_MASK,
                             )
                     });
-                if !text_level && pane.shortcut(key, state) {
+                if !text_level && pane.shortcut(key, code, state) {
                     return glib::Propagation::Stop;
                 }
                 if !text_level && pane.imp().preedit.borrow().is_empty() {
@@ -468,7 +468,7 @@ impl TerminalPane {
         self.add_controller(keys);
     }
 
-    fn shortcut(&self, key: gdk::Key, state: gdk::ModifierType) -> bool {
+    fn shortcut(&self, key: gdk::Key, code: u32, state: gdk::ModifierType) -> bool {
         if state.intersects(gdk::ModifierType::SUPER_MASK | gdk::ModifierType::META_MASK)
             || !self.imp().preedit.borrow().is_empty()
         {
@@ -487,13 +487,15 @@ impl TerminalPane {
             return true;
         }
         let session = self.imp().session.get().unwrap();
-        if chord == "ctrl+shift+v"
-            || (chord == "ctrl+v"
-                && session.agent_panes.borrow().contains(&self.id())
-                && crate::clipboard::has_image(&self.clipboard()))
-        {
-            if let Err(error) = session.paste(self.id(), self.clipboard()) {
-                self.set_tooltip_text(Some(&error.to_string()));
+        let agent_shortcut = chord == "ctrl+v" && crate::clipboard::has_image(&self.clipboard());
+        if chord == "ctrl+shift+v" || agent_shortcut {
+            let fallback = agent_shortcut.then(|| self.key_request(key, code, state, false));
+            match session.paste(self.id(), self.clipboard(), fallback) {
+                Ok(()) if agent_shortcut => {
+                    self.imp().pressed.borrow_mut().insert(code, (key, state));
+                }
+                Ok(()) => {}
+                Err(error) => self.set_tooltip_text(Some(&error.to_string())),
             }
             return true;
         }
@@ -506,19 +508,29 @@ impl TerminalPane {
     }
 
     fn key(&self, key: gdk::Key, code: u32, state: gdk::ModifierType, release: bool) {
+        self.send(self.key_request(key, code, state, release));
+    }
+
+    fn key_request(
+        &self,
+        key: gdk::Key,
+        code: u32,
+        state: gdk::ModifierType,
+        release: bool,
+    ) -> Request {
         let mods = modifiers(state);
         let text = key
             .to_unicode()
             .filter(|c| !c.is_control())
             .map(String::from)
             .unwrap_or_default();
-        self.send(Request::Key {
+        Request::Key {
             pane: self.id(),
             key: physical_key(code) as u32,
             text,
             mods,
             release,
-        });
+        }
     }
 }
 

@@ -524,11 +524,16 @@ class Desktop:
             try:
                 return read()
             except WebDriverException as error:
-                message = error.msg or ""
-                gone = ("atspi_error: Object does not exist at path" in message or
-                        ("atspi_error: No such interface" in message and
-                         "org.a11y.atspi.Accessible" in message))
-                if self.platform != "linux" or not gone or "/a11y/" not in message or time.monotonic() >= deadline:
+                message = str(error)
+                gone = "/a11y/" in message and (
+                    "atspi_error: Object does not exist at path" in message or
+                    ("atspi_error: No such interface" in message and "org.a11y.atspi.Accessible" in message)
+                )
+                # KDE resolves an XPath match by child index after sampling the
+                # tree. Retiring a tab in between invalidates that path as well.
+                removed_child = ("in locator" in message and "in Accessible_getitem" in message
+                                 and "IndexError" in message)
+                if self.platform != "linux" or not (gone or removed_child) or time.monotonic() >= deadline:
                     raise
                 # Source and XPath both walk a live tree. Read its replacement
                 # before returning a target for any subsequent input.

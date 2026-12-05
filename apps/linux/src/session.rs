@@ -3,7 +3,6 @@ use anyhow::{Context, Result, bail};
 use jam_core::{Message, Request, State, Workspace, call, input, socket};
 use std::{
     cell::{Cell, RefCell},
-    collections::HashSet,
     path::{Path, PathBuf},
     rc::Rc,
     sync::mpsc::{self, Receiver, SyncSender},
@@ -30,14 +29,17 @@ pub enum Event {
 )]
 enum Action {
     Request(Request),
-    Paste(String, Receiver<Result<Option<crate::clipboard::Content>>>),
+    Paste {
+        pane: String,
+        agent_key: Option<(Request, futures_channel::oneshot::Sender<()>)>,
+        content: Receiver<Result<Option<crate::clipboard::Content>>>,
+    },
 }
 
 #[derive(Clone)]
 pub struct Session {
     requests: SyncSender<Action>,
     pub config: Rc<RefCell<jam_core::config::Config>>,
-    pub agent_panes: Rc<RefCell<HashSet<String>>>,
     pub theme: Rc<Cell<crate::theme::Theme>>,
 }
 
@@ -72,6 +74,7 @@ impl Session {
                     ),
                 };
                 events.unbounded_send(initial)?;
+                let mut consumed_key = None::<(String, u32)>;
                 for action in requests {
                     let creating = matches!(
                         &action,
@@ -80,9 +83,45 @@ impl Session {
                     let reordering =
                         matches!(&action, Action::Request(Request::ReorderWorkspaces { .. }));
                     let result = match action {
-                        Action::Request(request) => dispatch(request),
-                        Action::Paste(pane, text) => (|| {
-                            if let Some(content) = text
+                        Action::Request(request) => {
+                            if let Request::Key {
+                                pane, key, release, ..
+                            } = &request
+                                && consumed_key
+                                    .as_ref()
+                                    .is_some_and(|(id, code)| id == pane && code == key)
+                            {
+                                consumed_key = None;
+                                if *release {
+                                    continue;
+                                }
+                            }
+                            dispatch(request)
+                        }
+                        Action::Paste {
+                            pane,
+                            agent_key,
+                            content,
+                        } => (|| {
+                            if let Some((key_down, read)) = agent_key {
+                                // A shell may have reported or cleared its agent identity since
+                                // the sidebar's last poll. Resolve Ctrl-V on the ordered input worker.
+                                let endpoint = jam_client::endpoint::of(&pane);
+                                let layout =
+                                    state(jam_client::endpoint::call(endpoint, Request::State)?)?;
+                                if !layout.panes.iter().any(|p| {
+                                    p.id == pane
+                                        && (p.agent_provider.is_some() || p.agent_role.is_some())
+                                }) {
+                                    consumed_key = None;
+                                    return dispatch(key_down);
+                                }
+                                if let Request::Key { key, .. } = key_down {
+                                    consumed_key = Some((pane.clone(), key));
+                                }
+                                let _ = read.send(());
+                            }
+                            if let Some(content) = content
                                 .recv_timeout(std::time::Duration::from_secs(5))
                                 .context("Clipboard read timed out or was cancelled")??
                             {
@@ -112,7 +151,6 @@ impl Session {
             Self {
                 requests: tx,
                 config: Rc::new(RefCell::new(config)),
-                agent_panes: Default::default(),
                 theme: Rc::new(Cell::new(crate::settings::saved_theme())),
             },
             rx,
@@ -123,13 +161,34 @@ impl Session {
         self.enqueue(Action::Request(request))
     }
 
-    pub fn paste(&self, pane: String, clipboard: gtk::gdk::Clipboard) -> Result<()> {
+    pub fn paste(
+        &self,
+        pane: String,
+        clipboard: gtk::gdk::Clipboard,
+        fallback: Option<Request>,
+    ) -> Result<()> {
         // Reserve the input position before asking the Wayland owner for text.
         // A Return typed during the transfer must reach the PTY after the paste.
         let (tx, rx) = mpsc::channel();
-        self.enqueue(Action::Paste(pane, rx))?;
+        let (read, ready) = futures_channel::oneshot::channel();
+        // An explicit paste starts reading the current selection immediately.
+        // For Ctrl-V, let the worker request the image only after identifying the pane.
+        let agent_key = match fallback {
+            Some(key) => Some((key, read)),
+            None => {
+                let _ = read.send(());
+                None
+            }
+        };
+        self.enqueue(Action::Paste {
+            pane,
+            agent_key,
+            content: rx,
+        })?;
         gtk::glib::spawn_future_local(async move {
-            let _ = tx.send(crate::clipboard::read(clipboard).await);
+            if ready.await.is_ok() {
+                let _ = tx.send(crate::clipboard::read(clipboard).await);
+            }
         });
         Ok(())
     }

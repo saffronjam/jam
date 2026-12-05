@@ -89,10 +89,12 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   border: 0;
 }
 .jam-desktop entry.jam-tab-rename {
-  margin: 0 8px;
   background: transparent;
   box-shadow: none;
   outline: none;
+}
+.jam-desktop .jam-tab.raised + entry.jam-tab-rename {
+  color: white;
 }
 .jam-desktop selection { background-color: @jam_selection; color: white; }
 .jam-desktop button.link { color: @jam_accent; }
