@@ -79,6 +79,9 @@ pub fn send(path: &Path, request: Request) -> Result<Message> {
             loop {
                 match read_frame::<Message>(&mut reader) {
                     Ok(Message::Ok) => (),
+                    // A queued key release or pointer event can reach a pane after it
+                    // closes. The stream is still valid for the surviving panes.
+                    Ok(Message::Error(e)) if e == "pane is stopped or missing" => (),
                     Ok(Message::Error(e)) => {
                         *errors.lock().unwrap() = Some(e);
                     }
@@ -183,6 +186,53 @@ mod tests {
             },
         )
         .unwrap();
+        server.join().unwrap();
+    }
+    #[test]
+    fn closing_a_pane_does_not_consume_the_survivors_next_key() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("input.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        let (ack, received) = std::sync::mpsc::channel();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(3)))
+                .unwrap();
+            write_frame(&mut stream, &Message::Hello(VERSION.into())).unwrap();
+            assert!(matches!(
+                read_frame::<Request>(&mut stream).unwrap(),
+                Request::InputStream
+            ));
+            write_frame(&mut stream, &Message::Ok).unwrap();
+            for expected in ["closed", "survivor"].into_iter().cycle().take(32) {
+                let Request::Client { request, .. } = read_frame::<Request>(&mut stream).unwrap()
+                else {
+                    panic!("missing client envelope");
+                };
+                assert!(matches!(*request, Request::Send { ref pane, .. } if pane == expected));
+                let reply = if expected == "closed" {
+                    Message::Error("pane is stopped or missing".into())
+                } else {
+                    Message::Ok
+                };
+                write_frame(&mut stream, &reply).unwrap();
+                ack.send(()).unwrap();
+            }
+        });
+        for pane in ["closed", "survivor"].into_iter().cycle().take(32) {
+            send(
+                &path,
+                Request::Send {
+                    pane: pane.into(),
+                    data: vec![b't'],
+                },
+            )
+            .unwrap();
+            received
+                .recv_timeout(std::time::Duration::from_secs(3))
+                .unwrap();
+        }
         server.join().unwrap();
     }
     #[test]
