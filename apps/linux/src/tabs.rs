@@ -59,6 +59,21 @@ fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
     button.add_controller(drop);
 }
 
+pub fn reveal(button: &gtk::Button, tabs: &gtk::Box) {
+    if let Some(scroll) = tabs
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_downcast::<gtk::ScrolledWindow>()
+        && let Some(bounds) = button.compute_bounds(tabs)
+        && button.width() > 0
+        && bounds.x() >= 0.
+    {
+        let start = f64::from(tabs.margin_start()) + f64::from(bounds.x());
+        scroll
+            .hadjustment()
+            .clamp_page(start, start + f64::from(bounds.width()));
+    }
+}
+
 pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool) -> gtk::Button {
     let host = gtk::Overlay::new();
     let button = gtk::Button::new();
@@ -67,7 +82,12 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool)
     let icon = gtk::Image::from_icon_name("utilities-terminal-symbolic");
     icon.set_pixel_size(12);
     content.append(&icon);
-    content.append(&gtk::Label::new(Some(&tab.name)));
+    let label = gtk::Label::builder()
+        .label(&tab.name)
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .max_width_chars(25)
+        .build();
+    content.append(&label);
     button.set_child(Some(&content));
     button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
     button.add_css_class("jam-tab");

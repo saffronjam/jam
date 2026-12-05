@@ -444,6 +444,25 @@ def main(bindir, output):
         terminals(1)
         desktop.type_command("proof after-move")
         wait((checkout / "after-move").is_file, "same shell following regroup")
+        # Fill the title bar and select a tab past the initial viewport.
+        # The plus button stays beside the strip and the selected chip scrolls into view.
+        strip_start = rect(link_chip("Tab 1")).x
+        for n in range(2, 10):
+            assert Atspi.Action.do_action(link_chip("New Tab"), 0)
+            wait(lambda: any(w["id"] == after["id"] and len(w["tabs"]) == n
+                             for w in workspaces()), f"created tab {n}")
+        def last_tab_visible():
+            last = rect(link_chip("Tab 9"))
+            add = rect(link_chip("New Tab"))
+            first = showing(Atspi.Role.PUSH_BUTTON, "Tab 1")
+            frame = rect(showing(Atspi.Role.FRAME)[0])
+            geometry = dict(first=rect(first[0]).x if first else None, initial=strip_start,
+                            last=last.x, width=last.width, plus=add.x, window=frame.width)
+            return geometry if (last.width > 0 and strip_start <= last.x and last.x + last.width <= add.x
+                                and add.x + add.width < frame.width - 80
+                                and (not first or rect(first[0]).x < strip_start - 20)) else None
+        geometry = wait(last_tab_visible, "active tab in the scrolled title bar")
+        (output / "tab-overflow.json").write_text(json.dumps(geometry, indent=2) + "\n")
         print("Workspace guides, pane resizing, sidebar motion, pending placement and stopped-pane selection verified.", flush=True)
 
 

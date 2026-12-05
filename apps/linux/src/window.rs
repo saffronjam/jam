@@ -153,13 +153,28 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             .unwrap_or(236)
             .max(196),
     ));
+    let detail = gtk::Overlay::new();
+    detail.set_child(Some(&view));
+    let detail_size = gtk::DrawingArea::new();
+    detail_size.set_can_target(false);
+    detail_size.connect_resize(glib::clone!(
+        #[weak]
+        scroll,
+        #[weak(rename_to=upgrade)]
+        updates.view,
+        move |_, width, _| {
+            let cap = ((width as f64 * 0.62) as i32).min(width - upgrade.width() - 102);
+            scroll.set_max_content_width(cap.max(80));
+        }
+    ));
+    detail.add_overlay(&detail_size);
     let columns = adw::OverlaySplitView::builder()
         .min_sidebar_width(196.)
         .max_sidebar_width(f64::from(preferred.get()))
         .sidebar_width_unit(adw::LengthUnit::Px)
         .sidebar_width_fraction(1.)
         .sidebar(&sidebar_host)
-        .content(&view)
+        .content(&detail)
         .build();
     let size = gtk::DrawingArea::new();
     size.set_can_target(false);
@@ -272,6 +287,23 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         focus: Default::default(),
         panes: Default::default(),
     });
+    scroll.hadjustment().connect_changed(glib::clone!(
+        #[weak]
+        desktop,
+        move |_| {
+            // The adjustment changes while GTK is allocating the viewport. Read
+            // chip bounds after allocation, including during insertion animations.
+            glib::idle_add_local_once(move || {
+                let buttons = desktop.tab_buttons.borrow();
+                if let Some((_, _, selected)) = buttons
+                    .iter()
+                    .find(|(id, _, _)| id == &*desktop.tab.borrow())
+                {
+                    crate::tabs::reveal(selected, &desktop.tabs);
+                }
+            });
+        }
+    ));
     desktop.updates.connect(
         &desktop,
         desktop.session.config.borrow().automatic_check_updates,
@@ -1390,6 +1422,7 @@ impl Desktop {
             if id == &*selected && !button.has_css_class("raised") {
                 button.remove_css_class("flat");
                 button.add_css_class("raised");
+                crate::tabs::reveal(button, &self.tabs);
             } else if id != &*selected && !button.has_css_class("flat") {
                 button.remove_css_class("raised");
                 button.add_css_class("flat");
