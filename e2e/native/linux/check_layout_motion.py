@@ -110,6 +110,81 @@ def main(bindir, output):
         assert not ink(trunk, elbow + 5), "Worktree guide extends past the last sibling"
 
         check_pane_hover(desktop, showing, (dx, dy), output)
+        pane = cli("workspace", "list")["State"]["workspaces"][0]["tabs"][0]["root"]["Leaf"]
+        def link_chip(title):
+            return wait(lambda: showing(Atspi.Role.PUSH_BUTTON, title), title)[0]
+        settings_button = rect(link_chip("Settings"))
+        tab_button = rect(link_chip("Tab 1"))
+        plus = rect(link_chip("New Tab"))
+        assert tab_button.x < plus.x < settings_button.x
+        assert max(tab_button.y, plus.y, settings_button.y) < min(
+            tab_button.y + tab_button.height, plus.y + plus.height, settings_button.y + settings_button.height
+        ), "Tabs, adjacent plus and settings must share the title bar"
+        def set_tint(widget, color):
+            r = rect(widget)
+            desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+            desktop.click(0x111)
+            tint = wait(lambda: showing(Atspi.Role.MENU_ITEM, "Tint"), "tint submenu")[0]
+            assert Atspi.Action.do_action(tint, 0)
+            choice = wait(lambda: showing(Atspi.Role.RADIO_MENU_ITEM, color) or
+                          showing(Atspi.Role.MENU_ITEM, color), color)[0]
+            assert Atspi.Action.do_action(choice, 0)
+
+        def tint_value(tab):
+            entry = next(w for w in cli("workspace", "list")["State"]["workspaces"] if w["id"] == workspace)
+            return (entry["tabs"][0] if tab else entry).get("tint")
+
+        def child_has_teal_icon():
+            r = rect(showing(Atspi.Role.LIST_ITEM, "Maple")[0])
+            sample = desktop.frame()
+            if sample is None:
+                return None
+            area = sample[1].crop((dx + r.x, dy + r.y, dx + r.x + 95, dy + r.y + r.height))
+            return any(max(abs(c - ref) for c, ref in zip(pixel, (113, 185, 180))) <= 8
+                       for pixel in area.getdata())
+
+        for tab in (True, False):
+            for color, expected in (("Teal", "#71B9B4"), ("Default", None if tab else "default")):
+                widget = link_chip("Tab 1") if tab else showing(Atspi.Role.LIST_ITEM, "project")[0]
+                set_tint(widget, color)
+                wait(lambda: tint_value(tab) == expected, f"saved {color} tint")
+                if not tab:
+                    wait(lambda: child_has_teal_icon() is (color == "Teal"),
+                         f"worktree icon follows the parent’s {color} tint")
+        assert Atspi.Action.do_action(link_chip("Collapse project"), 0)
+        wait(lambda: not showing(Atspi.Role.LIST_ITEM, "Maple"), "collapsed worktrees")
+        assert Atspi.Action.do_action(link_chip("Expand project"), 0)
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "Maple"), "expanded worktrees")
+
+        def context_action(title, action):
+            r = rect(link_chip(title))
+            desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+            desktop.click(0x111)
+            item = wait(lambda: showing(Atspi.Role.MENU_ITEM, action), action)[0]
+            assert Atspi.Action.do_action(item, 0)
+        cli("pane", "link", "add", "--pane", pane, "--name", "API docs", "--url", "http://localhost:9000")
+        link_chip("API docs")
+        context_action("API docs", "Rename…")
+        entry = wait(lambda: showing(Atspi.Role.TEXT, "Name"), "preview name editor")[0]
+        Atspi.EditableText.set_text_contents(entry, "Documentation")
+        assert Atspi.Action.do_action(link_chip("Rename"), 0)
+        link_chip("Documentation")
+        context_action("Documentation", "Copy URL")
+        context_action("Documentation", "Remove Chip")
+        wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Documentation"), "chip retired")
+        assert cli("pane", "link", "list", "--pane", pane)["PaneLinks"] == []
+        for i in range(8):
+            cli("pane", "link", "add", "--pane", pane, "--name", f"Documentation preview {i}",
+                "--url", f"http://localhost:{9001+i}")
+        overflow = link_chip("More preview links")
+        r = rect(overflow)
+        desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+        desktop.click()
+        link_chip("Documentation preview 7")
+        desktop.chord(1)
+        for link in cli("pane", "link", "list", "--pane", pane)["PaneLinks"]:
+            cli("pane", "link", "remove", link["id"], "--pane", pane)
+        wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "More preview links"), "overflow retired")
         check_rename(desktop, showing, (dx, dy), cli)
 
         def terminals(count):
@@ -323,6 +398,52 @@ def main(bindir, output):
         desktop.type_command("touch reselected")
         wait((project / "reselected").is_file, "input after selecting a stopped pane")
         assert "Jam: pane is stopped or missing" not in (output / "client.log").read_text()
+        # Regroup a running checkout from another repository. The public state
+        # and a shell alias distinguish a move from creation of a replacement PTY.
+        other = Path.home() / "orchard"
+        subprocess.run(["git", "init", "-q", "-b", "main", other], check=True)
+        subprocess.run(["git", "-C", other, "-c", "user.name=Fixture", "-c",
+                        "user.email=fixture@example.invalid", "commit", "-q", "--allow-empty",
+                        "-m", "Fixture"], check=True)
+        def workspaces():
+            return cli("workspace", "list")["State"]["workspaces"]
+
+        cli("workspace", "create", str(other), "--name", "Orchard")
+        owner = next(w for w in workspaces() if w["name"] == "Orchard")
+        checkout = Path.home() / "Fern"
+        cli("worktree", "create", "--workspace", owner["id"], "--branch", "Fern",
+            "--path", str(checkout))
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "Fern"), "foreign checkout")
+        select_row("Fern")
+        terminals(1)
+        desktop.type_command("alias proof=touch")
+        desktop.type_command("proof before-move")
+        wait((checkout / "before-move").is_file, "live shell in foreign checkout")
+        before = next(w for w in workspaces() if w["name"] == "Fern")
+        r = rect(showing(Atspi.Role.LIST_ITEM, "Fern")[0])
+        desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+        desktop.click(0x111)
+        move = wait(lambda: showing(Atspi.Role.MENU_ITEM, "Move to Workspace…"), "move action")[0]
+        assert Atspi.Action.do_action(move, 0)
+        destination = wait(lambda: showing(Atspi.Role.LABEL, str(project)), "project destination")[0]
+        r = rect(destination)
+        desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+        desktop.click()
+        assert Atspi.Action.do_action(link_chip("Move"), 0)
+        def moved():
+            return next((w for w in workspaces() if w["id"] == before["id"] and
+                         w["parent"] == workspace), None)
+        after = wait(moved, "regrouped workspace")
+        assert after["path"] == before["path"] and after["tabs"] == before["tabs"]
+        assert Atspi.Action.do_action(link_chip("Collapse orchard"), 0)
+        wait(lambda: not showing(Atspi.Role.LIST_ITEM, "Fern"), "hidden repository group")
+        assert showing(Atspi.Role.LIST_ITEM, "Maple")
+        assert Atspi.Action.do_action(link_chip("Expand orchard"), 0)
+        wait(lambda: showing(Atspi.Role.LIST_ITEM, "Fern"), "expanded repository group")
+        select_row("Fern")
+        terminals(1)
+        desktop.type_command("proof after-move")
+        wait((checkout / "after-move").is_file, "same shell following regroup")
         print("Workspace guides, pane resizing, sidebar motion, pending placement and stopped-pane selection verified.", flush=True)
 
 

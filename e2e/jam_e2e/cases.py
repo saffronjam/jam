@@ -473,6 +473,19 @@ for i, (recipe, expected) in enumerate((
          fixture=recipe)
 
 case(
+    "REMOTE-015", "Inspecting a new SSH machine leaves it untouched until Install & Connect",
+    ("click", "Add Machine", "button"), ("fill", "Name", "New machine"),
+    ("fill", "SSH destination, e.g. dev@dev-server", "jam-fixture"),
+    ("click", "Continue", "button"), ("visible", "Not installed", 60),
+    ("enabled", "Install & Connect", "button"), ("remote_installation", "absent"),
+    ("click", "Cancel", "button"), ("remote_installation", "absent"),
+    ("click", "Add Machine", "button"), ("fill", "Name", "New machine"),
+    ("fill", "SSH destination, e.g. dev@dev-server", "jam-fixture"),
+    ("click", "Continue", "button"), ("visible", "Not installed", 60),
+    ("click", "Install & Connect", "button"), ("remote_installation", "running"),
+    fixture="remote-blank", behavior_ids=("diagnostics",),
+)
+case(
     "REMOTE-002", "A machine offline at launch offers a reconnect and disables restart",
     ("visible", "Server unavailable", 60),
     ("context", "Fixture", "machine"),
@@ -2889,6 +2902,18 @@ for number, recipe in ((6, "movie"), (7, "quicktime")):
         behavior_ids=("file-previews",),
     )
 case(
+    "PREVIEW-013", "A published pane link can be renamed, copied and removed from its header",
+    ("clipboard", "Before copying the pane link"),
+    ("publish_preview_link", "Docs", "http://localhost:9000/manual"),
+    ("context", "Docs", "button"), ("click", "Rename…", "menu"),
+    ("fill", "Name", "Documentation"), ("click", "Rename", "button"),
+    ("context", "Documentation", "button"), ("click", "Copy URL", "menu"),
+    ("clipboard_equals", "http://localhost:9000/manual"),
+    ("context", "Documentation", "button"), ("click", "Remove Chip", "menu"),
+    ("absent", "Documentation"), ("run", "echo link-removed"), ("output", "link-removed"),
+    behavior_ids=("file-previews",),
+)
+case(
     "PREVIEW-008",
     "A remote terminal reads its own file when the local checkout has the same filename",
     ("open_file_preview", "text", True),
@@ -2912,6 +2937,22 @@ case(
     ("click", "Cancel", "button"),
     behavior_ids=("file-previews",),
 )
+for number, recipe, description, expected in (
+    (11, "git_modified", "A modified file opens a split Git comparison", ("HEAD", "Working Tree")),
+    (12, "git_new", "An untracked file opens a new-file comparison", ("New file", "working preview marker")),
+):
+    case(
+        f"PREVIEW-{number:03}",
+        description,
+        ("open_file_preview", recipe),
+        ("click", "Show Git changes", "button"),
+        *(("visible", label) for label in expected),
+        ("click", "Show file", "button"),
+        ("visible", "working preview marker"),
+        ("click", "Close preview", "button"),
+        ("enabled", "Expand preview", "button"),
+        behavior_ids=("file-previews",),
+    )
 case(
     "PROGRESS-001",
     "Replacing a pane's steps updates its average, individual percentages and clear state",

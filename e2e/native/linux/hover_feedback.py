@@ -67,11 +67,11 @@ def check_machines(desktop, showing, origin, output):
     details = wait(lambda: showing(Atspi.Role.MENU_ITEM, "Server Details…"), "failed inspection menu")[0]
     assert Atspi.Action.do_action(details, 0)
     retry = wait(lambda: showing(Atspi.Role.PUSH_BUTTON, "Retry"), "diagnostic actions")[0]
-    wait(lambda: any("SSH setup check" in node.get_name() for node in showing(Atspi.Role.LABEL)),
+    wait(lambda: any("SSH inspection or server action failed" in node.get_name() for node in showing(Atspi.Role.LABEL)),
          "remote setup error from SSH")
-    close = max(showing(Atspi.Role.PUSH_BUTTON, "Close"), key=lambda b: box(b).y)
+    close = max(showing(Atspi.Role.PUSH_BUTTON, "Cancel"), key=lambda b: box(b).y)
     c, t = box(close), box(retry)
-    assert c.x + c.width <= t.x and abs(c.y - t.y) <= 2, "Close and Retry should share a footer"
+    assert c.x + c.width <= t.x and abs(c.y - t.y) <= 2, "Cancel and Retry should share a footer"
     wait(desktop.frame, "server details dialog")[1].save(output / "server-details.png")
     assert Atspi.Action.do_action(close, 0)
     wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Retry"), "dismissed server details")

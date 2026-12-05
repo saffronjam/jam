@@ -51,7 +51,9 @@
         "CREATE-012",
         "CREATE-013",
         "CREATE-014",
-        "CREATE-015"
+        "CREATE-015",
+        "CREATE-016",
+        "KEY-008"
       ],
       "assertions": [
         "Failed worktree creation preserves existing state and supports explicit Retry or Dismiss",
@@ -124,10 +126,11 @@
       "title": "Timeout diagnostics and server operations",
       "reviewed": true,
       "cases": [
-        "REMOTE-002",
-        "REMOTE-003",
         "DIAG-001",
         "DIAG-002",
+        "REMOTE-002",
+        "REMOTE-003",
+        "REMOTE-015",
         "SIDEBAR-001"
       ],
       "assertions": [
@@ -430,7 +433,10 @@
         "PREVIEW-007",
         "PREVIEW-008",
         "PREVIEW-009",
-        "PREVIEW-010"
+        "PREVIEW-010",
+        "PREVIEW-011",
+        "PREVIEW-012",
+        "PREVIEW-013"
       ],
       "assertions": [
         "Control-click reads the local or remote pane directory, including quoted paths and Markdown line references",

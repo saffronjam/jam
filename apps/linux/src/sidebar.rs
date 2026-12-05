@@ -88,9 +88,9 @@ impl Sidebar {
         let add = gtk::Button::builder()
             .icon_name("list-add-symbolic")
             .has_frame(false)
-            .tooltip_text("Add Remote")
             .action_name("win.add_remote")
             .build();
+        add.update_property(&[gtk::accessible::Property::Label("Add Machine")]);
         heading.append(&add);
         heading.set_margin_start(12);
         heading.set_margin_end(6);

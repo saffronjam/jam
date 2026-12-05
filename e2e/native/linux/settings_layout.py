@@ -66,6 +66,38 @@ def check_settings(desktop, showing, origin, output):
     wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Settings File"), "settings dismissed")
 
 
+    def choose(name):
+        options = wait(lambda: showing(Atspi.Role.TOGGLE_BUTTON, name) or
+                       showing(Atspi.Role.PUSH_BUTTON, name) or
+                       showing(Atspi.Role.RADIO_BUTTON, name), name)
+        click(options[0])
+
+    def has_color(color):
+        frame = desktop.frame()
+        if not frame:
+            return False
+        return sum(n for n, rgb in frame[1].convert("RGB").getcolors(frame[1].width * frame[1].height)
+                   if rgb == color) > 4000
+
+    click(button("Settings"))
+    click(button("Appearance"))
+    choose("Dark")
+    choose("Afterglow")
+    wait(lambda: has_color((25, 21, 42)), "live Afterglow window background")
+    click(button("Cancel"))
+    wait(lambda: not has_color((25, 21, 42)), "Cancel restores window background")
+    click(button("Settings"))
+    click(button("Appearance"))
+    choose("Dark")
+    choose("Night Owl")
+    click(button("Save"))
+    wait(lambda: has_color((8, 8, 8)), "saved Night Owl terminal surface")
+    click(button("Settings"))
+    click(button("Appearance"))
+    choose("Midnight")
+    click(button("Save"))
+    wait(lambda: has_color((11, 14, 21)), "saved Midnight terminal surface")
+
     project = showing(Atspi.Role.LIST_ITEM, "project")[0]
     row = rect(project)
     desktop.move_to(dx + row.x + row.width / 2, dy + row.y + row.height / 2)

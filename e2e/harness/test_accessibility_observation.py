@@ -108,7 +108,7 @@ def test_linux_reveals_a_clipped_button_before_the_pointer_click(monkeypatch):
     ui.click("Recover", "button")
 
     wheel.wheel_action.scroll.assert_called_once_with(120, 80, 0, 57, 250)
-    ui._click_element.assert_called_once_with(button, desktop=False)
+    ui._click_element.assert_called_once_with(button)
     assert ui.observations[-1]["action"] == "reveal_button"
 
 

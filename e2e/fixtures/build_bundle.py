@@ -49,6 +49,7 @@ HTTPS = (
     "update-rollback",
 )
 REMOTE = (
+    "remote-blank",
     "remote-connected",
     "remote-creation-transport",
     "remote-long-sidebar",

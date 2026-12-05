@@ -43,7 +43,7 @@ pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
         "Continue",
     );
     let name = creation::field("Name");
-    let address = creation::field("SSH destination");
+    let address = creation::field("SSH destination, e.g. dev@dev-server");
     let id = endpoint.map(String::from).unwrap_or_else(jam_core::id);
     if saved {
         let entry = jam_core::remote::list().and_then(|entries| {
@@ -62,6 +62,12 @@ pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
                 return;
             }
         }
+    }
+    if let Some(cancel) = footer.first_child() {
+        dialog
+            .bind_property("can-close", &cancel, "sensitive")
+            .sync_create()
+            .build();
     }
     body.append(&name);
     body.append(&address);
@@ -135,6 +141,7 @@ impl Form {
         self.name.set_visible(true);
         self.address.set_visible(true);
         self.next.set_visible(true);
+        self.dialog.set_default_widget(Some(&self.next));
         self.validate();
         self.name.grab_focus();
     }
@@ -246,6 +253,25 @@ impl Form {
     }
     fn review(self: &Rc<Self>, host: &Value) {
         self.snapshot.replace(host.clone());
+        while let Some(child) = self.facts.first_child() {
+            self.facts.remove(&child);
+        }
+        let heading = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+        let icon = gtk::Image::from_icon_name(&super::os_icon(
+            host["platform"].as_str().unwrap_or_default(),
+            host["distro"].as_str().unwrap_or_default(),
+        ));
+        icon.set_pixel_size(42);
+        heading.append(&icon);
+        let identity = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        let name = label(self.name.text().trim());
+        name.add_css_class("title-3");
+        identity.append(&name);
+        let destination = label(self.address.text().trim());
+        destination.add_css_class("dim-label");
+        identity.append(&destination);
+        heading.append(&identity);
+        self.facts.append(&heading);
         let choices = host["actions"]
             .as_array()
             .into_iter()
@@ -299,7 +325,11 @@ impl Form {
         if let Some(client) = host["client_version"].as_str() {
             facts.push(("Your client", client.to_owned()));
         }
-        if available.is_some() {
+        if available.is_some()
+            && choices
+                .iter()
+                .any(|c| matches!(*c, "install" | "upgrade" | "upgrade_stopped" | "takeover"))
+        {
             facts.push((
                 "Available",
                 version(available, host["available_build"].as_str()),
@@ -320,9 +350,17 @@ impl Form {
                 ),
             ));
         }
-        for (title, value) in facts {
-            self.facts.append(&label(&format!("{title}    {value}")));
+        let grid = gtk::Grid::builder()
+            .column_spacing(18)
+            .row_spacing(6)
+            .build();
+        for (row, (title, value)) in facts.into_iter().enumerate() {
+            let key = label(title);
+            key.add_css_class("dim-label");
+            grid.attach(&key, 0, row as i32, 1, 1);
+            grid.attach(&label(&value), 1, row as i32, 1, 1);
         }
+        self.facts.append(&grid);
         let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
         let explanation = if let Some(problem) = host["problem"].as_str() {
             problem.into()

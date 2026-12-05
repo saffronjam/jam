@@ -484,13 +484,8 @@ class Desktop:
         self.chord("cmd+c" if self.platform == "macos" else "ctrl+shift+c")
 
     def choose_directory(self, path):
-        if self.platform == "macos":
-            self.fill("Folder path", str(path))
-            self.click("Open Workspace", "button")
-        else:
-            self.chord("ctrl+l")
-            self.type(str(path))
-            self.key("ENTER")
+        self.fill("Folder path", str(path))
+        self.click("Open Workspace", "button")
 
     def _actions(self, desktop=False):
         if (self.platform == "macos" and (desktop or self.observed_process is not None)
@@ -680,7 +675,7 @@ class Desktop:
         tag = roles[role][self.platform == "linux"] if role else "*"
         value = literal(name)
         screen = "[not(ancestor::XCUIElementTypeTouchBar)]" if self.platform == "macos" else ""
-        query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value}]"
+        query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value} or @help={value}]"
         if self.platform == "linux" and role is None:
             # GTK exposes the text inside named buttons and rows as a second accessible.
             # Sibling controls with the same name must still be ambiguous.

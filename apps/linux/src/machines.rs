@@ -6,6 +6,25 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 mod inspection;
 mod management;
 
+fn os_icon(platform: &str, distro: &str) -> String {
+    let name = match (platform, distro) {
+        ("macos", _) => "apple",
+        (
+            "linux",
+            "ubuntu" | "debian" | "fedora" | "almalinux" | "centos" | "linuxmint" | "nixos",
+        ) => distro,
+        ("linux", "rhel") => "redhat",
+        ("linux", "rocky") => "rockylinux",
+        ("linux", "arch") => "archlinux",
+        ("linux", "opensuse" | "opensuse-leap" | "opensuse-tumbleweed") => "opensuse",
+        ("linux", _) => "linux",
+        _ => {
+            return "computer-symbolic".into();
+        }
+    };
+    format!("jam-machine-{name}-symbolic")
+}
+
 pub struct Machine {
     pub view: gtk::Revealer,
     row: gtk::Box,
@@ -155,24 +174,7 @@ impl Machine {
     }
 
     pub fn set_os(&self, platform: &str, distro: &str) {
-        let name = match (platform, distro) {
-            ("macos", _) => "apple",
-            (
-                "linux",
-                "ubuntu" | "debian" | "fedora" | "almalinux" | "centos" | "linuxmint" | "nixos",
-            ) => distro,
-            ("linux", "rhel") => "redhat",
-            ("linux", "rocky") => "rockylinux",
-            ("linux", "arch") => "archlinux",
-            ("linux", "opensuse" | "opensuse-leap" | "opensuse-tumbleweed") => "opensuse",
-            ("linux", _) => "linux",
-            _ => {
-                self.icon.set_icon_name(Some("computer-symbolic"));
-                return;
-            }
-        };
-        self.icon
-            .set_icon_name(Some(&format!("jam-machine-{name}-symbolic")));
+        self.icon.set_icon_name(Some(&os_icon(platform, distro)));
     }
 
     pub fn connected(&self) -> bool {

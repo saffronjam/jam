@@ -1,6 +1,6 @@
 # Desktop acceptance cases
 
-230 cases; identical collection on macOS and Linux. No skips or expected failures.
+234 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
@@ -658,6 +658,29 @@ Fixture: `completed-task`.
 1. `('command', 'Settings')`
 2. `('click', 'Tasks and Agents')`
 3. `('visible', 'fixture-result')`
+
+## REMOTE-015: Inspecting a new SSH machine leaves it untouched until Install & Connect
+
+Fixture: `remote-blank`.
+
+Behaviors: `diagnostics`.
+
+1. `('click', 'Add Machine', 'button')`
+2. `('fill', 'Name', 'New machine')`
+3. `('fill', 'SSH destination, e.g. dev@dev-server', 'jam-fixture')`
+4. `('click', 'Continue', 'button')`
+5. `('visible', 'Not installed', 60)`
+6. `('enabled', 'Install & Connect', 'button')`
+7. `('remote_installation', 'absent')`
+8. `('click', 'Cancel', 'button')`
+9. `('remote_installation', 'absent')`
+10. `('click', 'Add Machine', 'button')`
+11. `('fill', 'Name', 'New machine')`
+12. `('fill', 'SSH destination, e.g. dev@dev-server', 'jam-fixture')`
+13. `('click', 'Continue', 'button')`
+14. `('visible', 'Not installed', 60)`
+15. `('click', 'Install & Connect', 'button')`
+16. `('remote_installation', 'running')`
 
 ## REMOTE-002: A machine offline at launch offers a reconnect and disables restart
 
@@ -3531,6 +3554,27 @@ Behaviors: `file-previews`.
 8. `('click', 'Close preview', 'button')`
 9. `('enabled', 'Expand preview', 'button')`
 
+## PREVIEW-013: A published pane link can be renamed, copied and removed from its header
+
+Fixture: `isolated local installation`.
+
+Behaviors: `file-previews`.
+
+1. `('clipboard', 'Before copying the pane link')`
+2. `('publish_preview_link', 'Docs', 'http://localhost:9000/manual')`
+3. `('context', 'Docs', 'button')`
+4. `('click', 'Rename…', 'menu')`
+5. `('fill', 'Name', 'Documentation')`
+6. `('click', 'Rename', 'button')`
+7. `('context', 'Documentation', 'button')`
+8. `('click', 'Copy URL', 'menu')`
+9. `('clipboard_equals', 'http://localhost:9000/manual')`
+10. `('context', 'Documentation', 'button')`
+11. `('click', 'Remove Chip', 'menu')`
+12. `('absent', 'Documentation')`
+13. `('run', 'echo link-removed')`
+14. `('output', 'link-removed')`
+
 ## PREVIEW-008: A remote terminal reads its own file when the local checkout has the same filename
 
 Fixture: `remote-connected`.
@@ -3561,6 +3605,36 @@ Behaviors: `file-previews`.
 10. `('click', 'Check again', 'button')`
 11. `('preview_integrations', 'Available')`
 12. `('click', 'Cancel', 'button')`
+
+## PREVIEW-011: A modified file opens a split Git comparison
+
+Fixture: `isolated local installation`.
+
+Behaviors: `file-previews`.
+
+1. `('open_file_preview', 'git_modified')`
+2. `('click', 'Show Git changes', 'button')`
+3. `('visible', 'HEAD')`
+4. `('visible', 'Working Tree')`
+5. `('click', 'Show file', 'button')`
+6. `('visible', 'working preview marker')`
+7. `('click', 'Close preview', 'button')`
+8. `('enabled', 'Expand preview', 'button')`
+
+## PREVIEW-012: An untracked file opens a new-file comparison
+
+Fixture: `isolated local installation`.
+
+Behaviors: `file-previews`.
+
+1. `('open_file_preview', 'git_new')`
+2. `('click', 'Show Git changes', 'button')`
+3. `('visible', 'New file')`
+4. `('visible', 'working preview marker')`
+5. `('click', 'Show file', 'button')`
+6. `('visible', 'working preview marker')`
+7. `('click', 'Close preview', 'button')`
+8. `('enabled', 'Expand preview', 'button')`
 
 ## PROGRESS-001: Replacing a pane's steps updates its average, individual percentages and clear state
 
