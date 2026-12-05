@@ -1,0 +1,402 @@
+use crate::{creation, session::Selection, window::Desktop};
+use adw::prelude::*;
+use gtk::{gio, glib};
+use serde_json::{Value, json};
+use std::{
+    cell::{Cell, RefCell},
+    rc::{Rc, Weak},
+};
+
+struct Form {
+    desktop: Weak<Desktop>,
+    dialog: adw::Dialog,
+    name: gtk::Entry,
+    address: gtk::Entry,
+    facts: gtk::Box,
+    status: gtk::Label,
+    choices: gtk::Box,
+    next: gtk::Button,
+    generation: Cell<u64>,
+    snapshot: RefCell<Value>,
+    id: String,
+    saved: bool,
+}
+
+fn label(value: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(value)
+        .xalign(0.)
+        .wrap(true)
+        .selectable(true)
+        .build()
+}
+
+pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
+    let saved = endpoint.is_some();
+    let (dialog, body, next, footer) = creation::form_with_footer(
+        if saved {
+            "Server Details"
+        } else {
+            "Add Machine"
+        },
+        "Cancel",
+        "Continue",
+    );
+    let name = creation::field("Name");
+    let address = creation::field("SSH destination");
+    let id = endpoint.map(String::from).unwrap_or_else(jam_core::id);
+    if saved {
+        let entry = jam_core::remote::list().and_then(|entries| {
+            entries
+                .into_iter()
+                .find(|r| r.id == id)
+                .ok_or_else(|| anyhow::anyhow!("Unknown machine"))
+        });
+        match entry {
+            Ok(entry) => {
+                name.set_text(&entry.name);
+                address.set_text(&entry.destination);
+            }
+            Err(e) => {
+                desktop.error(&e.to_string());
+                return;
+            }
+        }
+    }
+    body.append(&name);
+    body.append(&address);
+    let facts = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let status = label("");
+    let choices = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    choices.set_halign(gtk::Align::End);
+    body.append(&facts);
+    body.append(&status);
+    footer.append(&choices);
+    let form = Rc::new(Form {
+        desktop: Rc::downgrade(desktop),
+        dialog: dialog.clone(),
+        name,
+        address,
+        facts,
+        status,
+        choices,
+        next: next.clone(),
+        generation: Cell::new(0),
+        snapshot: Default::default(),
+        id,
+        saved,
+    });
+    // The form lives until the dialog closes. Signals on its children use weak references.
+    let owner = RefCell::new(Some(form.clone()));
+    dialog.connect_closed(move |_| {
+        if let Some(form) = owner.take() {
+            form.generation.set(form.generation.get().wrapping_add(1));
+        }
+    });
+    next.connect_clicked(glib::clone!(
+        #[weak]
+        form,
+        move |_| form.run(None)
+    ));
+    for field in [&form.name, &form.address] {
+        field.connect_changed(glib::clone!(
+            #[weak]
+            form,
+            move |_| form.validate()
+        ));
+    }
+    form.validate();
+    dialog.set_focus(Some(&form.name));
+    dialog.present(Some(&desktop.view));
+    if saved {
+        form.run(None);
+    }
+}
+
+impl Form {
+    fn validate(&self) {
+        self.next.set_sensitive(
+            !self.name.text().trim().is_empty() && !self.address.text().trim().is_empty(),
+        );
+    }
+    fn clear(&self) {
+        for container in [&self.facts, &self.choices] {
+            while let Some(child) = container.first_child() {
+                container.remove(&child);
+            }
+        }
+    }
+    fn back(self: &Rc<Self>) {
+        self.generation.set(self.generation.get().wrapping_add(1));
+        self.clear();
+        self.dialog.set_title("Add Machine");
+        self.snapshot.take();
+        self.status.set_text("");
+        self.name.set_visible(true);
+        self.address.set_visible(true);
+        self.next.set_visible(true);
+        self.validate();
+        self.name.grab_focus();
+    }
+    fn button(self: &Rc<Self>, title: &str, action: impl Fn(&Rc<Form>) + 'static) -> gtk::Button {
+        let button = gtk::Button::with_label(title);
+        button.connect_clicked(glib::clone!(
+            #[weak(rename_to=form)]
+            self,
+            move |_| action(&form)
+        ));
+        self.choices.append(&button);
+        button
+    }
+    fn run(self: &Rc<Self>, choice: Option<&str>) {
+        let Some(desktop) = self.desktop.upgrade() else {
+            return;
+        };
+        let applying = choice.is_some();
+        let token = self.generation.get().wrapping_add(1);
+        self.generation.set(token);
+        self.clear();
+        self.dialog.set_title(if self.saved {
+            "Server Details"
+        } else {
+            "Add machine?"
+        });
+        self.dialog.set_content_width(530);
+        self.dialog.set_can_close(!applying);
+        self.name.set_visible(false);
+        self.address.set_visible(false);
+        self.next.set_visible(false);
+        self.dialog.set_default_widget(None::<&gtk::Widget>);
+        self.facts.append(&label(&format!(
+            "{} · {}",
+            self.name.text().trim(),
+            self.address.text().trim()
+        )));
+        self.status.set_text(if applying {
+            "Applying server action…"
+        } else {
+            "Inspecting machine…"
+        });
+        if !self.saved && !applying {
+            self.button("Back", Form::back);
+        }
+        let artifacts = desktop
+            .daemon
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.join("share/jam/servers"));
+        let request = json!({"action": if applying { "apply_machine" } else { "inspect_machine" }, "id":self.id,
+            "name":self.name.text().trim(), "destination":self.address.text().trim(), "artifacts":artifacts,
+            "inspection":self.snapshot.borrow().to_string(), "choice":choice});
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to=form)]
+            self,
+            async move {
+                let reply = gio::spawn_blocking(move || {
+                    let helper = std::env::current_exe()?.to_string_lossy().into_owned();
+                    jam_core::remote::interactive(Some(helper), || {
+                        jam_core::remote::machine_command(&request)
+                    })
+                })
+                .await;
+                if form.generation.get() != token {
+                    return;
+                }
+                form.dialog.set_can_close(true);
+                while let Some(child) = form.choices.first_child() {
+                    form.choices.remove(&child);
+                }
+                match reply {
+                    Ok(Ok(reply)) if applying && reply["id"].is_string() => {
+                        let Some(desktop) = form.desktop.upgrade() else {
+                            return;
+                        };
+                        desktop.sidebar.load_machines(&desktop);
+                        desktop
+                            .sidebar
+                            .connect_remote(reply["id"].as_str().unwrap());
+                        desktop.select(Selection::Keep);
+                        form.dialog.close();
+                        return;
+                    }
+                    Ok(Ok(reply)) => {
+                        let changed = reply.get("changed");
+                        form.status.set_text(if changed.is_some() {
+                        reply["notice"].as_str().unwrap_or("The machine or its sessions changed. Review these details before continuing.")
+                    } else { "" });
+                        form.review(changed.unwrap_or(&reply));
+                    }
+                    result => {
+                        form.snapshot.take();
+                        let error = match result {
+                            Ok(Err(e)) => format!("{e:#}"),
+                            _ => "Could not inspect machine".into(),
+                        };
+                        form.status.set_text(&error);
+                        form.button("Retry", |form| form.run(None));
+                    }
+                }
+                if !form.saved {
+                    let back = form.button("Back", Form::back);
+                    form.choices
+                        .reorder_child_after(&back, None::<&gtk::Widget>);
+                }
+            }
+        ));
+    }
+    fn review(self: &Rc<Self>, host: &Value) {
+        self.snapshot.replace(host.clone());
+        let choices = host["actions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>();
+        let mut facts = vec![(
+            "System",
+            format!(
+                "{} · {}",
+                host["system"].as_str().unwrap_or("Unknown"),
+                host["arch"].as_str().unwrap_or("Unknown")
+            ),
+        )];
+        let installed = host["info"]["release_version"]
+            .as_str()
+            .or(host["installed_version"].as_str());
+        let available = host["available_version"].as_str();
+        let same_version_upgrade = installed.is_some()
+            && installed == available
+            && choices
+                .iter()
+                .any(|c| matches!(*c, "upgrade" | "upgrade_stopped"));
+        let version = |release: Option<&str>, build: Option<&str>| {
+            let release = release.unwrap_or("Unknown version");
+            if same_version_upgrade && let Some(build) = build {
+                return format!("{release} ({})", build.chars().take(8).collect::<String>());
+            }
+            release.to_owned()
+        };
+        let server = if host["running"] == true {
+            format!(
+                "{} · Running",
+                version(installed, host["info"]["build"].as_str())
+            )
+        } else if host["installed"] == true {
+            let build = &host["installed_info"];
+            format!(
+                "{} · Stopped",
+                version(
+                    installed,
+                    build["server_build"].as_str().or(build["build"].as_str())
+                )
+            )
+        } else if host["installed"] == false && host["running"] == false {
+            "Not installed".into()
+        } else {
+            "Unknown".into()
+        };
+        facts.push(("Jam server", server));
+        if let Some(client) = host["client_version"].as_str() {
+            facts.push(("Your client", client.to_owned()));
+        }
+        if available.is_some() {
+            facts.push((
+                "Available",
+                version(available, host["available_build"].as_str()),
+            ));
+        }
+        if choices.contains(&"takeover")
+            && let Some(path) = host["identity"]["executable"].as_str()
+        {
+            facts.push(("Replacing", path.into()));
+        }
+        if let (Some(w), Some(t)) = (host["workspaces"].as_u64(), host["terminals"].as_u64()) {
+            facts.push((
+                "Sessions",
+                format!(
+                    "{w} workspace{} · {t} running terminal{}",
+                    if w == 1 { "" } else { "s" },
+                    if t == 1 { "" } else { "s" }
+                ),
+            ));
+        }
+        for (title, value) in facts {
+            self.facts.append(&label(&format!("{title}    {value}")));
+        }
+        let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
+        let explanation = if let Some(problem) = host["problem"].as_str() {
+            problem.into()
+        } else if choices.contains(&"update_client") {
+            host["minimum_version"].as_str().map_or_else(
+                || "Update this client to connect.".into(),
+                |v| format!("Update this client to {v} or later to connect."),
+            )
+        } else if choices.contains(&"install") {
+            "Install the server under your account and start it.".into()
+        } else if choices.contains(&"start") && choices.contains(&"upgrade_stopped") {
+            "Start the installed server, or upgrade it before connecting.".into()
+        } else if choices.contains(&"start") {
+            "Start the installed server and connect to its workspaces.".into()
+        } else if choices.contains(&"upgrade_stopped") {
+            "Upgrade the stopped server and start it.".into()
+        } else if choices.iter().any(|c| interrupts(c)) {
+            let action = if choices.contains(&"takeover") {
+                "Replace the detected Jam server and preserve its saved workspace layout."
+            } else if choices.contains(&"recover") {
+                "Finish the interrupted server operation."
+            } else {
+                "Connect to the current sessions, or upgrade the server."
+            };
+            let impact = match host["terminals"].as_u64() {
+                Some(0) => "No terminals are running.".to_owned(),
+                Some(n) => format!(
+                    "Restarting ends {n} running terminal{}.",
+                    if n == 1 { "" } else { "s" }
+                ),
+                None => {
+                    "The terminal count is unknown. Restarting ends all running terminals.".into()
+                }
+            };
+            format!("{action} {impact}")
+        } else {
+            "Connect to the existing workspaces and live terminals.".into()
+        };
+        self.facts.append(&label(&explanation));
+        if choices.is_empty() {
+            self.button("Retry", |form| form.run(None));
+        }
+        for &choice in choices.iter().rev() {
+            let title = match choice {
+                "connect" => "Connect",
+                "install" => "Install & Connect",
+                "start" => "Start & Connect",
+                "upgrade" | "upgrade_stopped" => "Upgrade & Connect",
+                "takeover" => "Take Over",
+                "recover" => "Recover & Connect",
+                "update_client" => "Update Jam…",
+                _ => continue,
+            };
+            let action = choice.to_owned();
+            let button = self.button(title, move |form| {
+                if action == "update_client" {
+                    if let Some(desktop) = form.desktop.upgrade() {
+                        desktop
+                            .updates
+                            .require(&form.id, form.snapshot.borrow()["minimum_version"].as_str());
+                        desktop.updates.check();
+                        form.dialog.close();
+                        desktop.command("settings");
+                    }
+                } else {
+                    form.run(Some(&action));
+                }
+            });
+            if interrupts(choice) {
+                button.add_css_class("destructive-action");
+            } else if Some(&choice) == choices.first() {
+                button.add_css_class("suggested-action");
+                self.dialog.set_default_widget(Some(&button));
+            }
+        }
+    }
+}

@@ -3,12 +3,14 @@ use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
 use std::{cell::Cell, rc::Rc, time::Duration};
+mod inspection;
 mod management;
 
 pub struct Machine {
     pub view: gtk::Revealer,
     row: gtk::Box,
     pub name: String,
+    pub home: std::cell::RefCell<String>,
     endpoint: String,
     status: gtk::Label,
     status_button: gtk::Button,
@@ -22,6 +24,8 @@ pub struct Machine {
     last_error: std::cell::RefCell<String>,
     details: std::cell::RefCell<Option<(adw::Dialog, gtk::Label)>>,
     control: management::Control,
+    capabilities: std::cell::RefCell<Vec<String>>,
+    icon: gtk::Image,
 }
 
 impl Machine {
@@ -42,11 +46,8 @@ impl Machine {
             .accessible_role(gtk::AccessibleRole::Img)
             .build();
         row.append(&indicator);
-        row.append(&gtk::Image::from_icon_name(if endpoint.is_empty() {
-            "computer-symbolic"
-        } else {
-            "network-server-symbolic"
-        }));
+        let icon = gtk::Image::from_icon_name("computer-symbolic");
+        row.append(&icon);
         let label = gtk::Label::builder()
             .label(name)
             .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -87,6 +88,7 @@ impl Machine {
             view,
             row,
             name: name.into(),
+            home: Default::default(),
             endpoint: endpoint.into(),
             status,
             status_button,
@@ -100,6 +102,8 @@ impl Machine {
             last_error: Default::default(),
             details: Default::default(),
             control: Default::default(),
+            capabilities: Default::default(),
+            icon,
         });
         if machine.connected() {
             machine.set_status("", "connected");
@@ -113,13 +117,17 @@ impl Machine {
         self.generation.set(self.generation.get().wrapping_add(1));
     }
 
-    pub fn group_heading(&self) -> gtk::Box {
+    pub fn group_heading(self: &Rc<Self>, desktop: &Rc<Desktop>) -> gtk::Box {
         let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
         if !self.endpoint.is_empty() {
             line.add_css_class("remote");
         }
         let icon = gtk::Image::from_icon_name("computer-symbolic");
+        self.icon
+            .bind_property("icon-name", &icon, "icon-name")
+            .sync_create()
+            .build();
         icon.set_pixel_size(14);
         icon.set_accessible_role(gtk::AccessibleRole::Presentation);
         line.append(&icon);
@@ -138,7 +146,33 @@ impl Machine {
             .build();
         line.append(&name);
         line.append(&status);
+        self.context(desktop, &line);
         line
+    }
+
+    pub fn supports(&self, feature: &str) -> bool {
+        self.connected() && self.capabilities.borrow().iter().any(|f| f == feature)
+    }
+
+    pub fn set_os(&self, platform: &str, distro: &str) {
+        let name = match (platform, distro) {
+            ("macos", _) => "apple",
+            (
+                "linux",
+                "ubuntu" | "debian" | "fedora" | "almalinux" | "centos" | "linuxmint" | "nixos",
+            ) => distro,
+            ("linux", "rhel") => "redhat",
+            ("linux", "rocky") => "rockylinux",
+            ("linux", "arch") => "archlinux",
+            ("linux", "opensuse" | "opensuse-leap" | "opensuse-tumbleweed") => "opensuse",
+            ("linux", _) => "linux",
+            _ => {
+                self.icon.set_icon_name(Some("computer-symbolic"));
+                return;
+            }
+        };
+        self.icon
+            .set_icon_name(Some(&format!("jam-machine-{name}-symbolic")));
     }
 
     pub fn connected(&self) -> bool {
@@ -213,6 +247,143 @@ impl Machine {
             }));
             dialog.present(Some(&desktop.view));
         }));
+        self.context(desktop, &self.row);
+        let weak = Rc::downgrade(desktop);
+        let machine = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let mut incarnation = None;
+            let mut last_config = None;
+            loop {
+                glib::timeout_future(Duration::from_secs(3)).await;
+                let (Some(machine), Some(desktop)) = (machine.upgrade(), weak.upgrade()) else {
+                    break;
+                };
+                if !desktop.view.is_mapped() || machine.paused.get() || machine.control.busy.get() {
+                    continue;
+                }
+                let endpoint = machine.endpoint.clone();
+                let generation = machine.generation.get();
+                let interactive = machine.interactive.get();
+                let config = desktop.host_settings();
+                let settings_changed = last_config.as_ref() != Some(&config);
+                let next_config = config.clone();
+                let previous_incarnation = incarnation.clone();
+                let missing_caps = machine.capabilities.borrow().is_empty();
+                let probe = gio::spawn_blocking(move || {
+                    let socket = jam_client::endpoint::path(&endpoint)?;
+                    let (reply, persistent) = if endpoint.is_empty() {
+                        (jam_core::call_at(&socket, Request::HostInfo)?, None)
+                    } else {
+                        let connect = || jam_core::remote::attached(&endpoint);
+                        if interactive {
+                            let helper = std::env::current_exe()?
+                                .into_os_string()
+                                .into_string()
+                                .map_err(|_| {
+                                    anyhow::anyhow!("SSH prompt executable path is not UTF-8")
+                                })?;
+                            jam_core::remote::interactive(Some(helper), connect)?
+                        } else {
+                            connect()?
+                        }
+                    };
+                    if let Message::HostInfo {
+                        incarnation, home, ..
+                    } = reply
+                    {
+                        input::observe_server(&socket, &incarnation);
+                        if !endpoint.is_empty()
+                            && (previous_incarnation.as_ref() != Some(&incarnation)
+                                || settings_changed)
+                        {
+                            jam_client::endpoint::call(
+                                &endpoint,
+                                Request::Configure { settings: config },
+                            )?;
+                        }
+                        let layout = match jam_client::endpoint::call(&endpoint, Request::State)? {
+                            Message::State(state) => state,
+                            _ => anyhow::bail!("Could not read workspaces"),
+                        };
+                        let usage = match jam_client::endpoint::call(&endpoint, Request::AgentUsage)
+                        {
+                            Ok(Message::AgentUsage(reports)) => Some(reports),
+                            _ => None,
+                        };
+                        let caps = if missing_caps
+                            || previous_incarnation.as_ref() != Some(&incarnation)
+                        {
+                            match jam_client::endpoint::call(&endpoint, Request::Capabilities) {
+                                Ok(Message::Capabilities(caps)) => Some(caps),
+                                _ => Some(Vec::new()),
+                            }
+                        } else {
+                            None
+                        };
+                        anyhow::Ok((incarnation, home, layout, persistent, usage, caps))
+                    } else {
+                        anyhow::bail!("Could not read server identity")
+                    }
+                })
+                .await;
+                if generation != machine.generation.get() {
+                    continue;
+                }
+                machine.interactive.set(false);
+                match probe {
+                    Ok(Ok((current, home, layout, persistent, usage, caps))) => {
+                        machine.home.replace(home);
+                        if let Some(caps) = caps {
+                            machine.capabilities.replace(caps);
+                        }
+                        last_config = Some(next_config);
+                        desktop
+                            .usage
+                            .update(&machine.endpoint, &machine.name, usage);
+                        let recovered = machine.offline.replace(false);
+                        if recovered {
+                            desktop.set_machine_connected(&machine.endpoint, true);
+                        }
+                        machine.show_server_status();
+                        transition::show(&machine.warning_slide, persistent == Some(false));
+                        machine.last_error.take();
+                        let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
+                        desktop.refresh_state(&machine.endpoint, layout, replaced);
+                        let details = recovered.then(|| machine.details.take()).flatten();
+                        if let Some((dialog, _)) = details {
+                            dialog.close();
+                        }
+                        if incarnation.as_ref().is_some_and(|old| old != &current) || recovered {
+                            desktop.request(Request::State);
+                        }
+                        incarnation = Some(current);
+                    }
+                    result => {
+                        desktop.usage.update(&machine.endpoint, &machine.name, None);
+                        if !machine.offline.replace(true) {
+                            desktop.set_machine_connected(&machine.endpoint, false);
+                        }
+                        transition::show(&machine.warning_slide, false);
+                        let error = match result {
+                            Ok(Err(e)) => format!("{e:#}"),
+                            _ => "Server unavailable".into(),
+                        };
+                        if !machine.endpoint.is_empty() {
+                            if let Some((_, status)) = machine.details.borrow().as_ref() {
+                                status.set_label(&error);
+                            } else if interactive {
+                                desktop.error(&error);
+                            }
+                        }
+                        machine.last_error.replace(error);
+                        machine.show_server_status();
+                    }
+                }
+            }
+        });
+    }
+
+    fn context(self: &Rc<Self>, desktop: &Rc<Desktop>, row: &gtk::Box) {
         let menu = gtk::GestureClick::new();
         menu.set_button(3);
         menu.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -304,134 +475,15 @@ impl Machine {
                 }
                 let mut server = Vec::new();
                 machine.server_menu(&desktop, &mut server);
-                crate::menu::popup(&machine.row, x, y, &[&connection, &server, &removal]);
+                let Some(parent) = gesture.widget() else {
+                    return;
+                };
+                crate::menu::popup(&parent, x, y, &[&connection, &server, &removal]);
                 gesture.set_state(gtk::EventSequenceState::Claimed);
             }
         ));
-        self.row.add_controller(menu);
-        let weak = Rc::downgrade(desktop);
-        let machine = Rc::downgrade(self);
-        glib::spawn_future_local(async move {
-            let mut incarnation = None;
-            let mut last_config = None;
-            loop {
-                glib::timeout_future(Duration::from_secs(3)).await;
-                let (Some(machine), Some(desktop)) = (machine.upgrade(), weak.upgrade()) else {
-                    break;
-                };
-                if !desktop.view.is_mapped() || machine.paused.get() || machine.control.busy.get() {
-                    continue;
-                }
-                let endpoint = machine.endpoint.clone();
-                let artifacts = desktop
-                    .daemon
-                    .parent()
-                    .and_then(|bin| bin.parent())
-                    .map(|p| p.join("share/jam/servers"))
-                    .unwrap_or_default();
-                let generation = machine.generation.get();
-                let interactive = machine.interactive.get();
-                let config = desktop.host_settings();
-                let settings_changed = last_config.as_ref() != Some(&config);
-                let next_config = config.clone();
-                let previous_incarnation = incarnation.clone();
-                let probe = gio::spawn_blocking(move || {
-                    let (socket, persistent) = if endpoint.is_empty() {
-                        (jam_core::socket(), true)
-                    } else {
-                        let connect = || jam_core::remote::ensure(&endpoint, &artifacts);
-                        if interactive {
-                            let helper = std::env::current_exe()?
-                                .into_os_string()
-                                .into_string()
-                                .map_err(|_| {
-                                    anyhow::anyhow!("SSH prompt executable path is not UTF-8")
-                                })?;
-                            jam_core::remote::interactive(Some(helper), connect)?
-                        } else {
-                            connect()?
-                        }
-                    };
-                    let reply = jam_core::call_at(&socket, Request::HostInfo)?;
-                    if let Message::HostInfo { incarnation, .. } = reply {
-                        input::observe_server(&socket, &incarnation);
-                        if !endpoint.is_empty()
-                            && (previous_incarnation.as_ref() != Some(&incarnation)
-                                || settings_changed)
-                        {
-                            jam_client::endpoint::call(
-                                &endpoint,
-                                Request::Configure { settings: config },
-                            )?;
-                        }
-                        let layout = match jam_client::endpoint::call(&endpoint, Request::State)? {
-                            Message::State(state) => state,
-                            _ => anyhow::bail!("Could not read workspaces"),
-                        };
-                        let usage = match jam_client::endpoint::call(&endpoint, Request::AgentUsage)
-                        {
-                            Ok(Message::AgentUsage(reports)) => Some(reports),
-                            _ => None,
-                        };
-                        anyhow::Ok((incarnation, layout, persistent, usage))
-                    } else {
-                        anyhow::bail!("Could not read server identity")
-                    }
-                })
-                .await;
-                if generation != machine.generation.get() {
-                    continue;
-                }
-                machine.interactive.set(false);
-                match probe {
-                    Ok(Ok((current, layout, persistent, usage))) => {
-                        last_config = Some(next_config);
-                        desktop
-                            .usage
-                            .update(&machine.endpoint, &machine.name, usage);
-                        let recovered = machine.offline.replace(false);
-                        if recovered {
-                            desktop.set_machine_connected(&machine.endpoint, true);
-                        }
-                        machine.show_server_status();
-                        transition::show(&machine.warning_slide, !persistent);
-                        machine.last_error.take();
-                        let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
-                        desktop.refresh_state(&machine.endpoint, layout, replaced);
-                        let details = recovered.then(|| machine.details.take()).flatten();
-                        if let Some((dialog, _)) = details {
-                            dialog.close();
-                        }
-                        if incarnation.as_ref().is_some_and(|old| old != &current) || recovered {
-                            desktop.request(Request::State);
-                        }
-                        incarnation = Some(current);
-                    }
-                    result => {
-                        desktop.usage.update(&machine.endpoint, &machine.name, None);
-                        if !machine.offline.replace(true) {
-                            desktop.set_machine_connected(&machine.endpoint, false);
-                        }
-                        transition::show(&machine.warning_slide, false);
-                        let error = match result {
-                            Ok(Err(e)) => format!("{e:#}"),
-                            _ => "Server unavailable".into(),
-                        };
-                        if !machine.endpoint.is_empty() {
-                            if let Some((_, status)) = machine.details.borrow().as_ref() {
-                                status.set_label(&error);
-                            } else if interactive {
-                                desktop.error(&error);
-                            }
-                        }
-                        machine.last_error.replace(error);
-                        machine.show_server_status();
-                    }
-                }
-            }
-        });
+        row.add_controller(menu);
     }
-
     fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
         if let Some((dialog, _)) = self.details.borrow().as_ref() {
             dialog.present(Some(&desktop.view));
@@ -528,59 +580,49 @@ impl Machine {
 }
 
 pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
-    let (dialog, body, save) = crate::creation::form(
-        if machine.is_some() {
-            "Edit Remote"
-        } else {
-            "Add Remote"
-        },
-        "Cancel",
-        if machine.is_some() { "Save" } else { "Add" },
-    );
+    let Some(machine) = machine else {
+        inspection::open(desktop, None);
+        return;
+    };
+    let (dialog, body, save) = crate::creation::form("Edit Machine", "Cancel", "Save");
     let name = crate::creation::field("Name");
     let address = crate::creation::field("SSH destination");
     let error = gtk::Label::builder().wrap(true).xalign(0.).build();
     error.add_css_class("error");
+    name.set_text(&machine.name);
+    let id = machine.endpoint.clone();
+    match jam_core::remote::list() {
+        Ok(entries) => {
+            let Some(entry) = entries.iter().find(|entry| entry.id == id) else {
+                return;
+            };
+            address.set_text(&entry.destination);
+        }
+        Err(e) => {
+            desktop.error(&e.to_string());
+            return;
+        }
+    }
+    address.set_sensitive(false);
     body.append(&name);
     body.append(&address);
-    dialog.set_focus(Some(&name));
-    if let Some(m) = machine {
-        name.set_text(&m.name);
-        match jam_core::remote::list() {
-            Ok(entries) => {
-                if let Some(remote) = entries.iter().find(|r| r.id == m.endpoint) {
-                    address.set_text(&remote.destination);
-                }
-            }
-            Err(e) => {
-                desktop.error(&e.to_string());
-                return;
-            }
-        }
-        address.set_editable(false);
-    }
     body.append(&error);
-    let id = machine.map(|m| m.endpoint.clone());
+    dialog.set_focus(Some(&name));
+    name.connect_changed(glib::clone!(
+        #[weak]
+        save,
+        move |entry| save.set_sensitive(!entry.text().trim().is_empty())
+    ));
     save.connect_clicked(glib::clone!(
         #[weak]
         dialog,
         #[weak]
         desktop,
         move |_| {
-            let label = name.text().trim().to_owned();
-            let result = if let Some(id) = &id {
-                jam_core::remote::rename(id, label).map(|()| None)
-            } else {
-                jam_core::remote::add(label, address.text().trim().into())
-                    .map(|remote| Some(remote.id))
-            };
-            match result {
-                Ok(added) => {
+            match jam_core::remote::rename(&id, name.text().trim().to_owned()) {
+                Ok(()) => {
                     dialog.close();
                     desktop.sidebar.load_machines(&desktop);
-                    if let Some(id) = added {
-                        desktop.sidebar.connect_remote(&id);
-                    }
                     desktop.select(Selection::Keep);
                 }
                 Err(e) => error.set_label(&e.to_string()),

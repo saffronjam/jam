@@ -106,6 +106,13 @@ impl TerminalPane {
         obj.update_property(&[gtk::accessible::Property::Label("Terminal")]);
         obj.apply_colors();
         obj.connect_input();
+        obj.with_mirror(|mirror| mirror.set_visible(false));
+        obj.connect_map(|pane| {
+            pane.with_mirror(|mirror| mirror.set_visible(true));
+        });
+        obj.connect_unmap(|pane| {
+            pane.with_mirror(|mirror| mirror.set_visible(false));
+        });
         crate::pointer::install(&obj);
         let weak = obj.downgrade();
         glib::spawn_future_local(async move {
@@ -124,16 +131,13 @@ impl TerminalPane {
     }
 
     pub fn apply_colors(&self) {
-        let dark = adw::StyleManager::default().is_dark();
-        let warm = self.imp().session.get().unwrap().warm.get();
-        let (fg, bg) = match (dark, warm) {
-            (true, false) => (0xe4e8f0, 0x0b0e15),
-            (true, true) => (0xece6df, 0x272422),
-            (false, false) => (0x202737, 0xf8faff),
-            (false, true) => (0x302b27, 0xf3eee9),
-        };
+        self.theme_colors(self.imp().session.get().unwrap().theme.get());
+    }
+
+    pub fn theme_colors(&self, theme: crate::theme::Theme) {
+        let p = theme.palette(adw::StyleManager::default().is_dark());
         if let Some(terminal) = self.imp().terminal.borrow_mut().as_mut() {
-            terminal.set_colors(fg, bg);
+            terminal.set_colors(p.foreground, p.surface);
         }
     }
 
@@ -298,6 +302,22 @@ impl TerminalPane {
         self.with_mirror(|m| m.display.lock().unwrap().frame.mouse_tracking)
             .unwrap_or(false)
     }
+    pub(super) fn select_word(&self, x: f64, y: f64) -> bool {
+        let (scale, w, h) = self.cell_geometry();
+        self.with_mirror(|mirror| {
+            let frame = mirror.display.lock().unwrap().frame.clone();
+            let context = frame.text_at(
+                (x * f64::from(scale) / f64::from(w)) as usize,
+                (y * f64::from(scale) / f64::from(h)) as usize,
+            )?;
+            let (first, last) = jam_client::links::word_cells(&context)?;
+            mirror.select(first, false);
+            mirror.select(last, true);
+            Some(())
+        })
+        .flatten()
+        .is_some()
+    }
     pub(super) fn select_cell(&self, x: f64, y: f64, extend: bool) {
         let (scale, w, h) = self.cell_geometry();
         self.with_mirror(|m| {
@@ -399,17 +419,35 @@ impl TerminalPane {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |controller, key, code, state| {
-                if pane.shortcut(key, state) {
+                let event = controller.current_event();
+                let text_level = event
+                    .as_ref()
+                    .and_then(|event| event.downcast_ref::<gdk::KeyEvent>())
+                    .is_some_and(|event| {
+                        event.level() >= 2
+                            && key.to_unicode().is_some_and(|c| !c.is_control())
+                            && !(state - event.consumed_modifiers()).intersects(
+                                gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::SUPER_MASK,
+                            )
+                    });
+                if !text_level && pane.shortcut(key, state) {
                     return glib::Propagation::Stop;
                 }
-                if pane.imp().preedit.borrow().is_empty() {
+                if !text_level && pane.imp().preedit.borrow().is_empty() {
                     pane.imp().filtering.set(Some((key, code, state)));
                 }
                 let handled = controller
                     .current_event()
                     .is_some_and(|event| pane.imp().im.filter_keypress(event));
                 pane.imp().filtering.set(None);
-                if !handled {
+                if !handled && text_level {
+                    if let Some(c) = key.to_unicode() {
+                        pane.send(Request::Send {
+                            pane: pane.id(),
+                            data: c.to_string().into_bytes(),
+                        });
+                    }
+                } else if !handled {
                     pane.key_down(key, code, state);
                 }
                 glib::Propagation::Stop

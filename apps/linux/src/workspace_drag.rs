@@ -258,12 +258,27 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
             }
             let layout = desktop.layout.borrow();
             let host = endpoint::of(&drag.source);
-            let workspaces = drag
+            let visible: Vec<_> = drag
                 .rows()
                 .iter()
                 .map(|r| r.widget_name().to_string())
                 .filter(|id| {
                     endpoint::of(id) == host && layout.workspaces.iter().any(|w| w.id == *id)
+                })
+                .collect();
+            let visible_ids: std::collections::HashSet<_> =
+                visible.iter().map(String::as_str).collect();
+            let mut ordered = visible.iter();
+            let workspaces = layout
+                .workspaces
+                .iter()
+                .filter(|w| endpoint::of(&w.id) == host)
+                .map(|w| {
+                    if visible_ids.contains(w.id.as_str()) {
+                        ordered.next().unwrap().clone()
+                    } else {
+                        w.id.clone()
+                    }
                 })
                 .collect();
             drop(layout);

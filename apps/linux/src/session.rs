@@ -38,7 +38,7 @@ pub struct Session {
     requests: SyncSender<Action>,
     pub config: Rc<RefCell<jam_core::config::Config>>,
     pub agent_panes: Rc<RefCell<HashSet<String>>>,
-    pub warm: Rc<Cell<bool>>,
+    pub theme: Rc<Cell<crate::theme::Theme>>,
 }
 
 impl Session {
@@ -113,7 +113,7 @@ impl Session {
                 requests: tx,
                 config: Rc::new(RefCell::new(config)),
                 agent_panes: Default::default(),
-                warm: Rc::new(Cell::new(crate::settings::warm_theme())),
+                theme: Rc::new(Cell::new(crate::settings::saved_theme())),
             },
             rx,
         )
@@ -212,6 +212,11 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
                 gtk::glib::g_debug!("Jam", "Could not acknowledge pane activity: {error}");
             }
             return Ok(None);
+        }
+        Request::PaneLinks { .. } => {
+            endpoint::call(&host, request)?;
+            let layout = state(endpoint::call(&host, Request::State)?)?;
+            return Ok(Some(Event::Layout(host, Box::new(layout), Selection::Keep)));
         }
         Request::Configure { .. } => {
             endpoint::call(&host, request)?;

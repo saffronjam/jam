@@ -86,9 +86,24 @@ impl Tasks {
             let id = field(a, "id");
             ids.push(id);
             let title = format!("{} · {}", field(a, "provider"), field(a, "role"));
+            let status = if a["archived"] == true {
+                "Archived"
+            } else if a["closed"] == true {
+                "Closed"
+            } else {
+                a["recovery"]["state"]
+                    .as_str()
+                    .or_else(|| a["activity"].as_str())
+                    .unwrap_or("Unknown")
+            };
+            let subtitle = [field(a, "model"), field(a, "path"), status]
+                .into_iter()
+                .filter(|v| !v.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n");
             let row = adw::ActionRow::builder()
                 .title(glib::markup_escape_text(&title))
-                .subtitle(glib::markup_escape_text(field(a, "path")))
+                .subtitle(glib::markup_escape_text(&subtitle))
                 .build();
             let mut commands = vec![("Instructions", "instructions")];
             if a["archived"] != true && a["closed"] != true {
@@ -116,7 +131,17 @@ impl Tasks {
                 && (self.archived.is_active()
                     || !matches!(field(msg, "state"), "acknowledged" | "cancelled"))
             {
-                self.list.append(&text(field(msg, "body")));
+                let content = msg["text"].as_str().unwrap_or_else(|| field(msg, "body"));
+                let row = adw::ActionRow::builder()
+                    .title(glib::markup_escape_text(content))
+                    .subtitle(glib::markup_escape_text(
+                        msg["error"]
+                            .as_str()
+                            .or_else(|| msg["state"].as_str())
+                            .unwrap_or("Queued"),
+                    ))
+                    .build();
+                self.list.append(&row);
             }
         }
         for task in data["tasks"]
@@ -127,12 +152,21 @@ impl Tasks {
         {
             let state = if task["archived"] == true {
                 format!("Archived · {}", field(task, "state"))
+            } else if field(task, "state") == "review" {
+                if field(task, "review_policy") == "coordinator" {
+                    "Awaiting coordinator acceptance"
+                } else {
+                    "Independent review required"
+                }
+                .into()
             } else {
                 match field(task, "delivery_status") {
                     "waiting_for_agent" => "Waiting for agent readiness",
                     "queued" => "Queued for delivery",
                     "sending" => "Sending assignment…",
-                    "transport_accepted" => "Sent · awaiting acknowledgement",
+                    "awaiting_peer_notification" => "Waiting for coordinator to notify worker",
+                    "unacknowledged" => "Worker acknowledgement overdue",
+                    "notification_sent" | "transport_accepted" => "Sent · awaiting acknowledgement",
                     "acknowledged" => "Acknowledged by agent",
                     "delivery_failed" => "Delivery failed",
                     _ => field(task, "state"),

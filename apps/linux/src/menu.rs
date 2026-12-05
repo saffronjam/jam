@@ -34,7 +34,7 @@ pub fn popup(
     y: f64,
     sections: &[&[(&str, gio::SimpleAction)]],
 ) {
-    popup_with_providers(parent, x, y, sections, &[]);
+    popup_with_providers(parent, x, y, sections, &[], None);
 }
 
 pub fn popup_with_providers(
@@ -43,6 +43,7 @@ pub fn popup_with_providers(
     y: f64,
     sections: &[&[(&str, gio::SimpleAction)]],
     providers: &[(&str, gio::SimpleAction)],
+    tint: Option<crate::tint::Menu>,
 ) {
     let group = gio::SimpleActionGroup::new();
     let model = gio::Menu::new();
@@ -56,14 +57,17 @@ pub fn popup_with_providers(
             item.set_icon(&icon);
         }
         let mapped = gio::SimpleAction::new(&id, None);
-        mapped.set_enabled(action.is_enabled());
+        action
+            .bind_property("enabled", &mapped, "enabled")
+            .sync_create()
+            .build();
         let action = action.clone();
         mapped.connect_activate(move |_, _| action.activate(None));
         group.add_action(&mapped);
         menu.append_item(&item);
     };
     for (section_index, actions) in sections.iter().enumerate() {
-        if actions.is_empty() {
+        if actions.is_empty() && !(section_index == 0 && tint.is_some()) {
             continue;
         }
         let section = gio::Menu::new();
@@ -91,9 +95,17 @@ pub fn popup_with_providers(
                 );
             }
         }
+        if section_index == 0
+            && let Some(tint) = &tint
+        {
+            section.append_submenu(Some("Tint"), &tint.model);
+        }
         model.append_section(None, &section);
     }
     let menu = gtk::PopoverMenu::from_model_full(&model, gtk::PopoverMenuFlags::NESTED);
+    if let Some(tint) = tint {
+        menu.insert_action_group("tint", Some(&tint.group));
+    }
     menu.insert_action_group("context", Some(&group));
     menu.set_has_arrow(false);
     // The chosen action can destroy the row or tab that opened this menu.

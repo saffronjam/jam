@@ -30,8 +30,8 @@ impl Machine {
         if self.control.busy.get() || self.interactive.get() {
             return;
         }
-        if self.paused.get() {
-            self.reconnect();
+        if !self.endpoint.is_empty() {
+            super::inspection::open(desktop, Some(&self.endpoint));
             return;
         }
         let info = self.control.info.borrow();
@@ -116,6 +116,12 @@ impl Machine {
                 desktop
                     .updates
                     .require(&machine.endpoint, info["minimum_version"].as_str());
+                if let Some(os) = info["os"].as_object() {
+                    machine.set_os(
+                        os["platform"].as_str().unwrap_or(""),
+                        os["distro"].as_str().unwrap_or(""),
+                    );
+                }
                 control.info.replace(info);
                 machine.show_server_status();
                 if schedule {
@@ -131,7 +137,8 @@ impl Machine {
         items: &mut Vec<(&'static str, gio::SimpleAction)>,
     ) {
         let status = self.control.info.borrow();
-        if status["state"] == "inspection_failed"
+        if !self.endpoint.is_empty()
+            || status["state"] == "inspection_failed"
             || (self.endpoint.is_empty() && self.offline.get())
         {
             let inspect = gio::SimpleAction::new("inspect", None);
@@ -141,7 +148,11 @@ impl Machine {
                 self,
                 #[weak]
                 desktop,
-                move |_, _| machine.inspect(&desktop)
+                move |_, _| if machine.endpoint.is_empty() {
+                    machine.inspect(&desktop);
+                } else {
+                    super::inspection::open(&desktop, Some(&machine.endpoint));
+                }
             ));
             items.push(("Server Details…", inspect));
         }

@@ -12,6 +12,7 @@ struct Press {
 }
 
 pub fn install(pane: &TerminalPane) {
+    let previous = Cell::new(None::<(u32, f64, f64)>);
     let press = Rc::new(Cell::new(None::<Press>));
     let position = Rc::new(Cell::new((0., 0.)));
     // Capture raw button and motion events before TextView's own drag gesture
@@ -71,6 +72,25 @@ pub fn install(pane: &TerminalPane) {
                 let report = pane.mouse_tracking() && !mods.contains(gdk::ModifierType::SHIFT_MASK);
                 if !report && button != 0 {
                     return glib::Propagation::Proceed;
+                }
+                if button == 0 && !report {
+                    let settings = pane.settings();
+                    let now = event.time();
+                    let previous = previous.replace(Some((now, x, y)));
+                    if previous.is_some_and(|(time, ox, oy)| {
+                        now.wrapping_sub(time) <= settings.gtk_double_click_time() as u32
+                            && (x - ox).abs().max((y - oy).abs())
+                                <= f64::from(settings.gtk_double_click_distance())
+                    }) && pane.select_word(x, y)
+                    {
+                        if pane.copy_on_select() {
+                            pane.copy_selection(true);
+                        }
+                        press.set(None);
+                        return glib::Propagation::Stop;
+                    }
+                } else {
+                    previous.take();
                 }
                 press.set(Some(Press {
                     origin: (x, y),

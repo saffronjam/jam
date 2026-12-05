@@ -1,17 +1,9 @@
 /* Tooltip popups have their own native surface, outside the Jam window node. */
 tooltip { opacity: 0; }
 
-.jam-pane-canvas { background-color: #f0f3fa; }
-.jam-desktop.dark .jam-pane-canvas { background-color: #10141d; }
-.jam-desktop.warm .jam-pane-canvas { background-color: @window_bg_color; }
-.jam-pane { border-radius: 10px; border: 1px solid #c9d3e6; background-color: #f8faff; box-shadow: 0 4px 10px alpha(black, .07); }
-.jam-pane.selected { border-color: #6888bd; }
-.jam-desktop.dark .jam-pane { border-color: #263249; background-color: #0b0e15; }
-.jam-desktop.dark .jam-pane.selected { border-color: #435981; }
-.jam-desktop.warm .jam-pane { border-color: alpha(currentColor, .18); background-color: #f3eee9; }
-.jam-desktop.warm .jam-pane.selected { border-color: alpha(#a94f0a, .55); }
-.jam-desktop.warm.dark .jam-pane { background-color: #272422; }
-.jam-desktop.warm.dark .jam-pane.selected { border-color: alpha(#ff9b45, .55); }
+.jam-pane-canvas { background-color: @jam_bg; }
+.jam-pane { border-radius: 10px; border: 1px solid @jam_border; background: @jam_surface; box-shadow: 0 4px 10px alpha(black, .07); }
+.jam-pane.selected { border-color: @jam_focused_border; }
 .jam-pane-header { min-height: 33px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
 .jam-pane-header button.jam-pane-close:hover {
@@ -30,10 +22,7 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 
 .jam-tab { border-radius: 999px; min-height: 28px; padding: 0 12px; }
 .jam-tab.flat { border: 1px solid alpha(currentColor, .17); }
-.jam-tab.raised { background-color: #285db1; color: white; }
-.jam-desktop.dark .jam-tab.raised { background-color: #344f76; }
-.jam-desktop.warm .jam-tab.raised { background-color: #934d20; }
-.jam-desktop.warm.dark .jam-tab.raised { background-color: #78421e; }
+.jam-tab.raised { background: @jam_selection; color: white; }
 .jam-machine-heading {
   min-height: 32px; margin: 0 8px 0 2px;
   font-size: 12px; color: alpha(currentColor, .72);
@@ -128,3 +117,13 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 
 .jam-sidebar-transition { opacity: 0; transition: opacity 220ms cubic-bezier(.22, 1, .36, 1); }
 .jam-sidebar-transition.open { opacity: 1; }
+
+button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border-radius: 20px; font-size: 10px; background: alpha(@jam_accent, 0.13); color: @jam_accent; }
+
+.jam-progress-track trough, .jam-progress-track progress { min-height: 5px; border-radius: 6px; }
+.jam-progress-track trough { background: alpha(currentColor,.20); }
+.jam-progress-track progress { background: #252830; }
+.jam-desktop.dark .jam-progress-track progress { background: white; }
+.jam-new-file text { background: alpha(#40a067,.12); }
+
+button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity: .7; }

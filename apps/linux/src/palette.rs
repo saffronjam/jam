@@ -93,17 +93,29 @@ pub fn install(
                 return;
             };
             let query = query.trim().to_lowercase();
-            for (title, choice) in COMMANDS
-                .iter()
-                .map(|(id, title)| (title.to_string(), Choice::Command(id)))
-                .chain(
-                    desktop
-                        .navigation()
-                        .into_iter()
-                        .map(|(name, target)| (name, Choice::Destination(target))),
-                )
+            for (title, detail, status, enabled, choice) in
+                COMMANDS
+                    .iter()
+                    .map(|(id, title)| {
+                        (
+                            title.to_string(),
+                            desktop.binding_label(id),
+                            None,
+                            desktop.command_enabled(id),
+                            Choice::Command(id),
+                        )
+                    })
+                    .chain(desktop.navigation().into_iter().map(
+                        |(name, detail, status, target)| {
+                            (name, detail, status, true, Choice::Destination(target))
+                        },
+                    ))
             {
-                if !title.to_lowercase().contains(&query) {
+                let haystack = format!("{title} {detail}").to_lowercase();
+                if !query.split_whitespace().all(|word| {
+                    let mut letters = haystack.chars();
+                    word.chars().all(|letter| letters.any(|c| c == letter))
+                }) {
                     continue;
                 }
                 let row = gtk::ListBoxRow::new();
@@ -115,7 +127,25 @@ pub fn install(
                     .margin_top(7)
                     .margin_bottom(7)
                     .build();
-                row.set_child(Some(&label));
+                let line = gtk::Box::new(Orientation::Horizontal, 5);
+                if let Some(status) = status {
+                    let indicator = crate::activity::indicator();
+                    crate::activity::update(&indicator, Some(status));
+                    line.append(&indicator);
+                }
+                line.append(&label);
+                let detail = gtk::Label::builder()
+                    .label(&detail)
+                    .xalign(1.)
+                    .hexpand(true)
+                    .margin_end(10)
+                    .ellipsize(gtk::pango::EllipsizeMode::Middle)
+                    .css_classes(["caption", "dim-label"])
+                    .build();
+                line.append(&detail);
+                row.set_child(Some(&line));
+                row.set_sensitive(enabled);
+                row.update_property(&[gtk::accessible::Property::Label(&title)]);
                 choices.borrow_mut().push(choice);
                 list.append(&row);
             }
@@ -149,7 +179,7 @@ pub fn install(
         #[weak]
         list,
         move |_| {
-            if let Some(row) = list.selected_row() {
+            if let Some(row) = list.selected_row().filter(|r| r.is_sensitive()) {
                 row.emit_activate();
             }
         }

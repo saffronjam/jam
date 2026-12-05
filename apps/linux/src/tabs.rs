@@ -59,18 +59,21 @@ fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
     button.add_controller(drop);
 }
 
-pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button {
+pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool) -> gtk::Button {
     let host = gtk::Overlay::new();
     let button = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     content.append(&crate::activity::indicator());
+    let icon = gtk::Image::from_icon_name("utilities-terminal-symbolic");
+    icon.set_pixel_size(12);
+    content.append(&icon);
     content.append(&gtk::Label::new(Some(&tab.name)));
     button.set_child(Some(&content));
     button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
     button.add_css_class("jam-tab");
     button.set_tooltip_text(Some(&tab.name));
     host.set_child(Some(&button));
-    strip.append(&host);
+    crate::chip::mount(strip, &host, animate);
     let id = tab.id.clone();
     let weak = Rc::downgrade(desktop);
     button.connect_clicked(glib::clone!(
@@ -140,13 +143,22 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
     click.connect_pressed(glib::clone!(
         #[weak]
         button,
+        #[weak]
+        desktop,
         move |gesture, _, x, y| {
             match gesture.current_button() {
                 2 => {
                     close.activate(None);
                 }
                 3 => {
-                    crate::menu::popup(
+                    let state = desktop.layout.borrow();
+                    let value = state
+                        .workspaces
+                        .iter()
+                        .flat_map(|w| &w.tabs)
+                        .find(|tab| tab.id == id)
+                        .and_then(|tab| tab.tint.as_deref());
+                    crate::menu::popup_with_providers(
                         &button,
                         x,
                         y,
@@ -154,6 +166,8 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab) -> gtk::Button
                             &[("Rename", rename.clone())],
                             &[("Close Tab", close.clone())],
                         ],
+                        &[],
+                        Some(crate::tint::menu(&desktop, &id, value, true)),
                     );
                 }
                 _ => return,

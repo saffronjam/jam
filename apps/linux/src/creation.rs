@@ -89,7 +89,7 @@ impl Creations {
 }
 
 pub fn begin(desktop: &Rc<Desktop>, name: &str, request: Request) {
-    let endpoint = jam_client::endpoint::of(&desktop.workspace.borrow()).to_owned();
+    let endpoint = desktop.current_endpoint();
     begin_on(desktop, endpoint, name, request);
 }
 
@@ -166,6 +166,7 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
         pending,
         move |_| run(&desktop, &pending)
     ));
+    let previous = desktop.workspace.borrow().clone();
     dismiss.connect_clicked(glib::clone!(
         #[weak]
         desktop,
@@ -173,7 +174,17 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
         pending,
         move |_| {
             desktop.creations.remove(&pending.row.id);
-            desktop.select(Selection::Keep);
+            if desktop
+                .layout
+                .borrow()
+                .workspaces
+                .iter()
+                .any(|w| w.id == previous)
+            {
+                desktop.select(Selection::Workspace(previous.clone()));
+            } else {
+                desktop.select_machine(&pending.endpoint);
+            }
         }
     ));
     desktop.creations.pending.borrow_mut().push(pending.clone());
@@ -247,6 +258,15 @@ pub(super) fn form(
     dismiss: &str,
     primary: &str,
 ) -> (adw::Dialog, gtk::Box, gtk::Button) {
+    let (dialog, fields, accept, _) = form_with_footer(title, dismiss, primary);
+    (dialog, fields, accept)
+}
+
+pub(super) fn form_with_footer(
+    title: &str,
+    dismiss: &str,
+    primary: &str,
+) -> (adw::Dialog, gtk::Box, gtk::Button, gtk::Box) {
     let dialog = adw::Dialog::builder()
         .title(title)
         .content_width(440)
@@ -278,7 +298,7 @@ pub(super) fn form(
     view.set_content(Some(&content));
     dialog.set_child(Some(&view));
     dialog.set_default_widget(Some(&accept));
-    (dialog, fields, accept)
+    (dialog, fields, accept, actions)
 }
 
 pub(super) fn field(label: &str) -> gtk::Entry {
@@ -290,84 +310,137 @@ pub(super) fn field(label: &str) -> gtk::Entry {
     entry
 }
 
-pub fn open_remote_directory(desktop: &Rc<Desktop>, endpoint: String) {
-    let (dialog, fields, open) = form("Open Remote Workspace", "Cancel", "Open");
+pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
+    let local = endpoint.is_empty();
+    let (dialog, fields, open) = form(
+        if endpoint.is_empty() {
+            "Open Workspace"
+        } else {
+            "Open Remote Workspace"
+        },
+        "Cancel",
+        "Open Workspace",
+    );
+    dialog.set_content_width(540);
     let navigation = gtk::Box::new(Orientation::Horizontal, 6);
-    let path = field("Path");
+    let parent = gtk::Button::from_icon_name("go-up-symbolic");
+    parent.update_property(&[gtk::accessible::Property::Label("Parent folder")]);
+    let path = field("Folder path");
     path.set_text("~");
     path.set_hexpand(true);
     path.set_activates_default(false);
     let go = gtk::Button::with_label("Go");
+    navigation.append(&parent);
     navigation.append(&path);
     navigation.append(&go);
     fields.append(&navigation);
-    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
-    fields.append(&status);
-    let folders = gtk::Box::new(Orientation::Vertical, 2);
+    let folders = gtk::ListBox::builder()
+        .activate_on_single_click(true)
+        .build();
+    folders.add_css_class("boxed-list");
     fields.append(
         &gtk::ScrolledWindow::builder()
             .child(&folders)
-            .height_request(240)
+            .height_request(250)
             .build(),
     );
+    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
+    fields.append(&status);
+    let hidden = gtk::CheckButton::with_label("Show hidden folders");
+    fields.append(&hidden);
+    let resolved = Rc::new(RefCell::new(std::path::PathBuf::new()));
     let generation = Rc::new(std::cell::Cell::new(0_u64));
-    open.set_sensitive(false);
-    path.connect_changed(glib::clone!(
+    let names = Rc::new(RefCell::new(Vec::<String>::new()));
+    let render = Rc::new(glib::clone!(
         #[weak]
-        open,
+        folders,
+        #[weak]
+        hidden,
+        #[weak]
+        status,
         #[strong]
-        generation,
-        move |_| {
-            generation.set(generation.get().wrapping_add(1));
-            open.set_sensitive(false);
+        names,
+        move || {
+            while let Some(row) = folders.first_child() {
+                folders.remove(&row);
+            }
+            for name in names
+                .borrow()
+                .iter()
+                .filter(|name| hidden.is_active() || !name.starts_with('.'))
+            {
+                let row = adw::ActionRow::builder()
+                    .title(glib::markup_escape_text(name))
+                    .activatable(true)
+                    .build();
+                row.set_widget_name(name);
+                row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
+                row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+                folders.append(&row);
+            }
+            status.set_label(if folders.first_child().is_some() {
+                ""
+            } else if names.borrow().is_empty() {
+                "No folders here"
+            } else {
+                "No visible folders"
+            });
         }
     ));
-    path.connect_activate(glib::clone!(
-        #[weak]
-        go,
-        move |_| go.emit_clicked()
-    ));
-    go.connect_clicked(glib::clone!(
+    let browse = Rc::new(glib::clone!(
         #[weak]
         open,
         #[weak]
         path,
-        #[strong]
-        generation,
-        #[strong]
-        endpoint,
         #[weak]
-        folders,
+        desktop,
+        #[weak]
+        dialog,
+        #[weak]
+        parent,
         #[weak]
         status,
-        move |go| {
-            let requested = path.text().to_string();
+        #[strong]
+        names,
+        #[strong]
+        resolved,
+        #[strong]
+        render,
+        #[strong]
+        generation,
+        move |requested: String, confirm: bool| {
+            path.set_text(&requested);
             let token = generation.get().wrapping_add(1);
             generation.set(token);
             open.set_sensitive(false);
-            while let Some(row) = folders.first_child() {
-                folders.remove(&row);
-            }
             status.set_label("Reading directories…");
+            let endpoint = endpoint.clone();
+            let worker_endpoint = endpoint.clone();
             glib::spawn_future_local(glib::clone!(
                 #[weak]
-                go,
+                path,
                 #[weak]
                 open,
                 #[weak]
-                path,
-                #[strong]
-                generation,
-                #[strong]
-                endpoint,
+                desktop,
                 #[weak]
-                folders,
+                dialog,
+                #[weak]
+                parent,
                 #[weak]
                 status,
+                #[strong]
+                names,
+                #[strong]
+                render,
+                #[strong]
+                resolved,
+                #[strong]
+                generation,
                 async move {
                     let result = gio::spawn_blocking(move || {
                         jam_client::endpoint::call(
-                            &endpoint,
+                            &worker_endpoint,
                             Request::Directory { path: requested },
                         )
                     })
@@ -375,73 +448,160 @@ pub fn open_remote_directory(desktop: &Rc<Desktop>, endpoint: String) {
                     if generation.get() != token {
                         return;
                     }
-                    let (current, directories) = match result {
-                        Ok(Ok(Message::Directory { path, directories })) => (path, directories),
-                        Ok(Err(e)) => {
-                            status.set_label(&e.to_string());
-                            return;
-                        }
-                        _ => {
-                            status.set_label("Could not read directories on this machine.");
-                            return;
-                        }
-                    };
-                    path.set_text(&current);
-                    open.set_sensitive(true);
-                    status.set_label("");
-                    let parent = std::path::Path::new(&current).parent();
-                    let children = directories.into_iter().map(|name| {
-                        let target = std::path::Path::new(&current).join(&name);
-                        (name, target)
-                    });
-                    for (name, location) in parent
-                        .map(|p| ("..".to_owned(), p.to_owned()))
-                        .into_iter()
-                        .chain(children)
-                    {
-                        let row = gtk::Button::builder().label(name).has_frame(false).build();
-                        row.connect_clicked(glib::clone!(
-                            #[weak]
-                            path,
-                            #[weak]
-                            go,
-                            move |_| {
-                                path.set_text(&location.to_string_lossy());
-                                go.emit_clicked();
+                    open.set_sensitive(!path.text().is_empty());
+                    match result {
+                        Ok(Ok(Message::Directory {
+                            path: actual,
+                            directories,
+                        })) => {
+                            let directory = std::path::PathBuf::from(&actual);
+                            if confirm {
+                                let name = directory
+                                    .file_name()
+                                    .and_then(|s| s.to_str())
+                                    .unwrap_or(&actual)
+                                    .to_owned();
+                                dialog.close();
+                                begin_on(
+                                    &desktop,
+                                    endpoint,
+                                    &name,
+                                    Request::CreateWorkspace {
+                                        path: actual,
+                                        name: String::new(),
+                                    },
+                                );
+                            } else {
+                                parent.set_sensitive(directory.parent().is_some());
+                                resolved.replace(directory);
+                                names.replace(directories);
+                                path.set_text(&actual);
+                                render();
                             }
-                        ));
-                        folders.append(&row);
+                        }
+                        Ok(Err(e)) => status.set_label(&e.to_string()),
+                        _ => status.set_label("Could not read the folder."),
                     }
                 }
             ));
         }
     ));
-    open.connect_clicked(glib::clone!(
+    path.connect_changed(glib::clone!(
         #[weak]
-        desktop,
+        open,
         #[weak]
-        dialog,
+        go,
+        #[strong]
+        generation,
+        move |e| {
+            generation.set(generation.get().wrapping_add(1));
+            open.set_sensitive(!e.text().is_empty());
+            go.set_sensitive(!e.text().is_empty());
+        }
+    ));
+    path.connect_activate(glib::clone!(
+        #[strong]
+        browse,
+        move |e| browse(e.text().into(), false)
+    ));
+    go.connect_clicked(glib::clone!(
         #[weak]
         path,
+        #[strong]
+        browse,
+        move |_| browse(path.text().into(), false)
+    ));
+    open.connect_clicked(glib::clone!(
+        #[weak]
+        path,
+        #[strong]
+        browse,
+        move |_| browse(path.text().into(), true)
+    ));
+    parent.set_sensitive(false);
+    parent.connect_clicked(glib::clone!(
+        #[strong]
+        resolved,
+        #[strong]
+        browse,
         move |_| {
-            let path = path.text().to_string();
-            let name = std::path::Path::new(&path)
-                .file_name()
-                .and_then(|s| s.to_str())
-                .unwrap_or(&path)
-                .to_owned();
-            dialog.close();
-            begin_on(
-                &desktop,
-                endpoint.clone(),
-                &name,
-                Request::CreateWorkspace {
-                    path,
-                    name: String::new(),
-                },
+            if let Some(parent) = resolved.borrow().parent() {
+                browse(parent.to_string_lossy().into(), false);
+            }
+        }
+    ));
+    folders.connect_row_activated(glib::clone!(
+        #[strong]
+        resolved,
+        #[strong]
+        browse,
+        move |_, row| {
+            browse(
+                resolved
+                    .borrow()
+                    .join(row.widget_name().as_str())
+                    .to_string_lossy()
+                    .into(),
+                false,
             );
         }
     ));
+    hidden.connect_toggled(move |_| render());
+    let keys = gtk::EventControllerKey::new();
+    keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+    keys.connect_key_pressed(glib::clone!(
+        #[weak]
+        hidden,
+        #[weak]
+        path,
+        #[weak]
+        parent,
+        #[weak]
+        folders,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, mods| {
+            use gtk::gdk::{Key, ModifierType};
+            if mods.contains(ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK)
+                && matches!(key, Key::period | Key::greater)
+            {
+                hidden.set_active(!hidden.is_active());
+            } else if mods.contains(ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK)
+                && matches!(key, Key::g | Key::G)
+            {
+                path.grab_focus();
+            } else if key == Key::Up
+                && mods.contains(ModifierType::CONTROL_MASK)
+                && parent.is_sensitive()
+            {
+                parent.emit_clicked();
+            } else if key == Key::Right
+                && folders.focus_child().is_some()
+                && let Some(row) = folders.selected_row()
+            {
+                row.activate();
+            } else {
+                return glib::Propagation::Proceed;
+            }
+            glib::Propagation::Stop
+        }
+    ));
+    dialog.add_controller(keys);
+    if local {
+        let drop = gtk::DropTarget::new(gio::File::static_type(), gtk::gdk::DragAction::COPY);
+        drop.connect_drop(glib::clone!(
+            #[strong]
+            browse,
+            move |_, value, _, _| {
+                let Some(file) = value.get::<gio::File>().ok().and_then(|file| file.path()) else {
+                    return false;
+                };
+                browse(file.to_string_lossy().into(), false);
+                true
+            }
+        ));
+        dialog.add_controller(drop);
+    }
     dialog.connect_closed(move |_| generation.set(generation.get().wrapping_add(1)));
     dialog.set_focus(Some(&path));
     dialog.present(Some(&desktop.view));
@@ -454,18 +614,120 @@ pub fn new_worktree(desktop: &Rc<Desktop>) {
         return;
     }
     let (dialog, fields, submit) = form("New Worktree", "Cancel", "Create");
+    use jam_core::worktree::{Branch, BranchMode};
+    let modes = gtk::Box::new(Orientation::Horizontal, 0);
+    modes.add_css_class("linked");
+    let new = gtk::ToggleButton::with_label("New branch");
+    let existing = gtk::ToggleButton::with_label("Existing branch");
+    existing.set_group(Some(&new));
+    new.set_active(true);
+    modes.append(&new);
+    modes.append(&existing);
+    modes.set_visible(false);
+    fields.append(&modes);
     let branch = field("Branch name");
     let base = field("Base revision");
+    let local = field("Local branch");
     base.set_text("HEAD");
     fields.append(&branch);
-    fields.append(&base);
+    let picker = |entry: &gtk::Entry, title: &str| {
+        let row = gtk::Box::new(Orientation::Horizontal, 6);
+        entry.set_hexpand(true);
+        row.append(entry);
+        let options = gtk::MenuButton::builder()
+            .icon_name("pan-down-symbolic")
+            .sensitive(false)
+            .build();
+        options.update_property(&[gtk::accessible::Property::Label(title)]);
+        row.append(&options);
+        fields.append(&row);
+        (row, options)
+    };
+    let (base_row, bases) = picker(&base, "Choose base branch");
+    let (local_row, locals) = picker(&local, "Choose existing branch");
+    local_row.set_visible(false);
     let destination = field("Checkout path (optional)");
     fields.append(&destination);
+    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
+    fields.append(&status);
     submit.set_sensitive(false);
-    branch.connect_changed(glib::clone!(
+    let branches = Rc::new(RefCell::new(Vec::<Branch>::new()));
+    let endpoint = jam_client::endpoint::of(&workspace).to_owned();
+    let message = Rc::new(RefCell::new(String::new()));
+    let validate = Rc::new(glib::clone!(
         #[weak]
         submit,
-        move |entry| submit.set_sensitive(!entry.text().trim().is_empty())
+        #[weak]
+        branch,
+        #[weak]
+        local,
+        #[weak]
+        existing,
+        #[weak]
+        status,
+        #[strong]
+        branches,
+        #[strong]
+        message,
+        move || {
+            let entries = branches.borrow();
+            let name = if existing.is_active() {
+                local.text()
+            } else {
+                branch.text()
+            };
+            let matching = entries.iter().find(|b| !b.remote && b.name == name.trim());
+            let reason = if existing.is_active() {
+                if let Some(path) = matching.and_then(|b| b.checkout.as_deref()) {
+                    format!("Checked out at {path}")
+                } else if entries
+                    .iter()
+                    .filter(|b| !b.remote)
+                    .all(|b| b.checkout.is_some())
+                {
+                    "Every local branch already has a worktree.".into()
+                } else {
+                    String::new()
+                }
+            } else if matching.is_some() {
+                "This branch already exists.".into()
+            } else {
+                String::new()
+            };
+            submit.set_sensitive(
+                !name.trim().is_empty()
+                    && reason.is_empty()
+                    && (!existing.is_active() || matching.is_some()),
+            );
+            if reason.is_empty() {
+                status.set_label(&message.borrow());
+            } else {
+                status.set_label(&reason);
+            }
+        }
+    ));
+    for e in [&branch, &local] {
+        e.connect_changed(glib::clone!(
+            #[strong]
+            validate,
+            move |_| validate()
+        ));
+    }
+    existing.connect_toggled(glib::clone!(
+        #[weak]
+        branch,
+        #[weak]
+        base_row,
+        #[weak]
+        local_row,
+        #[strong]
+        validate,
+        move |button| {
+            branch.set_visible(!button.is_active());
+            base_row.set_visible(!button.is_active());
+            local_row.set_visible(button.is_active());
+            validate();
+        }
     ));
     dialog.set_focus(Some(&branch));
     submit.connect_clicked(glib::clone!(
@@ -473,21 +735,200 @@ pub fn new_worktree(desktop: &Rc<Desktop>) {
         dialog,
         #[weak]
         desktop,
+        #[weak]
+        modes,
+        #[weak]
+        existing,
+        #[weak]
+        local,
+        #[strong]
+        workspace,
+        #[strong]
+        endpoint,
+        #[weak]
+        base,
         move |_| {
-            let name = branch.text().trim().to_owned();
+            let existing = existing.is_active();
+            let name = if existing {
+                local.text()
+            } else {
+                branch.text()
+            }
+            .trim()
+            .to_owned();
             let path = destination.text();
             dialog.close();
-            begin(
+            begin_on(
                 &desktop,
+                endpoint.clone(),
                 &name,
                 Request::WorktreeCreate {
+                    branch_mode: modes.is_visible().then_some(if existing {
+                        BranchMode::Existing
+                    } else {
+                        BranchMode::New
+                    }),
                     workspace: workspace.clone(),
                     branch: name.clone(),
-                    base: base.text().trim().into(),
+                    base: if existing {
+                        String::new()
+                    } else {
+                        base.text().trim().into()
+                    },
                     name: String::new(),
-                    path: (!path.trim().is_empty()).then(|| path.trim().to_owned()),
+                    path: (!path.trim().is_empty()).then(|| path.trim().into()),
                 },
             );
+        }
+    ));
+    dialog.present(Some(&desktop.view));
+    glib::spawn_future_local(async move {
+        let result = gio::spawn_blocking(move || {
+            let supported = matches!(jam_client::endpoint::call(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|f| f=="worktree_branch_modes"));
+            if !supported { return anyhow::Ok(None); }
+            match jam_client::endpoint::call(&endpoint, Request::WorktreeBranches{workspace})? {
+                Message::WorktreeBranches(branches) => Ok(Some(branches)),
+                _ => anyhow::bail!("Could not load branches."),
+            }
+        }).await;
+        let entries = match result {
+            Ok(Ok(Some(entries))) => entries,
+            Ok(Ok(None)) => return,
+            failure => {
+                *message.borrow_mut() = match failure {
+                    Ok(Err(e)) => e.to_string(),
+                    _ => "Could not load branches.".into(),
+                };
+                validate();
+                return;
+            }
+        };
+        modes.set_visible(true);
+        let fill =
+            |menu: &gtk::MenuButton, entry: &gtk::Entry, options: Vec<(String, String, bool)>| {
+                let pop = gtk::Popover::new();
+                let list = gtk::Box::new(Orientation::Vertical, 0);
+                menu.set_sensitive(!options.is_empty());
+                for (name, value, available) in options {
+                    let button = gtk::Button::builder()
+                        .label(name)
+                        .has_frame(false)
+                        .sensitive(available)
+                        .build();
+                    button.connect_clicked(glib::clone!(
+                        #[weak]
+                        pop,
+                        #[weak]
+                        entry,
+                        move |_| {
+                            entry.set_text(&value);
+                            pop.popdown();
+                        }
+                    ));
+                    list.append(&button);
+                }
+                pop.set_child(Some(
+                    &gtk::ScrolledWindow::builder()
+                        .propagate_natural_height(true)
+                        .propagate_natural_width(true)
+                        .max_content_height(260)
+                        .child(&list)
+                        .build(),
+                ));
+                menu.set_popover(Some(&pop));
+            };
+        fill(
+            &bases,
+            &base,
+            std::iter::once(("HEAD".into(), "HEAD".into(), true))
+                .chain(
+                    entries
+                        .iter()
+                        .map(|b| (b.name.clone(), b.reference.clone(), true)),
+                )
+                .collect(),
+        );
+        fill(
+            &locals,
+            &local,
+            entries
+                .iter()
+                .filter(|b| !b.remote)
+                .map(|b| (b.name.clone(), b.name.clone(), b.checkout.is_none()))
+                .collect(),
+        );
+        branches.replace(entries);
+        validate();
+    });
+}
+
+pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, children: Vec<String>) {
+    let (dialog, fields, submit) = form("Move to Workspace", "Cancel", "Move");
+    let state = desktop.layout.borrow();
+    for workspace in
+        std::iter::once(source).chain(state.workspaces.iter().filter(|w| children.contains(&w.id)))
+    {
+        fields.append(
+            &gtk::Label::builder()
+                .label(&workspace.name)
+                .xalign(0.)
+                .build(),
+        );
+    }
+    let list = gtk::ListBox::new();
+    list.add_css_class("boxed-list");
+    for w in state.workspaces.iter().filter(|w| {
+        w.parent.is_none()
+            && w.id != source.id
+            && source.parent.as_ref() != Some(&w.id)
+            && jam_client::endpoint::of(&w.id) == jam_client::endpoint::of(&source.id)
+            && !desktop.removing.borrow().contains(&w.id)
+    }) {
+        let row = adw::ActionRow::builder()
+            .title(glib::markup_escape_text(&w.name))
+            .subtitle(glib::markup_escape_text(&w.path))
+            .build();
+        row.set_widget_name(&w.id);
+        list.append(&row);
+    }
+    if list.first_child().is_some() {
+        fields.append(
+            &gtk::ScrolledWindow::builder()
+                .propagate_natural_height(true)
+                .max_content_height(260)
+                .child(&list)
+                .build(),
+        );
+    } else {
+        fields.append(&gtk::Label::new(Some(
+            "No other workspaces on this machine.",
+        )));
+    }
+    list.unselect_all();
+    submit.set_sensitive(false);
+    list.connect_row_selected(glib::clone!(
+        #[weak]
+        submit,
+        move |_, row| submit.set_sensitive(row.is_some())
+    ));
+    let workspace = source.id.clone();
+    let from = source.parent.clone();
+    submit.connect_clicked(glib::clone!(
+        #[weak]
+        desktop,
+        #[weak]
+        dialog,
+        move |_| {
+            let Some(row) = list.selected_row() else {
+                return;
+            };
+            desktop.request(Request::RegroupWorktree {
+                workspace: workspace.clone(),
+                from: from.clone(),
+                parent: Some(row.widget_name().into()),
+                children: children.clone(),
+            });
+            dialog.close();
         }
     ));
     dialog.present(Some(&desktop.view));

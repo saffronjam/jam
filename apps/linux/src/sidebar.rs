@@ -24,27 +24,7 @@ struct Row {
     coordinator: bool,
     branches: Vec<bool>,
     has_children: bool,
-}
-
-pub(super) fn display_name(w: &Workspace) -> &str {
-    let cwd = w
-        .context
-        .as_ref()
-        .map(|c| c.path.as_str())
-        .or(w.last_cwd.as_deref())
-        .unwrap_or(&w.path);
-    if jam_client::endpoint::of(&w.id).is_empty()
-        && w.auto_name.unwrap_or_else(|| {
-            std::path::Path::new(cwd)
-                .file_name()
-                .is_some_and(|n| n == w.name.as_str())
-        })
-        && std::path::Path::new(cwd) == glib::home_dir()
-    {
-        "~"
-    } else {
-        &w.name
-    }
+    expanded: bool,
 }
 
 fn summary_path(w: &Workspace) -> Option<&str> {
@@ -65,6 +45,8 @@ pub struct Sidebar {
     machines: gtk::Box,
     list: gtk::ListBox,
     rows: RefCell<Vec<Row>>,
+    collapsed: RefCell<std::collections::HashSet<String>>,
+    last_selected: RefCell<String>,
     summaries: RefCell<HashMap<String, (String, GitSummary)>>,
     indicators: RefCell<HashMap<String, gtk::Stack>>,
     workspace_icons: RefCell<HashMap<String, gtk::Stack>>,
@@ -91,6 +73,13 @@ impl Sidebar {
         view.add_top_bar(&header);
         let body = gtk::Box::new(Orientation::Vertical, 4);
         let local = crate::machines::Machine::new("", "Local");
+        let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
+        let distro = os
+            .lines()
+            .find_map(|line| line.strip_prefix("ID="))
+            .unwrap_or("linux")
+            .trim_matches('"');
+        local.set_os("linux", distro);
         let footer = gtk::Box::new(Orientation::Vertical, 4);
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         let label = section_label("MACHINES");
@@ -139,6 +128,8 @@ impl Sidebar {
             view,
             list,
             rows: Default::default(),
+            collapsed: Default::default(),
+            last_selected: Default::default(),
             summaries: Default::default(),
             indicators: Default::default(),
             workspace_icons: Default::default(),
@@ -233,6 +224,21 @@ impl Sidebar {
                 let id = row.widget_name().to_string();
                 let state = desktop.layout.borrow();
                 let Some(workspace) = state.workspaces.iter().find(|w| w.id == id) else {
+                    if state
+                        .workspaces
+                        .iter()
+                        .any(|w| crate::coordinator::pane(w) == Some(&id))
+                    {
+                        crate::menu::popup_with_providers(
+                            &list,
+                            x,
+                            y,
+                            &[&[]],
+                            &[],
+                            Some(crate::tint::menu(&desktop, &id, None, false)),
+                        );
+                        gesture.set_state(gtk::EventSequenceState::Claimed);
+                    }
                     return;
                 };
                 if desktop.removing.borrow().contains(&id) {
@@ -303,6 +309,49 @@ impl Sidebar {
                     }
                     items.push(("Add Coordinator", add));
                 }
+                let mut regroup = Vec::new();
+                if workspace.linked_checkout
+                    && desktop
+                        .sidebar
+                        .supports(jam_client::endpoint::of(&id), "worktree_regroup")
+                {
+                    let source = workspace.clone();
+                    let children: Vec<_> = state
+                        .workspaces
+                        .iter()
+                        .filter(|w| w.parent.as_ref() == Some(&id))
+                        .map(|w| w.id.clone())
+                        .collect();
+                    let pick = gtk::gio::SimpleAction::new("regroup", None);
+                    pick.connect_activate(glib::clone!(
+                        #[weak]
+                        desktop,
+                        #[strong]
+                        children,
+                        #[strong]
+                        source,
+                        move |_, _| {
+                            crate::creation::move_worktree(&desktop, &source, children.clone());
+                        }
+                    ));
+                    regroup.push(("Move to Workspace…", pick));
+                    if source.parent.is_some() {
+                        let convert = gtk::gio::SimpleAction::new("promote", None);
+                        convert.connect_activate(glib::clone!(
+                            #[weak]
+                            desktop,
+                            move |_, _| {
+                                desktop.request(jam_core::Request::RegroupWorktree {
+                                    workspace: source.id.clone(),
+                                    from: source.parent.clone(),
+                                    children: children.clone(),
+                                    parent: None,
+                                });
+                            }
+                        ));
+                        regroup.push(("Convert to Workspace", convert));
+                    }
+                }
                 let close = gtk::gio::SimpleAction::new("close", None);
                 close.connect_activate(glib::clone!(
                     #[weak]
@@ -321,7 +370,19 @@ impl Sidebar {
                     ));
                     removal.push(("Delete Checkout…", delete));
                 }
-                crate::menu::popup_with_providers(&list, x, y, &[&items, &removal], &providers);
+                crate::menu::popup_with_providers(
+                    &list,
+                    x,
+                    y,
+                    &[&items, &regroup, &removal],
+                    &providers,
+                    Some(crate::tint::menu(
+                        &desktop,
+                        &workspace.id,
+                        workspace.tint.as_deref(),
+                        false,
+                    )),
+                );
                 gesture.set_state(gtk::EventSequenceState::Claimed);
             }
         ));
@@ -392,6 +453,27 @@ impl Sidebar {
             }
         }
     }
+    pub fn home(&self, endpoint: &str) -> Option<std::path::PathBuf> {
+        if endpoint.is_empty() {
+            Some(glib::home_dir())
+        } else {
+            self.remotes.borrow().get(endpoint).and_then(|m| {
+                let home = m.home.borrow();
+                (!home.is_empty()).then(|| std::path::PathBuf::from(home.as_str()))
+            })
+        }
+    }
+
+    pub fn supports(&self, endpoint: &str, feature: &str) -> bool {
+        if endpoint.is_empty() {
+            self.local.supports(feature)
+        } else {
+            self.remotes
+                .borrow()
+                .get(endpoint)
+                .is_some_and(|machine| machine.supports(feature))
+        }
+    }
     pub fn connected(&self, endpoint: &str) -> bool {
         endpoint.is_empty()
             || self
@@ -430,8 +512,8 @@ impl Sidebar {
             .filter(|id| !endpoints.iter().any(|e| &e.id == *id))
             .cloned()
             .collect();
-        for id in deleted {
-            if let Some(machine) = machines.remove(&id) {
+        for id in &deleted {
+            if let Some(machine) = machines.remove(id) {
                 machine.view.set_can_target(false);
                 machine.view.set_can_focus(false);
                 machine
@@ -440,9 +522,8 @@ impl Sidebar {
                 transition::show(&machine.view, false);
                 machine.invalidate();
             }
-            desktop.usage.remove(&id);
-            desktop.updates.require(&id, None);
-            desktop.forget_state(&id);
+            desktop.usage.remove(id);
+            desktop.updates.require(id, None);
         }
         for endpoint in endpoints {
             if machines
@@ -452,6 +533,9 @@ impl Sidebar {
                 continue;
             }
             let machine = crate::machines::Machine::new(&endpoint.id, &endpoint.name);
+            if let Some(os) = &endpoint.os {
+                machine.set_os(&os.platform, &os.distro);
+            }
             machine.connect(desktop);
             transition::when_hidden(&machine.view, |slide| {
                 if let Some(list) = slide.parent().and_downcast::<gtk::Box>() {
@@ -471,6 +555,9 @@ impl Sidebar {
             }
         }
         drop(machines);
+        for id in deleted {
+            desktop.forget_state(&id);
+        }
         self.sync(
             &desktop.layout.borrow(),
             &desktop.workspace.borrow(),
@@ -504,7 +591,8 @@ impl Sidebar {
             .map(|view| by_id.get(view.widget_name().as_str()).copied())
             .collect::<Option<_>>()?;
         let item = rows.get(source)?;
-        if item.coordinator || item.id.starts_with("machine:") {
+        if item.coordinator || item.id.starts_with("machine:") || item.id.starts_with("repository:")
+        {
             return None;
         }
         let depth = item.branches.len();
@@ -524,6 +612,45 @@ impl Sidebar {
         Some(starts.windows(2).map(|pair| pair[0]..pair[1]).collect())
     }
 
+    fn add_disclosure(&self, line: &gtk::Box, item: &Row) {
+        if !item.has_children {
+            return;
+        }
+        let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade) else {
+            return;
+        };
+        let button = gtk::Button::builder()
+            .icon_name(if item.expanded {
+                "pan-down-symbolic"
+            } else {
+                "pan-end-symbolic"
+            })
+            .css_classes(["flat", "jam-disclosure"])
+            .focus_on_click(false)
+            .valign(gtk::Align::Center)
+            .build();
+        let verb = if item.expanded { "Collapse" } else { "Expand" };
+        button.update_property(&[gtk::accessible::Property::Label(&format!(
+            "{verb} {}",
+            item.name
+        ))]);
+        button.update_state(&[gtk::accessible::State::Expanded(Some(item.expanded))]);
+        let id = item.id.clone();
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            desktop,
+            move |_| {
+                let mut collapsed = desktop.sidebar.collapsed.borrow_mut();
+                if !collapsed.remove(&id) {
+                    collapsed.insert(id.clone());
+                }
+                drop(collapsed);
+                desktop.select(Selection::Keep);
+            }
+        ));
+        line.append(&button);
+    }
+
     pub fn sync(&self, state: &State, selected: &str, pending: &[crate::creation::PendingRow]) {
         self.summaries.borrow_mut().retain(|id, (path, _)| {
             let valid = state
@@ -538,6 +665,8 @@ impl Sidebar {
         let mut rows = Vec::new();
         let remotes = self.remotes.borrow();
         for endpoint in std::iter::once("").chain(remotes.keys().map(String::as_str)) {
+            let mut children = Vec::new();
+            tree::append_rows(&mut children, state, endpoint, pending);
             if !remotes.is_empty() {
                 let machine = remotes.get(endpoint).unwrap_or(&self.local);
                 rows.push(Row {
@@ -546,11 +675,47 @@ impl Sidebar {
                     branch: None,
                     coordinator: false,
                     branches: Vec::new(),
-                    has_children: false,
+                    has_children: !children.is_empty(),
+                    expanded: true,
                 });
             }
-            tree::append_rows(&mut rows, state, endpoint, pending);
+            rows.extend(children);
         }
+        let grouped = !remotes.is_empty();
+        let depth = |r: &Row| {
+            if r.id.starts_with("machine:") {
+                0
+            } else {
+                r.branches.len() + usize::from(grouped)
+            }
+        };
+        let mut collapsed = self.collapsed.borrow_mut();
+        collapsed.retain(|id| rows.iter().any(|r| r.id == *id && r.has_children));
+        if self.last_selected.borrow().as_str() != selected {
+            self.last_selected.replace(selected.to_owned());
+            let mut ancestry = Vec::new();
+            for r in &rows {
+                ancestry.truncate(depth(r));
+                if r.id == selected {
+                    for id in ancestry {
+                        collapsed.remove(id);
+                    }
+                    break;
+                }
+                ancestry.push(&r.id);
+            }
+        }
+        let mut hidden_below = None;
+        rows.retain_mut(|r| {
+            let level = depth(r);
+            if hidden_below.is_some_and(|parent| level > parent) {
+                return false;
+            }
+            r.expanded = !collapsed.contains(&r.id);
+            hidden_below = (!r.expanded).then_some(level);
+            true
+        });
+        drop(collapsed);
         if *self.rows.borrow() != rows {
             let old = self.rows.borrow();
             let order_changed = old.iter().map(|r| &r.id).ne(rows.iter().map(|r| &r.id));
@@ -590,6 +755,7 @@ impl Sidebar {
                     });
                     row.set_child(Some(&slide));
                     if !item.id.starts_with("machine:")
+                        && !item.id.starts_with("repository:")
                         && !item.coordinator
                         && let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade)
                     {
@@ -639,12 +805,17 @@ impl Sidebar {
                     row.set_activatable(false);
                     row.set_selectable(false);
                     row.update_property(&[gtk::accessible::Property::Label(&machine.name)]);
-                    slide.set_child(Some(&machine.group_heading()));
+                    if let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade) {
+                        let heading = machine.group_heading(&desktop);
+                        self.add_disclosure(&heading, item);
+                        slide.set_child(Some(&heading));
+                    }
                     transition::show(&slide, true);
                     continue;
                 }
-                row.set_selectable(true);
-                row.set_activatable(true);
+                let repository = item.id.starts_with("repository:");
+                row.set_selectable(!repository);
+                row.set_activatable(!repository);
                 row.add_css_class("jam-workspace-row");
                 row.update_property(&[gtk::accessible::Property::Label(&item.name)]);
                 let depth = item.branches.len();
@@ -681,25 +852,14 @@ impl Sidebar {
                     .child_by_name("symbol")
                     .and_downcast::<gtk::Image>()
                     .unwrap();
+                symbol.add_css_class("jam-workspace-symbol");
                 symbol.set_icon_name(Some(if item.coordinator {
                     "system-users-symbolic"
-                } else if depth > 0 {
+                } else if depth > 0 && !repository {
                     "jam-branch-symbolic"
                 } else {
                     "folder-symbolic"
                 }));
-                if depth > 0 && !item.coordinator {
-                    let color = if adw::StyleManager::default().is_dark() {
-                        "#eeeeef"
-                    } else {
-                        "#323234"
-                    };
-                    let svg = format!(
-                        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="none" stroke="{color}" stroke-width="1.5"><circle cx="4" cy="3" r="1.7"/><circle cx="12" cy="4" r="1.7"/><circle cx="4" cy="13" r="1.7"/><path d="M4 5v6m0-2c5 0 8-1 8-3"/></g></svg>"#
-                    );
-                    let icon = gtk::gio::BytesIcon::new(&glib::Bytes::from_owned(svg.into_bytes()));
-                    symbol.set_from_gicon(&icon);
-                }
                 if let Some(previous) = icon.parent().and_downcast::<gtk::Box>() {
                     previous.remove(&icon);
                 }
@@ -727,7 +887,11 @@ impl Sidebar {
                     sub.add_css_class("dim-label");
                     labels.append(&sub);
                 }
+                if repository {
+                    labels.add_css_class("dim-label");
+                }
                 line.append(&labels);
+                self.add_disclosure(&line, item);
                 slide.set_child(Some(&tree::content(&line, &indicator, item)));
                 transition::show(&slide, true);
             }
@@ -758,6 +922,29 @@ impl Sidebar {
                         .find(|p| p.id == id)
                         .and_then(crate::activity::Status::pane),
                 );
+            }
+        }
+        if let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade) {
+            let widgets: HashMap<_, _> = (0..)
+                .map_while(|i| self.list.row_at_index(i))
+                .map(|r| (r.widget_name(), r))
+                .collect();
+            let mut group_tint = None;
+            for item in self.rows.borrow().iter() {
+                let shared = state
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == item.id)
+                    .and_then(|w| w.tint.as_deref());
+                let own = desktop.tints.value(&item.id, shared);
+                if item.branches.is_empty() {
+                    group_tint = own.clone();
+                }
+                if let Some(row) = widgets.get(item.id.as_str()) {
+                    desktop
+                        .tints
+                        .apply(row, own.as_deref().or(group_tint.as_deref()));
+                }
             }
         }
         let selection = (0..)

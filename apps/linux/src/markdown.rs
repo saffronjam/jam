@@ -91,7 +91,7 @@ impl WebKit {
     }
 }
 
-fn assets() -> Result<PathBuf> {
+pub(super) fn assets() -> Result<PathBuf> {
     let path = std::env::current_exe()?
         .parent()
         .and_then(|p| p.parent())
@@ -194,18 +194,53 @@ fn image_context(kit: &'static WebKit, path: &Path, pane: &str) -> Result<glib::
 }
 
 pub fn view(source: &str, path: &Path, pane: &str) -> Result<gtk::Widget> {
+    page(
+        path,
+        pane,
+        "preview.html",
+        format!(
+            "renderMarkdown({}, {}, {})",
+            serde_json::to_string(source)?,
+            adw::StyleManager::default().is_dark(),
+            serde_json::to_string(path)?
+        ),
+    )
+}
+
+pub fn comparison(
+    path: &Path,
+    pane: &str,
+    original: &str,
+    working: &str,
+    line: u64,
+    theme: crate::theme::Theme,
+) -> Result<gtk::Widget> {
+    let dark = adw::StyleManager::default().is_dark();
+    let palette = theme.palette(dark);
+    let background = if palette.background.starts_with('#') {
+        palette.background.into()
+    } else {
+        format!("#{:06x}", palette.surface)
+    };
+    let code = format!(
+        "applyAppearance({dark},{},{});renderDiff({},{},{},{line})",
+        serde_json::to_string(&theme.syntax(dark))?,
+        serde_json::to_string(&background)?,
+        serde_json::to_string(original)?,
+        serde_json::to_string(working)?,
+        serde_json::to_string(crate::source::language(path))?
+    );
+    page(path, pane, "diff.html", code)
+}
+
+fn page(path: &Path, pane: &str, resource: &str, script: String) -> Result<gtk::Widget> {
     let kit = WebKit::get()?;
-    let file = assets()?.join("preview.html");
+    let file = assets()?.join(resource);
     if !file.is_file() {
-        bail!("The Markdown preview resources are missing.");
+        bail!("The preview resources are missing.");
     }
-    let url = CString::new(gtk::gio::File::for_path(file).uri().as_str())?;
-    let code = CString::new(format!(
-        "renderMarkdown({}, {}, {})",
-        serde_json::to_string(source)?,
-        adw::StyleManager::default().is_dark(),
-        serde_json::to_string(path)?
-    ))?;
+    let url = CString::new(gio::File::for_path(file).uri().as_str())?;
+    let code = CString::new(script)?;
     // Both pointers are created by the loaded WebKit runtime on GTK's main thread.
     let (ty, session) = unsafe {
         (

@@ -1,4 +1,4 @@
-use super::{Row, display_name};
+use super::Row;
 use gtk::prelude::*;
 use jam_core::State;
 use std::collections::{HashMap, HashSet};
@@ -17,6 +17,8 @@ struct Entry<'a> {
     name: &'a str,
     branch: Option<&'a str>,
     coordinator: Option<&'a str>,
+    repository: &'a str,
+    main_path: &'a str,
 }
 
 pub(super) fn append_rows(
@@ -36,7 +38,7 @@ pub(super) fn append_rows(
         .map(|w| Entry {
             id: &w.id,
             parent: w.parent.as_deref(),
-            name: display_name(w),
+            name: &w.name,
             branch: match &w.context {
                 Some(ctx) if w.parent.is_none() || ctx.repository == w.repository => {
                     ctx.branch.as_deref()
@@ -44,6 +46,8 @@ pub(super) fn append_rows(
                 _ => w.branch.as_deref(),
             },
             coordinator: crate::coordinator::pane(w),
+            repository: w.repository.as_deref().unwrap_or(&w.path),
+            main_path: w.main_path.as_deref().unwrap_or(&w.path),
         });
     let opening = pending
         .iter()
@@ -54,6 +58,18 @@ pub(super) fn append_rows(
             name: &p.name,
             branch: p.parent.as_ref().map(|_| p.name.as_str()),
             coordinator: None,
+            repository: p
+                .parent
+                .as_deref()
+                .and_then(|id| state.workspaces.iter().find(|w| w.id == id))
+                .and_then(|w| {
+                    w.context
+                        .as_ref()
+                        .and_then(|c| c.repository.as_deref())
+                        .or(w.repository.as_deref())
+                })
+                .unwrap_or(&p.name),
+            main_path: &p.name,
         });
     let entries: Vec<_> = live.chain(opening).collect();
     let mut children: HashMap<&str, Vec<&Entry>> = HashMap::new();
@@ -91,6 +107,7 @@ fn append_workspace<'a>(
         branch: workspace.branch.map(str::to_owned),
         coordinator: false,
         branches: branches.clone(),
+        expanded: true,
         has_children: coordinator.is_some() || !worktrees.is_empty(),
     });
     if let Some(id) = coordinator {
@@ -103,7 +120,42 @@ fn append_workspace<'a>(
             coordinator: true,
             branches: path,
             has_children: false,
+            expanded: true,
         });
+    }
+    let mut groups = Vec::<(&str, Vec<&Entry>)>::new();
+    for &w in worktrees {
+        if let Some((_, group)) = groups.iter_mut().find(|(repo, _)| *repo == w.repository) {
+            group.push(w);
+        } else {
+            groups.push((w.repository, vec![w]));
+        }
+    }
+    if groups.len() > 1 {
+        for (index, (repository, group)) in groups.iter().enumerate() {
+            let mut path = branches.clone();
+            path.push(index + 1 < groups.len());
+            let main = std::path::Path::new(group[0].main_path);
+            rows.push(Row {
+                id: format!("repository:{}:{repository}", workspace.id),
+                name: main
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(group[0].main_path)
+                    .into(),
+                branch: None,
+                coordinator: false,
+                branches: path.clone(),
+                has_children: true,
+                expanded: true,
+            });
+            for (i, child) in group.iter().enumerate() {
+                let mut child_path = path.clone();
+                child_path.push(i + 1 < group.len());
+                append_workspace(rows, child, children, seen, child_path);
+            }
+        }
+        return;
     }
     for (index, child) in worktrees.iter().enumerate() {
         let mut path = branches.clone();
@@ -127,7 +179,7 @@ pub(super) fn content(line: &gtk::Box, indicator: &gtk::Stack, row: &Row) -> gtk
         .accessible_role(gtk::AccessibleRole::Presentation)
         .build();
     let branches = row.branches.clone();
-    let has_children = row.has_children;
+    let has_children = row.has_children && row.expanded;
     guides.set_draw_func(move |area, cr, _, height| {
         let color = area.color();
         cr.set_source_rgba(

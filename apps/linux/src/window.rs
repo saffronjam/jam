@@ -22,8 +22,9 @@ struct SplitPreview {
 }
 pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
-    title: adw::WindowTitle,
     theme_css: gtk::CssProvider,
+    pub(super) tints: crate::tint::Tints,
+    preview: RefCell<Option<(crate::theme::Theme, String)>>,
     cards: RefCell<HashMap<String, crate::pane_card::PaneCard>>,
     rendered: RefCell<Option<(String, Node)>>,
     stopped: RefCell<Vec<String>>,
@@ -34,6 +35,10 @@ pub(super) struct Desktop {
     split_preview: RefCell<Option<SplitPreview>>,
     closing_split: glib::WeakRef<gtk::Paned>,
     hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
+    trim_scheduled: Cell<bool>,
+    drawer_generation: Rc<Cell<u64>>,
+    strip_workspace: RefCell<String>,
+    pending_tab: RefCell<Option<gtk::Button>>,
     tab_buttons: RefCell<Vec<(String, String, gtk::Button)>>,
     find: Rc<crate::find::FindBar>,
     pub(super) updates: Rc<crate::updates::Updates>,
@@ -48,10 +53,45 @@ pub(super) struct Desktop {
     pub(super) layout: RefCell<State>,
     states: RefCell<std::collections::BTreeMap<String, State>>,
     pub(super) workspace: RefCell<String>,
+    empty_machine: RefCell<Option<String>>,
     drawers: RefCell<HashMap<String, Rc<crate::preview::Drawer>>>,
     tab: RefCell<String>,
     focus: RefCell<HashMap<String, String>>,
     panes: RefCell<HashMap<String, TerminalPane>>,
+}
+
+fn animate_drawer(split: &gtk::Paned, opening: bool, generation: &Rc<Cell<u64>>) {
+    let generation = Rc::clone(generation);
+    let token = generation.get().wrapping_add(1);
+    generation.set(token);
+    let Some(child) = split.end_child() else {
+        return;
+    };
+    let width = split.width();
+    let from = if opening { width } else { split.position() };
+    let to = if opening {
+        (f64::from(width) * 0.56).round() as i32
+    } else {
+        width
+    };
+    let value = child.clone();
+    crate::motion::animate(
+        split,
+        200,
+        glib::clone!(
+            #[weak]
+            split,
+            move |p| {
+                if generation.get() != token || split.end_child().as_ref() != Some(&value) {
+                    return;
+                }
+                split.set_position(from + ((to - from) as f64 * p).round() as i32);
+                if p >= 1. && !opening {
+                    split.set_end_child(None::<&gtk::Widget>);
+                }
+            }
+        ),
+    );
 }
 
 pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf) {
@@ -61,9 +101,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         .default_width(960)
         .default_height(620)
         .build();
-    let title = adw::WindowTitle::new("Jam", "");
     let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&title));
+    header.set_title_widget(Some(&gtk::Box::new(Orientation::Horizontal, 0)));
 
     let updates = crate::updates::Updates::new();
     header.pack_end(&updates.view);
@@ -74,7 +113,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     tabs.set_margin_start(6);
     tabs.set_margin_end(6);
     let strip = gtk::Box::new(Orientation::Horizontal, 3);
-    strip.append(&tabs);
+
     let new_tab = gtk::Button::builder()
         .icon_name("list-add-symbolic")
         .has_frame(false)
@@ -85,26 +124,84 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     tabs.bind_property("visible", &new_tab, "visible")
         .sync_create()
         .build();
-    strip.append(&new_tab);
+
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::External)
         .vscrollbar_policy(gtk::PolicyType::Never)
-        .child(&strip)
+        .propagate_natural_width(true)
+        .child(&tabs)
         .build();
-    view.add_top_bar(&scroll);
+    strip.append(&scroll);
+    strip.append(&new_tab);
     let find = crate::find::FindBar::new();
     view.add_top_bar(&find.bar);
     let config_error = adw::Banner::new("Could not load settings");
     view.add_top_bar(&config_error);
     let toasts = adw::ToastOverlay::new();
     let sidebar = crate::sidebar::Sidebar::new();
+    let sidebar_host = gtk::Overlay::new();
+    sidebar_host.set_child(Some(&sidebar.view));
+    let divider = gtk::Box::new(Orientation::Vertical, 0);
+    divider.set_halign(gtk::Align::End);
+    divider.set_width_request(7);
+    divider.set_cursor_from_name(Some("col-resize"));
+    sidebar_host.add_overlay(&divider);
+    let preferred = Rc::new(Cell::new(
+        crate::updates::read_preference("workspaceSidebarWidth")
+            .trim()
+            .parse::<i32>()
+            .unwrap_or(236)
+            .max(196),
+    ));
     let columns = adw::OverlaySplitView::builder()
         .min_sidebar_width(196.)
-        .max_sidebar_width(336.)
-        .sidebar_width_fraction(0.23)
-        .sidebar(&sidebar.view)
+        .max_sidebar_width(f64::from(preferred.get()))
+        .sidebar_width_unit(adw::LengthUnit::Px)
+        .sidebar_width_fraction(1.)
+        .sidebar(&sidebar_host)
         .content(&view)
         .build();
+    let size = gtk::DrawingArea::new();
+    size.set_can_target(false);
+    size.connect_resize(glib::clone!(
+        #[weak]
+        columns,
+        #[strong]
+        preferred,
+        move |_, width, _| {
+            let maximum = preferred.get().min((width - 360).max(196));
+            columns.set_max_sidebar_width(f64::from(maximum));
+        }
+    ));
+    let drag = gtk::GestureDrag::new();
+    let start = Rc::new(Cell::new(236));
+    drag.connect_drag_begin(glib::clone!(
+        #[weak]
+        sidebar_host,
+        #[strong]
+        start,
+        move |_, _, _| start.set(sidebar_host.width())
+    ));
+    drag.connect_drag_update(glib::clone!(
+        #[weak]
+        columns,
+        #[strong]
+        preferred,
+        move |_, dx, _| {
+            let width =
+                (start.get() + dx.round() as i32).clamp(196, (columns.width() - 360).max(196));
+            preferred.set(width);
+            columns.set_max_sidebar_width(f64::from(width));
+        }
+    ));
+    drag.connect_drag_end(move |_, _, _| {
+        if let Err(error) =
+            crate::updates::save_preference("workspaceSidebarWidth", &preferred.get().to_string())
+        {
+            glib::g_warning!("Jam", "Could not save sidebar width: {error}");
+        }
+    });
+    divider.add_controller(drag);
     let toggle = gtk::ToggleButton::builder()
         .icon_name("sidebar-show-symbolic")
         .tooltip_text("Show Sidebar")
@@ -115,6 +212,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         .sync_create()
         .build();
     header.pack_start(&toggle);
+    header.pack_start(&strip);
     // Collapse to an overlay on small windows; keep the terminal reachable.
     let breakpoint =
         adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 620sp").unwrap());
@@ -124,6 +222,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     toasts.set_child(Some(&columns));
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&toasts));
+    overlay.add_overlay(&size);
     window.set_content(Some(&overlay));
     let (session, mut events) = Session::open(directory, daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
@@ -138,8 +237,9 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         updates,
         usage,
         daemon,
-        title,
         theme_css,
+        tints: crate::tint::Tints::new(&gtk::prelude::WidgetExt::display(&window)),
+        preview: Default::default(),
         cards: Default::default(),
         find,
         sidebar,
@@ -152,6 +252,10 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         closing_split: Default::default(),
         starting: Default::default(),
         hidden_panes: Default::default(),
+        trim_scheduled: Default::default(),
+        drawer_generation: Default::default(),
+        strip_workspace: Default::default(),
+        pending_tab: Default::default(),
         tab_buttons: Default::default(),
         view,
         tabs,
@@ -162,6 +266,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         layout: Default::default(),
         states: Default::default(),
         workspace: Default::default(),
+        empty_machine: Default::default(),
         drawers: Default::default(),
         tab: Default::default(),
         focus: Default::default(),
@@ -217,7 +322,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                 let drawer = crate::preview::Drawer::new(&desktop, tab.clone(), pane, location);
                 drawer.attach(&split);
                 desktop.drawers.borrow_mut().insert(tab, drawer);
-                split.set_position((split.width() as f32 * 0.56) as i32);
+                animate_drawer(&split, true, &desktop.drawer_generation);
             }
         }
     ));
@@ -269,7 +374,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                     .any(|p| p == path)
                 {
                     match jam_core::config::load() {
-                        Ok(config) => desktop.apply_config(config, crate::settings::warm_theme()),
+                        Ok(config) => desktop.apply_config(config, crate::settings::saved_theme()),
                         Err(e) => desktop.error(&format!("Could not load settings: {e}")),
                     }
                 }
@@ -433,6 +538,9 @@ impl Desktop {
     pub(super) fn forget_state(&self, endpoint: &str) {
         let mut states = self.states.borrow_mut();
         states.remove(endpoint);
+        if self.empty_machine.borrow().as_deref() == Some(endpoint) {
+            self.empty_machine.take();
+        }
         self.combine(&states);
     }
     fn combine(&self, states: &std::collections::BTreeMap<String, State>) {
@@ -441,6 +549,42 @@ impl Desktop {
             combined.workspaces.extend_from_slice(&state.workspaces);
             combined.panes.extend_from_slice(&state.panes);
         }
+        for w in combined
+            .workspaces
+            .iter_mut()
+            .filter(|w| w.auto_name == Some(true))
+        {
+            let Some(home) = self.sidebar.home(jam_client::endpoint::of(&w.id)) else {
+                continue;
+            };
+            let mut candidates = combined
+                .panes
+                .iter()
+                .filter(|p| p.workspace == w.id && p.agent_role.as_deref() != Some("coordinator"));
+            let active = candidates
+                .clone()
+                .find(|p| Some(&p.id) == w.active_pane.as_ref())
+                .or_else(|| candidates.next());
+            let cwd = active
+                .map(|p| p.cwd.as_str())
+                .or(w.last_cwd.as_deref())
+                .unwrap_or(&w.path);
+            let path = if cwd.starts_with("file://") {
+                gio::File::for_uri(cwd).path()
+            } else {
+                Some(PathBuf::from(cwd))
+            };
+            if path.is_some_and(|p| gio::File::for_path(p).equal(&gio::File::for_path(home))) {
+                w.name = "~".into();
+            }
+        }
+        self.hidden_panes.borrow_mut().retain(|(id, pane)| {
+            let keep = combined.panes.iter().any(|p| &p.id == id && !p.exited);
+            if !keep {
+                pane.stop_rendering();
+            }
+            keep
+        });
         if let Some(local) = states.get("") {
             combined.revision = local.revision;
             combined.workspace_model = local.workspace_model;
@@ -462,8 +606,6 @@ impl Desktop {
         self.layout.replace(combined);
     }
     fn pane_status(self: &Rc<Self>, id: Option<&str>) {
-        let layout = self.layout.borrow();
-        let pane = id.and_then(|id| layout.panes.iter().find(|p| p.id == id));
         for (key, card) in self.cards.borrow().iter() {
             if Some(key.as_str()) == id {
                 card.view.add_css_class("selected");
@@ -471,24 +613,6 @@ impl Desktop {
                 card.view.remove_css_class("selected");
             }
         }
-        let subtitle = pane
-            .and_then(|p| {
-                let provider = match p.agent_provider.as_deref()? {
-                    "claude" => "Claude",
-                    "codex" => "Codex",
-                    other => other,
-                };
-                Some(match p.agent_role.as_deref() {
-                    Some(role) => format!(
-                        "{provider} · {}{}",
-                        role.get(..1).unwrap_or("").to_uppercase(),
-                        role.get(1..).unwrap_or("")
-                    ),
-                    None => provider.to_owned(),
-                })
-            })
-            .unwrap_or_default();
-        self.title.set_subtitle(&subtitle);
     }
     pub(super) fn host_settings(&self) -> jam_core::config::HostSettings {
         self.session.config.borrow().clone().into()
@@ -498,7 +622,7 @@ impl Desktop {
         if *self.tab.borrow() == tab
             && let Some(split) = self.view.content().and_downcast::<gtk::Paned>()
         {
-            split.set_end_child(None::<&gtk::Widget>);
+            animate_drawer(&split, false, &self.drawer_generation);
             self.restore_focus();
         }
     }
@@ -527,52 +651,44 @@ impl Desktop {
         }
     }
     fn apply_appearance(&self) {
-        let scheme = match self.session.config.borrow().appearance.as_str() {
-            "dark" => adw::ColorScheme::ForceDark,
-            "light" => adw::ColorScheme::ForceLight,
-            _ => adw::ColorScheme::Default,
-        };
-        adw::StyleManager::default().set_color_scheme(scheme);
+        let appearance = self
+            .preview
+            .borrow()
+            .as_ref()
+            .map(|(_, scheme)| scheme.clone())
+            .unwrap_or_else(|| self.session.config.borrow().appearance.clone());
+        crate::theme::set_appearance(&appearance);
         self.apply_theme();
+    }
+    pub(super) fn current_theme(&self) -> crate::theme::Theme {
+        self.preview
+            .borrow()
+            .as_ref()
+            .map(|(theme, _)| *theme)
+            .unwrap_or_else(|| self.session.theme.get())
     }
     fn apply_theme(&self) {
         let Some(window) = self.view.root().and_downcast::<gtk::Window>() else {
             return;
         };
-        for (class, active) in [
-            ("warm", self.session.warm.get()),
-            ("dark", adw::StyleManager::default().is_dark()),
-        ] {
-            if active {
-                window.add_css_class(class);
-            } else {
-                window.remove_css_class(class);
-            }
-        }
-        let (background, surface, accent, selection) = match (
-            self.session.warm.get(),
-            adw::StyleManager::default().is_dark(),
-        ) {
-            (false, false) => ("#f0f3fa", "#f8faff", "#285db1", "#285db1"),
-            (false, true) => ("#10141d", "#0b0e15", "#8bb5f2", "#344f76"),
-            (true, false) => ("@window_bg_color", "#f3eee9", "#a94f0a", "#934d20"),
-            (true, true) => ("@window_bg_color", "#272422", "#ff9b45", "#78421e"),
-        };
-        self.theme_css.load_from_string(&format!(
-            "@define-color jam_bg {background}; @define-color jam_surface {surface}; @define-color jam_accent {accent}; @define-color jam_selection {selection};"
-        ));
-        for p in self.panes.borrow().values() {
-            p.apply_colors();
+        let theme = self.current_theme();
+        theme.apply(&window, &self.theme_css);
+        for pane in self.panes.borrow().values() {
+            pane.theme_colors(theme);
         }
     }
-    fn apply_config(&self, config: jam_core::config::Config, warm: bool) {
+    pub(super) fn preview_theme(&self, value: Option<(crate::theme::Theme, String)>) {
+        self.preview.replace(value);
+        self.apply_appearance();
+    }
+    fn apply_config(&self, config: jam_core::config::Config, theme: crate::theme::Theme) {
         self.request(Request::Configure {
             settings: config.clone().into(),
         });
         self.updates.configure(config.automatic_check_updates);
         self.usage.configure(config.enabled_agents.clone());
         self.session.config.replace(config);
-        self.session.warm.set(warm);
+        self.session.theme.set(theme);
         self.apply_appearance();
         self.config_error.set_revealed(false);
     }
@@ -663,52 +779,7 @@ impl Desktop {
                 }
             }
             "open_workspace" => {
-                let endpoint = jam_client::endpoint::of(&self.workspace.borrow()).to_owned();
-                if !endpoint.is_empty() {
-                    crate::creation::open_remote_directory(self, endpoint);
-                    return;
-                }
-                if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
-                    let chooser = gtk::FileDialog::builder()
-                        .title("Open Workspace")
-                        .accept_label("Open Workspace")
-                        .build();
-                    let weak = Rc::downgrade(self);
-                    chooser.select_folder(
-                        Some(&window),
-                        None::<&gio::Cancellable>,
-                        move |result| {
-                            let Some(desktop) = weak.upgrade() else {
-                                return;
-                            };
-                            match result {
-                                Ok(file) => {
-                                    if let Some(path) = file
-                                        .path()
-                                        .and_then(|p| p.into_os_string().into_string().ok())
-                                    {
-                                        let name = std::path::Path::new(&path)
-                                            .file_name()
-                                            .map(|s| s.to_string_lossy().into_owned())
-                                            .unwrap_or_else(|| path.clone());
-                                        crate::creation::begin(
-                                            &desktop,
-                                            &name,
-                                            Request::CreateWorkspace {
-                                                path,
-                                                name: String::new(),
-                                            },
-                                        );
-                                    }
-                                }
-                                Err(e) if !e.matches(gtk::DialogError::Dismissed) => {
-                                    desktop.error(&e.to_string())
-                                }
-                                _ => {}
-                            }
-                        },
-                    );
-                }
+                crate::creation::open_directory(self, self.current_endpoint());
             }
             "new_workspace" => {
                 crate::creation::begin(
@@ -884,6 +955,7 @@ impl Desktop {
             let button = gtk::Button::with_label(&title);
             button.set_sensitive(false);
             self.tabs.append(&button);
+            self.pending_tab.replace(Some(button));
             self.view.set_content(Some(&placeholder));
         }
         self.starting.set(true);
@@ -892,24 +964,131 @@ impl Desktop {
     fn end_preview(&self) {
         if self.starting.replace(false) {
             self.rendered.take();
-            if self.split_preview.borrow().is_none() {
-                self.tab_buttons.borrow_mut().clear();
+            if let Some(pending) = self.pending_tab.take() {
+                self.tabs.remove(&pending);
             }
         }
     }
-    pub(super) fn navigation(&self) -> Vec<(String, Selection)> {
+    pub(super) fn binding_label(&self, command: &str) -> String {
+        self.session
+            .config
+            .borrow()
+            .bindings
+            .get(command)
+            .map(|v| v.join(", "))
+            .unwrap_or_default()
+    }
+    pub(super) fn command_enabled(&self, name: &str) -> bool {
+        if matches!(
+            name,
+            "settings" | "agent_integrations" | "open_workspace" | "new_workspace" | "add_remote"
+        ) {
+            return true;
+        }
+        let current = self.workspace.borrow();
+        let layout = self.layout.borrow();
+        let Some(w) = layout.workspaces.iter().find(|w| &w.id == &*current) else {
+            return false;
+        };
+        if self.starting.get() || self.removing.borrow().contains(&w.id) {
+            return false;
+        }
+        let machine = jam_client::endpoint::of(&w.id);
+        match name {
+            "new_worktree" | "open_worktree" => {
+                self.sidebar.supports(machine, "workspace_containers")
+                    && w.context.as_ref().is_some_and(|c| {
+                        c.ready
+                            && c.repository.is_some()
+                            && (name == "open_worktree" || c.create_disabled_reason.is_none())
+                    })
+            }
+            "split_right" | "split_down" => self
+                .current_pane()
+                .and_then(|id| {
+                    self.cards
+                        .borrow()
+                        .get(&id)
+                        .map(|c| c.can_split(name == "split_down"))
+                })
+                .unwrap_or(false),
+            "close_pane" | "find" | "find_next" | "find_previous" => self.current_pane().is_some(),
+            _ => true,
+        }
+    }
+    pub(super) fn navigation(
+        &self,
+    ) -> Vec<(String, String, Option<crate::activity::Status>, Selection)> {
         let layout = self.layout.borrow();
         let mut rows = Vec::new();
         for w in &layout.workspaces {
-            rows.push((w.name.clone(), Selection::Workspace(w.id.clone())));
+            rows.push((
+                w.name.clone(),
+                w.path.clone(),
+                None,
+                Selection::Workspace(w.id.clone()),
+            ));
             if let Some(id) = crate::coordinator::pane(w) {
-                rows.push(("Coordinator".into(), Selection::Pane(id.into())));
+                let status = layout
+                    .panes
+                    .iter()
+                    .find(|p| p.id == id)
+                    .and_then(crate::activity::Status::pane);
+                rows.push((
+                    "Coordinator".into(),
+                    w.name.clone(),
+                    status,
+                    Selection::Pane(id.into()),
+                ));
             }
             for t in &w.tabs {
-                rows.push((t.name.clone(), Selection::Tab(t.id.clone())));
+                rows.push((
+                    t.name.clone(),
+                    w.name.clone(),
+                    None,
+                    Selection::Tab(t.id.clone()),
+                ));
+                let mut ids = Vec::new();
+                t.root.ids(&mut ids);
+                for id in ids {
+                    let pane = layout.panes.iter().find(|p| p.id == id);
+                    let status = pane.and_then(crate::activity::Status::pane);
+                    let title = pane.map_or("Terminal", |p| p.title.as_str());
+                    let clean = if status.is_some()
+                        && title
+                            .chars()
+                            .next()
+                            .is_some_and(|c| "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⠁⠂⠄⡀⢀⠠⠐⠈✢✳✶✻✽✺✴◐◓◑◒".contains(c))
+                    {
+                        title
+                            .split_once(char::is_whitespace)
+                            .map_or(title, |(_, rest)| rest.trim_start())
+                    } else {
+                        title
+                    };
+                    rows.push((
+                        clean.into(),
+                        format!("{} / {}", w.name, t.name),
+                        status,
+                        Selection::Pane(id),
+                    ));
+                }
             }
         }
         rows
+    }
+
+    pub(super) fn current_endpoint(&self) -> String {
+        self.empty_machine
+            .borrow()
+            .clone()
+            .unwrap_or_else(|| jam_client::endpoint::of(&self.workspace.borrow()).to_owned())
+    }
+
+    pub(super) fn select_machine(self: &Rc<Self>, endpoint: &str) {
+        self.workspace.borrow_mut().clear();
+        self.empty_machine.replace(Some(endpoint.to_owned()));
+        self.select(Selection::Keep);
     }
 
     pub(super) fn select(self: &Rc<Self>, target: Selection) {
@@ -937,7 +1116,16 @@ impl Desktop {
                 }
                 Selection::Keep => w.id == current,
             })
-            .or_else(|| layout.workspaces.first());
+            .or_else(|| {
+                if let Some(endpoint) = self.empty_machine.borrow().as_ref() {
+                    layout
+                        .workspaces
+                        .iter()
+                        .find(|w| jam_client::endpoint::of(&w.id) == endpoint)
+                } else {
+                    layout.workspaces.first()
+                }
+            });
         let Some(w) = workspace else {
             self.rendered.take();
             self.sidebar.sync(&layout, "", &self.creations.rows());
@@ -946,7 +1134,6 @@ impl Desktop {
             self.cards.borrow_mut().clear();
             self.panes.borrow_mut().clear();
             self.focus.borrow_mut().clear();
-            self.title.set_title("Jam");
             self.update_strip(None);
             let button = gtk::Button::with_label("New Workspace");
             button.set_action_name(Some("win.new_workspace"));
@@ -955,6 +1142,7 @@ impl Desktop {
             self.view.set_content(Some(&button));
             return;
         };
+        self.empty_machine.take();
         let coordinator = crate::coordinator::pane(w)
             .filter(|pane| match &target {
                 Selection::Pane(id) => id == pane,
@@ -962,6 +1150,7 @@ impl Desktop {
                 _ => false,
             })
             .map(|id| Tab {
+                tint: None,
                 id: id.into(),
                 name: "Coordinator".into(),
                 agent_role: Some("coordinator".into()),
@@ -973,7 +1162,6 @@ impl Desktop {
         self.sidebar
             .sync(&layout, selected_row, &self.creations.rows());
         self.usage.select(jam_client::endpoint::of(&w.id));
-        self.title.set_title(crate::sidebar::display_name(w));
         self.workspace.replace(w.id.clone());
         if self.removing.borrow().contains(&w.id) {
             self.rendered.take();
@@ -1116,24 +1304,67 @@ impl Desktop {
         self.tabs
             .set_visible(tabs.iter().any(|t| t.root != Node::Empty));
         let mut buttons = self.tab_buttons.borrow_mut();
-        if !buttons
-            .iter()
-            .map(|(id, _, _)| id)
-            .eq(tabs.iter().map(|tab| &tab.id))
-        {
-            while let Some(child) = self.tabs.first_child() {
-                self.tabs.remove(&child);
-            }
-            *buttons = tabs
+        let next_workspace = workspace.map_or("", |w| w.id.as_str());
+        let same_workspace = self.strip_workspace.borrow().as_str() == next_workspace;
+        if !same_workspace
+            || !buttons
                 .iter()
-                .map(|tab| {
-                    let button = crate::tabs::append(&self.tabs, self, tab);
+                .map(|(id, _, _)| id)
+                .eq(tabs.iter().map(|tab| &tab.id))
+        {
+            self.strip_workspace.replace(next_workspace.into());
+            let mut retained = std::mem::take(&mut *buttons);
+            retained.retain(|(id, _, button)| {
+                if same_workspace && tabs.iter().any(|t| &t.id == id) {
+                    return true;
+                }
+                if let Some(slot) = button
+                    .ancestor(gtk::Revealer::static_type())
+                    .and_downcast::<gtk::Revealer>()
+                {
+                    if same_workspace {
+                        crate::chip::retire(&self.tabs, slot);
+                    } else {
+                        self.tabs.remove(&slot);
+                    }
+                }
+                false
+            });
+            for tab in tabs {
+                let item = if let Some(index) = retained.iter().position(|(id, _, _)| id == &tab.id)
+                {
+                    retained.remove(index)
+                } else {
+                    let button = crate::tabs::append(&self.tabs, self, tab, same_workspace);
+                    let slot = button.ancestor(gtk::Revealer::static_type()).unwrap();
+                    let previous = buttons
+                        .last()
+                        .and_then(|(_, _, b)| b.ancestor(gtk::Revealer::static_type()));
+                    self.tabs.reorder_child_after(&slot, previous.as_ref());
                     (tab.id.clone(), tab.name.clone(), button)
-                })
+                };
+                buttons.push(item);
+            }
+            // On an explicit reorder, retiring slots keep their positions until they collapse.
+            let order: Vec<_> =
+                std::iter::successors(self.tabs.first_child(), |c| c.next_sibling())
+                    .filter(|c| c.is_sensitive())
+                    .collect();
+            let desired: Vec<_> = buttons
+                .iter()
+                .filter_map(|(_, _, b)| b.ancestor(gtk::Revealer::static_type()))
                 .collect();
+            if order != desired {
+                let mut previous = None;
+                for slot in desired {
+                    self.tabs.reorder_child_after(&slot, previous.as_ref());
+                    previous = Some(slot);
+                }
+            }
         }
         let selected = self.tab.borrow();
         for ((id, name, button), tab) in buttons.iter_mut().zip(tabs) {
+            self.tints.apply(button, tab.tint.as_deref());
             if name != &tab.name {
                 if let Some(label) = button
                     .child()
@@ -1355,8 +1586,23 @@ impl Desktop {
                 panes.insert(key, pane);
             }
         }
-        while hidden.len() > 2 {
-            hidden.pop_front();
+        if hidden.len() > 2 && !self.trim_scheduled.replace(true) {
+            glib::timeout_add_local_once(
+                std::time::Duration::from_secs(5),
+                glib::clone!(
+                    #[weak(rename_to=desktop)]
+                    self,
+                    move || {
+                        desktop.trim_scheduled.set(false);
+                        let mut hidden = desktop.hidden_panes.borrow_mut();
+                        while hidden.len() > 2 {
+                            if let Some((_, pane)) = hidden.pop_front() {
+                                pane.stop_rendering();
+                            }
+                        }
+                    }
+                ),
+            );
         }
         let widget = build(&tab.root, &tab.id, self, &mut panes, &stopped)?;
         for (id, pane) in panes.iter() {

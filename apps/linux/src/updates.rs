@@ -28,6 +28,7 @@ pub struct Updates {
     managed: bool,
     automatic: Cell<bool>,
     checking: Cell<bool>,
+    check_generation: Cell<u64>,
     release: RefCell<Option<Release>>,
     required: RefCell<std::collections::BTreeMap<String, String>>,
     skipped: RefCell<String>,
@@ -39,10 +40,10 @@ pub struct Updates {
     desktop: RefCell<Weak<Desktop>>,
 }
 
-fn read_preference(name: &str) -> String {
+pub(super) fn read_preference(name: &str) -> String {
     std::fs::read_to_string(jam_core::state_dir().join(name)).unwrap_or_default()
 }
-fn save_preference(name: &str, value: &str) -> Result<()> {
+pub(super) fn save_preference(name: &str, value: &str) -> Result<()> {
     use std::io::Write;
     let state = jam_core::state_dir();
     jam_core::server::private_dir(&state)?;
@@ -102,6 +103,7 @@ impl Updates {
             managed: upgrade::managed_installation().is_ok(),
             automatic: Cell::new(true),
             checking: Default::default(),
+            check_generation: Default::default(),
             release: Default::default(),
             required: Default::default(),
             skipped: RefCell::new(read_preference("skipped-upgrade-version")),
@@ -235,8 +237,16 @@ impl Updates {
             .all(|v| jam_core::release_version::require_client_at_least(Some(v), version).is_ok())
     }
     pub fn check(self: &Rc<Self>) {
+        self.check_for(None);
+    }
+    fn check_for(self: &Rc<Self>, inline: Option<gtk::Revealer>) {
         if self.checking.replace(true) {
             return;
+        }
+        let generation = self.check_generation.get().wrapping_add(1);
+        if let Some(inline) = &inline {
+            self.check_generation.set(generation);
+            inline.set_reveal_child(false);
         }
         self.error.take();
         self.refresh();
@@ -262,7 +272,24 @@ impl Updates {
                                 "This machine requires Jam {v}. Currently no matching published update is available."
                             )
                         } else {
-                            format!("Jam {} is up to date.", jam_core::RELEASE_VERSION)
+                            if let Some(inline) = inline {
+                                inline.set_reveal_child(true);
+                                glib::timeout_add_local_once(
+                                    Duration::from_secs(3),
+                                    glib::clone!(
+                                        #[weak]
+                                        u,
+                                        #[weak]
+                                        inline,
+                                        move || {
+                                            if u.check_generation.get() == generation {
+                                                inline.set_reveal_child(false);
+                                            }
+                                        }
+                                    ),
+                                );
+                            }
+                            String::new()
                         };
                         u.release.replace(release);
                         u.message.replace(message);
@@ -327,6 +354,12 @@ impl Updates {
             .build();
         let check = gtk::Button::with_label("Check for Updates…");
         check.set_valign(gtk::Align::Center);
+        let inline = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::Crossfade)
+            .transition_duration(180)
+            .child(&text("Up to date"))
+            .build();
+        version.add_suffix(&inline);
         version.add_suffix(&check);
         group.add(&version);
         let status = text("");
@@ -350,7 +383,9 @@ impl Updates {
         check.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
-            move |_| u.check()
+            #[weak]
+            inline,
+            move |_| u.check_for(Some(inline.clone()))
         ));
         upgrade.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]

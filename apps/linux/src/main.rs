@@ -1,6 +1,7 @@
 //! Jam's Wayland desktop client.
 mod activity;
 mod askpass;
+mod chip;
 mod clipboard;
 mod coordinator;
 mod creation;
@@ -12,6 +13,7 @@ mod menu;
 mod motion;
 mod palette;
 mod pane_card;
+mod pane_links;
 mod pointer;
 mod preview;
 mod preview_integrations;
@@ -21,9 +23,13 @@ mod rename;
 mod session;
 mod settings;
 mod sidebar;
+mod source;
+mod syntax;
 mod tabs;
 mod tasks;
 mod terminal;
+mod theme;
+mod tint;
 mod updates;
 mod usage;
 mod usage_resets;
@@ -56,6 +62,12 @@ fn install_style(_: &adw::Application) {
     let provider = gtk::CssProvider::new();
     provider.load_from_string(include_str!("desktop.css"));
     if let Some(display) = gtk::gdk::Display::default() {
+        if let Some(prefix) = std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent()?.parent().map(std::path::Path::to_owned))
+        {
+            gtk::IconTheme::for_display(&display).add_search_path(prefix.join("share/icons"));
+        }
         gtk::style_context_add_provider_for_display(
             &display,
             &provider,

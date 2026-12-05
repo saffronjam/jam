@@ -15,6 +15,7 @@ mod imp {
 
     #[derive(Default)]
     pub struct CardFrame {
+        pub(super) links: OnceCell<Rc<crate::pane_links::Links>>,
         pub(super) docking: Cell<Option<PanePlacement>>,
         pub(super) controls: OnceCell<(gtk::Button, gtk::Button, gtk::Box)>,
     }
@@ -69,6 +70,9 @@ mod imp {
             (0, 32, -1, -1)
         }
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            if let Some(links) = self.links.get() {
+                links.resize(width);
+            }
             if let Some((right, down, progress)) = self.controls.get() {
                 right.set_sensitive(width >= 364 && height >= 120);
                 down.set_sensitive(width >= 180 && height >= 244);
@@ -103,6 +107,14 @@ pub struct PaneCard {
 }
 
 impl PaneCard {
+    pub(super) fn can_split(&self, down: bool) -> bool {
+        let b = if down {
+            &self.split_down
+        } else {
+            &self.split_right
+        };
+        b.is_visible() && b.is_sensitive()
+    }
     pub fn new(desktop: &Rc<Desktop>, pane: &Pane, content: &gtk::Widget) -> Self {
         let view: CardFrame = glib::Object::new();
         view.set_overflow(gtk::Overflow::Hidden);
@@ -136,6 +148,9 @@ impl PaneCard {
         header.append(&handle);
         let progress = Progress::new();
         header.append(&progress.view);
+        let links = crate::pane_links::Links::new(desktop, &pane.id);
+        header.append(&links.row);
+        let _ = view.imp().links.set(links);
         let split_right = header_button(&header, "Split right", "view-dual-symbolic");
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
@@ -230,9 +245,11 @@ impl PaneCard {
             .agent_provider
             .as_deref()
             .and_then(crate::activity::brand);
-        self.brand.set_visible(icon.is_some());
         if let Some(icon) = icon {
             self.brand.set_from_gicon(&icon);
+        } else {
+            self.brand
+                .set_icon_name(Some("utilities-terminal-symbolic"));
         }
         self.split_right.set_visible(!coordinator);
         self.split_down.set_visible(!coordinator);
@@ -241,6 +258,12 @@ impl PaneCard {
         } else {
             "Close terminal"
         }));
+        self.view
+            .imp()
+            .links
+            .get()
+            .unwrap()
+            .update(&pane.links, !pane.progress.is_empty());
         self.progress.set(&pane.progress, Rc::downgrade(desktop));
     }
 }

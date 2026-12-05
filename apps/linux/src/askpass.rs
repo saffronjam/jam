@@ -37,6 +37,17 @@ pub fn handle() -> Result<Option<bool>> {
                 .default_width(440)
                 .resizable(false)
                 .build();
+            if let Ok(config) = jam_core::config::load() {
+                crate::theme::set_appearance(&config.appearance);
+            }
+            window.add_css_class("jam-desktop");
+            let provider = gtk::CssProvider::new();
+            gtk::style_context_add_provider_for_display(
+                &gtk::prelude::WidgetExt::display(&window),
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+            crate::settings::saved_theme().apply(&window, &provider);
             let view = adw::ToolbarView::new();
             view.add_top_bar(&adw::HeaderBar::new());
             let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
@@ -55,6 +66,8 @@ pub fn handle() -> Result<Option<bool>> {
                 .activates_default(true)
                 .build();
             if !confirm {
+                password
+                    .update_property(&[gtk::accessible::Property::Label("Password or passphrase")]);
                 body.append(&password);
             }
             let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -84,7 +97,7 @@ pub fn handle() -> Result<Option<bool>> {
                     window.close();
                 }
             ));
-            window.set_default_widget(Some(&accept));
+            window.set_default_widget(Some(if confirm { &cancel } else { &accept }));
             let keys = gtk::EventControllerKey::new();
             keys.connect_key_pressed(glib::clone!(
                 #[weak]

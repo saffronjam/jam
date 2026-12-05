@@ -32,8 +32,8 @@ fn theme_path() -> std::path::PathBuf {
     config::path().with_file_name("desktop-theme")
 }
 
-pub fn warm_theme() -> bool {
-    std::fs::read_to_string(theme_path()).is_ok_and(|s| s.trim() == "warm")
+pub fn saved_theme() -> crate::theme::Theme {
+    crate::theme::Theme::from_name(&std::fs::read_to_string(theme_path()).unwrap_or_default())
 }
 
 fn page(container: &gtk::Stack, name: &str) -> adw::PreferencesGroup {
@@ -468,12 +468,12 @@ fn nav_button(name: &str, icon: &str) -> gtk::Button {
 pub fn open(
     parent: &adw::ApplicationWindow,
     workspace: &str,
-    desktop: &crate::window::Desktop,
-    saved: impl Fn(Config, bool) + 'static,
+    desktop: &Rc<crate::window::Desktop>,
+    saved: impl Fn(Config, crate::theme::Theme) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
     let draft = Rc::new(RefCell::new(cfg));
-    let warm = Rc::new(Cell::new(warm_theme()));
+    let theme = Rc::new(Cell::new(saved_theme()));
     let dialog = adw::Dialog::builder()
         .title("Settings")
         .content_width(760)
@@ -564,12 +564,22 @@ pub fn open(
                 segment(
                     &group,
                     "Theme",
-                    &["Midnight", "Warm"],
-                    if warm.get() { "Warm" } else { "Midnight" },
+                    &["Midnight", "Warm", "Night Owl", "Afterglow"],
+                    theme.get().title(),
                     glib::clone!(
                         #[strong]
-                        warm,
-                        move |s| warm.set(s == "Warm")
+                        theme,
+                        #[strong]
+                        draft,
+                        #[weak]
+                        desktop,
+                        move |s| {
+                            theme.set(crate::theme::Theme::from_name(s));
+                            desktop.preview_theme(Some((
+                                theme.get(),
+                                draft.borrow().appearance.clone(),
+                            )));
+                        }
                     ),
                 );
                 let initial = draft.borrow().appearance.clone();
@@ -581,7 +591,15 @@ pub fn open(
                     glib::clone!(
                         #[strong]
                         draft,
-                        move |s| draft.borrow_mut().appearance = s.to_ascii_lowercase()
+                        #[strong]
+                        theme,
+                        #[weak]
+                        desktop,
+                        move |s| {
+                            let scheme = s.to_ascii_lowercase();
+                            draft.borrow_mut().appearance = scheme.clone();
+                            desktop.preview_theme(Some((theme.get(), scheme)));
+                        }
                     ),
                 );
             }
@@ -668,6 +686,11 @@ pub fn open(
             dialog.close();
         }
     ));
+    dialog.connect_closed(glib::clone!(
+        #[weak]
+        desktop,
+        move |_| desktop.preview_theme(None)
+    ));
     let expected = revision.clone();
     save.connect_clicked(glib::clone!(
         #[weak]
@@ -683,16 +706,16 @@ pub fn open(
                     *chord = config::normalize_chord(chord)?;
                 }
                 config::save_checked(&normalized, &expected)?;
-                if warm.get() != warm_theme() {
+                if theme.get() != saved_theme() {
                     gio::File::for_path(theme_path()).replace_contents(
-                        if warm.get() { b"warm" } else { b"midnight" },
+                        theme.get().key().as_bytes(),
                         None,
                         false,
                         gio::FileCreateFlags::PRIVATE,
                         None::<&gio::Cancellable>,
                     )?;
                 }
-                saved(normalized, warm.get());
+                saved(normalized, theme.get());
                 Ok(())
             };
             match commit() {
