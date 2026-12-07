@@ -307,6 +307,7 @@ case(
     "Default keyboard shortcuts create a tab, both splits and a workspace",
     ("chord", "ctrl+shift+t"), ("key", "ESCAPE"), ("count", "tabs", 2),
     ("chord", "ctrl+shift+e"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right"]),
+    ("enabled", "Split down", "button", {"index": 1}),
     ("chord", "ctrl+shift+o"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right", "down"]),
     ("count", "panes", 4),
     ("chord", "ctrl+shift+n"), ("key", "ESCAPE"), ("count", "workspaces", 2),
