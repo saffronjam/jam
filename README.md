@@ -67,12 +67,15 @@ Local and CI builds share the SDK pin in [`scripts/macos-toolchain.json`](script
 
 ```sh
 just dev           # Build and launch the native app on macOS or Linux
-just test core     # Rust, Swift logic, offscreen Markdown, installer and snapshot checks
+just preview       # Open the macOS UI preview
+just check         # Workspace tests, lint and formatting checks, plus the app build on macOS
+just test core     # Limit Rust tests to the core, client and CLI packages
 just test mac-ui   # Foreground macOS window and input checks
-just check         # Full local checks, including native UI tests
 just remote-build  # Build both Linux server architectures using Docker
 just bundle        # Package the app with its remote servers
 ```
+
+The default test run covers the Rust workspace, Python tests and snapshot checks. On macOS it also covers Swift logic and offscreen Markdown rendering. The foreground macOS UI suite and the Linux KWin suites run separately.
 
 Developer binaries and caches stay inside the checkout. Release builds must include both Linux server archives and all dependency notices.
 
@@ -80,7 +83,9 @@ Developer binaries and caches stay inside the checkout. Release builds must incl
 
 The native x86-64 client uses GTK 4 and libadwaita on Wayland. It opens local and SSH workspaces, tabs, split panes and Git worktrees. It reads the same `config.toml` as the macOS client. Ctrl+Shift+P opens the command palette. Ctrl+Shift+E and Ctrl+Shift+O split the terminal. Settings → Keyboard changes the bindings.
 
-Run `just dev` to build the Linux client and open the current directory. With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, `just dev` can also build with rootless Podman and launch the result on the host. Source builds use the host GTK and libadwaita runtimes. Jam uses a Vulkan driver for terminal rendering. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
+For local UI work, run `just dev-local` to build the Linux client and open the current directory. It reuses matching server archives and skips missing ones. Use `just dev` when testing remote setup. It also builds any missing Linux server archives.
+
+With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, both commands can also build with rootless Podman and launch the result on the host. Source builds use the host GTK and libadwaita runtimes. Jam uses a Vulkan driver for terminal rendering. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
 
 ```sh
 python3 scripts/bootstrap.py
@@ -88,7 +93,7 @@ PATH="$PWD/.cache/zig:$PATH" python3 scripts/package-linux.py --prefix "$HOME/.l
 "$HOME/.local/bin/Jam" --directory "$PWD"
 ```
 
-Run `just linux-ui-test` to exercise the installed terminal in a private KWin session with rootless Podman. Pass individual case IDs to reproduce a journey locally. The full parity run includes a real SSH guest and signed update fixtures. [Desktop acceptance suite](e2e/README.md)
+Run `just linux-ui-test` to exercise the installed terminal in a private KWin session with rootless Podman. Pass individual case IDs to reproduce a journey locally. Run `just linux-ui-parity` for the full suite with a real SSH guest and signed update fixtures. [Desktop acceptance suite](e2e/README.md)
 
 ## Architecture
 

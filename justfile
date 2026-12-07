@@ -46,16 +46,26 @@ _build-macos:
 dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
 
-# OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
-[doc('Build and launch the Linux app')]
+[doc('Build and launch the Linux app with servers for remote setup')]
 [group('dev')]
 [linux]
-dev: _linux-desktop
+dev: _linux-desktop && _launch-linux
     python3 scripts/package-linux.py --dev-servers required
+
+[doc('Launch the Linux app using available server archives')]
+[group('dev')]
+[linux]
+dev-local: build _launch-linux
+
+# OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
+[linux]
+[private]
+_launch-linux:
     GSK_RENDERER="${GSK_RENDERER:-gl}" exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]
 [group('dev')]
+[macos]
 preview: build
     open build/Jam.app --args --preview
 
@@ -76,7 +86,7 @@ format-check:
     cargo fmt --all -- --check
     if [[ "$(uname -s)" == Darwin ]]; then xcrun swift-format lint --strict apps/macos/Sources/Jam/*.swift apps/macos/Tests/JamTests/*.swift apps/macos/Tests/JamUITests/*.swift apps/macos/Package.swift; fi
 
-[doc('Run all local checks')]
+[doc('Run workspace tests, lint and formatting checks, plus the app build on macOS')]
 [group('check')]
 check: test lint format-check
     if [[ "$(uname -s)" == Darwin ]]; then just build; fi
