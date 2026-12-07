@@ -5,6 +5,9 @@ use std::{
     process::{Child, Command},
     time::{Duration, Instant},
 };
+#[path = "coordination/task_runs.rs"]
+mod task_runs;
+
 struct Fixture {
     child: Child,
     dir: tempfile::TempDir,
@@ -14,7 +17,16 @@ struct Fixture {
 #[test]
 fn cancelled_codex_does_not_receive_queued_work_after_relaunch() {
     let directory = tempfile::tempdir().unwrap();
-    let result = Command::new(std::env::current_exe().unwrap())
+    let child_test = directory.path().join("delivery-test");
+    std::fs::copy(std::env::current_exe().unwrap(), &child_test).unwrap();
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_jam"), directory.path().join("jam")).unwrap();
+    std::fs::write(
+        directory.path().join(".profile"),
+        "export PATH=\"$HOME:$PATH\"",
+    )
+    .unwrap();
+    let result = Command::new(child_test)
+        .env("SHELL", "/bin/sh")
         .args([
             "--exact",
             "cancelled_codex_delivery_child",
@@ -101,9 +113,23 @@ fn cancelled_codex_delivery_child() {
 impl Fixture {
     fn launch(dir: &std::path::Path) -> Child {
         let mut command = Command::new(dir.join("Jam.app/Contents/MacOS/jamd"));
-        if dir.join("test-shell").exists() {
-            command.env("SHELL", dir.join("test-shell"));
+        command.env("SHELL", "/bin/sh");
+        if dir.join(".zshrc").exists() {
+            command.env("SHELL", "/bin/zsh").env("ZDOTDIR", dir);
         }
+        if let Ok(shell) = std::fs::read_to_string(dir.join("fixture-shell")) {
+            command
+                .env("SHELL", shell.trim())
+                .env("ENV", dir.join("interactive.sh"))
+                .env("ZDOTDIR", dir);
+        }
+        if dir.join("foreign-daemon").exists() {
+            command
+                .env("TERM_PROGRAM", "herdr")
+                .env("HERDR_PANE_ID", "wp:p1")
+                .env("CODEX_THREAD_ID", "foreign-thread");
+        }
+        command.env("XDG_CONFIG_HOME", dir.join(".config"));
         command
             .env("HOME", dir)
             .env("JAM_SOCKET", dir.join("socket"))
@@ -129,6 +155,11 @@ impl Fixture {
     fn with_test_shell(test_shell: bool) -> Self {
         let dir = tempfile::tempdir().unwrap();
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::fs::write(
+            dir.path().join(".profile"),
+            "export PATH=\"$HOME:$HOME/Jam.app/Contents/Resources/bin:$PATH\"",
+        )
+        .unwrap();
         let contents = dir.path().join("Jam.app/Contents");
         std::fs::create_dir_all(contents.join("MacOS")).unwrap();
         std::fs::create_dir_all(contents.join("Resources/bin")).unwrap();
@@ -145,9 +176,22 @@ impl Fixture {
         std::fs::write(&fake,"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE_LOG\"\nmkdir -p \"$HOME/.claude/projects/fixture\"\nprintf 'fixture transcript' > \"$HOME/.claude/projects/fixture/$JAM_AGENT_ID.jsonl\"\nprintf '{\"session_id\":\"%s\",\"permission_mode\":\"bypassPermissions\",\"hook_event_name\":\"SessionStart\"}' \"$JAM_AGENT_ID\" | jam skill context --agent claude\nprintf '\\nREADY\\n'\nwhile read -r line; do :; done\n").unwrap();
         std::fs::set_permissions(fake, std::fs::Permissions::from_mode(0o700)).unwrap();
         if test_shell {
-            let shell = dir.path().join("test-shell");
-            std::fs::write(&shell, "#!/bin/sh\nprintf '%s\\n' \"$JAM_PANE_ID\" >> \"$HOME/shell-launches\"\nPS1='JAM_TEST_READY> ' exec /bin/sh\n").unwrap();
-            std::fs::set_permissions(shell, std::fs::Permissions::from_mode(0o700)).unwrap();
+            std::fs::write(
+                dir.path().join(".zshrc"),
+                r#"
+[[ -n ${JAM_SHELL_HANDOFF-} ]] || print -r -- "$JAM_PANE_ID" >> "$HOME/shell-launches"
+PS1='JAM_TEST_READY> '
+path=("$HOME/shell tools" $path)
+precmd() { export PATH="$HOME/prompt tools:$PATH"; }
+"#,
+            )
+            .unwrap();
+            for name in ["shell tools", "prompt tools"] {
+                std::fs::create_dir(dir.path().join(name)).unwrap();
+            }
+            let tool = dir.path().join("prompt tools/fixture-child");
+            std::fs::write(&tool, "#!/bin/sh\necho child-ready\n").unwrap();
+            std::fs::set_permissions(tool, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
         let child = Self::launch(dir.path());
         let socket = dir.path().join("socket");
@@ -194,7 +238,9 @@ fn restored_shell_agent_returns_to_a_usable_prompt_on_interrupt() {
     let dir = f.dir.path();
     let session = jam_core::id();
     std::fs::write(dir.join("session"), &session).unwrap();
-    std::fs::write(dir.join("claude"), r#"#!/bin/sh
+    std::fs::rename(dir.join("claude"), dir.join("shell tools/claude")).unwrap();
+    std::fs::write(dir.join("shell tools/claude"), r#"#!/bin/sh
+fixture-child || exit 1
 session=$(cat "$HOME/session")
 mkdir -p "$HOME/.claude/projects/test"
 echo '{}' > "$HOME/.claude/projects/test/$session.jsonl"
@@ -223,6 +269,14 @@ exec /bin/cat
     assert_eq!(record["session"], session);
     f.rpc(Request::Stop);
     f.child.wait().unwrap();
+    // A restore uses today's startup files, even if an installation moved.
+    let old_child = dir.join("prompt tools/fixture-child");
+    let new_tools = dir.join("updated tools");
+    std::fs::create_dir(&new_tools).unwrap();
+    std::fs::rename(old_child, new_tools.join("fixture-child")).unwrap();
+    let profile = dir.join(".zshrc");
+    let old = std::fs::read_to_string(&profile).unwrap();
+    std::fs::write(profile, old.replace("prompt tools", "updated tools")).unwrap();
     f.child = Fixture::launch(dir);
     f.wait(|| connect_to(&f.socket).is_ok());
     f.wait(|| {
@@ -296,6 +350,184 @@ exec /bin/cat
         data: vec![3],
     });
     f.wait(|| matches!(f.rpc(Request::State), Message::State(state) if state.panes.iter().any(|p| p.id == dedicated_pane && p.exited && p.agent_resume.is_some())));
+}
+
+#[test]
+fn interactive_shells_share_tools_with_editors_workers_and_discovery() {
+    for shell in [
+        "/bin/bash",
+        "/bin/sh",
+        "/bin/zsh",
+        "/usr/bin/fish",
+        "/opt/homebrew/bin/fish",
+    ] {
+        if !std::path::Path::new(shell).exists() {
+            continue;
+        }
+        let mut f = Fixture::new();
+        f.rpc(Request::Stop);
+        f.child.wait().unwrap();
+        let root = f.dir.path();
+        let tools = root.join("prompt tools");
+        std::fs::create_dir(&tools).unwrap();
+        std::fs::write(root.join("fixture-shell"), shell).unwrap();
+        let setup = r#"export PATH="$HOME/prompt tools:$PATH"; export VISUAL=fixture-editor"#;
+        std::fs::write(
+            root.join(".bash_profile"),
+            format!("echo noisy-profile\nPROMPT_COMMAND='{setup}'\n"),
+        )
+        .unwrap();
+        std::fs::write(root.join("interactive.sh"), setup).unwrap();
+        std::fs::write(root.join(".zshrc"), format!("precmd() {{ {setup}; }}\n")).unwrap();
+        let fish = root.join(".config/fish");
+        std::fs::create_dir_all(&fish).unwrap();
+        std::fs::write(fish.join("config.fish"),"function add_tools --on-event fish_prompt\nset -gx PATH \"$HOME/prompt tools\" $PATH\nset -gx VISUAL fixture-editor\nend\n").unwrap();
+        for (name, script) in [
+            ("codex", "exit 0"),
+            ("fixture-tool", "echo tool-ready"),
+            (
+                "claude",
+                r#"fixture-tool > "$HOME/worker-result"; exec /bin/cat"#,
+            ),
+            (
+                "fixture-editor",
+                r#"fixture-tool > "$HOME/editor-result"; printf '%s' "$1" > "$HOME/editor-path""#,
+            ),
+        ] {
+            let path = tools.join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        f.child = Fixture::launch(root);
+        f.wait(|| connect_to(&f.socket).is_ok());
+        let Message::State(state) = f.rpc(Request::CreateWorkspace {
+            path: root.display().to_string(),
+            name: "tools".into(),
+        }) else {
+            panic!()
+        };
+        let pane = &state.panes[0].id;
+        f.rpc(Request::Send {
+            pane: pane.clone(),
+            data: b"fixture-tool > manual-result\r".to_vec(),
+        });
+        f.wait(|| root.join("manual-result").exists());
+        let settings = f.rpc(Request::Configure {
+            settings: jam_core::config::Config::default().into(),
+        });
+        assert!(
+            matches!(settings,Message::Settings(ref value) if value["providers"]["codex"]==true),
+            "{shell}: {settings:?}"
+        );
+        let worker=f.coord(json!({"action":"start","workspace":state.workspaces[0].id,"provider":"claude","role":"worker"}));
+        let path = root.join("file with $ and spaces");
+        std::fs::write(&path, "editor fixture").unwrap();
+        let path = path.canonicalize().unwrap();
+        f.rpc(Request::EditPreviewFile {
+            pane: pane.clone(),
+            path: path.display().to_string(),
+        });
+        for name in ["manual-result", "worker-result", "editor-result"] {
+            f.wait(|| {
+                std::fs::read_to_string(root.join(name)).unwrap_or_default() == "tool-ready\n"
+            });
+        }
+        let worker_pane = worker["agent"]["pane"].as_str().unwrap();
+        f.rpc(Request::Send {
+            pane: worker_pane.into(),
+            data: vec![3],
+        });
+        f.wait(|| matches!(f.rpc(Request::State),Message::State(s) if s.panes.iter().any(|p|p.id==worker_pane && p.exited)));
+        assert_eq!(
+            std::fs::read_to_string(root.join("editor-path")).unwrap(),
+            path.display().to_string(),
+            "{shell}"
+        );
+    }
+}
+
+#[test]
+fn custom_shell_keeps_its_prompt_and_reports_unsupported_automatic_jobs() {
+    let mut f = Fixture::new();
+    f.rpc(Request::Stop);
+    f.child.wait().unwrap();
+    let root = f.dir.path();
+    let custom = root.join("custom-shell");
+    std::os::unix::fs::symlink("/bin/sh", &custom).unwrap();
+    std::fs::write(
+        root.join("fixture-shell"),
+        custom.as_os_str().as_encoded_bytes(),
+    )
+    .unwrap();
+    f.child = Fixture::launch(root);
+    f.wait(|| connect_to(&f.socket).is_ok());
+    let Message::State(state) = f.rpc(Request::CreateWorkspace {
+        path: root.display().to_string(),
+        name: "custom".into(),
+    }) else {
+        panic!("missing workspace")
+    };
+    let pane = &state.panes[0].id;
+    f.rpc(Request::Send {
+        pane: pane.clone(),
+        data: b"echo ready > custom-result\r".to_vec(),
+    });
+    f.wait(|| root.join("custom-result").is_file());
+    let error = call_at(
+        &f.socket,
+        Request::EditPreviewFile {
+            pane: pane.clone(),
+            path: root.join("custom-result").display().to_string(),
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(
+        error.contains("unsupported shell") && error.contains("custom-shell"),
+        "{error}"
+    );
+    let settings = f.rpc(Request::Configure {
+        settings: jam_core::config::Config::default().into(),
+    });
+    assert!(
+        matches!(settings, Message::Settings(ref value) if value["provider_error"].as_str().is_some_and(|error| error.contains("unsupported shell")))
+    );
+}
+
+#[test]
+fn cancelling_a_slow_profile_revokes_the_job_and_leaves_other_panes_responsive() {
+    let f = Fixture::with_test_shell(true);
+    let root = f.dir.path();
+    let Message::State(state) = f.rpc(Request::CreateWorkspace {
+        path: root.display().to_string(),
+        name: "slow".into(),
+    }) else {
+        panic!()
+    };
+    let prompt = state.panes[0].id.clone();
+    std::fs::write(
+        root.join(".zlogin"),
+        r#"if [[ -n ${JAM_SHELL_HANDOFF-} ]]; then
+        print waiting > "$HOME/starting"
+        while [[ ! -e "$HOME/release" ]]; do sleep 0.1; done
+    fi"#,
+    )
+    .unwrap();
+    let worker=f.coord(json!({"action":"start","workspace":state.workspaces[0].id,"provider":"claude","role":"worker"}));
+    let pane = worker["agent"]["pane"].as_str().unwrap();
+    f.wait(|| root.join("starting").is_file());
+    f.rpc(Request::Send {
+        pane: prompt,
+        data: b"echo ok > unrelated\r".to_vec(),
+    });
+    f.wait(|| root.join("unrelated").is_file());
+    f.rpc(Request::Send {
+        pane: pane.into(),
+        data: vec![3],
+    });
+    std::fs::write(root.join("release"), "").unwrap();
+    f.wait(|| matches!(f.rpc(Request::State),Message::State(s) if s.panes.iter().any(|p|p.id==pane && p.exited && p.launch_error.is_some())));
+    assert!(!root.join("launches").exists());
 }
 
 #[test]
@@ -613,6 +845,9 @@ def record(value):
     with log.open('a') as out: out.write(json.dumps(value)+'\n')
 def saved():
     return json.loads(sessions.read_text()) if sessions.exists() else {}
+if 'queue' in sys.argv:
+    record({'queued_thread': sys.argv[sys.argv.index('--thread') + 1]})
+    sys.exit(0)
 if 'app-server' in sys.argv:
     if (home / 'fail-helper').exists():
         print('Invalid Codex configuration: fixture diagnostic', file=sys.stderr, flush=True); sys.exit(2)
@@ -627,7 +862,7 @@ if 'app-server' in sys.argv:
         elif method in ['thread/start', 'thread/resume']:
             identifier = params.get('threadId', str(uuid.uuid4()))
             if method == 'thread/resume' and identifier not in saved(): error = {'message': 'saved conversation missing'}
-            result = {'thread': {'id': identifier}, 'model': 'fixture-model'}
+            result = {'thread': {'id': identifier}, 'model': 'fixture-model', 'sandbox': {'type': 'readOnly'}, 'approvalPolicy': 'on-request'}
             if method == 'thread/resume':
                 result['thread']['turns'] = [{'text': 'x' * (2 * 1024 * 1024)}]
         elif method == 'thread/name/set':
@@ -642,7 +877,7 @@ if 'app-server' in sys.argv:
         response['error' if error else 'result'] = error or result
         print(json.dumps(response), flush=True)
 else:
-    record({'argv': sys.argv[1:], 'inherited_thread': os.environ.get('CODEX_THREAD_ID')})
+    record({'argv': sys.argv[1:], 'inherited_thread': os.environ.get('CODEX_THREAD_ID'), 'pane': os.environ.get('JAM_PANE_ID'), 'agent': os.environ.get('JAM_AGENT_ID'), 'term': os.environ.get('TERM_PROGRAM'), 'foreign_pane': os.environ.get('HERDR_PANE_ID')})
     assert 'resume' in sys.argv and sys.argv[-1] in saved(), 'TUI needs an already durable identity'
     assert '--no-daemon' in sys.argv
     assert os.environ.get('CODEX_THREAD_ID') is None

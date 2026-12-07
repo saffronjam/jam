@@ -32,6 +32,7 @@ pub mod reviews;
 pub mod usage;
 
 pub mod coordination;
+pub mod shell;
 
 mod codex_session;
 

@@ -75,9 +75,6 @@ def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only',
             str(app), *(str(path) for path in sorted((ROOT / 'apps/macos/Tests/JamUITests').glob('*.swift'))),
             '-o', str(executable))
         # Keep login/profile customizations out of terminal lifecycle tests.
-        shell = directory / 'test-shell'
-        shell.write_text("#!/bin/sh\nPS1='jam-test> ' exec /bin/bash --noprofile --norc -i\n")
-        shell.chmod(0o700)
         claude = directory / 'claude'
         claude.write_text(r"""#!/bin/sh
 set -eu
@@ -97,17 +94,18 @@ exec /bin/cat
         for suite in suites:
             started = time.monotonic()
             with tempfile.TemporaryDirectory(prefix='jam-ui-case-', dir='/tmp') as fixture:
-                run_macos_ui_suite(executable, shell, Path(fixture), suite)
+                run_macos_ui_suite(executable, directory, Path(fixture), suite)
             print(f'{suite} passed in {time.monotonic() - started:.1f}s', flush=True)
 
 
-def run_macos_ui_suite(executable, shell, fixture, suite):
+def run_macos_ui_suite(executable, tools, fixture, suite):
     state = fixture / 'state'
     state.mkdir(mode=0o700)
     socket = fixture / 'socket'
-    env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL=str(shell),
+    (fixture / '.bash_profile').write_text("PS1='jam-test> '\n")
+    env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL='/bin/bash', HOME=str(fixture),
                JAM_DAEMON=str(ROOT / 'target/debug/jamd'),
-               PATH=f'{shell.parent}{os.pathsep}{os.environ["PATH"]}',
+               PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}',
                XDG_CONFIG_HOME=str(fixture / 'config'),
                JAM_DEFAULTS_SUITE='dev.saffronjam.fixture.' + fixture.name)
     # Usage discovery can include configured logins without a running agent.

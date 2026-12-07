@@ -943,6 +943,10 @@ pub fn scope(value: &mut serde_json::Value, endpoint: &str, encode: bool) -> Res
                     "from",
                     "task",
                     "assignee",
+                    "expected_run",
+                    "run",
+                    "caller",
+                    "assignment_message",
                     "root",
                     "review_of",
                     "result_message",
@@ -1029,6 +1033,35 @@ pub fn attached(id: &str) -> Result<(Message, Option<bool>)> {
 #[cfg(test)]
 mod routing_tests {
     use super::*;
+    #[test]
+    fn task_routing_preserves_request_keys_and_handoff_text() {
+        let host = crate::id();
+        let task = crate::id();
+        let run = crate::id();
+        let caller = crate::id();
+        let key = crate::id();
+        let original = serde_json::to_value(Request::SwitchTaskWorker {
+            request_id: key.clone(),
+            task: task.clone(),
+            expected_run: run.clone(),
+            caller: Some(caller.clone()),
+            provider: crate::agents::Agent::Codex,
+            note: Some("left|right".into()),
+        })
+        .unwrap();
+        let mut wire = original.clone();
+        scope(&mut wire, &host, true).unwrap();
+        assert_eq!(request_endpoint(&wire), Some(host.clone()));
+        let body = &wire["SwitchTaskWorker"];
+        assert_eq!(body["request_id"], key);
+        assert_eq!(body["note"], "left|right");
+        assert_eq!(body["expected_run"], format!("{host}|{run}"));
+        assert_eq!(body["caller"], format!("{host}|{caller}"));
+        assert!(scope(&mut wire.clone(), &crate::id(), false).is_err());
+        scope(&mut wire, &host, false).unwrap();
+        assert_eq!(wire, original);
+    }
+
     #[test]
     fn initial_tab_request_and_response_keep_remote_identity() {
         let host = crate::id();

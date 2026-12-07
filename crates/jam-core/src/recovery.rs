@@ -1,6 +1,6 @@
 //! Durable managed-agent lifecycle. Delivery readiness is deliberately independent.
 use crate::coordination::Board;
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -46,6 +46,35 @@ pub fn lease(agent: &str) -> Result<std::fs::File> {
 }
 pub fn begin_launch(a: &mut Value) -> Result<String> {
     let generation = crate::id();
+    let id = a["id"].as_str().context("Missing agent ID")?.to_owned();
+    let mut admitted = false;
+    Board::open()?.update_agent(&id, |current| {
+        if current["paused"] == true
+            || current["closed"] == true
+            || current["verified_launch"] != true
+        {
+            return;
+        }
+        // Older coordinator teams used full access. A managed task run has
+        // an explicit permission contract that survives provider switches.
+        if current["managed_task"].is_null()
+            && (current["role"] == "coordinator" || current["parent"].is_string())
+        {
+            current["bypass"] = json!(true);
+            current["permission_mode"] = json!("bypassPermissions");
+        }
+        prepare_launch(current, &generation);
+        *a = current.clone();
+        admitted = true;
+    })?;
+    anyhow::ensure!(
+        admitted,
+        "Agent is paused or launch permissions are unknown"
+    );
+    Ok(generation)
+}
+
+fn prepare_launch(a: &mut Value, generation: &str) {
     a["run_id"] = json!(generation);
     a["ready"] = json!(false);
     reconcile(a);
@@ -69,8 +98,6 @@ pub fn begin_launch(a: &mut Value) -> Result<String> {
             }
         }
     }
-    Board::open()?.put("agent", a)?;
-    Ok(generation)
 }
 
 /// Called in the launcher's database transaction immediately before exec. A

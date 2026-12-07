@@ -1,6 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use jam_core::*;
+#[path = "jam/task.rs"]
+mod task;
 #[derive(Parser)]
 #[command(version, about = "Persistent terminal workspaces")]
 struct Args {
@@ -13,6 +15,8 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    #[command(name = "__foreground", hide = true)]
+    Foreground { ticket: std::path::PathBuf },
     /// Install the newest stable Jam release and restart managed sessions.
     #[command(alias = "update")]
     Upgrade {
@@ -42,6 +46,9 @@ enum Command {
     },
     #[command(subcommand)]
     Coordinate(CoordinateCmd),
+    /// Manage a task and its worker runs.
+    #[command(subcommand)]
+    Task(task::TaskCmd),
     #[command(subcommand)]
     Remote(RemoteCmd),
     #[command(subcommand)]
@@ -542,6 +549,7 @@ fn main() -> Result<()> {
         return server_control::apply_payload(request);
     }
     match &a.command {
+        Command::Foreground { ticket } => return shell::foreground(ticket),
         Command::Upgrade {
             check,
             yes,
@@ -743,6 +751,7 @@ fn main() -> Result<()> {
         socket()
     };
     let r = match a.command {
+        Command::Task(cmd) => return task::run(cmd, &endpoint, guard.0.as_deref(), a.json),
         Command::Coordinate(CoordinateCmd::Models { provider, refresh }) => {
             Request::AgentModels { provider, refresh }
         }
@@ -989,6 +998,7 @@ fn main() -> Result<()> {
             return jam_core::server::serve();
         }
         Command::Skill(_)
+        | Command::Foreground { .. }
         | Command::Upgrade { .. }
         | Command::InstallCli
         | Command::UpgradeApply { .. }

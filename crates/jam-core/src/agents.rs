@@ -500,6 +500,10 @@ pub(crate) fn ensure_coordination_rules(locations: &Locations, cli: &Path) -> Re
                     "resume",
                 ],
             ),
+            (
+                "task",
+                vec!["start", "switch", "show", "complete", "cancel"],
+            ),
             ("status", vec!["progress"]),
             ("pane", vec!["link"]),
             ("worktree", vec!["list", "create", "open"]),

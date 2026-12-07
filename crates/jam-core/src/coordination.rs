@@ -1,4 +1,5 @@
 //! Durable host-local coordination. Provider credentials are never stored here.
+pub(crate) mod tasks;
 use crate::*;
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, params};
@@ -53,6 +54,10 @@ impl AgentPermissions {
         {
             return None;
         }
+        Self::recorded(a)
+    }
+
+    pub(crate) fn recorded(a: &Value) -> Option<Self> {
         if a["bypass"] == true {
             return (a["verified_launch"] == true).then_some(Self::FullAccess);
         }
@@ -142,6 +147,42 @@ impl AgentPermissions {
                 Ok(Self::Claude { mode: mode.into() })
             }
         }
+    }
+
+    /// A target provider cannot reproduce unknown defaults from another profile.
+    pub(crate) fn for_task(agent: &Value, provider: &str) -> Result<Self> {
+        let mut mode =
+            Self::recorded(agent).context("Cannot establish the worker's launch permissions")?;
+        if provider == "claude"
+            && let Self::Codex { sandbox, approval } = &mut mode
+        {
+            let policy = &agent["codex_policy"];
+            if let Some(kind) = policy["sandbox"]["type"].as_str() {
+                *sandbox = Some(
+                    match kind {
+                        "readOnly" => "read-only",
+                        "workspaceWrite" => "workspace-write",
+                        "dangerFullAccess" => "danger-full-access",
+                        _ => bail!("This Codex sandbox has no Claude equivalent"),
+                    }
+                    .into(),
+                );
+            }
+            if !policy["approval"].is_null() {
+                *approval = Some(
+                    policy["approval"]
+                        .as_str()
+                        .context("This Codex approval policy has no Claude equivalent")?
+                        .into(),
+                );
+            }
+            anyhow::ensure!(
+                sandbox.is_some()
+                    && (sandbox.as_deref() == Some("read-only") || approval.is_some()),
+                "The effective Codex permissions are unknown. Jam needs a recorded sandbox and approval policy to switch this worker to Claude."
+            );
+        }
+        mode.for_provider(provider)
     }
 
     fn apply(&self, agent: &mut Value) {
@@ -419,6 +460,11 @@ impl Board {
                 }
                 if cancelled.contains(&child["review_of"]) || cancelled.contains(&child["parent"]) {
                     if !["done", "cancelled"].contains(&child["state"].as_str().unwrap_or("")) {
+                        anyhow::ensure!(
+                            child["transition"].is_null() || child["handoff_error"].is_string(),
+                            "A dependent task is changing workers"
+                        );
+                        self.cancel_transition(&mut child)?;
                         child["state"] = json!("cancelled");
                         child["cancelled_with"] = task["id"].clone();
                         self.put("task", &child)?;
@@ -450,7 +496,7 @@ impl Board {
         permissions: Option<&AgentPermissions>,
     ) -> Result<Value> {
         self.db.execute_batch("BEGIN IMMEDIATE")?;
-        let result = self.add_inner(spec, shell_launched, permissions);
+        let result = self.add_inner(spec, shell_launched, permissions, &id());
         self.db
             .execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
         result
@@ -460,6 +506,7 @@ impl Board {
         spec: AgentSpec<'_>,
         shell_launched: bool,
         permissions: Option<&AgentPermissions>,
+        agent_id: &str,
     ) -> Result<Value> {
         let AgentSpec {
             workspace,
@@ -501,6 +548,7 @@ impl Board {
                     a["root"] == root
                         && is_worker_role(a["role"].as_str().unwrap_or(""))
                         && a["paused"] != true
+                        && a["closed"] != true
                 })
                 .count()
                 >= crate::config::host_settings().max_agents_per_coordinator
@@ -510,7 +558,7 @@ impl Board {
                 crate::config::host_settings().max_agents_per_coordinator
             )
         }
-        let agent = json!({"id":id(),"workspace":workspace,"root":root,"pane":pane,"provider":provider,"role":role,"path":path,"parent":parent,"session":null,"paused":false,"verified_launch":!shell_launched,"shell_launched":shell_launched,"bypass":role == "coordinator","started":false});
+        let agent = json!({"id":agent_id,"workspace":workspace,"root":root,"pane":pane,"provider":provider,"role":role,"path":path,"parent":parent,"session":null,"paused":false,"verified_launch":!shell_launched,"shell_launched":shell_launched,"bypass":role == "coordinator","started":false});
         let mut agent = agent;
         if let Some(parent) = parent {
             let owner = self.get(parent)?;
@@ -523,12 +571,15 @@ impl Board {
                 "config_directory",
                 "launch_flags",
             ] {
-                if !owner[key].is_null() && (key == "bypass" || owner["provider"] == provider) {
+                if (permissions.is_none() || key == "config_directory")
+                    && !owner[key].is_null()
+                    && (key == "bypass" || owner["provider"] == provider)
+                {
                     agent[key] = owner[key].clone();
                 }
             }
         }
-        if role == "coordinator" || parent.is_some() {
+        if (role == "coordinator" || parent.is_some()) && permissions.is_none() {
             agent["bypass"] = json!(true);
         } else if let Some(permissions) = permissions {
             permissions.apply(&mut agent);
@@ -830,6 +881,10 @@ impl Board {
             }
             "pause" | "resume" => {
                 let mut a = self.get(field(&v, "agent")?)?;
+                anyhow::ensure!(
+                    v["action"] != "resume" || a["retiring_for_task"].is_null(),
+                    "This task worker was replaced"
+                );
                 if v["action"] == "resume" && a["verified_launch"] != true {
                     bail!("Launch permissions are unknown. Resume this agent manually")
                 };
@@ -916,6 +971,7 @@ impl Board {
             }
             "assign" => {
                 let mut t = self.get(field(&v, "task")?)?;
+                anyhow::ensure!(t["transition"].is_null(), "This task is changing workers");
                 if !["pending", "blocked"].contains(&field(&t, "state")?) {
                     bail!("Task is already assigned or completed")
                 }
@@ -981,6 +1037,7 @@ impl Board {
                 if t["state"] == "cancelled" {
                     bail!("Task was cancelled")
                 }
+                anyhow::ensure!(t["transition"].is_null(), "This task is changing workers");
                 if t["result"].is_string() {
                     return self.result_with_handoff(t);
                 }
@@ -995,6 +1052,11 @@ impl Board {
                     "A worker result must contain evidence"
                 );
                 t["result"] = json!(evidence);
+                if t["owner"].is_null() {
+                    self.put("task", &t)?;
+                    self.archive_finished()?;
+                    return Ok(t);
+                }
                 let message = self.send(
                     field(&v, "agent")?,
                     field(&t, "owner")?,
@@ -1013,6 +1075,7 @@ impl Board {
             }
             "complete" | "cancel" => {
                 let mut t = self.get(field(&v, "task")?)?;
+                anyhow::ensure!(t["transition"].is_null(), "This task is changing workers");
                 if t["owner"] != v["agent"] {
                     bail!("Only the responsible coordinator can close this task")
                 };
@@ -1097,7 +1160,7 @@ impl Board {
             "Task {id}: {objective}. Read the task, perform the work, and report evidence with jam coordinate result."
         );
         self.send(
-            field(task, "owner")?,
+            task["owner"].as_str().unwrap_or(tasks::USER),
             field(task, "assignee")?,
             &text,
             Some(id),
@@ -1131,7 +1194,16 @@ impl Board {
         if text.len() > 65536 {
             bail!("Message exceeds 64 KiB")
         }
-        let sender = self.get(from)?;
+        let sender = if from == tasks::USER {
+            let task = self.get(task.context("A user assignment needs a task")?)?;
+            anyhow::ensure!(
+                task["assignee"] == to && (task["owner"].is_null() || task["run"] == to),
+                "Invalid user assignment"
+            );
+            json!({"id":from,"root":task["root"]})
+        } else {
+            self.get(from)?
+        };
         let mut recipient = self.get(to)?;
         if recipient["closed"] == true
             && let Some(active) = self.all("agent")?.into_iter().find(|a| {
@@ -1157,7 +1229,7 @@ impl Board {
         {
             bail!("Task is archived");
         }
-        if !crate::config::agent_enabled(field(&sender, "provider")?)
+        if (from != tasks::USER && !crate::config::agent_enabled(field(&sender, "provider")?))
             || !crate::config::agent_enabled(field(&recipient, "provider")?)
         {
             bail!("Agent integration is disabled in Settings")
@@ -1213,10 +1285,11 @@ fn annotate_delivery(task: &mut Value, messages: &[Value], agents: &[Value]) {
     if !["assigned", "queued", "working"].contains(&task["state"].as_str().unwrap_or("")) {
         return;
     }
-    let message = messages
-        .iter()
-        .rev()
-        .find(|m| m["task"] == task["id"] && m["to"] == task["assignee"]);
+    let message = messages.iter().rev().find(|m| {
+        m["task"] == task["id"]
+            && m["to"] == task["assignee"]
+            && (task["assignment_message"].is_null() || task["assignment_message"] == m["id"])
+    });
     let status = if let Some(message) = message {
         task["delivery_message"] = message["id"].clone();
         task["delivery_error"] = message["error"].clone();
@@ -1265,6 +1338,7 @@ pub(crate) fn ready_for_notification(agent: &Value) -> bool {
 
 fn accepts_notifications(agent: &Value) -> bool {
     agent["paused"] != true
+        && agent["task_starting"] != true
         && agent["closed"] != true
         && agent["archived"] != true
         && agent["cancel_hold"] != true
@@ -1392,7 +1466,7 @@ fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .filter(|s| !s.is_empty())
         .with_context(|| format!("Missing {key}"))
 }
-const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Create the feature worktree and first worker together with jam worktree create. Always set --name to a short, sentence-case description of the work. Lead with the issue ID when one exists, for example 'EDGE-7400 Fix link flap'. Use a few words and preserve acronyms. Set --tab-name separately for the worker’s assignment. Assign the task using the returned workspace and agent IDs.";
+const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Use jam task start with --new-worktree BRANCH to create the feature worktree with its assigned worker. Give it a concise objective, prefixed with the issue ID when available.";
 
 fn instructions(a: &Value) -> Result<Value> {
     let home = std::env::var("HOME")?;
@@ -1429,7 +1503,7 @@ fn instructions(a: &Value) -> Result<Value> {
             }
         }
     }
-    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Create tasks with `jam coordinate task --owner YOUR_ID OBJECTIVE`, launch workers with `jam coordinate start --workspace WORKSPACE --provider claude|codex --role worker --parent YOUR_ID --tab-name TASK_TITLE`, and assign with `jam coordinate assign --task TASK --agent AGENT`. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Create independent review tasks with `jam coordinate task --owner YOUR_ID --review-of TASK OBJECTIVE`, start an independent agent with `--role reviewer --parent YOUR_ID --tab-name REVIEW_TITLE`, assign the review to it, then finish with `jam coordinate complete --task TASK REVIEW_EVIDENCE`. Include command outcomes and changed files in evidence. Create a worktree and its first agent in one command: `jam worktree create --workspace ROOT_WORKSPACE --branch BRANCH --agent claude --role worker --parent YOUR_ID --tab-name NAME` (or `--agent codex`). Its CreatedWorkspace response gives workspace, tab, pane, and agent IDs. Use the returned agent ID when assigning a task. This avoids a spare shell tab. Use `jam coordinate start` only to add another agent to an existing workspace. Give every worker and reviewer a concise task-specific tab name (for example Implement README or Review README), not Worker. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits. Use your own provider for all children: a Claude coordinator starts Claude workers and reviewers, and a Codex coordinator starts Codex workers and reviewers. Omit --provider when starting an agent with --parent to inherit it. For worktree creation use --agent with your own provider. Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --review independent on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
+    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Start an assigned worker in an existing workspace with `jam task start OBJECTIVE --workspace WORKSPACE`. Add --new-worktree BRANCH when the feature needs a checkout. The coordinator's provider is the default. Honor an explicitly requested enabled provider. Switch a task in place with `jam task switch TASK --provider PROVIDER --note NOTE`. Use `jam task show TASK` to confirm acknowledgement and handle any sender reminder. Never type a provider command into a pane to transfer a task. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Start an independent reviewer with `jam task start OBJECTIVE --workspace WORKSPACE --review-of TASK`. Accept the submitted result with `jam task complete TASK EVIDENCE`. Include command outcomes and changed files in evidence. Use `jam coordinate start` for a standalone agent. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits.  Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --independent-review on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
     if a["role"] == "coordinator" {
         result["guidance"] = json!(format!(
             "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Accept a finished result with jam coordinate complete and evidence. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
@@ -1446,7 +1520,7 @@ fn instructions(a: &Value) -> Result<Value> {
     }
     Ok(result)
 }
-fn shell_launched(agent: &Value) -> bool {
+pub(crate) fn shell_launched(agent: &Value) -> bool {
     // Before origins were stored, explicit Jam launches always wrote an operation
     // key (even when null). Hook-created workers had neither that key nor a parent.
     agent["shell_launched"].as_bool().unwrap_or_else(|| {
@@ -1478,9 +1552,15 @@ pub(crate) fn release_legacy_shell(agent: &mut Value, exited: bool) -> bool {
     false
 }
 
-/// The restored pane's launcher execs this after the foreground provider exits.
+// Compatibility with an already-running launcher from the preceding installation.
 pub fn return_to_shell(agent: &str, status: i32) -> Result<()> {
-    use std::os::unix::process::CommandExt;
+    if finish_shell_agent(agent, status)? {
+        return crate::shell::return_to_prompt();
+    }
+    Ok(())
+}
+
+pub(crate) fn finish_shell_agent(agent: &str, status: i32) -> Result<bool> {
     let pane = std::env::var("JAM_PANE_ID").context("Missing shell pane")?;
     let mut returning = false;
     Board::open()?.update_agent(agent, |a| {
@@ -1497,12 +1577,7 @@ pub fn return_to_shell(agent: &str, status: i32) -> Result<()> {
         detach_shell_session(a);
         returning = true;
     })?;
-    if !returning {
-        return Ok(());
-    }
-    let args = shell_command();
-    Err(std::process::Command::new(&args[0]).args(&args[1..]).exec())
-        .context("Could not start login shell")
+    Ok(returning)
 }
 
 pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> Result<()> {
@@ -1514,24 +1589,9 @@ pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> R
     })
 }
 
-fn shell_command() -> Vec<std::ffi::OsString> {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
-    let login = matches!(
-        std::path::Path::new(&shell)
-            .file_name()
-            .and_then(|n| n.to_str()),
-        Some("zsh" | "bash" | "sh" | "fish")
-    );
-    let mut args = vec![shell];
-    if login {
-        args.push("-l".into());
-    }
-    args
-}
-
-pub(crate) fn pane_command(pane: &str) -> Result<Vec<std::ffi::OsString>> {
+pub(crate) fn pane_job(pane: &str) -> Result<crate::shell::Job> {
     let Some(a) = Board::open()?.agent_for_pane(pane)? else {
-        return Ok(shell_command());
+        return Ok(crate::shell::Job::Prompt);
     };
     if !crate::config::agent_enabled(field(&a, "provider")?) {
         bail!("Agent integration is disabled in Settings")
@@ -1539,33 +1599,10 @@ pub(crate) fn pane_command(pane: &str) -> Result<Vec<std::ffi::OsString>> {
     if a["paused"] == true {
         bail!("Coordinator is paused. Resume it explicitly")
     }
-    let exe = crate::cli_path()?;
-    let id = field(&a, "id")?;
-    if shell_launched(&a) {
-        // Keep a PTY session leader across the handoff. Caught signals reset
-        // in the child, so Ctrl-C still reaches the provider. Pass all paths as
-        // argv, never as shell source or keystrokes into a user's startup files.
-        let script = r#"trap : INT QUIT
-tty_state=$(stty -g)
-"$1" coordinate run "$2"
-status=$?
-stty "$tty_state"
-exec "$1" coordinate shell-return "$2" "$status""#;
-        return Ok(vec![
-            "/bin/sh".into(),
-            "-c".into(),
-            script.into(),
-            "jam".into(),
-            exe.into_os_string(),
-            id.into(),
-        ]);
-    }
-    Ok(vec![
-        exe.into_os_string(),
-        "coordinate".into(),
-        "run".into(),
-        id.into(),
-    ])
+    Ok(crate::shell::Job::Agent {
+        id: field(&a, "id")?.to_owned(),
+        shell_owned: shell_launched(&a),
+    })
 }
 fn hook_ready(input: &Value) -> Option<bool> {
     match input["hook_event_name"].as_str()? {
@@ -1633,15 +1670,6 @@ pub fn run(agent: &str) -> Result<()> {
 }
 fn run_inner(agent: &str) -> Result<()> {
     let mut a = Board::open()?.get(agent)?;
-    if a["closed"] == true || a["paused"] == true || a["verified_launch"] != true {
-        bail!("Agent is paused or launch permissions are unknown")
-    }
-    // Jam coordinators and their team run unattended. Apply this on resume too,
-    // so saved pre-policy sessions do not restore interactive approval settings.
-    if a["role"] == "coordinator" || a["parent"].is_string() {
-        a["bypass"] = json!(true);
-        a["permission_mode"] = json!("bypassPermissions");
-    }
     let _lease = crate::recovery::lease(agent)?;
     let generation = crate::recovery::begin_launch(&mut a)?;
     let provider = field(&a, "provider")?.to_owned();
@@ -1671,7 +1699,7 @@ fn run_inner(agent: &str) -> Result<()> {
             "The previous conversation was not linked to Jam. Choose a saved session or start a new conversation."
         )
     }
-    let executable = provider_executable(&provider)?;
+    let executable = crate::shell::Environment::current()?.executable(&provider)?;
     let mut codex_instructions = None;
     if provider == "codex" {
         let context = instructions(&a)?;
@@ -1702,11 +1730,21 @@ fn run_inner(agent: &str) -> Result<()> {
         codex_instructions = prepared["jam_instructions"].as_str().map(str::to_owned);
         a["session"] = prepared["thread"]["id"].clone();
         a["model"] = prepared["model"].clone();
+        a["codex_policy"] = prepared["policy"].clone();
         a["launch_error"] = Value::Null;
         // Codex can queue a real assignment against its durable thread before
         // the blank TUI has emitted its first SessionStart hook.
         a["ready"] = json!(true);
-        Board::open()?.put("agent", &a)?;
+        Board::open()?.update_agent(agent, |current| {
+            if current["run_id"] == generation
+                && current["closed"] != true
+                && current["paused"] != true
+            {
+                for key in ["session", "model", "ready", "launch_error", "codex_policy"] {
+                    current[key] = a[key].clone();
+                }
+            }
+        })?;
     }
     let mut claude_resume = false;
     if provider == "claude" {
@@ -1865,19 +1903,6 @@ fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool
     Ok(false)
 }
 
-pub(crate) fn provider_executable(provider: &str) -> Result<std::path::PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut paths: Vec<_> =
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = std::path::PathBuf::from(home);
-        paths.push(home.join(".local/bin"));
-        paths.push(home.join(".cargo/bin"));
-    }
-    paths.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
-    paths.into_iter().map(|p|p.join(provider)).find(|p|p.metadata().is_ok_and(|m|m.is_file() && m.permissions().mode() & 0o111 != 0)).with_context(||format!("{provider} is not installed or executable. Install it before starting this coordinator"))
-}
-
 pub fn read_hook_input() -> Value {
     let mut s = String::new();
     if !std::io::stdin().is_terminal() {
@@ -1950,7 +1975,8 @@ pub(crate) fn notify_agent(agent: &Value, nudge: &str) -> Result<()> {
         )?;
         return Ok(());
     }
-    let mut command = std::process::Command::new(provider_executable("codex")?);
+    let env = crate::shell::Environment::workspace(std::path::Path::new(field(agent, "path")?))?;
+    let mut command = env.command(&env.executable("codex")?);
     command
         .current_dir(field(agent, "path")?)
         .env_remove("CODEX_THREAD_ID");
@@ -2420,6 +2446,21 @@ mod boundary_tests {
             ["--sandbox", "read-only", "-a", "on-request"]
         );
     }
+    #[test]
+    fn task_switch_uses_effective_codex_permissions_for_profile_defaults() {
+        let mut agent = json!({"provider":"codex","verified_launch":true});
+        assert!(AgentPermissions::for_task(&agent, "claude").is_err());
+        agent["codex_policy"] = json!({"sandbox":{"type":"readOnly"},"approval":"on-request"});
+        assert_eq!(
+            AgentPermissions::for_task(&agent, "claude").unwrap(),
+            AgentPermissions::Claude {
+                mode: "plan".into()
+            }
+        );
+        agent["codex_policy"]["sandbox"]["type"] = json!("externalSandbox");
+        assert!(AgentPermissions::for_task(&agent, "claude").is_err());
+    }
+
     #[test]
     fn permission_inheritance_requires_the_active_agent_and_run() {
         let mut agent = json!({"id":"caller","run_id":"current","verified_launch":true,"shell_launched":false,"provider":"codex","bypass":true});
