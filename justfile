@@ -57,6 +57,7 @@ dev server_mode="available": _linux-desktop
 
 [doc('Launch UI preview')]
 [group('dev')]
+[macos]
 preview: build
     open build/Jam.app --args --preview
 
@@ -77,7 +78,7 @@ format-check:
     cargo fmt --all -- --check
     if [[ "$(uname -s)" == Darwin ]]; then xcrun swift-format lint --strict apps/macos/Sources/Jam/*.swift apps/macos/Tests/JamTests/*.swift apps/macos/Tests/JamUITests/*.swift apps/macos/Package.swift; fi
 
-[doc('Run all local checks')]
+[doc('Run workspace tests, lint and formatting checks, plus the app build on macOS')]
 [group('check')]
 check: test lint format-check
     if [[ "$(uname -s)" == Darwin ]]; then just build; fi
