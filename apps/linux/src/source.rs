@@ -140,7 +140,7 @@ impl Window {
                         .ancestor(gtk::ScrolledWindow::static_type())
                         .and_downcast::<gtk::ScrolledWindow>()
                     {
-                        scroll.set_child(Some(&crate::usage::text(&message)));
+                        crate::preview::show_error(&scroll, &message);
                     }
                     return;
                 }

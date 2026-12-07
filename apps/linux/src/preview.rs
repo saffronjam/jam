@@ -510,7 +510,7 @@ impl Drawer {
                         widget.set_vexpand(true);
                         container.append(&widget);
                     }
-                    Err(e) => container.append(&crate::usage::text(&e.to_string())),
+                    Err(e) => container.append(&error_page(&e.to_string())),
                 }
             }
         ));
@@ -548,7 +548,7 @@ impl Drawer {
                     d.show(content)
                 })
             {
-                d.body.append(&crate::usage::text(&e.to_string()));
+                d.body.append(&error_page(&e.to_string()));
             }
         });
     }
@@ -586,13 +586,18 @@ impl Drawer {
                 ));
                 self.body.append(&picture);
                 self.body.append(&gtk::MediaControls::new(Some(&stream)));
-                let status = crate::usage::text("");
-                self.body.append(&status);
-                stream.connect_error_notify(move |s| {
-                    if let Some(e) = s.error() {
-                        status.set_label(&e.to_string());
+                let show_error = glib::clone!(
+                    #[weak(rename_to = drawer)]
+                    self,
+                    move |stream: &gtk::MediaFile| {
+                        if let Some(error) = stream.error() {
+                            drawer.clear();
+                            drawer.body.append(&error_page(&error.to_string()));
+                        }
                     }
-                });
+                );
+                stream.connect_error_notify(show_error.clone());
+                show_error(&stream);
             }
             Content::Image(bytes) => {
                 self.edit.set_visible(false);
@@ -778,4 +783,65 @@ fn icon(name: &str, label: &str) -> gtk::Button {
         .build();
     b.update_property(&[gtk::accessible::Property::Label(label)]);
     b
+}
+
+fn error_page(message: &str) -> gtk::ScrolledWindow {
+    let scroll = gtk::ScrolledWindow::builder().vexpand(true).build();
+    show_error(&scroll, message);
+    scroll
+}
+
+pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str) {
+    // The daemon sends a text diagnostic. Canonicalization can also fail for
+    // other reasons, so only shorten the known missing-file diagnostic.
+    let (heading, detail) = message
+        .strip_prefix("Cannot find ")
+        .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"))
+        .map_or(("Preview unavailable", message), |path| {
+            ("File not found", path)
+        });
+    let content = gtk::Box::builder()
+        .orientation(Orientation::Vertical)
+        .spacing(6)
+        .valign(gtk::Align::Center)
+        .margin_top(16)
+        .margin_bottom(16)
+        .margin_start(16)
+        .margin_end(16)
+        .build();
+    content.append(
+        &gtk::Image::builder()
+            .icon_name("dialog-warning-symbolic")
+            .pixel_size(32)
+            .margin_bottom(6)
+            .css_classes(["dim-label"])
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .build(),
+    );
+    content.append(
+        &gtk::Label::builder()
+            .label(heading)
+            .css_classes(["heading"])
+            .accessible_role(gtk::AccessibleRole::Heading)
+            .build(),
+    );
+    let detail = gtk::Label::builder()
+        .label(detail)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .justify(gtk::Justification::Center)
+        .selectable(true)
+        .css_classes(["dim-label"])
+        .build();
+    content.append(&detail);
+    let clamp = adw::Clamp::builder()
+        .maximum_size(520)
+        .child(&content)
+        .build();
+    let had_focus = scroll.focus_child().is_some();
+    scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    scroll.set_child(Some(&clamp));
+    if had_focus {
+        detail.grab_focus();
+    }
 }
