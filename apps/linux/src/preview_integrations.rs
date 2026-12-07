@@ -87,18 +87,7 @@ pub fn install(group: &adw::PreferencesGroup) {
         .build();
     let items = gtk::Box::new(gtk::Orientation::Vertical, 0);
     for (name, id) in targets {
-        let b = gtk::Button::builder()
-            .child(
-                &gtk::Label::builder()
-                    .label(&name)
-                    .xalign(0.)
-                    .hexpand(true)
-                    .build(),
-            )
-            .accessible_role(gtk::AccessibleRole::MenuItem)
-            .build();
-        b.add_css_class("flat");
-        b.update_property(&[gtk::accessible::Property::Label(&name)]);
+        let b = crate::menu::option_button(&name);
         b.connect_clicked(glib::clone!(
             #[weak]
             pop,

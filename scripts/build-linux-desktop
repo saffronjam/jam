@@ -12,18 +12,18 @@ if [[ -z ${CONTAINERS_STORAGE_CONF:-} && -f .cache/linux-ui-storage.conf ]]; the
 fi
 image=localhost/jam-linux-desktop-sdk
 cargo_volume=jam-linux-dev-cargo
-target_volume=jam-linux-dev-target
 if podman image exists localhost/jam-e2e-terminal-build; then
     image=localhost/jam-e2e-terminal-build
     cargo_volume=jam-linux-ui-cargo
-    target_volume=jam-linux-ui-target
 elif ! podman image exists "$image"; then
     podman build --jobs=1 -t "$image" -f scripts/LinuxDesktop.Dockerfile scripts
 fi
-mkdir -p build/linux
+# Every checkout is mounted at /work. Keep Cargo's build outputs with that
+# checkout so a newer executable from another worktree cannot look fresh.
+mkdir -p build/linux target/linux-desktop
 podman run --rm --user=0 --security-opt label=disable \
     -v "$PWD:/work:ro" -v "$PWD/build/linux:/work/build/linux" -w /work \
     -v "$(rustc --print sysroot):/opt/rust:ro" -v "$(realpath .cache/zig):/opt/zig:ro" \
-    -v "$cargo_volume:/home/tester/.cargo" -v "$target_volume:/target" \
+    -v "$cargo_volume:/home/tester/.cargo" -v "$PWD/target/linux-desktop:/target" \
     -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target \
     --entrypoint /bin/bash "$image" -ec 'export PATH=/opt/rust/bin:/opt/zig:$PATH; python3 scripts/package-linux.py --prefix build/linux'

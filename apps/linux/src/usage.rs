@@ -337,10 +337,14 @@ pub fn text(value: &str) -> gtk::Label {
         .build()
 }
 
-fn provider_heading(title: &str, account: Option<&str>, selectable: bool) -> gtk::Box {
+fn provider_heading(title: &str, account: Option<&str>, detailed: bool) -> gtk::Box {
     let row = gtk::Box::new(Orientation::Horizontal, 8);
     let title = gtk::Label::new(Some(title));
-    title.add_css_class("heading");
+    title.add_css_class(if detailed {
+        "heading"
+    } else {
+        "jam-usage-provider"
+    });
     row.append(&title);
     if let Some(account) = account {
         let label = gtk::Label::builder()
@@ -349,7 +353,7 @@ fn provider_heading(title: &str, account: Option<&str>, selectable: bool) -> gtk
             .xalign(1.)
             .ellipsize(gtk::pango::EllipsizeMode::Middle)
             .tooltip_text(account)
-            .selectable(selectable)
+            .selectable(detailed)
             .css_classes(["caption", "dim-label"])
             .build();
         row.append(&label);

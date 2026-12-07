@@ -164,7 +164,7 @@ def main(bindir, output):
         check_pane_hover(desktop, showing, (dx, dy), output)
         pane = cli("workspace", "list")["State"]["workspaces"][0]["tabs"][0]["root"]["Leaf"]
         cli("status", "progress", "--pane", pane, "--step", "Fetch=100", "--step", "Build=50")
-        check_progress_hover(desktop, showing, (dx, dy), output)
+        check_progress_hover(desktop, showing, (dx, dy), output, reduced_motion)
         cli("status", "progress", "--pane", pane, "--clear")
         wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Task progress"), "progress cleared")
         def link_chip(title):

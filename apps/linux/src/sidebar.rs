@@ -12,7 +12,7 @@ pub(crate) fn section_label(title: &str) -> gtk::Label {
     gtk::Label::builder()
         .label(title)
         .xalign(0.)
-        .css_classes(["caption", "dim-label"])
+        .css_classes(["jam-sidebar-caption", "dim-label"])
         .build()
 }
 
@@ -286,23 +286,25 @@ impl Sidebar {
                         .and_then(|c| c.repository.as_ref())
                         .is_some()
                 {
-                    for (label, name) in [
-                        ("New Worktree…", "new_worktree"),
-                        ("Open Worktree…", "open_worktree"),
-                    ] {
+                    let worktree_action = |name, show: fn(&Rc<Desktop>, String)| {
                         let action = gtk::gio::SimpleAction::new(name, None);
                         action.connect_activate(glib::clone!(
                             #[weak]
                             desktop,
                             #[strong]
                             id,
-                            move |_, _| {
-                                desktop.select(Selection::Workspace(id.clone()));
-                                desktop.command(name);
-                            }
+                            move |_, _| show(&desktop, id.clone())
                         ));
-                        items.push((label, action));
-                    }
+                        action
+                    };
+                    items.push((
+                        "New Worktree…",
+                        worktree_action("new_worktree", crate::creation::new_worktree),
+                    ));
+                    items.push((
+                        "Open Worktree…",
+                        worktree_action("open_worktree", crate::creation::open_worktree),
+                    ));
                 }
                 if workspace.coordinator.is_none()
                     && workspace.parent.is_none()
@@ -868,7 +870,10 @@ impl Sidebar {
                     .entry(item.id.clone())
                     .or_insert_with(|| {
                         let stack = crate::activity::icon_stack(16);
-                        stack.add_named(&gtk::Image::new(), Some("symbol"));
+                        stack.add_named(
+                            &gtk::Image::builder().pixel_size(14).build(),
+                            Some("symbol"),
+                        );
                         let spinner = gtk::Spinner::builder()
                             .spinning(true)
                             .css_classes(["dim-label"])
@@ -883,11 +888,11 @@ impl Sidebar {
                     .unwrap();
                 symbol.add_css_class("jam-workspace-symbol");
                 symbol.set_icon_name(Some(if item.coordinator {
-                    "system-users-symbolic"
+                    "jam-coordinator-symbolic"
                 } else if depth > 0 && !repository {
                     "jam-branch-symbolic"
                 } else {
-                    "folder-symbolic"
+                    "jam-folder-symbolic"
                 }));
                 if let Some(previous) = icon.parent().and_downcast::<gtk::Box>() {
                     previous.remove(&icon);

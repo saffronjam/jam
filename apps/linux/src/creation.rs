@@ -619,17 +619,21 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     go.emit_clicked();
 }
 
-pub fn new_worktree(desktop: &Rc<Desktop>) {
-    let workspace = desktop.workspace.borrow().clone();
+pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     if workspace.is_empty() {
         return;
     }
     let (dialog, fields, submit) = form("New Worktree", "Cancel", "Create");
     use jam_core::worktree::{Branch, BranchMode};
-    let modes = gtk::Box::new(Orientation::Horizontal, 0);
-    modes.add_css_class("linked");
+    let modes = gtk::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .homogeneous(true)
+        .css_classes(["jam-worktree-modes"])
+        .build();
     let new = gtk::ToggleButton::with_label("New branch");
     let existing = gtk::ToggleButton::with_label("Existing branch");
+    new.set_hexpand(true);
+    existing.set_hexpand(true);
     existing.set_group(Some(&new));
     new.set_active(true);
     modes.append(&new);
@@ -817,15 +821,14 @@ pub fn new_worktree(desktop: &Rc<Desktop>) {
         modes.set_visible(true);
         let fill =
             |menu: &gtk::MenuButton, entry: &gtk::Entry, options: Vec<(String, String, bool)>| {
-                let pop = gtk::Popover::new();
+                let pop = gtk::Popover::builder()
+                    .accessible_role(gtk::AccessibleRole::Menu)
+                    .build();
                 let list = gtk::Box::new(Orientation::Vertical, 0);
                 menu.set_sensitive(!options.is_empty());
                 for (name, value, available) in options {
-                    let button = gtk::Button::builder()
-                        .label(name)
-                        .has_frame(false)
-                        .sensitive(available)
-                        .build();
+                    let button = crate::menu::option_button(&name);
+                    button.set_sensitive(available);
                     button.connect_clicked(glib::clone!(
                         #[weak]
                         pop,
@@ -945,8 +948,7 @@ pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, childr
     dialog.present(Some(&desktop.view));
 }
 
-pub fn open_worktree(desktop: &Rc<Desktop>) {
-    let workspace = desktop.workspace.borrow().clone();
+pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
     if workspace.is_empty() {
         return;
     }
@@ -1015,8 +1017,9 @@ pub fn open_worktree(desktop: &Rc<Desktop>) {
         move |_| {
             if let Some(row) = list.selected_row().and_downcast::<adw::ActionRow>() {
                 dialog.close();
-                begin(
+                begin_on(
                     &desktop,
+                    jam_client::endpoint::of(&source).to_owned(),
                     &row.title(),
                     Request::WorktreeOpen {
                         workspace: Some(source.clone()),

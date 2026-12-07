@@ -2,6 +2,21 @@ use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+pub fn option_button(name: &str) -> gtk::Button {
+    let label = gtk::Label::builder()
+        .label(name)
+        .xalign(0.)
+        .hexpand(true)
+        .build();
+    let button = gtk::Button::builder()
+        .child(&label)
+        .css_classes(["flat", "jam-menu-option"])
+        .accessible_role(gtk::AccessibleRole::MenuItem)
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    button
+}
+
 fn configure_submenu_hover(
     menu: &gtk::PopoverMenu,
     opener: &gtk::Widget,
@@ -374,12 +389,23 @@ pub fn popup_with_providers(
             menu.popdown();
         }
     ))));
+    let previous_focus = gtk::prelude::RootExt::focus(&window).map(|w| w.downgrade());
     menu.connect_closed(move |menu| {
-        if let Some(window) = outside.widget() {
+        if let Some(window) = outside.widget().and_downcast::<adw::ApplicationWindow>() {
             if let Some(signal) = active.take() {
                 window.disconnect(signal);
             }
             window.remove_controller(&outside);
+            // The non-autohide popover owns keyboard focus, including when a
+            // menu item is about to open a dialog. Give it back to its opener.
+            if window.is_active()
+                && gtk::prelude::RootExt::focus(&window)
+                    .is_none_or(|w| w == *menu.upcast_ref::<gtk::Widget>() || w.is_ancestor(menu))
+                && let Some(previous) = previous_focus.as_ref().and_then(glib::WeakRef::upgrade)
+                && previous.is_mapped()
+            {
+                previous.grab_focus();
+            }
         }
         let menu = menu.clone();
         glib::idle_add_local_once(move || menu.unparent());
