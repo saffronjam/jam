@@ -47,11 +47,12 @@ dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
 
 # OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
-[doc('Build and launch the Linux app')]
+[arg('server_mode', long="build-remote-bundles", value="required")]
+[doc('Build and launch the Linux app; optionally build missing remote server bundles')]
 [group('dev')]
 [linux]
-dev: _linux-desktop
-    python3 scripts/package-linux.py --dev-servers required
+dev server_mode="available": _linux-desktop
+    python3 scripts/package-linux.py --dev-servers {{ server_mode }}
     GSK_RENDERER="${GSK_RENDERER:-gl}" exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]
