@@ -1,8 +1,10 @@
+import fcntl
 import hashlib
 import importlib.util
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -47,6 +49,15 @@ class DevServerTests(unittest.TestCase):
                 member = tarfile.TarInfo(name)
                 member.size = len(blob)
                 tar.addfile(member, io.BytesIO(blob))
+
+    def test_optional_staging_skips_an_active_bundle_build(self):
+        resources = self.prefix / "share/jam"
+        resources.mkdir(parents=True)
+        with (resources / ".dev-servers.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            subprocess.run([sys.executable, str(scripts / "package-linux.py"),
+                            "--prefix", str(self.prefix), "--dev-servers", "available"],
+                           check=True, timeout=5)
 
     def test_partial_bundle_builds_missing_architecture_and_reuses_install(self):
         self.write_archive("x86_64")

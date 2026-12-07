@@ -46,21 +46,13 @@ _build-macos:
 dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
 
-[doc('Build and launch the Linux app with servers for remote setup')]
-[group('dev')]
-[linux]
-dev: _linux-desktop && _launch-linux
-    python3 scripts/package-linux.py --dev-servers required
-
-[doc('Launch the Linux app using available server archives')]
-[group('dev')]
-[linux]
-dev-local: build _launch-linux
-
 # OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
+[arg('server_mode', long="build-remote-bundles", value="required")]
+[doc('Build and launch the Linux app; optionally build missing remote server bundles')]
+[group('dev')]
 [linux]
-[private]
-_launch-linux:
+dev server_mode="available": _linux-desktop
+    python3 scripts/package-linux.py --dev-servers {{ server_mode }}
     GSK_RENDERER="${GSK_RENDERER:-gl}" exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]

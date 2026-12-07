@@ -67,6 +67,7 @@ Local and CI builds share the SDK pin in [`scripts/macos-toolchain.json`](script
 
 ```sh
 just dev           # Build and launch the native app on macOS or Linux
+just dev --build-remote-bundles  # On Linux, also build missing server bundles for SSH setup
 just preview       # Open the macOS UI preview
 just check         # Workspace tests, lint and formatting checks, plus the app build on macOS
 just test core     # Limit Rust tests to the core, client and CLI packages
@@ -83,7 +84,7 @@ Developer binaries and caches stay inside the checkout. Release builds must incl
 
 The native x86-64 client uses GTK 4 and libadwaita on Wayland. It opens local and SSH workspaces, tabs, split panes and Git worktrees. It reads the same `config.toml` as the macOS client. Ctrl+Shift+P opens the command palette. Ctrl+Shift+E and Ctrl+Shift+O split the terminal. Settings → Keyboard changes the bindings.
 
-For local UI work, run `just dev-local` to build the Linux client and open the current directory. It reuses matching server archives and skips missing ones. Use `just dev` when testing remote setup. It also builds any missing Linux server archives.
+For local UI work, run `just dev` to build the Linux client and open the current directory. It reuses matching server archives and skips missing ones. Use `just dev --build-remote-bundles` to build any missing Linux server archives before testing remote setup.
 
 With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, both commands can also build with rootless Podman and launch the result on the host. Source builds use the host GTK and libadwaita runtimes. Jam uses a Vulkan driver for terminal rendering. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
 
