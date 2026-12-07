@@ -1,7 +1,7 @@
 """Check the visual result of a sustained pointer hover on a private display."""
 import time
 
-from PIL import ImageChops
+from PIL import ImageChops, ImageStat
 from measure_terminal import Atspi, GLib, wait
 
 
@@ -166,7 +166,7 @@ def check_pane_hover(desktop, showing, origin, output):
     desktop.move_to(1, 1)
 
 
-def check_progress_hover(desktop, showing, origin, output):
+def check_progress_hover(desktop, showing, origin, output, reduced_motion):
     dx, dy = origin
     button = wait(lambda: showing(Atspi.Role.PUSH_BUTTON, "Task progress"), "summary progress bar")[0]
     r = button.get_extents(Atspi.CoordType.WINDOW)
@@ -180,7 +180,25 @@ def check_progress_hover(desktop, showing, origin, output):
     # Sample the button around the track, away from the pointer.
     area = (x + 5, y + 3, x + r.width // 2, y + r.height // 2 - 4)
     assert ImageChops.difference(idle.crop(area), over.crop(area)).getbbox() is None, "Bar acquired a hover fill"
+    assert not showing(Atspi.Role.LABEL, "Fetch"), "Hover opened progress without activation"
+    # Sample the popover below the anchor, clear of the pointer and terminal caret.
+    region = (x - 85, y + r.height + 12, x + r.width, y + r.height + 86)
+    background = idle.crop(region)
+    opening = []
     desktop.click()
+    deadline = time.monotonic() + .5
+    while time.monotonic() < deadline:
+        sample = desktop.frame(timeout_ms=20)
+        if sample:
+            opened = sample[1]
+            delta = ImageChops.difference(background, opened.crop(region))
+            opening.append(sum(ImageStat.Stat(delta).mean))
+    assert opening and opening[-1] > 3, opening
+    partial = [v for v in opening if .05 * opening[-1] < v < .95 * opening[-1]]
+    if reduced_motion:
+        assert not partial, opening
+    else:
+        assert len(set(partial)) >= 2, opening
     label = wait(lambda: showing(Atspi.Role.LABEL, "Fetch"), "progress details")[0]
     wait(lambda: showing(Atspi.Role.PROGRESS_BAR, "Build"), "second progress row")
     # GTK exposes the inner row, rows box, popover and anchor button as
@@ -194,9 +212,18 @@ def check_progress_hover(desktop, showing, origin, output):
     first = label.get_extents(Atspi.CoordType.WINDOW)
     assert any(first.x - x >= 12 and first.y - y >= 12
                for _, x, y, _, _ in ancestors), (first.x, first.y, ancestors)
-    wait(desktop.frame, "progress popover")[1].save(output / "pane-progress.png")
+    opened.save(output / "pane-progress.png")
     desktop.chord(1)
-    wait(lambda: not showing(Atspi.Role.LABEL, "Fetch"), "closed progress details")
+    wait(lambda: not showing(Atspi.Role.LABEL, "Fetch"), "Escape dismisses progress")
+    assert Atspi.Action.do_action(button, 0)
+    wait(lambda: showing(Atspi.Role.LABEL, "Fetch"), "progress reopened")
+    time.sleep(.25)
+    assert showing(Atspi.Role.LABEL, "Fetch"), "Reopened progress disappeared"
+    desktop.move_to(x - 160, y + 100)
+    desktop.click()
+    wait(lambda: not showing(Atspi.Role.LABEL, "Fetch"), "outside click dismisses progress")
+    wait(lambda: any(n.get_state_set().contains(Atspi.StateType.FOCUSED)
+                     for n in showing(Atspi.Role.TEXT, "Terminal")), "terminal focus after dismissal")
 
 
 def check_machines(desktop, showing, origin, output):

@@ -98,10 +98,24 @@ impl Progress {
                 let pop = gtk::Popover::builder().child(&rows).build();
                 pop.set_parent(button);
                 popover.set(Some(&pop));
+                pop.connect_map(|pop| {
+                    crate::motion::animate(
+                        pop,
+                        180,
+                        glib::clone!(
+                            #[weak]
+                            pop,
+                            move |p| pop.set_opacity(p)
+                        ),
+                    );
+                });
                 pop.connect_closed(glib::clone!(
                     #[strong]
                     desktop,
+                    #[strong]
+                    popover,
                     move |pop| {
+                        popover.set(None);
                         pop.set_child(None::<&gtk::Widget>);
                         pop.unparent();
                         if let Some(d) = desktop.borrow().upgrade() {
