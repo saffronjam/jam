@@ -89,7 +89,12 @@ def check_context_hover(desktop, showing, origin):
         for parent, choice in (("Tint", "Default"), ("Add Coordinator", "Claude"), ("Tint", "Default")):
             row = item(parent).get_extents(Atspi.CoordType.WINDOW)
             y = my + row.y - first.y + row.height // 2 + 6
-            frame = observe(lambda: desktop.move_to(mx + 45, y))
+
+            def hover_until_open():
+                desktop.move_to(mx + 45, y)
+                item(choice)
+
+            frame = observe(hover_until_open)
             if parent == "Tint":
                 assert frame.crop(area).tobytes() != background, "Tint stayed closed during a hover"
             child = item(choice).get_extents(Atspi.CoordType.WINDOW)
