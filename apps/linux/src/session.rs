@@ -35,6 +35,11 @@ pub enum Event {
 enum Action {
     RetryStart,
     Request(Request),
+    Restart {
+        pane: String,
+        agent: Option<String>,
+        reply: futures_channel::oneshot::Sender<Result<State>>,
+    },
     Paste {
         pane: String,
         agent_key: Option<(Request, futures_channel::oneshot::Sender<()>)>,
@@ -118,6 +123,10 @@ impl Session {
                     );
                     let result = match action {
                         Action::RetryStart => continue,
+                        Action::Restart { pane, agent, reply } => {
+                            let _ = reply.send(restart(&pane, agent));
+                            continue;
+                        }
                         Action::Request(request) => {
                             if let Request::Key {
                                 pane, key, release, ..
@@ -210,6 +219,20 @@ impl Session {
         self.enqueue(Action::Request(request))
     }
 
+    pub fn restart(
+        &self,
+        pane: &str,
+        agent: Option<String>,
+    ) -> Result<futures_channel::oneshot::Receiver<Result<State>>> {
+        let (reply, result) = futures_channel::oneshot::channel();
+        self.enqueue(Action::Restart {
+            pane: pane.into(),
+            agent,
+            reply,
+        })?;
+        Ok(result)
+    }
+
     pub fn paste(
         &self,
         pane: String,
@@ -254,6 +277,24 @@ fn state(reply: Message) -> Result<State> {
         Message::State(s) => Ok(s),
         Message::Error(e) => bail!("{e}"),
         _ => bail!("Expected workspace state from jamd"),
+    }
+}
+
+fn restart(pane: &str, agent: Option<String>) -> Result<State> {
+    use jam_client::endpoint;
+    let host = endpoint::of(pane);
+    if let Some(agent) = agent {
+        let request = Request::Coordination(serde_json::json!({"action":"resume", "agent":agent}));
+        match endpoint::call(host, request)? {
+            Message::Coordination(_) => state(endpoint::call(host, Request::State)?),
+            Message::Error(e) => bail!("{e}"),
+            _ => bail!("Unexpected response from the coordinator"),
+        }
+    } else {
+        state(endpoint::call(
+            host,
+            Request::Restart { pane: pane.into() },
+        )?)
     }
 }
 

@@ -111,6 +111,7 @@ pub struct PaneCard {
     activity: gtk::Stack,
     brand: gtk::Image,
     progress: Progress,
+    recovery: gtk::Box,
     split_right: gtk::Button,
     split_down: gtk::Button,
     close: gtk::Button,
@@ -158,6 +159,8 @@ impl PaneCard {
         let links = crate::pane_links::Links::new(desktop, &pane.id);
         header.append(&links.row);
         let _ = view.imp().links.set(links);
+        let recovery = gtk::Box::new(Orientation::Horizontal, 8);
+        header.append(&recovery);
         let split_right = header_button(&header, "Split right", "view-dual-symbolic");
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
@@ -214,6 +217,7 @@ impl PaneCard {
             activity,
             brand,
             progress,
+            recovery,
             split_right,
             split_down,
             close,
@@ -260,6 +264,37 @@ impl PaneCard {
         }
         self.split_right.set_visible(!coordinator);
         self.split_down.set_visible(!coordinator);
+        let failed = pane.status == "recovery_failed";
+        self.recovery.set_visible(failed);
+        if failed && self.recovery.first_child().is_none() {
+            if !pane.exited {
+                let resume = gtk::Button::with_label("Resume");
+                resume.add_css_class("flat");
+                if pane.agent_role.is_some() {
+                    let action = crate::coordinator::resume_action(desktop, Some(pane));
+                    action
+                        .bind_property("enabled", &resume, "visible")
+                        .sync_create()
+                        .build();
+                    resume.connect_clicked(move |_| action.activate(None));
+                } else {
+                    let id = pane.id.clone();
+                    resume.connect_clicked(glib::clone!(
+                        #[weak]
+                        desktop,
+                        move |_| desktop.resume(&id, None)
+                    ));
+                }
+                self.recovery.append(&resume);
+            }
+            let label = gtk::Label::new(Some("Recovery paused"));
+            label.add_css_class("dim-label");
+            self.recovery.append(&label);
+        } else if !failed {
+            while let Some(child) = self.recovery.first_child() {
+                self.recovery.remove(&child);
+            }
+        }
         self.close.set_tooltip_text(Some(if coordinator {
             "Close Coordinator"
         } else {

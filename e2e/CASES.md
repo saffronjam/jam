@@ -1,6 +1,6 @@
 # Desktop acceptance cases
 
-240 cases; identical collection on macOS and Linux. No skips or expected failures.
+241 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
@@ -1257,8 +1257,13 @@ Fixture: `codex-conversations`.
 Fixture: `stopped-coordinator`.
 
 1. `('click', 'Coordinator', 'row')`
-2. `('click', 'Resume')`
-3. `('visible', 'fixture-agent-resumed')`
+2. `('target_visible', 'Resume', 'button')`
+3. `('suspend_daemon',)`
+4. `('click', 'Resume', 'button')`
+5. `('visible', 'Resuming agent…', 5)`
+6. `('no_control', 'Recover Conversation…', 'button')`
+7. `('resume_daemon',)`
+8. `('visible', 'fixture-agent-resumed')`
 
 ## RECOVERY-005: provider launch failed external user workflow
 
@@ -3426,6 +3431,25 @@ Behaviors: `optimistic-layout`.
 10. `('count', 'panes', 2)`
 11. `('run_focused', "printf 'NEAREST PANE %s' 3524")`
 12. `('remembered_output', 'NEAREST PANE 3524')`
+
+## RECOVERY-009: Opening a restored workspace shows pending startup until its shell is live
+
+Fixture: `isolated local installation`.
+
+Behaviors: `optimistic-layout`, `render-lifecycle`.
+
+1. `('run', 'mkdir Other && jam workspace create "$PWD/Other" > other.json')`
+2. `('target_visible', 'Other', 'row')`
+3. `('stop_local_daemon',)`
+4. `('relaunch',)`
+5. `('suspend_daemon',)`
+6. `('click', 'Other', 'row')`
+7. `('visible', 'Starting shell…', 5)`
+8. `('no_control', 'Start Shell', 'button')`
+9. `('resume_daemon',)`
+10. `('target_visible', 'Terminal', 'terminal')`
+11. `('run_focused', "printf 'restored-shell-%d' 42")`
+12. `('output', 'restored-shell-42')`
 
 ## RECOVERY-006: A manually started agent restores its conversation after a daemon restart and returns to a shell
 

@@ -4,6 +4,9 @@ tooltip { opacity: 0; }
 .jam-pane-canvas { background-color: @jam_bg; }
 .jam-pane { border-radius: 10px; border: 1px solid @jam_border; background: @jam_surface; box-shadow: 0 4px 10px alpha(black, .07); }
 .jam-pane.selected { border-color: @jam_focused_border; }
+.jam-stopped-icon { min-width: 28px; min-height: 28px; border: 2px solid currentColor; border-radius: 50%; }
+.jam-stopped-title { font-size: 17px; font-weight: bold; }
+.jam-stopped-controls button { min-height: 24px; padding: 0 10px; font-size: 13px; font-weight: 500; }
 .jam-pane-header { min-height: 33px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
 .jam-pane-header button.jam-pane-close:hover {

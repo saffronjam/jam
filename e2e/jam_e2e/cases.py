@@ -861,7 +861,15 @@ INTEGRATION = [
     (
         "RECOVERY-004",
         "stopped-coordinator",
-        [("click", "Resume"), ("visible", "fixture-agent-resumed")],
+        [
+            ("target_visible", "Resume", "button"),
+            ("suspend_daemon",),
+            ("click", "Resume", "button"),
+            ("visible", "Resuming agent…", 5),
+            ("no_control", "Recover Conversation…", "button"),
+            ("resume_daemon",),
+            ("visible", "fixture-agent-resumed"),
+        ],
     ),
     (
         "RECOVERY-005",
@@ -2785,6 +2793,24 @@ case(
     ("run_focused", "printf 'NEAREST PANE %s' 3524"),
     ("remembered_output", "NEAREST PANE 3524"),
     behavior_ids=("optimistic-layout",),
+)
+
+case(
+    "RECOVERY-009",
+    "Opening a restored workspace shows pending startup until its shell is live",
+    ("run", 'mkdir Other && jam workspace create "$PWD/Other" > other.json'),
+    ("target_visible", "Other", "row"),
+    ("stop_local_daemon",),
+    ("relaunch",),
+    ("suspend_daemon",),
+    ("click", "Other", "row"),
+    ("visible", "Starting shell…", 5),
+    ("no_control", "Start Shell", "button"),
+    ("resume_daemon",),
+    ("target_visible", "Terminal", "terminal"),
+    ("run_focused", "printf 'restored-shell-%d' 42"),
+    ("output", "restored-shell-42"),
+    behavior_ids=("optimistic-layout", "render-lifecycle"),
 )
 
 case(

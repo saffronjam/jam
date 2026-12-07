@@ -82,41 +82,33 @@ async fn legacy_resume_record(pane: &str) -> anyhow::Result<AgentResume> {
     })
 }
 
-fn enable_managed_resume(action: &gio::SimpleAction, desktop: &Rc<Desktop>, record: &AgentResume) {
+fn enable_managed_resume(
+    action: &gio::SimpleAction,
+    desktop: &Rc<Desktop>,
+    pane: &str,
+    record: &AgentResume,
+) {
     if !record.verified_launch {
         return;
     }
+    let pane = pane.to_owned();
     let agent = record.id.clone();
     action.set_enabled(true);
     action.connect_activate(glib::clone!(
         #[weak]
         desktop,
-        move |action, _| {
-            action.set_enabled(false);
-            let action = action.clone();
-            let desktop = desktop.clone();
-            let id = agent.clone();
-            glib::spawn_future_local(async move {
-                if let Err(e) = query(
-                    endpoint::of(&id).into(),
-                    json!({"action":"resume","agent":id}),
-                )
-                .await
-                {
-                    desktop.error(&e.to_string());
-                    action.set_enabled(true);
-                }
-            });
+        move |_, _| {
+            desktop.resume(&pane, Some(agent.clone()));
         }
     ));
 }
 
-pub(super) fn sidebar_resume(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio::SimpleAction {
+pub(super) fn resume_action(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio::SimpleAction {
     let action = gio::SimpleAction::new("resume", None);
     action.set_enabled(false);
     if let Some(pane) = pane.filter(|pane| pane.exited || pane.status == "recovery_failed") {
         if let Some(record) = &pane.agent_resume {
-            enable_managed_resume(&action, desktop, record);
+            enable_managed_resume(&action, desktop, &pane.id, record);
         } else {
             let id = pane.id.clone();
             let action = action.downgrade();
@@ -125,7 +117,7 @@ pub(super) fn sidebar_resume(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio:
                 if let Ok(record) = legacy_resume_record(&id).await
                     && let (Some(action), Some(desktop)) = (action.upgrade(), desktop.upgrade())
                 {
-                    enable_managed_resume(&action, &desktop, &record);
+                    enable_managed_resume(&action, &desktop, &id, &record);
                 }
             });
         }
@@ -134,33 +126,72 @@ pub(super) fn sidebar_resume(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio:
 }
 
 pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
-    let coordinator = pane.agent_role.as_deref() == Some("coordinator");
-    let page = adw::StatusPage::builder()
-        .title(if coordinator {
-            "Coordinator stopped"
-        } else {
-            "Agent stopped"
-        })
+    let title = match pane.agent_role.as_deref() {
+        Some("coordinator") => "Coordinator stopped",
+        Some(_) => "Agent stopped",
+        None => "Session stopped",
+    };
+
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
+    body.set_valign(gtk::Align::Center);
+    body.set_margin_top(24);
+    body.set_margin_bottom(24);
+    body.set_margin_start(24);
+    body.set_margin_end(24);
+    let icon = gtk::Image::builder()
         .icon_name("media-playback-pause-symbolic")
+        .pixel_size(16)
+        .halign(gtk::Align::Center)
+        .css_classes(["jam-stopped-icon", "dim-label"])
         .build();
+    body.append(&icon);
+    let heading = gtk::Label::new(Some(title));
+    heading.add_css_class("jam-stopped-title");
+    body.append(&heading);
+    let description = gtk::Label::builder()
+        .wrap(true)
+        .justify(gtk::Justification::Center)
+        .build();
+    description.add_css_class("dim-label");
+    body.append(&description);
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     controls.set_halign(gtk::Align::Center);
-    page.set_child(Some(&controls));
-    if let Some(record) = &pane.agent_resume {
-        resume_actions(desktop, &page, &controls, pane, record);
+    controls.add_css_class("jam-stopped-controls");
+    body.append(&controls);
+    let clamp = adw::Clamp::builder().maximum_size(520).child(&body).build();
+    let page = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .child(&clamp)
+        .build();
+    if pane.agent_role.is_none() {
+        description.set_label(
+            pane.launch_error
+                .as_deref()
+                .unwrap_or("Start a new shell to continue in this folder."),
+        );
+        let restart = gtk::Button::with_label("Start Shell");
+        let id = pane.id.clone();
+        restart.connect_clicked(glib::clone!(
+            #[weak]
+            desktop,
+            move |_| desktop.resume(&id, None)
+        ));
+        controls.append(&restart);
+    } else if let Some(record) = &pane.agent_resume {
+        resume_actions(desktop, &description, &controls, pane, record);
     } else {
-        page.set_description(Some("Checking saved conversation…"));
+        description.set_label("Checking saved conversation…");
         let weak = Rc::downgrade(desktop);
         let pane = pane.clone();
-        let anchor = page.downgrade();
+        let anchor = description.downgrade();
         glib::spawn_future_local(async move {
             let result = legacy_resume_record(&pane.id).await;
-            let (Some(page), Some(desktop)) = (anchor.upgrade(), weak.upgrade()) else {
+            let (Some(description), Some(desktop)) = (anchor.upgrade(), weak.upgrade()) else {
                 return;
             };
             match result {
-                Ok(record) => resume_actions(&desktop, &page, &controls, &pane, &record),
-                Err(e) => page.set_description(Some(&e.to_string())),
+                Ok(record) => resume_actions(&desktop, &description, &controls, &pane, &record),
+                Err(e) => description.set_label(&e.to_string()),
             }
         });
     }
@@ -169,7 +200,7 @@ pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
 
 fn resume_actions(
     desktop: &Rc<Desktop>,
-    page: &adw::StatusPage,
+    description: &gtk::Label,
     controls: &gtk::Box,
     pane: &Pane,
     record: &AgentResume,
@@ -180,7 +211,7 @@ fn resume_actions(
             Some("claude") => Some("claude --resume"),
             _ => None,
         };
-        page.set_description(Some("Jam didn’t record this agent’s launch permissions. Resume it in a new terminal in this folder."));
+        description.set_label("Jam didn’t record this agent’s launch permissions. Resume it in a new terminal in this folder.");
         if let Some(command) = command {
             let session = record
                 .session
@@ -189,15 +220,17 @@ fn resume_actions(
             let cmd = session.map_or_else(|| command.to_owned(), |s| format!("{command} {s}"));
             let label = gtk::Label::new(Some(&cmd));
             label.set_selectable(true);
+            label.add_css_class("monospace");
+            label.set_wrap(true);
             controls.append(&label);
         }
         return;
     }
-    page.set_description(Some(
+    description.set_label(
         pane.launch_error
             .as_deref()
             .unwrap_or("Resume the saved conversation to continue."),
-    ));
+    );
     if pane.agent_role.as_deref() == Some("coordinator") {
         let button = gtk::Button::with_label("Recover Conversation…");
         let id = record.id.clone();
@@ -210,9 +243,8 @@ fn resume_actions(
         controls.append(&button);
     }
     let resume = gtk::Button::with_label("Resume");
-    resume.add_css_class("suggested-action");
     let action = gio::SimpleAction::new("resume", None);
-    enable_managed_resume(&action, desktop, record);
+    enable_managed_resume(&action, desktop, &pane.id, record);
     action
         .bind_property("enabled", &resume, "sensitive")
         .sync_create()

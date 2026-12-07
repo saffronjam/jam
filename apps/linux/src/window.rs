@@ -19,6 +19,18 @@ enum TerminalCreation<'a> {
     Split(&'a str, bool),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RestartAttempt {
+    Pending(u64),
+    Finished,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum InactivePane {
+    Restarting,
+    Stopped,
+}
+
 struct SplitPreview {
     tab: String,
     pane: String,
@@ -34,8 +46,9 @@ pub(super) struct Desktop {
     preview: RefCell<Option<(crate::theme::Theme, String)>>,
     cards: RefCell<HashMap<String, crate::pane_card::PaneCard>>,
     rendered: RefCell<Option<(String, Node)>>,
-    stopped: RefCell<Vec<String>>,
-    recovering_shells: RefCell<std::collections::HashSet<String>>,
+    inactive: RefCell<HashMap<String, InactivePane>>,
+    restarts: RefCell<HashMap<String, RestartAttempt>>,
+    restart_sequence: Cell<u64>,
     pub(super) removing: RefCell<std::collections::HashSet<String>>,
     pub(super) pending_coordinators: RefCell<std::collections::HashSet<String>>,
     starting: Cell<bool>,
@@ -281,8 +294,9 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         find,
         sidebar,
         rendered: Default::default(),
-        stopped: Default::default(),
-        recovering_shells: Default::default(),
+        inactive: Default::default(),
+        restarts: Default::default(),
+        restart_sequence: Default::default(),
         removing: Default::default(),
         pending_coordinators: Default::default(),
         split_preview: Default::default(),
@@ -583,9 +597,9 @@ impl Desktop {
     pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State, replaced: bool) {
         if replaced {
             self.states.borrow_mut().remove(endpoint);
-            self.recovering_shells
+            self.restarts
                 .borrow_mut()
-                .retain(|id| jam_client::endpoint::of(id) != endpoint);
+                .retain(|id, _| jam_client::endpoint::of(id) != endpoint);
         }
         self.merge(endpoint, state);
         if !self.starting.get() {
@@ -604,6 +618,9 @@ impl Desktop {
         self.combine(&states);
     }
     pub(super) fn forget_state(&self, endpoint: &str) {
+        self.restarts
+            .borrow_mut()
+            .retain(|id, _| jam_client::endpoint::of(id) != endpoint);
         let mut states = self.states.borrow_mut();
         states.remove(endpoint);
         if self.empty_machine.borrow().as_deref() == Some(endpoint) {
@@ -803,6 +820,61 @@ impl Desktop {
             self.error(&e.to_string());
         }
     }
+
+    fn begin_restart(self: &Rc<Self>, pane: &str, agent: Option<String>) {
+        if matches!(
+            self.restarts.borrow().get(pane),
+            Some(RestartAttempt::Pending(_))
+        ) {
+            return;
+        }
+        let sequence = self.restart_sequence.get().wrapping_add(1);
+        self.restart_sequence.set(sequence);
+        self.restarts
+            .borrow_mut()
+            .insert(pane.into(), RestartAttempt::Pending(sequence));
+        let reply = match self.session.restart(pane, agent) {
+            Ok(reply) => reply,
+            Err(error) => {
+                self.restarts
+                    .borrow_mut()
+                    .insert(pane.into(), RestartAttempt::Finished);
+                self.error(&error.to_string());
+                return;
+            }
+        };
+        let pane = pane.to_owned();
+        glib::spawn_future_local(glib::clone!(
+            #[weak(rename_to=desktop)]
+            self,
+            async move {
+                let result = reply
+                    .await
+                    .map_err(anyhow::Error::from)
+                    .and_then(|state| state);
+                if desktop.restarts.borrow().get(&pane) != Some(&RestartAttempt::Pending(sequence))
+                {
+                    return;
+                }
+                desktop
+                    .restarts
+                    .borrow_mut()
+                    .insert(pane.clone(), RestartAttempt::Finished);
+                match result {
+                    Ok(state) => desktop.merge(jam_client::endpoint::of(&pane), state),
+                    Err(error) => desktop.error(&error.to_string()),
+                }
+                if !desktop.starting.get() {
+                    desktop.select(Selection::Keep);
+                }
+            }
+        ));
+    }
+
+    pub(super) fn resume(self: &Rc<Self>, pane: &str, agent: Option<String>) {
+        self.begin_restart(pane, agent);
+        self.select(Selection::Keep);
+    }
     fn current_pane(&self) -> Option<String> {
         self.panes
             .borrow()
@@ -996,13 +1068,6 @@ impl Desktop {
         if self.starting.get() {
             return;
         }
-        let waiting = gtk::Revealer::builder()
-            .transition_type(gtk::RevealerTransitionType::Crossfade)
-            .transition_duration(150)
-            .valign(gtk::Align::Center)
-            .halign(gtk::Align::Center)
-            .vexpand(true)
-            .build();
         let placeholder = gtk::Box::new(Orientation::Vertical, 0);
         placeholder.set_focusable(true);
         placeholder.add_css_class("jam-pane");
@@ -1010,7 +1075,7 @@ impl Desktop {
         let title = gtk::Label::builder().label("Terminal").xalign(0.).build();
         title.add_css_class("jam-pane-header");
         placeholder.append(&title);
-        placeholder.append(&waiting);
+        placeholder.append(&starting_feedback("Starting terminal"));
         if let TerminalCreation::Split(id, vertical) = creation {
             let cards = self.cards.borrow();
             let Some(card) = cards.get(id) else {
@@ -1093,26 +1158,6 @@ impl Desktop {
         }
         self.starting.set(true);
         placeholder.grab_focus();
-        // A fast reply disposes the preview before the timeout. The slow
-        // path adds its feedback inside the already allocated pane.
-        glib::timeout_add_local_once(
-            std::time::Duration::from_millis(200),
-            glib::clone!(
-                #[weak]
-                waiting,
-                move || {
-                    if waiting.root().is_some() {
-                        let feedback = gtk::Box::new(Orientation::Vertical, 8);
-                        let spinner = gtk::Spinner::new();
-                        spinner.start();
-                        feedback.append(&spinner);
-                        feedback.append(&gtk::Label::new(Some("Starting terminal")));
-                        waiting.set_child(Some(&feedback));
-                        waiting.set_reveal_child(true);
-                    }
-                }
-            ),
-        );
     }
     fn preview_tab_chip(&self) {
         let labels = self.tab_buttons.borrow();
@@ -1462,8 +1507,12 @@ impl Desktop {
                 });
             }
         }
-        let mut recovering = self.recovering_shells.borrow_mut();
-        recovering.retain(|id| layout.panes.iter().any(|p| &p.id == id && p.exited));
+        self.restarts.borrow_mut().retain(|id, _| {
+            layout
+                .panes
+                .iter()
+                .any(|p| &p.id == id && (p.exited || p.status == "recovery_failed"))
+        });
         for pane in &layout.panes {
             // A restored layout has no live PTY generation. A shell the user
             // exited in this daemon still has one and stays stopped.
@@ -1471,24 +1520,36 @@ impl Desktop {
                 && pane.session_generation.is_none()
                 && pane.agent_role.is_none()
                 && pane.agent_provider.is_none()
+                && pane.launch_error.is_none()
                 && t.root.contains(&pane.id)
                 && self.sidebar.connected(jam_client::endpoint::of(&pane.id))
-                && recovering.insert(pane.id.clone())
+                && !self.restarts.borrow().contains_key(&pane.id)
             {
-                self.request(Request::Restart {
-                    pane: pane.id.clone(),
-                });
+                self.begin_restart(&pane.id, None);
             }
         }
-        drop(recovering);
-        let stopped: Vec<_> = layout
+        let inactive: HashMap<_, _> = layout
             .panes
             .iter()
-            .filter(|p| (p.exited || p.status == "recovery_failed") && t.root.contains(&p.id))
-            .map(|p| p.id.clone())
+            .filter(|p| p.exited && t.root.contains(&p.id))
+            .map(|p| {
+                let pending = match self.restarts.borrow().get(&p.id) {
+                    Some(RestartAttempt::Pending(_)) => true,
+                    Some(RestartAttempt::Finished) => false,
+                    None => p.status == "Recovering…" && p.launch_error.is_none(),
+                };
+                (
+                    p.id.clone(),
+                    if pending {
+                        InactivePane::Restarting
+                    } else {
+                        InactivePane::Stopped
+                    },
+                )
+            })
             .collect();
-        if *self.stopped.borrow() != stopped {
-            self.stopped.replace(stopped);
+        if *self.inactive.borrow() != inactive {
+            self.inactive.replace(inactive);
             self.rendered.take();
         }
         for pane in &layout.panes {
@@ -1890,7 +1951,7 @@ impl Desktop {
                         &tab.id,
                         self,
                         &mut self.panes.borrow_mut(),
-                        &self.stopped.borrow(),
+                        &self.inactive.borrow(),
                     )?;
                     preview.split.set_end_child(Some(&child));
                     let focus = preferred.unwrap_or(created);
@@ -1925,10 +1986,13 @@ impl Desktop {
         self.cards.borrow_mut().clear();
         let mut hidden = self.hidden_panes.borrow_mut();
         let state = self.layout.borrow();
-        hidden.retain(|(key, _)| state.panes.iter().any(|p| &p.id == key));
-        let stopped = self.stopped.borrow();
-        for (key, pane) in panes.extract_if(|key, _| !ids.contains(key) || stopped.contains(key)) {
-            if state.panes.iter().any(|p| p.id == key && !p.exited) {
+        let live = |id: &str| state.panes.iter().any(|p| p.id == id && !p.exited);
+        hidden.retain(|(key, _)| live(key));
+        let inactive = self.inactive.borrow();
+        for (key, pane) in
+            panes.extract_if(|key, _| !ids.contains(key) || inactive.contains_key(key))
+        {
+            if live(&key) {
                 hidden.push_back((key, pane));
             }
         }
@@ -1958,7 +2022,7 @@ impl Desktop {
                 ),
             );
         }
-        let widget = build(&tab.root, &tab.id, self, &mut panes, &stopped)?;
+        let widget = build(&tab.root, &tab.id, self, &mut panes, &inactive)?;
         for (id, pane) in panes.iter() {
             pane.set_sensitive(self.sidebar.connected(jam_client::endpoint::of(id)));
         }
@@ -2050,12 +2114,43 @@ fn neighbour(root: &Node, pane: &str) -> Option<String> {
     })
 }
 
+fn starting_feedback(label: &'static str) -> gtk::Revealer {
+    let feedback = gtk::Box::new(Orientation::Vertical, 8);
+    feedback.set_valign(gtk::Align::Center);
+    feedback.set_halign(gtk::Align::Center);
+    feedback.append(&gtk::Spinner::builder().spinning(true).build());
+    feedback.append(&gtk::Label::new(Some(label)));
+    delayed_pane_content(feedback.upcast(), 200)
+}
+
+fn delayed_pane_content(content: gtk::Widget, delay_ms: u64) -> gtk::Revealer {
+    let waiting = gtk::Revealer::builder()
+        .transition_type(gtk::RevealerTransitionType::Crossfade)
+        .transition_duration(150)
+        .vexpand(true)
+        .build();
+    glib::timeout_add_local_once(
+        std::time::Duration::from_millis(delay_ms),
+        glib::clone!(
+            #[weak]
+            waiting,
+            move || {
+                if waiting.root().is_some() {
+                    waiting.set_child(Some(&content));
+                    waiting.set_reveal_child(true);
+                }
+            }
+        ),
+    );
+    waiting
+}
+
 fn build(
     root: &Node,
     tab: &str,
     desktop: &Rc<Desktop>,
     panes: &mut HashMap<String, TerminalPane>,
-    stopped: &[String],
+    inactive: &HashMap<String, InactivePane>,
 ) -> anyhow::Result<gtk::Widget> {
     let session = &desktop.session;
     let content: gtk::Widget = match root {
@@ -2088,32 +2183,32 @@ fn build(
             );
             empty.upcast()
         }
-        Node::Leaf(id) if stopped.contains(id) => {
-            if let Some(pane) = desktop
-                .layout
-                .borrow()
+        Node::Leaf(id) if inactive.contains_key(id) => {
+            let layout = desktop.layout.borrow();
+            let pane = layout
                 .panes
                 .iter()
-                .find(|p| &p.id == id && p.agent_role.is_some())
-            {
-                crate::coordinator::stopped(desktop, pane)
+                .find(|p| &p.id == id)
+                .ok_or_else(|| anyhow::anyhow!("Missing inactive pane"))?;
+            if inactive[id] == InactivePane::Restarting {
+                let label = if pane.agent_role.is_some() {
+                    "Resuming agent…"
+                } else {
+                    "Starting shell…"
+                };
+                starting_feedback(label).upcast()
             } else {
-                let page = adw::StatusPage::builder()
-                    .title("Session stopped")
-                    .description("Start a new shell to continue in this folder.")
-                    .icon_name("media-playback-pause-symbolic")
-                    .build();
-                let restart = gtk::Button::with_label("Start Shell");
-                restart.set_halign(gtk::Align::Center);
-                let session = session.clone();
-                let pane = id.clone();
-                restart.connect_clicked(move |button| {
-                    if let Err(error) = session.send(Request::Restart { pane: pane.clone() }) {
-                        button.set_tooltip_text(Some(&error.to_string()));
-                    }
-                });
-                page.set_child(Some(&restart));
-                page.upcast()
+                let page = crate::coordinator::stopped(desktop, pane);
+                // On workspace entry a stopped agent snapshot can arrive just
+                // before the daemon reports recovery. Keep the pane quiet then.
+                if pane.agent_role.is_some()
+                    && pane.launch_error.is_none()
+                    && pane.status != "recovery_failed"
+                {
+                    delayed_pane_content(page, 350).upcast()
+                } else {
+                    page
+                }
             }
         }
         Node::Leaf(id) => {
@@ -2135,8 +2230,8 @@ fn build(
             };
             let split = gtk::Paned::new(orientation);
             split.add_css_class("jam-split");
-            split.set_start_child(Some(&build(a, tab, desktop, panes, stopped)?));
-            split.set_end_child(Some(&build(b, tab, desktop, panes, stopped)?));
+            split.set_start_child(Some(&build(a, tab, desktop, panes, inactive)?));
+            split.set_end_child(Some(&build(b, tab, desktop, panes, inactive)?));
             track_divider(&split, tab, session);
             let ratio = ratio.clamp(0.05, 0.95);
             split.add_tick_callback(move |w, _| {

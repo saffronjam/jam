@@ -242,7 +242,7 @@ impl Sidebar {
                         && !desktop.removing.borrow().contains(&owner.id)
                     {
                         let pane = state.panes.iter().find(|pane| pane.id == id);
-                        let resume = crate::coordinator::sidebar_resume(&desktop, pane);
+                        let resume = crate::coordinator::resume_action(&desktop, pane);
                         let close = gtk::gio::SimpleAction::new("close-coordinator", None);
                         close.connect_activate(glib::clone!(
                             #[weak]
