@@ -10,7 +10,7 @@ On Apple Silicon Macs running macOS 14 or later, enable Remote Login for the acc
 
 Linux servers require glibc 2.36+, systemd user services, Python 3, tar, and Git for worktrees. **Install & Connect** installs a versioned server under `$XDG_DATA_HOME/jam/servers` (default `~/.local/share/jam/servers`) and enables `jamd.service` for the current user. **Enable Persistence** enables lingering when host policy allows it, so the user service survives the last logout.
 
-`just bundle` includes the Mac ARM64 and both Linux payloads. `just remote-build` produces the Linux archives. `just build` packages the Mac payload and any available Linux archives. On Linux, `just dev` builds missing Linux archives with Docker or Podman and reuses matching archives. The app includes the distro and macOS images for offline use.
+`just bundle` includes the Mac ARM64 and both Linux payloads. `just remote-build` produces the Linux archives. `just build` packages the Mac payload and any available Linux archives. On Linux, `just dev` reuses available matching archives. Use `just dev --build-remote-bundles` to build missing Linux archives with Docker or Podman before launch. The app includes the distro and macOS images for offline use.
 
 The SSH connection forwards a private local Unix socket to the remote user's private daemon socket. OpenSSH multiplexes terminal and control channels within that encrypted connection; Jam retains its length-prefixed MessagePack framing. GUI loss or SSH loss does not terminate the service or its children. No public TCP listener is created. The server CLI and skill path are exposed to shells through their environment.
 

@@ -64,7 +64,11 @@ def stage_dev_servers(prefix, required):
     resources = prefix / "share/jam"
     resources.mkdir(parents=True, exist_ok=True)
     with (resources / ".dev-servers.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX if required else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("Remote server bundles are already being prepared. Skipping optional staging.")
+            return
         prepare_dev_servers(prefix, resources / "servers", required)
 
 
