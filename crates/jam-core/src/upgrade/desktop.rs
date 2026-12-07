@@ -1,7 +1,6 @@
 //! Native desktop installation layout and the platform operations used by the
 //! shared app update transaction.
 use super::*;
-use std::os::unix::ffi::OsStrExt;
 
 pub(super) const MARKER: &str = if cfg!(target_os = "macos") {
     "Contents/Resources/release.json"
@@ -115,6 +114,8 @@ pub(super) fn stop_app(pid: i32, installed: &Path) -> Result<()> {
 
 #[cfg(target_os = "linux")]
 pub(super) fn exchange(a: &Path, b: &Path) -> Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+
     let parent = a.parent().context("Missing installation parent")?;
     let a = std::ffi::CString::new(a.as_os_str().as_bytes())?;
     let b = std::ffi::CString::new(b.as_os_str().as_bytes())?;
