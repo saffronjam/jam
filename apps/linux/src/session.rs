@@ -280,6 +280,10 @@ fn state(reply: Message) -> Result<State> {
     }
 }
 
+pub(super) fn local_layout() -> Result<State> {
+    state(call(Request::State)?)
+}
+
 fn restart(pane: &str, agent: Option<String>) -> Result<State> {
     use jam_client::endpoint;
     let host = endpoint::of(pane);
@@ -314,7 +318,7 @@ fn start_session(
         Some(path) => open_workspace(path),
         None => Ok(Event::Layout(
             String::new(),
-            Box::new(state(call(Request::State)?)?),
+            Box::new(local_layout()?),
             Selection::Keep,
         )),
     }
@@ -325,7 +329,7 @@ fn open_workspace(directory: &Path) -> Result<Event> {
         Path::new(&w.path) == directory
             || std::fs::canonicalize(&w.path).is_ok_and(|p| p == directory)
     };
-    let mut layout = state(call(Request::State)?)?;
+    let mut layout = local_layout()?;
     if !layout.workspaces.iter().any(at_directory) {
         let path = directory
             .to_str()

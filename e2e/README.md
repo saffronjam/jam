@@ -77,6 +77,9 @@ The probe measures 80 keystrokes and 80 warm tab clicks against actual
 composited pixels and records idle CPU and RSS with one and sixteen visible
 panes. The results directory contains the individual timings and screenshots.
 
+Use `--input-queue` to check key and paste ordering while 1,600 layout notifications arrive
+with the private daemon paused. The probe reads the resulting bytes from the terminal.
+
 Use `--layout-motion` before the paths to check inline workspace and tab rename,
 row height and focus during editing, the rendered worktree guides,
 horizontal and nested vertical pane closures, keyboard focus after closing,

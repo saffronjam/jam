@@ -562,6 +562,11 @@ fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
             None::<&gio::Cancellable>,
         )
         .ok()?;
+    // One wake can wait while the current snapshot is fetched and applied.
+    // An atomic layout save describes the whole layout, including earlier changes.
+    let (wake, changes) = futures_channel::mpsc::channel(0);
+    let wake = RefCell::new(wake);
+    desktop.sidebar.local.observe_local_layout(desktop, changes);
     monitor.connect_changed(glib::clone!(
         #[weak]
         desktop,
@@ -574,7 +579,7 @@ fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
                 desktop.sidebar.load_machines(&desktop);
             }
             if paths.contains(&path) {
-                desktop.request(Request::State);
+                let _ = wake.borrow_mut().try_send(());
             }
         }
     ));

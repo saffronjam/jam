@@ -159,6 +159,39 @@ impl Machine {
         self.generation.set(self.generation.get().wrapping_add(1));
     }
 
+    pub(super) fn observe_local_layout(
+        self: &Rc<Self>,
+        desktop: &Rc<Desktop>,
+        mut changes: futures_channel::mpsc::Receiver<()>,
+    ) {
+        use futures_util::StreamExt;
+        let machine = Rc::downgrade(self);
+        let desktop = Rc::downgrade(desktop);
+        glib::spawn_future_local(async move {
+            while changes.next().await.is_some() {
+                let Some(machine) = machine.upgrade() else {
+                    break;
+                };
+                if machine.control.busy.get() {
+                    continue;
+                }
+                let generation = machine.generation.get();
+                let result = gio::spawn_blocking(crate::session::local_layout).await;
+                let Some(desktop) = desktop.upgrade() else {
+                    break;
+                };
+                if generation != machine.generation.get() {
+                    continue;
+                }
+                match result {
+                    Ok(Ok(layout)) => desktop.refresh_state("", layout, false),
+                    Ok(Err(error)) => desktop.error(&format!("{error:#}")),
+                    Err(_) => desktop.error("Could not read the local workspace layout"),
+                }
+            }
+        });
+    }
+
     pub fn group_heading(&self) -> gtk::Box {
         let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
@@ -436,6 +469,12 @@ impl Machine {
                         }
                         if replaced || recovered {
                             machine.inspection.take();
+                        }
+                        if replaced && machine.endpoint.is_empty() {
+                            // Discard observations still reading the previous server.
+                            machine
+                                .generation
+                                .set(machine.generation.get().wrapping_add(1));
                         }
                         incarnation = Some(current);
                     }
