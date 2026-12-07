@@ -90,9 +90,13 @@ struct MachineList: View {
       if id.isEmpty {
         content
       } else {
-        Button { store.openServerDetails(id) } label: { content }
-          .buttonStyle(.plain).disabled(actions.busy).accessibilityLabel(name)
-          .accessibilityValue(presentation.label ?? "")
+        Button {
+          store.openServerDetails(id)
+        } label: {
+          content
+        }
+        .buttonStyle(.plain).disabled(actions.busy).accessibilityLabel(name)
+        .accessibilityValue(presentation.label ?? "")
       }
       if !warning && !id.isEmpty && connected && store.remotePersistence[id] == false {
         MachinePersistenceWarning(endpoint: id, name: name)

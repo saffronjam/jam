@@ -195,7 +195,8 @@ extension Store {
   func showServerAction(_ endpoint: String, kind: ServerAction.Kind) {
     guard !serverBusy.contains(endpoint) else { return }
     let name = endpoint.isEmpty ? "Local" : remotes.first { $0.id == endpoint }?.name ?? endpoint
-    let recovering = (endpoint.isEmpty && localTimeout != nil)
+    let recovering =
+      (endpoint.isEmpty && localTimeout != nil)
       || serverStatuses[endpoint]?.state == "inspection_failed"
     serverAction = ServerAction(
       endpoint: endpoint, name: name, kind: kind, dismissOnRecovery: kind == .inspect && recovering)

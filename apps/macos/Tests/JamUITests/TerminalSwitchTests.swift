@@ -187,7 +187,9 @@ struct WorktreeListFixture: View {
       window.orderFront(nil)
       store.removeWorktree(workspace, force: true)
       try wait("force-delete confirmation") { window.attachedSheet?.sheetParent === window }
-      assert(store.removalConfirmation?.target == .workspace(.delete(force: true)) && TerminalInputGate.blocked)
+      assert(
+        store.removalConfirmation?.target == .workspace(.delete(force: true))
+          && TerminalInputGate.blocked)
       try captureDialog(window.attachedSheet, name: "force-delete-" + theme.rawValue)
       window.attachedSheet?.cancelOperation(nil)
       try wait("cancel force-delete") {

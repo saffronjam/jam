@@ -87,7 +87,8 @@ struct UsageDetails: View {
       }
     }
     .onChange(of: credits?.redeemable.map(\.id)) {
-      if !applyingReset, let confirmation, credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
+      if !applyingReset, let confirmation,
+        credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
       {
         self.confirmation = nil
       }
@@ -107,12 +108,14 @@ struct UsageDetails: View {
         UsageBars(windows: report.windows, detailed: true, extra: report.extra)
       }
       if report.windows.isEmpty && report.extra?.percent == nil && report.error == nil,
-        let message = report.availabilityText {
+        let message = report.availabilityText
+      {
         Text(message).foregroundStyle(.secondary)
       }
       if let extra = report.extra {
         if let balance = extra.balance {
-          Text("\(balance.formatted(.number.precision(.fractionLength(0)))) \(extra.unit)").foregroundStyle(.secondary)
+          Text("\(balance.formatted(.number.precision(.fractionLength(0)))) \(extra.unit)")
+            .foregroundStyle(.secondary)
         }
         if extra.percent == nil, let amount = extra.amount {
           Text("\(extra.label) · \(amount)").foregroundStyle(.secondary)
@@ -152,7 +155,10 @@ struct UsageDetails: View {
           }
         }.frame(minHeight: 24).transition(.opacity)
       } else if applyingReset {
-        HStack { Spacer(); applyingSpinner }
+        HStack {
+          Spacer()
+          applyingSpinner
+        }
       } else if let credits {
         ForEach(credits.redeemable) { credit in
           HStack {

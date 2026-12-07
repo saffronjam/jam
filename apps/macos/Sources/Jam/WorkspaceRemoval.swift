@@ -31,7 +31,8 @@ struct WorkspaceRemovalConfirmation: Identifiable {
   var title: String {
     switch target {
     case .coordinator: "Close coordinator?"
-    case .workspace(.close(let group)): group ? "Close project and its open worktrees?" : "Close workspace?"
+    case .workspace(.close(let group)):
+      group ? "Close project and its open worktrees?" : "Close workspace?"
     case .workspace(.delete(let force)): force ? "Force delete checkout?" : "Delete checkout?"
     }
   }
@@ -105,7 +106,9 @@ struct WorkspaceRemoval {
 }
 
 extension Store {
-  func presentRemovalConfirmation(_ workspace: Workspace, target: WorkspaceRemovalConfirmation.Target) {
+  func presentRemovalConfirmation(
+    _ workspace: Workspace, target: WorkspaceRemovalConfirmation.Target
+  ) {
     guard removalConfirmation == nil, confirmedRemoval == nil else { return }
     removalConfirmation = WorkspaceRemovalConfirmation(workspace: workspace, target: target)
   }
