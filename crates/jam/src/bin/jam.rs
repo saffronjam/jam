@@ -13,6 +13,8 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    #[command(name = "__foreground", hide = true)]
+    Foreground { ticket: std::path::PathBuf },
     /// Install the newest stable Jam release and restart managed sessions.
     #[command(alias = "update")]
     Upgrade {
@@ -542,6 +544,7 @@ fn main() -> Result<()> {
         return server_control::apply_payload(request);
     }
     match &a.command {
+        Command::Foreground { ticket } => return shell::foreground(ticket),
         Command::Upgrade {
             check,
             yes,
@@ -989,6 +992,7 @@ fn main() -> Result<()> {
             return jam_core::server::serve();
         }
         Command::Skill(_)
+        | Command::Foreground { .. }
         | Command::Upgrade { .. }
         | Command::InstallCli
         | Command::UpgradeApply { .. }

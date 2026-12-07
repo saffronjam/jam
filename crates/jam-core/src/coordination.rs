@@ -1478,9 +1478,15 @@ pub(crate) fn release_legacy_shell(agent: &mut Value, exited: bool) -> bool {
     false
 }
 
-/// The restored pane's launcher execs this after the foreground provider exits.
+// Compatibility with an already-running launcher from the preceding installation.
 pub fn return_to_shell(agent: &str, status: i32) -> Result<()> {
-    use std::os::unix::process::CommandExt;
+    if finish_shell_agent(agent, status)? {
+        return crate::shell::return_to_prompt();
+    }
+    Ok(())
+}
+
+pub(crate) fn finish_shell_agent(agent: &str, status: i32) -> Result<bool> {
     let pane = std::env::var("JAM_PANE_ID").context("Missing shell pane")?;
     let mut returning = false;
     Board::open()?.update_agent(agent, |a| {
@@ -1497,12 +1503,7 @@ pub fn return_to_shell(agent: &str, status: i32) -> Result<()> {
         detach_shell_session(a);
         returning = true;
     })?;
-    if !returning {
-        return Ok(());
-    }
-    let args = shell_command();
-    Err(std::process::Command::new(&args[0]).args(&args[1..]).exec())
-        .context("Could not start login shell")
+    Ok(returning)
 }
 
 pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> Result<()> {
@@ -1514,24 +1515,9 @@ pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> R
     })
 }
 
-fn shell_command() -> Vec<std::ffi::OsString> {
-    let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
-    let login = matches!(
-        std::path::Path::new(&shell)
-            .file_name()
-            .and_then(|n| n.to_str()),
-        Some("zsh" | "bash" | "sh" | "fish")
-    );
-    let mut args = vec![shell];
-    if login {
-        args.push("-l".into());
-    }
-    args
-}
-
-pub(crate) fn pane_command(pane: &str) -> Result<Vec<std::ffi::OsString>> {
+pub(crate) fn pane_job(pane: &str) -> Result<crate::shell::Job> {
     let Some(a) = Board::open()?.agent_for_pane(pane)? else {
-        return Ok(shell_command());
+        return Ok(crate::shell::Job::Prompt);
     };
     if !crate::config::agent_enabled(field(&a, "provider")?) {
         bail!("Agent integration is disabled in Settings")
@@ -1539,33 +1525,10 @@ pub(crate) fn pane_command(pane: &str) -> Result<Vec<std::ffi::OsString>> {
     if a["paused"] == true {
         bail!("Coordinator is paused. Resume it explicitly")
     }
-    let exe = crate::cli_path()?;
-    let id = field(&a, "id")?;
-    if shell_launched(&a) {
-        // Keep a PTY session leader across the handoff. Caught signals reset
-        // in the child, so Ctrl-C still reaches the provider. Pass all paths as
-        // argv, never as shell source or keystrokes into a user's startup files.
-        let script = r#"trap : INT QUIT
-tty_state=$(stty -g)
-"$1" coordinate run "$2"
-status=$?
-stty "$tty_state"
-exec "$1" coordinate shell-return "$2" "$status""#;
-        return Ok(vec![
-            "/bin/sh".into(),
-            "-c".into(),
-            script.into(),
-            "jam".into(),
-            exe.into_os_string(),
-            id.into(),
-        ]);
-    }
-    Ok(vec![
-        exe.into_os_string(),
-        "coordinate".into(),
-        "run".into(),
-        id.into(),
-    ])
+    Ok(crate::shell::Job::Agent {
+        id: field(&a, "id")?.to_owned(),
+        shell_owned: shell_launched(&a),
+    })
 }
 fn hook_ready(input: &Value) -> Option<bool> {
     match input["hook_event_name"].as_str()? {
@@ -1671,7 +1634,7 @@ fn run_inner(agent: &str) -> Result<()> {
             "The previous conversation was not linked to Jam. Choose a saved session or start a new conversation."
         )
     }
-    let executable = provider_executable(&provider)?;
+    let executable = crate::shell::Environment::current()?.executable(&provider)?;
     let mut codex_instructions = None;
     if provider == "codex" {
         let context = instructions(&a)?;
@@ -1865,19 +1828,6 @@ fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool
     Ok(false)
 }
 
-pub(crate) fn provider_executable(provider: &str) -> Result<std::path::PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
-    let mut paths: Vec<_> =
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
-    if let Some(home) = std::env::var_os("HOME") {
-        let home = std::path::PathBuf::from(home);
-        paths.push(home.join(".local/bin"));
-        paths.push(home.join(".cargo/bin"));
-    }
-    paths.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
-    paths.into_iter().map(|p|p.join(provider)).find(|p|p.metadata().is_ok_and(|m|m.is_file() && m.permissions().mode() & 0o111 != 0)).with_context(||format!("{provider} is not installed or executable. Install it before starting this coordinator"))
-}
-
 pub fn read_hook_input() -> Value {
     let mut s = String::new();
     if !std::io::stdin().is_terminal() {
@@ -1950,7 +1900,8 @@ pub(crate) fn notify_agent(agent: &Value, nudge: &str) -> Result<()> {
         )?;
         return Ok(());
     }
-    let mut command = std::process::Command::new(provider_executable("codex")?);
+    let env = crate::shell::Environment::workspace(std::path::Path::new(field(agent, "path")?))?;
+    let mut command = env.command(&env.executable("codex")?);
     command
         .current_dir(field(agent, "path")?)
         .env_remove("CODEX_THREAD_ID");

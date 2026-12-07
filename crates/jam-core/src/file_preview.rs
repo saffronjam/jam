@@ -149,7 +149,7 @@ pub(crate) fn read(cwd: &Path, path: &str, op: PreviewRead) -> Result<PreviewFil
     Ok(result)
 }
 
-pub(crate) fn editor_command(path: &Path) -> Result<Vec<std::ffi::OsString>> {
+pub(crate) fn editor_command(path: &Path) -> Result<std::process::Command> {
     let setting = ["VISUAL", "EDITOR"]
         .into_iter()
         .filter_map(|k| std::env::var(k).ok())
@@ -157,17 +157,7 @@ pub(crate) fn editor_command(path: &Path) -> Result<Vec<std::ffi::OsString>> {
         .unwrap_or_else(|| "nano".into());
     let editor = shell_words::split(&setting).context("Invalid terminal editor setting")?;
     ensure!(!editor.is_empty(), "Empty terminal editor setting");
-    // Only the editor gets the path. The PTY then becomes an interactive shell.
-    let mut args: Vec<std::ffi::OsString> = [
-        "/bin/sh",
-        "-c",
-        r#"trap : INT QUIT; "$@"; exec "${SHELL:-/bin/sh}" -i"#,
-        "jam-editor",
-    ]
-    .into_iter()
-    .map(Into::into)
-    .collect();
-    args.extend(editor.into_iter().map(Into::into));
-    args.push(path.as_os_str().to_owned());
-    Ok(args)
+    let mut command = std::process::Command::new(&editor[0]);
+    command.args(&editor[1..]).arg(path);
+    Ok(command)
 }

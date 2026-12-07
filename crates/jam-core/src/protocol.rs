@@ -730,12 +730,17 @@ pub fn call_at(path: &std::path::Path, req: Request) -> Result<Message> {
     let started = std::time::Instant::now();
     let diagnostic = |phase, error| request_error(path, &req, started, phase, error);
     let mut s = connect_to(path).map_err(|e| diagnostic("handshake", e))?;
-    if matches!(
-        req,
-        Request::UsageResetCredits { .. } | Request::RedeemUsageReset { .. }
-    ) {
-        // Opening Codex and reading/verifying the account can each take 20s.
-        s.set_read_timeout(Some(std::time::Duration::from_secs(65)))?;
+    // Allow time for interactive shell startup as well as the provider's own
+    // calls. A slow profile must be able to return its specific startup error.
+    let provider_timeout = match req {
+        Request::Configure { .. } => Some(35),
+        Request::AgentModels { .. }
+        | Request::UsageResetCredits { .. }
+        | Request::RedeemUsageReset { .. } => Some(100),
+        _ => None,
+    };
+    if let Some(seconds) = provider_timeout {
+        s.set_read_timeout(Some(std::time::Duration::from_secs(seconds)))?;
     }
     s.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
     write_request(&mut s, &req).map_err(|e| diagnostic("write", e))?;

@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    process::{Child, ChildStdin, Command, Stdio},
+    process::{Child, ChildStdin, Stdio},
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -18,8 +18,13 @@ pub(crate) struct Rpc {
 }
 impl Rpc {
     pub(crate) fn start(agent: &Value) -> Result<Self> {
-        let executable = crate::coordination::provider_executable("codex")?;
-        let mut command = Command::new(executable);
+        let env = crate::shell::Environment::workspace(std::path::Path::new(
+            agent["path"].as_str().context("Missing agent directory")?,
+        ))?;
+        Self::start_in(agent, &env)
+    }
+    fn start_in(agent: &Value, env: &crate::shell::Environment) -> Result<Self> {
+        let mut command = env.command(&env.executable("codex")?);
         command
             .args(["app-server", "--listen", "stdio://"])
             .current_dir(agent["path"].as_str().context("Missing agent directory")?)
@@ -161,9 +166,12 @@ impl Drop for Rpc {
     }
 }
 
-pub(crate) fn catalog(home: &str) -> Result<crate::model_catalog::Catalog> {
+pub(crate) fn catalog(
+    home: &str,
+    env: &crate::shell::Environment,
+) -> Result<crate::model_catalog::Catalog> {
     use crate::model_catalog::{Catalog, Model};
-    let mut rpc = Rpc::start(&json!({"path":home}))?;
+    let mut rpc = Rpc::start_in(&json!({"path":home}), env)?;
     let config = rpc.call("config/read", json!({"includeLayers":false}))?;
     let configured = config["config"]["model"].as_str().map(str::to_owned);
     let mut models = vec![];
@@ -218,7 +226,7 @@ pub(crate) fn catalog(home: &str) -> Result<crate::model_catalog::Catalog> {
 }
 
 pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
-    let mut rpc = Rpc::start(agent)?;
+    let mut rpc = Rpc::start_in(agent, &crate::shell::Environment::current()?)?;
     let config = rpc.call(
         "config/read",
         json!({"includeLayers":false,"cwd":agent["path"]}),

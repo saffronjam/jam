@@ -2,7 +2,7 @@ use crate::*;
 use anyhow::{Context, Result, bail};
 use crossbeam_channel::{Sender, bounded};
 use fs2::FileExt;
-use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use portable_pty::{PtySize, native_pty_system};
 use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
@@ -408,7 +408,7 @@ fn cwd_path(value: &str) -> Option<String> {
 fn spawn(pane: Pane) -> Result<Handle> {
     spawn_command(pane, None)
 }
-fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Result<Handle> {
+fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<Handle> {
     let directory = fs::metadata(&pane.cwd)
         .with_context(|| format!("Cannot open terminal directory: {}", pane.cwd))?;
     if !directory.is_dir() {
@@ -438,15 +438,12 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                 pixel_width: 0,
                 pixel_height: 0,
             })?;
-            let args = match command {
-                Some(args) => args,
-                None => crate::coordination::pane_command(&pane.id)?,
+            let job = match command {
+                Some(job) => job,
+                None => crate::coordination::pane_job(&pane.id)?,
             };
-            let mut cmd = CommandBuilder::new(&args[0]);
-            cmd.args(&args[1..]);
-            cmd.cwd(&pane.cwd);
-            cmd.env("TERM", "xterm-256color");
-            cmd.env("COLORTERM", "truecolor");
+            let (mut cmd, mut handoff) =
+                crate::shell::Handoff::command(job, std::path::Path::new(&pane.cwd))?;
             cmd.env("JAM_PANE_ID", &pane.id);
             cmd.env(
                 "JAM_PANE_GENERATION",
@@ -454,20 +451,6 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
             );
             cmd.env("JAM_WORKSPACE_ID", &pane.workspace);
             cmd.env("JAM_SOCKET", socket());
-            if let Ok(cli) = crate::cli_path()
-                && let Some(bin) = cli.parent()
-                && bin.is_dir()
-            {
-                cmd.env("JAM_SKILL_PATH", bin.join("SKILL.md"));
-                cmd.env(
-                    "PATH",
-                    format!(
-                        "{}:{}",
-                        bin.display(),
-                        std::env::var("PATH").unwrap_or_default()
-                    ),
-                );
-            }
             let mut child = Process::new(pair.slave.spawn_command(cmd)?);
             spawned_pid.store(
                 child.child.process_id().unwrap_or(0),
@@ -565,6 +548,18 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                         m.agent_provider = None;
                         m.agent_source = None;
                         activity.update_pane(&mut m);
+                    }
+                }
+                if let Some(ticket) = &handoff {
+                    match ticket.delivered(exited) {
+                        Ok(true) => handoff = None,
+                        Ok(false) => (),
+                        Err(error) => {
+                            meta.lock().unwrap().launch_error = Some(error.to_string());
+                            vt.vt_write(format!("\r\nJam: {error}\r\n").as_bytes());
+                            child.terminate()?;
+                            handoff = None;
+                        }
                     }
                 }
                 // PTY EOF and root exit are independent: reap the root even
@@ -731,6 +726,12 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                                                 .contains(libghostty_vt::key::Mods::CTRL)))
                                     {
                                         crate::recovery::cancel_input(&pane.id)?;
+                                        if handoff.take().is_some() {
+                                            meta.lock().unwrap().launch_error =
+                                                Some("Shell startup cancelled".into());
+                                            child.terminate()?;
+                                            return Ok(Message::Ok);
+                                        }
                                     }
                                     write(&b)?;
                                     Ok(Message::Ok)
@@ -821,6 +822,12 @@ fn spawn_command(mut pane: Pane, command: Option<Vec<std::ffi::OsString>>) -> Re
                                 Request::Send { data, .. } => {
                                     if data == [3] || data == [27] {
                                         crate::recovery::cancel_input(&pane.id)?;
+                                        if handoff.take().is_some() {
+                                            meta.lock().unwrap().launch_error =
+                                                Some("Shell startup cancelled".into());
+                                            child.terminate()?;
+                                            return Ok(Message::Ok);
+                                        }
                                     }
                                     if exited {
                                         bail!("pane exited")
@@ -1016,7 +1023,7 @@ fn new_pane_command(
     s: &mut Server,
     path: String,
     workspace: String,
-    command: Option<Vec<std::ffi::OsString>>,
+    command: Option<crate::shell::Job>,
 ) -> Result<String> {
     let id = id();
     let p = Pane {
@@ -1045,7 +1052,7 @@ fn add_terminal_tab(
     s: &mut Server,
     workspace: String,
     cwd: String,
-    command: Option<Vec<std::ffi::OsString>>,
+    command: Option<crate::shell::Job>,
     name: Option<String>,
 ) -> Result<()> {
     let index = s
@@ -1299,7 +1306,8 @@ fn refresh_pane_metadata(s: &mut Server) {
             pane.launch_error = agent["launch_error"]
                 .as_str()
                 .or(agent["recovery"]["error"].as_str())
-                .map(str::to_owned);
+                .map(str::to_owned)
+                .or_else(|| pane.launch_error.take());
             match agent["recovery"]["state"].as_str() {
                 Some("pending" | "dispatching" | "accepted") => pane.status = "Recovering…".into(),
                 Some("failed") => pane.status = "recovery_failed".into(),
@@ -1489,16 +1497,6 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 path: path.to_string_lossy().into_owned(),
                 directories,
             });
-        }
-        Request::Configure { settings } => {
-            crate::config::apply_host_settings(settings)?;
-            let providers: std::collections::BTreeMap<_, _> = ["claude", "codex"]
-                .into_iter()
-                .map(|p| (p, crate::coordination::provider_executable(p).is_ok()))
-                .collect();
-            return Ok(Message::Settings(
-                serde_json::json!({"providers": providers}),
-            ));
         }
         Request::CloseTab { tab } => {
             let w = s
@@ -1783,7 +1781,6 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
             if !crate::config::agent_enabled(provider) {
                 bail!("{provider} integration is disabled in Settings")
             }
-            crate::coordination::provider_executable(provider)?;
             let mut board = crate::coordination::Board::open()?;
             let role = v["role"].as_str().unwrap_or("coordinator");
             let history = board.snapshot()?;
@@ -1951,7 +1948,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 .find(|p| p.id == pane)
                 .context("Pane missing")?;
             let path = std::path::Path::new(&path);
-            let args = crate::file_preview::editor_command(path)?;
+            let job = crate::shell::Job::Editor(path.into());
             let name = format!(
                 "Edit {}",
                 path.file_name()
@@ -1962,7 +1959,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 s,
                 owner.workspace.clone(),
                 owner.cwd.clone(),
-                Some(args),
+                Some(job),
                 Some(name),
             )?;
         }
@@ -2212,7 +2209,6 @@ fn validate_initial_tab(s: &Server, location: &WorkspaceLocation, tab: &InitialT
         if !crate::config::agent_enabled(provider) {
             bail!("{provider} integration is disabled in Settings");
         }
-        crate::coordination::provider_executable(provider)?;
         let board = crate::coordination::Board::open()?;
         if let Some(parent) = parent {
             let owner = board.get(parent)?;
@@ -3002,6 +2998,29 @@ pub fn serve() -> Result<()> {
                     write_frame(&mut stream, &reply)?;
                     return Ok(());
                 }
+                if let Request::Configure { ref settings } = r {
+                    crate::config::apply_host_settings(settings.clone())?;
+                    let home = std::env::var_os("HOME").context("Home directory unavailable")?;
+                    let environment =
+                        crate::shell::Environment::workspace(std::path::Path::new(&home));
+                    let providers: std::collections::BTreeMap<_, _> = ["claude", "codex"]
+                        .into_iter()
+                        .map(|p| {
+                            (
+                                p,
+                                environment
+                                    .as_ref()
+                                    .is_ok_and(|env| env.executable(p).is_ok()),
+                            )
+                        })
+                        .collect();
+                    let mut settings = serde_json::json!({"providers":providers});
+                    if let Err(error) = environment {
+                        settings["provider_error"] = serde_json::json!(format!("{error:#}"));
+                    }
+                    write_frame(&mut stream, &Message::Settings(settings))?;
+                    return Ok(());
+                }
                 if let Request::AgentModels {
                     ref provider,
                     refresh,
@@ -3627,7 +3646,7 @@ mod tests {
     #[test]
     fn darwin_zombie_only_group_eperm_is_verified_before_reaping() {
         let pair = native_pty_system().openpty(PtySize::default()).unwrap();
-        let mut command = CommandBuilder::new("/bin/sh");
+        let mut command = portable_pty::CommandBuilder::new("/bin/sh");
         command.args(["-c", "exit 0"]);
         let mut process = Process::new(pair.slave.spawn_command(command).unwrap());
         drop(pair.slave);
@@ -3656,7 +3675,7 @@ mod tests {
     #[test]
     fn darwin_live_group_member_prevents_empty_group_classification() {
         let pair = native_pty_system().openpty(PtySize::default()).unwrap();
-        let mut command = CommandBuilder::new("/bin/sh");
+        let mut command = portable_pty::CommandBuilder::new("/bin/sh");
         command.args(["-c", "sleep 60 & wait"]);
         let mut process = Process::new(pair.slave.spawn_command(command).unwrap());
         drop(pair.slave);

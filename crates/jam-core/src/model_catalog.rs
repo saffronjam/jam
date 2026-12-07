@@ -92,14 +92,17 @@ pub fn load(provider: &str, refresh: bool) -> Result<Catalog> {
     if !["claude", "codex"].contains(&provider) {
         bail!("Unknown agent provider")
     }
-    let executable = crate::coordination::provider_executable(provider)?;
     let home = std::env::var("HOME").context("Home directory unavailable")?;
-    let profile = std::env::var(if provider == "claude" {
-        "CLAUDE_CONFIG_DIR"
-    } else {
-        "CODEX_HOME"
-    })
-    .unwrap_or_default();
+    let env = crate::shell::Environment::workspace(std::path::Path::new(&home))?;
+    let executable = env.executable(provider)?;
+    let profile = env
+        .get(if provider == "claude" {
+            "CLAUDE_CONFIG_DIR"
+        } else {
+            "CODEX_HOME"
+        })
+        .unwrap_or_default()
+        .to_string_lossy();
     let key = format!("{provider}:{home}:{profile}:{}", executable.display());
     let cached = || {
         CACHE
@@ -118,9 +121,9 @@ pub fn load(provider: &str, refresh: bool) -> Result<Catalog> {
         return Ok(catalog);
     }
     let catalog = if provider == "claude" {
-        claude(&executable, &home, Duration::from_secs(15))?
+        claude(env.command(&executable), &home, Duration::from_secs(15))?
     } else {
-        crate::codex_session::catalog(&home)?
+        crate::codex_session::catalog(&home, &env)?
     };
     let mut cache = CACHE.lock().unwrap();
     if cache.len() >= 8 {
@@ -170,8 +173,8 @@ fn drain(
         }
     }
 }
-fn claude(executable: &std::path::Path, home: &str, timeout: Duration) -> Result<Catalog> {
-    let mut child = Command::new(executable)
+fn claude(mut command: Command, home: &str, timeout: Duration) -> Result<Catalog> {
+    let mut child = command
         .current_dir(home)
         .process_group(0)
         .args([
@@ -287,7 +290,7 @@ mod tests {
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
         let total = Instant::now();
         let result = claude(
-            &executable,
+            Command::new(&executable),
             dir.path().to_str().unwrap(),
             Duration::from_secs(2),
         )
@@ -304,7 +307,7 @@ mod tests {
         let started = Instant::now();
         assert!(
             claude(
-                &executable,
+                Command::new(&executable),
                 dir.path().to_str().unwrap(),
                 Duration::from_millis(100)
             )
