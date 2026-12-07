@@ -5,7 +5,11 @@ use std::{
     cell::{Cell, RefCell},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::mpsc::{self, Receiver, SyncSender},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+    },
 };
 
 #[derive(Clone)]
@@ -19,6 +23,7 @@ pub enum Selection {
 pub enum Event {
     Layout(String, Box<State>, Selection),
     Error(String),
+    StartFailed(String),
     CreateFailed(String),
     ReorderFailed(String),
 }
@@ -28,6 +33,7 @@ pub enum Event {
     reason = "The bounded input queue keeps requests inline to avoid allocating on every keystroke"
 )]
 enum Action {
+    RetryStart,
     Request(Request),
     Paste {
         pane: String,
@@ -39,6 +45,7 @@ enum Action {
 #[derive(Clone)]
 pub struct Session {
     requests: SyncSender<Action>,
+    local_server_restarting: Arc<AtomicBool>,
     pub config: Rc<RefCell<jam_core::config::Config>>,
     pub theme: Rc<Cell<crate::theme::Theme>>,
 }
@@ -55,34 +62,62 @@ impl Session {
                 events.unbounded_send(Event::Error(format!("Could not load settings: {error}")));
             jam_core::config::Config::default()
         });
-        let host_settings = config.clone().into();
+        let host_settings: jam_core::config::HostSettings = config.clone().into();
+        let local_server_restarting = Arc::new(AtomicBool::new(false));
+        let restarting = Arc::clone(&local_server_restarting);
         std::thread::spawn(move || {
             let run = || -> Result<()> {
-                jam_client::start(&daemon)?;
-                if let Message::HostInfo { incarnation, .. } = call(Request::HostInfo)? {
-                    input::observe_server(&socket(), &incarnation);
+                loop {
+                    match start_session(&daemon, directory.as_deref(), &host_settings) {
+                        Ok(initial) => {
+                            events.unbounded_send(initial)?;
+                            break;
+                        }
+                        Err(error) => {
+                            let warning = format!("Could not open the local session.\n{error:#}");
+                            events.unbounded_send(Event::StartFailed(warning.clone()))?;
+                            // Discard input addressed to the failed session. A deliberate action
+                            // can bring the Retry card back after its timeout.
+                            loop {
+                                match requests.recv() {
+                                    Ok(Action::RetryStart) => break,
+                                    Ok(Action::Request(Request::State)) => continue,
+                                    Ok(_) => events
+                                        .unbounded_send(Event::StartFailed(warning.clone()))?,
+                                    Err(_) => return Ok(()),
+                                }
+                            }
+                        }
+                    }
                 }
-                call(Request::Configure {
-                    settings: host_settings,
-                })?;
-                let initial = match directory {
-                    Some(ref path) => open_workspace(path)?,
-                    None => Event::Layout(
-                        String::new(),
-                        Box::new(state(call(Request::State)?)?),
-                        Selection::Keep,
-                    ),
-                };
-                events.unbounded_send(initial)?;
                 let mut consumed_key = None::<(String, u32)>;
                 for action in requests {
+                    let local_observation = match &action {
+                        Action::Request(Request::State) => true,
+                        Action::Request(
+                            Request::FocusPane { pane } | Request::Acknowledge { pane },
+                        ) => jam_client::endpoint::of(pane).is_empty(),
+                        _ => false,
+                    };
+                    if local_observation && restarting.load(Ordering::Acquire) {
+                        continue;
+                    }
                     let creating = matches!(
                         &action,
-                        Action::Request(Request::NewTab { .. } | Request::Split { .. })
+                        Action::Request(
+                            Request::NewTab { .. }
+                                | Request::NewPane { .. }
+                                | Request::Split { .. }
+                        )
                     );
-                    let reordering =
-                        matches!(&action, Action::Request(Request::ReorderWorkspaces { .. }));
+                    let reordering = matches!(
+                        &action,
+                        Action::Request(
+                            Request::ReorderWorkspaces { .. } | Request::MoveTab { .. }
+                        )
+                    );
                     let result = match action {
+                        Action::RetryStart => continue,
                         Action::Request(request) => {
                             if let Request::Key {
                                 pane, key, release, ..
@@ -133,6 +168,10 @@ impl Session {
                     let event = match result {
                         Ok(Some(event)) => event,
                         Ok(None) => continue,
+                        // A file or focus notification can start just before the old socket closes.
+                        Err(_) if local_observation && restarting.load(Ordering::Acquire) => {
+                            continue;
+                        }
                         Err(e) if reordering => Event::ReorderFailed(format!("{e:#}")),
                         Err(e) if creating => Event::CreateFailed(format!("{e:#}")),
                         Err(e) => Event::Error(format!("{e:#}")),
@@ -150,11 +189,21 @@ impl Session {
         (
             Self {
                 requests: tx,
+                local_server_restarting,
                 config: Rc::new(RefCell::new(config)),
                 theme: Rc::new(Cell::new(crate::settings::saved_theme())),
             },
             rx,
         )
+    }
+
+    pub fn retry_start(&self) -> Result<()> {
+        self.enqueue(Action::RetryStart)
+    }
+
+    pub fn set_local_server_restarting(&self, restarting: bool) {
+        self.local_server_restarting
+            .store(restarting, Ordering::Release);
     }
 
     pub fn send(&self, request: Request) -> Result<()> {
@@ -205,6 +254,28 @@ fn state(reply: Message) -> Result<State> {
         Message::State(s) => Ok(s),
         Message::Error(e) => bail!("{e}"),
         _ => bail!("Expected workspace state from jamd"),
+    }
+}
+
+fn start_session(
+    daemon: &Path,
+    directory: Option<&Path>,
+    settings: &jam_core::config::HostSettings,
+) -> Result<Event> {
+    jam_client::start(daemon)?;
+    if let Message::HostInfo { incarnation, .. } = call(Request::HostInfo)? {
+        input::observe_server(&socket(), &incarnation);
+    }
+    call(Request::Configure {
+        settings: settings.clone(),
+    })?;
+    match directory {
+        Some(path) => open_workspace(path),
+        None => Ok(Event::Layout(
+            String::new(),
+            Box::new(state(call(Request::State)?)?),
+            Selection::Keep,
+        )),
     }
 }
 
@@ -283,8 +354,12 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
         }
         Request::FocusPane { pane } => {
             let pane = pane.clone();
-            endpoint::call(&host, request)?;
-            jam_client::observed_focus(&pane);
+            match endpoint::call(&host, request) {
+                Ok(_) => jam_client::observed_focus(&pane),
+                // A close on this or another client can retire the pane before GTK's focus report arrives.
+                Err(error) if error.to_string() == "pane missing" => (),
+                Err(error) => return Err(error),
+            }
             return Ok(None);
         }
         _ => {}
@@ -292,6 +367,7 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
     let layout = state(endpoint::call(&host, request.clone())?)?;
     let selection = match request {
         Request::MovePane { pane, .. } => Selection::Pane(pane),
+        Request::NewPane { tab } | Request::MoveTab { tab, .. } => Selection::Tab(tab),
         Request::NewTab { workspace } => {
             let tab = layout
                 .workspaces

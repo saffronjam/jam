@@ -52,7 +52,24 @@ struct AgentUsageReport: Decodable, Equatable, Identifiable {
   var needsKeychainAccess: Bool {
     provider == "claude" && error?.localizedCaseInsensitiveContains("Keychain") == true
   }
-  var availabilityText: String {
+  var displayError: String? {
+    switch error {
+    case "Sign in again to read usage", "Sign in to Claude on this machine to read usage",
+      "Sign in to Codex with ChatGPT to read usage", "Sign in to this agent profile to read usage":
+      return "Login required"
+    default: return error
+    }
+  }
+  var loginRequired: Bool { displayError == "Login required" }
+  private var rateLimited: Bool { error == "Usage service rate limited. Retrying later" }
+  var detailsError: String? { rateLimited ? nil : displayError }
+  var hasDetails: Bool {
+    if loginRequired { return false }
+    return !rateLimited || accountKey != nil || !windows.isEmpty || extra != nil
+  }
+  var availabilityText: String? {
+    if loginRequired { return displayError }
+    if rateLimited { return nil }
     if checking { return "Reading usage…" }
     if needsKeychainAccess { return "Keychain access needed" }
     return error ?? "No usage limits reported"
@@ -101,7 +118,7 @@ struct AgentUsagePage: Identifiable, Equatable {
     for (endpoint, _) in machines {
       for report in reports[endpoint] ?? []
       where report.activeSessions > 0 || report.accountKey != nil || report.accountLabel != nil
-        || report.lastSuccessAt != nil
+        || report.lastSuccessAt != nil || report.loginRequired
       {
         let email = report.normalizedEmail
         let key: String

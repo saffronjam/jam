@@ -165,9 +165,14 @@ fn append_workspace<'a>(
 }
 
 pub(super) fn content(line: &gtk::Box, indicator: &gtk::Stack, row: &Row) -> gtk::Overlay {
-    line.set_margin_start(icon_leading(row.branches.len()) - ICON_PADDING);
+    let band = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    band.add_css_class("jam-workspace-band");
+    band.set_margin_start(icon_leading(0) - ICON_PADDING);
+    line.set_margin_start(icon_leading(row.branches.len()) - icon_leading(0));
+    line.set_hexpand(true);
+    band.append(line);
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(line));
+    overlay.set_child(Some(&band));
     indicator.set_halign(gtk::Align::Start);
     indicator.set_margin_start(STATUS_LEADING);
     overlay.add_overlay(indicator);

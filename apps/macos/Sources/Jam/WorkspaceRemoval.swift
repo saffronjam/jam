@@ -20,21 +20,26 @@ enum WorkspaceRemovalAction: Equatable {
 }
 
 struct WorkspaceRemovalConfirmation: Identifiable {
+  enum Target: Equatable {
+    case workspace(WorkspaceRemovalAction)
+    case coordinator(pane: String)
+  }
   let id = UUID()
   let workspace: Workspace
-  let action: WorkspaceRemovalAction
+  let target: Target
 
   var title: String {
-    switch action {
-    case .close(let group): group ? "Close project and its open worktrees?" : "Close workspace?"
-    case .delete(let force): force ? "Force delete checkout?" : "Delete checkout?"
+    switch target {
+    case .coordinator: "Close coordinator?"
+    case .workspace(.close(let group)): group ? "Close project and its open worktrees?" : "Close workspace?"
+    case .workspace(.delete(let force)): force ? "Force delete checkout?" : "Delete checkout?"
     }
   }
 
   var button: String {
-    switch action {
-    case .close: "Close"
-    case .delete(let force): force ? "Force Delete" : "Delete"
+    switch target {
+    case .coordinator, .workspace(.close): "Close"
+    case .workspace(.delete(let force)): force ? "Force Delete" : "Delete"
     }
   }
 }
@@ -57,8 +62,10 @@ struct WorkspaceDialogs: ViewModifier {
         request in
         VStack(alignment: .leading, spacing: 14) {
           Text(request.title).font(.headline)
-          switch request.action {
-          case .close(let group):
+          switch request.target {
+          case .coordinator:
+            Text("This closes the coordinator session in “\(request.workspace.name)”.")
+          case .workspace(.close(let group)):
             let affected =
               [request.workspace]
               + (group ? store.workspaces.filter { $0.parent == request.workspace.id } : [])
@@ -68,7 +75,7 @@ struct WorkspaceDialogs: ViewModifier {
               }.frame(maxWidth: .infinity, alignment: .leading)
             }.frame(height: min(CGFloat(affected.count * 22), 176))
             Text("Running terminals will stop. Checkout files and branches will be preserved.")
-          case .delete(let force):
+          case .workspace(.delete(let force)):
             Text(request.workspace.path).textSelection(.enabled)
             Text("This stops its terminals and deletes checkout files. Branches are preserved.")
             if force {
@@ -98,9 +105,9 @@ struct WorkspaceRemoval {
 }
 
 extension Store {
-  func presentRemovalConfirmation(_ workspace: Workspace, action: WorkspaceRemovalAction) {
+  func presentRemovalConfirmation(_ workspace: Workspace, target: WorkspaceRemovalConfirmation.Target) {
     guard removalConfirmation == nil, confirmedRemoval == nil else { return }
-    removalConfirmation = WorkspaceRemovalConfirmation(workspace: workspace, action: action)
+    removalConfirmation = WorkspaceRemovalConfirmation(workspace: workspace, target: target)
   }
 
   // A checkout with local changes may immediately need the force-delete sheet.
@@ -111,8 +118,15 @@ extension Store {
     guard let workspace = workspaces.first(where: { $0.id == request.workspace.id }),
       workspace.path == request.workspace.path, !isWorkspacePending(workspace.id)
     else { return }
-    if case .delete = request.action, config?.allowWorkspaceDeletion == false { return }
-    beginWorkspaceRemoval(workspace, action: request.action)
+    switch request.target {
+    case .coordinator(let pane):
+      guard workspace.coordinator?.pane == pane else { return }
+      if selected == workspace.id && surface == .coordinator { select(workspace.id) }
+      self.request(["Close": ["pane": pane]])
+    case .workspace(let action):
+      if case .delete = action, config?.allowWorkspaceDeletion == false { return }
+      beginWorkspaceRemoval(workspace, action: action)
+    }
   }
 
   var currentRemoval: WorkspaceRemoval? {

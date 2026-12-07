@@ -122,9 +122,8 @@ def check_rename(desktop, showing, origin, cli):
     pill = bounds(anchor)
     click(anchor, button=0x111)
     item = bounds(find(Atspi.Role.MENU_ITEM, "Rename"))
-    # The native popover opens below the press. Its AT-SPI window origin
-    # differs from the main window's, so use its row height at that anchor.
-    desktop.move_to(dx + pill.x + pill.width / 2,
+    # This tab has room for a menu extending down and right from the press.
+    desktop.move_to(dx + pill.x + pill.width / 2 + item.width / 2,
                     dy + pill.y + pill.height / 2 + item.height * .75)
     desktop.click()
     edit("Tab name")

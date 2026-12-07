@@ -112,15 +112,7 @@ impl Slide {
 
 impl Drag {
     fn destination(&self, dy: f64) -> usize {
-        let center = self.source_center + dy;
-        let mut next = self.index;
-        while next < self.other_centers.len() && center > self.other_centers[next] + 3. {
-            next += 1;
-        }
-        while next > 0 && center < self.other_centers[next - 1] - 3. {
-            next -= 1;
-        }
-        next
+        crate::motion::reorder_index(&self.other_centers, self.index, self.source_center + dy)
     }
 
     fn rows(&self) -> Vec<gtk::ListBoxRow> {

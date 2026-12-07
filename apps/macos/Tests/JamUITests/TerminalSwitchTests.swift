@@ -187,7 +187,7 @@ struct WorktreeListFixture: View {
       window.orderFront(nil)
       store.removeWorktree(workspace, force: true)
       try wait("force-delete confirmation") { window.attachedSheet?.sheetParent === window }
-      assert(store.removalConfirmation?.action == .delete(force: true) && TerminalInputGate.blocked)
+      assert(store.removalConfirmation?.target == .workspace(.delete(force: true)) && TerminalInputGate.blocked)
       try captureDialog(window.attachedSheet, name: "force-delete-" + theme.rawValue)
       window.attachedSheet?.cancelOperation(nil)
       try wait("cancel force-delete") {
@@ -1698,7 +1698,11 @@ struct WorktreeListFixture: View {
     assert(sidebar.menu(item).item(withTitle: "Add Coordinator")?.image == nil)
     assert(sidebar.menu(item).item(withTitle: "Open Coordinator") == nil)
     assert(sidebar.menu(item).item(withTitle: "Tasks and Agents…") == nil)
-    assert(sidebar.menu(child).item(withTitle: "Close Coordinator") != nil)
+    (sidebar.menu(child).item(withTitle: "Close Coordinator") as! SidebarMenuItem).callback()
+    assert(store.removalConfirmation?.target == .coordinator(pane: coordinator.pane))
+    store.removalConfirmation = nil
+    store.finishRemovalConfirmation()
+    assert(store.panes[coordinator.pane] != nil && store.workspaceRemovals.isEmpty)
     func coordinatorRow() -> WorkspaceRow {
       outline.rowView(atRow: outline.row(forItem: child), makeIfNecessary: true) as! WorkspaceRow
     }
@@ -1711,21 +1715,24 @@ struct WorktreeListFixture: View {
       assert(coordinatorRow() === activityRow && activityRow.status == status)
       assert(outline.view(atColumn: 0, row: rowIndex, makeIfNecessary: true) === activityCell)
     }
-    assert(
-      coordinatorRow().tint == nil,
-      "Untinted coordinator must not inherit the workspace's row highlight")
+    assert(coordinatorRow().tint == nil)
     assert(WorkspaceTint.hex(coordinatorRow().groupTint!) == "#E46B6B")
+    let coordinatorIcon = activityCell.subviews.compactMap { $0 as? NSImageView }.first!
+    assert(WorkspaceTint.hex(coordinatorIcon.contentTintColor!) == "#E46B6B")
     let tintChoices = sidebar.menu(child).item(withTitle: "Tint")!.submenu!
     (tintChoices.item(withTitle: "Blue") as! SidebarMenuItem).callback()
     sidebar.update(outline)
     assert(store.workspaceTints[coordinator.id] == "#6EA1E6")
     assert(store.workspaceTints[workspace.id] == "#E46B6B")
     assert(WorkspaceTint.hex(coordinatorRow().tint!) == "#6EA1E6")
+    assert(WorkspaceTint.hex(coordinatorIcon.contentTintColor!) == "#6EA1E6")
+    assert(WorkspaceTint.hex(coordinatorRow().groupTint!) == "#E46B6B")
     assert(coordinatorRow() === activityRow)
     assert(outline.view(atColumn: 0, row: rowIndex, makeIfNecessary: true) === activityCell)
     (tintChoices.item(withTitle: "Default") as! SidebarMenuItem).callback()
     sidebar.update(outline)
     assert(coordinatorRow().tint == nil)
+    assert(WorkspaceTint.hex(coordinatorIcon.contentTintColor!) == "#E46B6B")
     assert(sidebar.menu(child).item(withTitle: "Rename") == nil)
     assert(sidebar.dragSession(child, grabY: 0, outline: outline) == nil)
     outline.selectRowIndexes(
@@ -2539,6 +2546,9 @@ struct WorktreeListFixture: View {
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     let outline = sidebar(in: window)
     let machine = outline.coordinator!.items["machine:" + remote]!
+    let workspaceMenu = outline.coordinator!.menu(machine)
+    assert(workspaceMenu.items.map(\.title) == ["New Workspace"])
+    assert(!workspaceMenu.items[0].isEnabled)
     let row = outline.row(forItem: machine)
     let count = outline.numberOfRows
     let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: true) as! WorkspaceCell

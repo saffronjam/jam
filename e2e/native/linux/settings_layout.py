@@ -4,6 +4,51 @@ import time
 from measure_terminal import Atspi, wait
 
 
+def check_template_history(desktop, showing, origin):
+    field = wait(lambda: showing(Atspi.Role.TEXT, "Worktree path template"), "path template")[0]
+    original = Atspi.Text.get_text(field, 0, -1)
+
+    def expect(value):
+        wait(lambda: Atspi.Text.get_text(field, 0, -1) == value, f"template text {value!r}")
+
+    Atspi.Text.set_caret_offset(field, len(original))
+    for token in ("{{repo}}", "{{worktree}}"):
+        assert Atspi.Action.do_action(showing(Atspi.Role.PUSH_BUTTON, token)[0], 0)
+        expect(original + token)
+        desktop.chord(29, 44)  # Ctrl+Z
+        expect(original)
+        desktop.chord(29, 42, 44)  # Ctrl+Shift+Z
+        expect(original + token)
+        desktop.chord(29, 44)
+        expect(original)
+    desktop.chord(29, 30)  # Select all, then replace the selection in one edit.
+    assert Atspi.Action.do_action(showing(Atspi.Role.PUSH_BUTTON, "{{repo}}")[0], 0)
+    expect("{{repo}}")
+    desktop.chord(29, 44)
+    expect(original)
+    desktop.chord(107)
+    for token in ("{{repo}}", "{{worktree}}"):
+        assert Atspi.Action.do_action(showing(Atspi.Role.PUSH_BUTTON, token)[0], 0)
+    expect(original + "{{repo}}{{worktree}}")
+    desktop.chord(29, 44)
+    expect(original + "{{repo}}")
+    desktop.chord(29, 44)
+    expect(original)
+    # Tab scrolls the first Insert button into view. Click it with the mouse
+    # and undo immediately, without manually focusing the editor.
+    desktop.chord(107)
+    desktop.chord(15)
+    repo = showing(Atspi.Role.PUSH_BUTTON, "{{repo}}")[0]
+    wait(lambda: repo.get_state_set().contains(Atspi.StateType.FOCUSED), "focused Insert button")
+    time.sleep(.28)
+    box = repo.get_extents(Atspi.CoordType.WINDOW)
+    desktop.move_to(origin[0] + box.x + box.width / 2, origin[1] + box.y + box.height / 2)
+    desktop.click()
+    expect(original + "{{repo}}")
+    desktop.chord(29, 44)
+    expect(original)
+
+
 def check_settings(desktop, showing, origin, output):
     dx, dy = origin
 
@@ -36,6 +81,42 @@ def check_settings(desktop, showing, origin, output):
             assert all(sum(max(abs(a-b) for a,b in zip(pixel, color)) < 4 for pixel in column) < 70
                        for color in colors), "Palette has an accent-colored outer outline"
     desktop.chord(1)
+    click(button("Settings"))
+    capture("settings-general")
+    assert all(showing(Atspi.Role.LABEL, title) for title in ("Updates", "Workspaces", "Terminal", "Worktrees"))
+    check_template_history(desktop, showing, origin)
+    click(button("Keyboard"))
+    def activate_binding_control(name):
+        options = showing(Atspi.Role.PUSH_BUTTON, name)
+        row_y = rect(field).y + rect(field).height / 2
+        control = next(w for w in options if rect(w).y <= row_y < rect(w).y + rect(w).height)
+        assert Atspi.Action.do_action(control, 0)
+    field = wait(lambda: showing(Atspi.Role.TEXT, "Command Palette"), "palette binding")[0]
+    def binding():
+        return Atspi.Text.get_text(field, 0, -1)
+    original_binding = binding()
+    activate_binding_control("Record")
+    button("Press keys…")
+    desktop.chord(1)
+    assert binding() == original_binding and not showing(Atspi.Role.PUSH_BUTTON, "Press keys…")
+    activate_binding_control("Record")
+    button("Press keys…")
+    desktop.chord(29, 56, 37)  # Ctrl+Alt+K
+    wait(lambda: binding() == "ctrl+alt+k", "recorded Linux binding")
+    click(button("Save"))
+    wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Settings File"), "saved keyboard shortcut")
+    desktop.chord(29, 56, 37)
+    wait(lambda: showing(Atspi.Role.TEXT, "Search commands, workspaces, tabs, and panes"), "recorded shortcut works")
+    desktop.chord(1)
+    click(button("Settings"))
+    click(button("Keyboard"))
+    field = wait(lambda: showing(Atspi.Role.TEXT, "Command Palette"), "saved palette binding")[0]
+    assert binding() == "ctrl+alt+k"
+    activate_binding_control("Reset")
+    wait(lambda: set(binding().split(", ")) in (set(original_binding.split(", ")), {"cmd+shift+p", "ctrl+shift+p"}),
+         "reset palette binding to the shared default")
+    click(button("Save"))
+    wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Settings File"), "restored keyboard shortcut")
     click(button("Settings"))
     click(button("Agents"))
     def aligned_footer():

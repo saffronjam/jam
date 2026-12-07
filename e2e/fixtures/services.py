@@ -111,6 +111,13 @@ def handler(root, scenario, events):
             if state.get("http_error"):
                 self.send_error(int(state["http_error"]))
                 return
+            if state.get("throttled_invalid_claude_login"):
+                if path in ("/claude/usage", "/api/oauth/usage"):
+                    self.send_error(429)
+                    return
+                if path in ("/claude/profile", "/api/oauth/profile"):
+                    self.send_error(401)
+                    return
             if remote_login and state.get("remote_auth_error") and path == "/codex/usage":
                 self.send_error(401)
                 return
@@ -120,6 +127,12 @@ def handler(root, scenario, events):
                                   "resets_at": "2030-01-01T00:00:00Z"},
                     "seven_day": {"utilization": 50, "resets_at": "2030-01-05T00:00:00Z"},
                 }
+                if spent.exists():
+                    value["five_hour"]["utilization"] = 7
+                    value["seven_day_fixture"] = {"utilization": 13, "resets_at": "2030-01-05T00:00:00Z"}
+                if state.get("capped_extra"):
+                    value["extra_usage"] = {"is_enabled": True, "monthly_limit": 50000,
+                                            "used_credits": 30000, "currency": "EUR"}
                 if path == "/api/oauth/usage":
                     available = state.get("reset_offer") == "claude" and not spent.exists()
                     value["cedar_ember"] = {"eligible": True, "next_grant_id": "fixture-grant",
@@ -138,8 +151,12 @@ def handler(root, scenario, events):
                             "limit_window_seconds": 604800,
                         },
                     },
-                    "credits": {"balance": "42"},
+                    "credits": {"balance": "42.75"},
                 }
+                if not remote_login and (scenario.parent / "home" / "fixture-reset-spent").exists():
+                    value["rate_limit"]["primary_window"]["used_percent"] = 7
+                    value["additional_rate_limits"] = [{"limit_name": "fixture",
+                        "rate_limit": {"primary_window": {"limit_window_seconds": 604800, "used_percent": 13}}}]
             elif path in ("/claude/profile", "/api/oauth/profile"):
                 value = {
                     "account": {"uuid": "fixture-account", "email": "fixture@example.invalid"},

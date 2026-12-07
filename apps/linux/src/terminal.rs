@@ -10,6 +10,7 @@ mod imp {
     #[derive(Default)]
     pub struct TerminalPane {
         pub(super) terminal: RefCell<Option<Terminal>>,
+        pub(super) background: Cell<Option<gdk::RGBA>>,
         pub(super) texture: RefCell<Option<gdk::Texture>>,
         pub(super) preedit: RefCell<String>,
         pub(super) filtering: Cell<Option<(gdk::Key, u32, gdk::ModifierType)>>,
@@ -41,7 +42,13 @@ mod imp {
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let pane = self.obj();
             let bounds = graphene::Rect::new(0., 0., pane.width() as f32, pane.height() as f32);
-            snapshot.append_color(&gdk::RGBA::BLACK, &bounds);
+            snapshot.append_color(
+                &self
+                    .background
+                    .get()
+                    .expect("terminal palette initialized before mapping"),
+                &bounds,
+            );
             if let Some(texture) = self.texture.borrow().as_ref() {
                 snapshot.append_texture(texture, &bounds);
             }
@@ -136,6 +143,14 @@ impl TerminalPane {
 
     pub fn theme_colors(&self, theme: crate::theme::Theme) {
         let p = theme.palette(adw::StyleManager::default().is_dark());
+        let channel = |shift: u32| ((p.surface >> shift) & 255) as f32 / 255.;
+        self.imp().background.set(Some(gdk::RGBA::new(
+            channel(16),
+            channel(8),
+            channel(0),
+            1.,
+        )));
+        self.queue_draw();
         if let Some(terminal) = self.imp().terminal.borrow_mut().as_mut() {
             terminal.set_colors(p.foreground, p.surface);
         }

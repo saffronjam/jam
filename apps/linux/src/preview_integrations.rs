@@ -11,9 +11,6 @@ pub fn install(group: &adw::PreferencesGroup) {
     let machines = jam_core::remote::list().unwrap_or_default();
     let mut targets = vec![("Local".to_owned(), String::new())];
     targets.extend(machines.into_iter().map(|r| (r.name, r.id)));
-    let section = adw::PreferencesGroup::builder()
-        .title("File previews")
-        .build();
     let pick = gtk::MenuButton::builder()
         .label("Local")
         .accessible_role(gtk::AccessibleRole::ComboBox)
@@ -24,7 +21,7 @@ pub fn install(group: &adw::PreferencesGroup) {
     header.append(&pick);
     let again = gtk::Button::with_label("Check again");
     header.append(&again);
-    section.add(&header);
+    group.add(&header);
     let mut labels = Vec::new();
     for name in [
         "Text",
@@ -38,10 +35,9 @@ pub fn install(group: &adw::PreferencesGroup) {
         let state = gtk::Label::new(None);
         state.add_css_class("caption");
         row.add_suffix(&state);
-        section.add(&row);
+        group.add(&row);
         labels.push(state);
     }
-    group.add(&section);
     let selected = Rc::new(RefCell::new(String::new()));
     let generation = Rc::new(Cell::new(0u64));
     let refresh = Rc::new(glib::clone!(
@@ -92,7 +88,13 @@ pub fn install(group: &adw::PreferencesGroup) {
     let items = gtk::Box::new(gtk::Orientation::Vertical, 0);
     for (name, id) in targets {
         let b = gtk::Button::builder()
-            .label(&name)
+            .child(
+                &gtk::Label::builder()
+                    .label(&name)
+                    .xalign(0.)
+                    .hexpand(true)
+                    .build(),
+            )
             .accessible_role(gtk::AccessibleRole::MenuItem)
             .build();
         b.add_css_class("flat");

@@ -1,4 +1,4 @@
-use super::{Profile, Provider, digest};
+use super::{LOGIN_REQUIRED, Profile, Provider, digest, providers, unix_now};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::Value;
 use std::{io::Read, path::Path};
@@ -12,8 +12,13 @@ pub(super) struct Credentials {
 }
 
 fn read(path: &Path) -> Result<Value, String> {
-    let file = std::fs::File::open(path)
-        .map_err(|_| "Sign in to this agent profile to read usage".to_string())?;
+    let file = std::fs::File::open(path).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            LOGIN_REQUIRED
+        } else {
+            "Cannot read this agent login"
+        }
+    })?;
     let mut bytes = Vec::new();
     file.take(1024 * 1024 + 1)
         .read_to_end(&mut bytes)
@@ -67,13 +72,17 @@ pub(super) fn load(profile: &Profile, allow_prompt: bool) -> Result<Credentials,
                     }
                     #[cfg(not(target_os = "macos"))]
                     {
-                        return Err("Sign in to Claude on this machine to read usage".into());
+                        return Err(LOGIN_REQUIRED.into());
                     }
                 };
-                value["claudeAiOauth"]["accessToken"]
+                let oauth = &value["claudeAiOauth"];
+                if providers::reset(&oauth["expiresAt"]).is_some_and(|at| at <= unix_now()) {
+                    return Err(LOGIN_REQUIRED.into());
+                }
+                oauth["accessToken"]
                     .as_str()
                     .filter(|s| !s.is_empty())
-                    .ok_or("Sign in to Claude on this machine to read usage")?
+                    .ok_or(LOGIN_REQUIRED)?
                     .to_owned()
             };
             Ok(Credentials {
@@ -93,9 +102,12 @@ fn codex(value: Value) -> Result<Credentials, String> {
     let token = value["tokens"]["access_token"]
         .as_str()
         .filter(|s| !s.is_empty())
-        .ok_or("Sign in to Codex with ChatGPT to read usage")?
+        .ok_or(LOGIN_REQUIRED)?
         .to_owned();
     let access = claims(&token);
+    if access["exp"].as_i64().is_some_and(|at| at <= unix_now()) {
+        return Err(LOGIN_REQUIRED.into());
+    }
     let id = value["tokens"]["id_token"]
         .as_str()
         .map(claims)
@@ -182,6 +194,32 @@ mod tests {
                 .is_none()
         );
     }
+    #[test]
+    fn expired_access_tokens_require_login_before_using_cached_usage() {
+        let expired = token(json!({"exp": unix_now() - 1}));
+        assert_eq!(
+            codex(json!({"tokens": {"access_token": expired}}))
+                .err()
+                .as_deref(),
+            Some(LOGIN_REQUIRED)
+        );
+        let directory = tempfile::tempdir().unwrap();
+        let profile = Profile::new(
+            Provider::Claude,
+            directory.path().into(),
+            directory.path().into(),
+            None,
+            false,
+        );
+        std::fs::write(
+            directory.path().join(".credentials.json"),
+            json!({"claudeAiOauth": {"accessToken": "fixture", "expiresAt": (unix_now()-1)*1000}})
+                .to_string(),
+        )
+        .unwrap();
+        assert_eq!(load(&profile, false).err().as_deref(), Some(LOGIN_REQUIRED));
+    }
+
     #[test]
     fn explicit_profile_is_read_without_falling_back_to_default_login() {
         let temp = tempfile::tempdir().unwrap();

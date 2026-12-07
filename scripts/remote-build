@@ -11,10 +11,12 @@ if command -v docker >/dev/null; then
 else
     engine=podman
 fi
-"$engine" build --platform "linux/$host" -t jam-remote-builder - < scripts/Remote.Dockerfile
+image=localhost/jam-remote-builder:latest
+"$engine" build --platform "linux/$host" -t "$image" - < scripts/Remote.Dockerfile
 mkdir -p .cache/remote-registry .cache/remote-git
-"$engine" run --rm --platform "linux/$host" --security-opt label=disable \
+"$engine" run --rm --pull=never --platform "linux/$host" --security-opt label=disable \
   -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" \
   -v "$PWD:/work" -v "$PWD/.cache/remote-registry:/usr/local/cargo/registry" -v "$PWD/.cache/remote-git:/usr/local/cargo/git" -w /work \
-  -e CARGO_TARGET_DIR=/work/target/remote-linux jam-remote-builder \
+  -e CARGO_TARGET_DIR=/work/target/remote-linux "$image" \
+  flock /work/.cache/remote-builder.lock \
   bash -ec 'for arch in "$@"; do CARGO_BUILD_TARGET="$arch-unknown-linux-gnu" python3 scripts/remote-build.py; done' -- "$@"

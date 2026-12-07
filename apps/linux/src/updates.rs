@@ -11,6 +11,8 @@ use std::{
 };
 
 struct Settings {
+    feedback: glib::WeakRef<gtk::Stack>,
+    release_row: glib::WeakRef<gtk::Box>,
     status: glib::WeakRef<gtk::Label>,
     check: glib::WeakRef<gtk::Button>,
     upgrade: glib::WeakRef<gtk::Button>,
@@ -22,9 +24,6 @@ pub struct Updates {
     pub view: gtk::Box,
     chip: gtk::Button,
     options: gtk::MenuButton,
-    recover: gtk::Button,
-    interrupted: gtk::Label,
-    notes: gtk::Button,
     managed: bool,
     automatic: Cell<bool>,
     checking: Cell<bool>,
@@ -84,22 +83,13 @@ impl Updates {
             .build();
         popover.set_child(Some(&skip));
         options.set_popover(Some(&popover));
-        let interrupted = text("A Jam upgrade was interrupted");
-        let recover = gtk::Button::with_label("Recover…");
-        let notes = gtk::Button::with_label("Open Release Notes");
         view.append(&chip);
         view.append(&options);
-        view.append(&interrupted);
-        view.append(&recover);
-        view.append(&notes);
         view.set_visible(false);
         let this = Rc::new(Self {
             view,
             chip,
             options,
-            interrupted,
-            recover,
-            notes,
             managed: upgrade::managed_installation().is_ok(),
             automatic: Cell::new(true),
             checking: Default::default(),
@@ -119,32 +109,6 @@ impl Updates {
             this,
             move |b| this.prepare(b.upcast_ref())
         ));
-        this.recover.connect_clicked(glib::clone!(
-            #[weak]
-            this,
-            move |b| this.recovery_dialog(b.upcast_ref())
-        ));
-        this.notes.set_visible(false);
-        this.notes.connect_clicked(glib::clone!(
-            #[weak]
-            this,
-            move |b| {
-                let url = format!(
-                    "{}/releases/tag/v{}",
-                    env!("CARGO_PKG_REPOSITORY"),
-                    jam_core::RELEASE_VERSION
-                );
-                gtk::UriLauncher::new(&url).launch(
-                    b.root().and_downcast::<gtk::Window>().as_ref(),
-                    None::<&gio::Cancellable>,
-                    |_| {},
-                );
-                if save_preference("last-desktop-upgrade", "").is_ok() {
-                    this.notes.set_visible(false);
-                    this.refresh();
-                }
-            }
-        ));
         skip.connect_clicked(glib::clone!(
             #[weak]
             this,
@@ -159,6 +123,9 @@ impl Updates {
                         }
                         Err(e) => {
                             this.error.replace(e.to_string());
+                            if let Some(desktop) = this.desktop.borrow().upgrade() {
+                                desktop.error(&e.to_string());
+                            }
                         }
                     }
                 }
@@ -179,40 +146,37 @@ impl Updates {
                 && let Some(p) = list.into_iter().next()
             {
                 u.recovery.replace(Some(p));
-                u.interrupted.set_visible(true);
-                u.refresh();
-                glib::timeout_add_local_once(
-                    Duration::from_secs(8),
-                    glib::clone!(
+                if let Some(desktop) = u.desktop.borrow().upgrade() {
+                    desktop.notifications.recovery(glib::clone!(
                         #[weak]
                         u,
-                        move || {
-                            u.interrupted.set_visible(false);
-                            u.refresh();
-                        }
-                    ),
-                );
+                        #[weak]
+                        desktop,
+                        move || u.recovery_dialog(desktop.view.upcast_ref())
+                    ));
+                }
+                u.refresh();
             }
             let journal = read_preference("last-desktop-upgrade");
             if !journal.is_empty() {
                 u.watch(PathBuf::from(journal));
             }
             if u.automatic.get() && u.managed {
-                u.check();
+                u.check_for(None, false);
             }
             drop(u);
             loop {
                 glib::timeout_future(Duration::from_secs(6 * 3600)).await;
                 let Some(u) = weak.upgrade() else { break };
                 if u.automatic.get() && u.managed {
-                    u.check();
+                    u.check_for(None, false);
                 }
             }
         });
     }
     pub fn configure(self: &Rc<Self>, automatic: bool) {
         if !self.automatic.replace(automatic) && automatic && self.managed {
-            self.check();
+            self.check_for(None, false);
         }
     }
     pub fn require(self: &Rc<Self>, endpoint: &str, version: Option<&str>) {
@@ -237,17 +201,14 @@ impl Updates {
             .all(|v| jam_core::release_version::require_client_at_least(Some(v), version).is_ok())
     }
     pub fn check(self: &Rc<Self>) {
-        self.check_for(None);
+        self.check_for(None, true);
     }
-    fn check_for(self: &Rc<Self>, inline: Option<gtk::Revealer>) {
+    fn check_for(self: &Rc<Self>, inline: Option<gtk::Stack>, manual: bool) {
         if self.checking.replace(true) {
             return;
         }
         let generation = self.check_generation.get().wrapping_add(1);
-        if let Some(inline) = &inline {
-            self.check_generation.set(generation);
-            inline.set_reveal_child(false);
-        }
+        self.check_generation.set(generation);
         self.error.take();
         self.refresh();
         glib::spawn_future_local(glib::clone!(
@@ -256,6 +217,7 @@ impl Updates {
             async move {
                 let result = gio::spawn_blocking(upgrade::check).await;
                 u.checking.set(false);
+                let notify = manual && inline.is_none();
                 match result {
                     Ok(Ok(found)) => {
                         let release = found.release.filter(|r| u.compatible(&r.version));
@@ -268,12 +230,25 @@ impl Updates {
                             )
                             .is_err()
                         }) {
-                            format!(
+                            let message = format!(
                                 "This machine requires Jam {v}. Currently no matching published update is available."
-                            )
+                            );
+                            if notify && let Some(desktop) = u.desktop.borrow().upgrade() {
+                                desktop.error(&message);
+                            }
+                            message
                         } else {
+                            if notify
+                                && u.managed
+                                && let Some(desktop) = u.desktop.borrow().upgrade()
+                            {
+                                desktop.notifications.update(
+                                    &format!("{} is up to date.", jam_core::RELEASE_VERSION),
+                                    None,
+                                );
+                            }
                             if let Some(inline) = inline {
-                                inline.set_reveal_child(true);
+                                inline.set_visible_child_name("current");
                                 glib::timeout_add_local_once(
                                     Duration::from_secs(3),
                                     glib::clone!(
@@ -283,7 +258,7 @@ impl Updates {
                                         inline,
                                         move || {
                                             if u.check_generation.get() == generation {
-                                                inline.set_reveal_child(false);
+                                                inline.set_visible_child_name("idle");
                                             }
                                         }
                                     ),
@@ -297,6 +272,9 @@ impl Updates {
                     Ok(Err(e)) => {
                         u.release.take();
                         u.error.replace(format!("{e:#}"));
+                        if notify && let Some(desktop) = u.desktop.borrow().upgrade() {
+                            desktop.error(&format!("Could not check for updates.\n{e:#}"));
+                        }
                         u.message.replace("Could not check for updates.".into());
                     }
                     Err(_) => {
@@ -316,20 +294,20 @@ impl Updates {
             });
         self.chip.set_visible(show);
         self.options.set_visible(show);
-        if self.recovery.borrow().is_none() {
-            self.interrupted.set_visible(false);
-        }
-        self.recover.set_visible(self.interrupted.get_visible());
-        self.view
-            .set_visible(show || self.recover.get_visible() || self.notes.get_visible());
+        self.view.set_visible(show);
         if let Some(rows) = self.settings.borrow().as_ref() {
+            if let Some(feedback) = rows.feedback.upgrade() {
+                if self.checking.get() {
+                    feedback.set_visible_child_name("checking");
+                } else if feedback.visible_child_name().as_deref() == Some("checking") {
+                    feedback.set_visible_child_name("idle");
+                }
+            }
             if let Some(label) = rows.status.upgrade() {
-                let message = self.message.borrow();
-                label.set_label(if self.checking.get() {
-                    "Checking for updates…"
-                } else {
-                    &message
-                });
+                label.set_label(&self.message.borrow());
+            }
+            if let Some(row) = rows.release_row.upgrade() {
+                row.set_visible(release.is_some() || !self.message.borrow().is_empty());
             }
             if let Some(b) = rows.check.upgrade() {
                 b.set_sensitive(!self.checking.get());
@@ -354,13 +332,24 @@ impl Updates {
             .build();
         let check = gtk::Button::with_label("Check for Updates…");
         check.set_valign(gtk::Align::Center);
-        let inline = gtk::Revealer::builder()
-            .transition_type(gtk::RevealerTransitionType::Crossfade)
-            .transition_duration(180)
-            .child(&text("Up to date"))
+        let inline = gtk::Stack::builder()
+            .transition_type(gtk::StackTransitionType::Crossfade)
+            .transition_duration(140)
+            .valign(gtk::Align::Center)
             .build();
-        version.add_suffix(&inline);
-        version.add_suffix(&check);
+        let spinner = gtk::Spinner::builder()
+            .spinning(true)
+            .halign(gtk::Align::End)
+            .build();
+        let current = gtk::Label::new(Some("Up to date"));
+        current.add_css_class("dim-label");
+        inline.add_named(&gtk::Box::new(Orientation::Horizontal, 0), Some("idle"));
+        inline.add_named(&spinner, Some("checking"));
+        inline.add_named(&current, Some("current"));
+        let controls = gtk::Box::new(Orientation::Horizontal, 6);
+        controls.append(&inline);
+        controls.append(&check);
+        version.add_suffix(&controls);
         group.add(&version);
         let status = text("");
         let upgrade = gtk::Button::with_label("Upgrade…");
@@ -374,6 +363,8 @@ impl Updates {
         group.add(&error);
         group.add(&recover);
         self.settings.replace(Some(Settings {
+            feedback: inline.downgrade(),
+            release_row: row.downgrade(),
             status: status.downgrade(),
             upgrade: upgrade.downgrade(),
             recover: recover.downgrade(),
@@ -385,7 +376,7 @@ impl Updates {
             self,
             #[weak]
             inline,
-            move |_| u.check_for(Some(inline.clone()))
+            move |_| u.check_for(Some(inline.clone()), true)
         ));
         upgrade.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
@@ -611,8 +602,11 @@ impl Updates {
                             .await
                         {
                             Ok(Ok(path)) => {
-                                dialog.close();
                                 u.recovery.take();
+                                if let Some(desktop) = u.desktop.borrow().upgrade() {
+                                    desktop.notifications.dismiss_recovery();
+                                }
+                                dialog.close();
                                 u.refresh();
                                 u.launched(&path);
                             }
@@ -653,23 +647,66 @@ impl Updates {
                     break;
                 }
                 let copy = path.clone();
-                let Ok(Ok(status)) = gio::spawn_blocking(move || upgrade::status(&copy)).await
-                else {
+                let Some(desktop) = u.desktop.borrow().upgrade() else {
                     break;
                 };
-                match status["phase"].as_str() {
-                    Some("complete" | "complete_with_pending") => u.notes.set_visible(true),
-                    Some("abandoned" | "failed" | "rolled_back") => {
-                        if let Some(d) = u.desktop.borrow().upgrade() {
-                            d.error(status["error"].as_str().unwrap_or("Upgrade failed"));
-                        }
-                        let _ = save_preference("last-desktop-upgrade", "");
+                let status = match gio::spawn_blocking(move || upgrade::status(&copy)).await {
+                    Ok(Ok(status)) => status,
+                    result => {
+                        let error = match result {
+                            Ok(Err(e)) => format!("Could not read upgrade progress.\n{e:#}"),
+                            _ => "Could not read upgrade progress.".into(),
+                        };
+                        desktop.error_with_retry(
+                            &error,
+                            glib::clone!(
+                                #[weak]
+                                u,
+                                move || u.watch(path.clone())
+                            ),
+                        );
+                        break;
                     }
-                    Some("recovered") => {
-                        let _ = save_preference("last-desktop-upgrade", "");
+                };
+                match status["phase"].as_str() {
+                    Some("complete") => {
+                        u.release.take();
+                        u.message.take();
+                        let version = status["version"]
+                            .as_str()
+                            .unwrap_or(jam_core::RELEASE_VERSION);
+                        desktop
+                            .notifications
+                            .update(&format!("Jam was upgraded to {version}."), Some(version));
+                    }
+                    Some("complete_with_pending") => {
+                        u.release.take();
+                        u.message.take();
+                    }
+                    Some("abandoned" | "recovered") => {
+                        let mut message = if status["phase"] == "recovered" {
+                            "The interrupted upgrade was recovered."
+                        } else {
+                            "The upgrade was cancelled."
+                        }
+                        .to_owned();
+                        if let Some(detail) = status["error"].as_str().filter(|s| !s.is_empty()) {
+                            message.push(' ');
+                            message.push_str(detail);
+                        }
+                        desktop.notifications.update(&message, None);
+                    }
+                    Some("failed" | "rolled_back") => {
+                        let mut message = String::from("The Jam upgrade did not complete.");
+                        if let Some(detail) = status["error"].as_str() {
+                            message.push('\n');
+                            message.push_str(detail);
+                        }
+                        desktop.error(&message);
                     }
                     _ => continue,
                 }
+                let _ = save_preference("last-desktop-upgrade", "");
                 u.refresh();
                 break;
             }

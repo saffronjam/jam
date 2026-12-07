@@ -347,7 +347,7 @@ def seed(root, recipe, repo):
         "single-coordinator",
     ) or recipe.startswith(("usage-", "delivery-", "task-")):
         providers = ("claude", "codex") if recipe == "usage-two-providers" else ("codex",)
-        if recipe == "stopped-coordinator":
+        if recipe in ("stopped-coordinator", "usage-throttled-invalid-login"):
             providers = ("claude",)
         if recipe in ("usage-no-sessions", "usage-configured-login") or recipe.startswith("usage-remote-"):
             providers = ()

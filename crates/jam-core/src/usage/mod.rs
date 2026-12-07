@@ -108,7 +108,21 @@ pub struct Report {
     pub last_success_at: Option<i64>,
     pub error: Option<String>,
 }
+pub const LOGIN_REQUIRED: &str = "Login required";
+pub const RATE_LIMITED: &str = "Usage service rate limited. Retrying later";
+
 impl Report {
+    /// Older remote servers and persisted readings use the longer sign-in messages.
+    pub fn display_error(&self) -> Option<&str> {
+        match self.error.as_deref()? {
+            "Sign in again to read usage"
+            | "Sign in to Claude on this machine to read usage"
+            | "Sign in to Codex with ChatGPT to read usage"
+            | "Sign in to this agent profile to read usage" => Some(LOGIN_REQUIRED),
+            message => Some(message),
+        }
+    }
+
     fn new(profile: &Profile, count: u32) -> Self {
         Self {
             provider: profile.provider,

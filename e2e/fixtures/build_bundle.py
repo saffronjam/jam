@@ -39,6 +39,8 @@ HTTPS = (
     "usage-configured-login",
     "usage-auth-error",
     "usage-rate-limited",
+    "usage-throttled-invalid-login",
+    "update-current",
     "update-available",
     "update-slow-prepare",
     "update-foreign-server",

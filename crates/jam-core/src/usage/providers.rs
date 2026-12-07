@@ -1,4 +1,7 @@
-use super::{Extra, Profile, Provider, Report, Window, cache, credentials, digest, unix_now};
+use super::{
+    Extra, LOGIN_REQUIRED, Profile, Provider, RATE_LIMITED, Report, Window, cache, credentials,
+    digest, unix_now,
+};
 use serde_json::Value;
 use std::sync::Mutex;
 
@@ -151,6 +154,7 @@ pub(super) fn parse(provider: Provider, value: &Value) -> (Vec<Window>, Option<E
 
 #[derive(Debug)]
 pub(super) enum RequestError {
+    LoginRequired,
     RateLimited(Option<i64>),
     Other(&'static str),
 }
@@ -171,6 +175,7 @@ fn retry_at(value: &str, now: i64) -> Option<i64> {
 impl std::fmt::Display for RequestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::LoginRequired => f.write_str(LOGIN_REQUIRED),
             Self::RateLimited(_) => f.write_str("Usage service rate limited. Try again later."),
             Self::Other(message) => f.write_str(message),
         }
@@ -231,7 +236,8 @@ pub(super) fn response_json(
         result.map_err(|_| RequestError::Other("Usage service is temporarily unavailable"))?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => return Err(RequestError::Other("Sign in again to read usage")),
+        401 => return Err(RequestError::LoginRequired),
+        403 => return Err(RequestError::Other("Usage access denied")),
         429 => {
             let retry = response
                 .headers()
@@ -329,8 +335,24 @@ pub(super) fn fetch(
         }
         Ok(())
     });
+    // On a throttle, check for a rejected login without repeating the usage request.
+    let rejected_login = profile.provider == Provider::Claude
+        && matches!(result, Err(RequestError::RateLimited(_)))
+        && matches!(
+            get(
+                &agent,
+                crate::services::CLAUDE_PROFILE,
+                &auth,
+                Provider::Claude
+            ),
+            Err(RequestError::LoginRequired)
+        );
     let now = unix_now();
-    let entry = record_reading(credential, report, previous.as_ref(), result, now);
+    let mut entry = record_reading(credential, report, previous.as_ref(), result, now);
+    if rejected_login {
+        // Keep the usage endpoint's Retry-After even when the profile rejects this login.
+        entry.report.error = Some(LOGIN_REQUIRED.into());
+    }
     let report = entry.report.clone();
     let _ = cache.lock().unwrap().store(entry, now);
     report
@@ -355,8 +377,9 @@ fn record_reading(
                     rate_limits = previous.map_or(1, |entry| entry.rate_limits.saturating_add(1));
                     let delay = cache::REFRESH_INTERVAL * (1 << (rate_limits - 1).min(4));
                     retry_at = (now + delay.min(3600)).max(server_retry.unwrap_or(now));
-                    "Usage service rate limited. Retrying later"
+                    RATE_LIMITED
                 }
+                RequestError::LoginRequired => LOGIN_REQUIRED,
                 RequestError::Other(message) => message,
             };
             if let Some(previous) = previous {
@@ -417,10 +440,7 @@ mod tests {
             Provider::Codex,
         )
         .unwrap_err();
-        assert!(matches!(
-            error,
-            RequestError::Other("Sign in again to read usage")
-        ));
+        assert!(matches!(error, RequestError::LoginRequired));
         server.join().unwrap();
     }
     #[test]

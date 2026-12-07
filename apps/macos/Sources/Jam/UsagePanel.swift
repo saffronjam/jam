@@ -41,6 +41,19 @@ extension Store {
     }
     return nil
   }
+  func refreshUsageAfterReset(endpoint: String, account: String) {
+    let previous = agentUsage[endpoint]?.first { $0.accountKey == account }
+    usagePolled[endpoint] = .distantPast
+    refreshAgentUsage()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+      guard let current = self.agentUsage[endpoint]?.first(where: { $0.accountKey == account }),
+        current.windows == previous?.windows, current.lastSuccessAt == previous?.lastSuccessAt
+      else { return }
+      self.usagePolled[endpoint] = .distantPast
+      self.refreshAgentUsage()
+    }
+  }
+
   func refreshAgentUsage() {
     for endpoint in [""] + remotes.map(\.id) {
       let available = endpoint.isEmpty ? connected : remoteMessages[endpoint] == "Connected"
@@ -168,8 +181,8 @@ private struct UsageCard: View {
   let stale: Bool
   private var summary: String {
     var parts = [report.accountLabel].compactMap { $0 }
-    if report.primaryWindows.isEmpty {
-      parts.append(report.availabilityText)
+    if report.primaryWindows.isEmpty || report.loginRequired {
+      if let message = report.availabilityText { parts.append(message) }
     } else {
       for window in report.primaryWindows {
         let percent = window.percent.map { String(format: "%.0f%%", $0) } ?? "—"
@@ -181,34 +194,41 @@ private struct UsageCard: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Button(action: showDetails) {
-        VStack(alignment: .leading, spacing: 5) {
-          HStack(spacing: 5) {
-            Text(report.name).font(.caption.weight(.medium))
-            if let account = report.accountLabel {
-              Text(account).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if report.checking {
-              ProgressView().controlSize(.mini)
-            } else if stale || report.error != nil {
-              Image(systemName: "clock").font(.system(size: 9)).foregroundStyle(.secondary)
-            }
-          }
-          if report.primaryWindows.isEmpty {
-            Text(report.availabilityText)
-              .font(.system(size: 10)).foregroundStyle(.secondary)
-              .fixedSize(horizontal: false, vertical: true)
-          } else {
-            UsageBars(windows: report.primaryWindows)
-              .opacity(stale || report.error != nil ? 0.5 : 1)
-          }
-        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-      }.buttonStyle(.plain).help("Usage details")
-        .accessibilityLabel("Show \(report.name) usage details")
-        .accessibilityValue(summary)
+      if report.hasDetails {
+        Button(action: showDetails) { content }
+          .buttonStyle(.plain).help("Usage details")
+          .accessibilityLabel("Show \(report.name) usage details")
+          .accessibilityValue(summary)
+      } else {
+        content
+      }
       if report.needsKeychainAccess, local { UsageKeychainAccess(report: report) }
     }
+  }
+  private var content: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      HStack(spacing: 5) {
+        Text(report.name).font(.caption.weight(.medium))
+        if let account = report.accountLabel {
+          Text(account).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        Spacer(minLength: 0)
+        if report.checking {
+          ProgressView().controlSize(.mini)
+        } else if report.hasDetails && (stale || report.error != nil) {
+          Image(systemName: "clock").font(.system(size: 9)).foregroundStyle(.secondary)
+        }
+      }
+      if report.primaryWindows.isEmpty || report.loginRequired {
+        if let message = report.availabilityText {
+          Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      } else {
+        UsageBars(windows: report.primaryWindows)
+          .opacity(stale || report.error != nil ? 0.5 : 1)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
   }
 }
 
@@ -284,6 +304,7 @@ struct UsageBars: View {
 }
 
 private struct UsageMeter: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.jamTheme) private var theme
   let percent: Double?
   var body: some View {
@@ -294,7 +315,7 @@ private struct UsageMeter: View {
           Capsule().fill(Color(nsColor: theme.usageFill(percent: percent)))
             .frame(width: geometry.size.width * min(1, max(0, percent / 100)))
         }
-      }
+      }.animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: percent)
     }
   }
 }

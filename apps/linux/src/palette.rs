@@ -21,22 +21,12 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("find_previous", "Find Previous"),
 ];
 
-pub fn install(
-    desktop: &Rc<Desktop>,
-    window: &adw::ApplicationWindow,
-    header: &adw::HeaderBar,
-) -> gtk::gio::SimpleAction {
+pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::gio::SimpleAction {
     let pop = adw::Dialog::builder()
         .title("Command Palette")
         .content_width(450)
         .content_height(358)
         .build();
-    let button = gtk::Button::builder()
-        .icon_name("system-search-symbolic")
-        .tooltip_text("Command Palette")
-        .action_name("win.palette")
-        .build();
-    header.pack_start(&button);
     let content = gtk::Box::new(Orientation::Vertical, 8);
     content.add_css_class("jam-palette-body");
     let hint = "Search commands, workspaces, tabs, and panes";

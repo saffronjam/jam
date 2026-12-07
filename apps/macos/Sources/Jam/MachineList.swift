@@ -45,7 +45,7 @@ struct MachineList: View {
     let actions = store.machineActions(id)
     let presentation = store.machinePresentation(id)
     let warning = presentation.warning
-    return HStack(spacing: 8) {
+    let content = HStack(spacing: 8) {
       Circle().fill(
         actions.needsUpdate || warning
           ? Color.yellow : connected ? Color.green : Color.secondary.opacity(0.5)
@@ -56,7 +56,7 @@ struct MachineList: View {
       Spacer(minLength: 0)
       HStack(spacing: 4) {
         if let label = presentation.label {
-          Button(label) { store.openMachineStatus(id) }.buttonStyle(.plain)
+          Text(label)
             .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
         }
@@ -79,22 +79,26 @@ struct MachineList: View {
             }
           }.frame(width: 24, height: 24)
         }
-        if warning && !store.serverBusy.contains(id) {
-          Button {
-            store.openMachineStatus(id)
-          } label: {
-            Image(systemName: "exclamationmark.triangle")
-              .foregroundStyle(.yellow)
-              .frame(width: 24, height: 24).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-            .accessibilityLabel(store.serverStatuses[id]?.label ?? "Server needs attention")
-        }
-        if !warning && !id.isEmpty && connected && store.remotePersistence[id] == false {
-          MachinePersistenceWarning(endpoint: id, name: name)
-            .frame(width: 24, height: 24)
+        if warning && !actions.busy {
+          Image(systemName: "exclamationmark.triangle")
+            .foregroundStyle(.yellow).frame(width: 24, height: 24)
         }
       }.fixedSize(horizontal: true, vertical: false)
-    }.font(.caption).padding(.horizontal, 8).frame(height: 28)
+    }.padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(Rectangle())
+    return HStack(spacing: 0) {
+      if id.isEmpty {
+        content
+      } else {
+        Button { store.openServerDetails(id) } label: { content }
+          .buttonStyle(.plain).disabled(actions.busy).accessibilityLabel(name)
+          .accessibilityValue(presentation.label ?? "")
+      }
+      if !warning && !id.isEmpty && connected && store.remotePersistence[id] == false {
+        MachinePersistenceWarning(endpoint: id, name: name)
+          .frame(width: 24, height: 24).padding(.trailing, 8)
+      }
+    }.font(.caption).frame(height: 28)
       .background(
         RoundedRectangle(cornerRadius: 6)
           .fill(Color.primary.opacity(hoveredMachine == id ? 0.055 : 0))
@@ -217,10 +221,8 @@ extension Store {
     } else if state.status?.blocked == true {
       add("Take Over Server…", state.canTakeover) { self.reconnectMachine(endpoint) }
     }
-    if snapshot.unavailable {
-      add("Server Details…", !state.busy) { self.showServerAction(endpoint, kind: .inspect) }
-    } else if !endpoint.isEmpty {
-      add("Server Details…", !state.busy) { self.inspectMachine(endpoint) }
+    if snapshot.unavailable || !endpoint.isEmpty {
+      add("Server Details…", !state.busy) { self.openServerDetails(endpoint) }
     }
     add("Update Server…", state.canUpdate) { self.showServerAction(endpoint, kind: .update) }
     if snapshot.scheduled {

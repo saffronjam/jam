@@ -1,6 +1,6 @@
 # Desktop acceptance cases
 
-234 cases; identical collection on macOS and Linux. No skips or expected failures.
+240 cases; identical collection on macOS and Linux. No skips or expected failures.
 
 Each numbered step is performed externally. Fixture names identify required setup recipes, not alternate assertions.
 
@@ -681,6 +681,26 @@ Behaviors: `diagnostics`.
 14. `('visible', 'Not installed', 60)`
 15. `('click', 'Install & Connect', 'button')`
 16. `('remote_installation', 'running')`
+17. `('visible', 'Connected', 60)`
+18. `('click', 'New machine', 'machine')`
+19. `('visible', 'Server Details')`
+20. `('visible', 'Running', 60)`
+21. `('click', 'Cancel', 'button')`
+22. `('remember_layout',)`
+23. `('context', 'New machine', 'row')`
+24. `('no_control', 'Disconnect', 'menu')`
+25. `('enabled', 'New Workspace', 'menu')`
+26. `('click', 'New Workspace', 'menu')`
+27. `('created_workspace', '/home/fixture', True)`
+28. `('visible', 'fixture@jam-fixture:~$', 90)`
+29. `('type_shell_command', 'mkdir -p project && printf \'%s\' "$PWD" > project/from-heading')`
+30. `('key', 'ENTER')`
+31. `('remote_file_text', 'from-heading', '/home/fixture')`
+32. `('same_layout',)`
+33. `('context', 'Local', 'row')`
+34. `('no_control', 'Add Remote…', 'menu')`
+35. `('click', 'New Workspace', 'menu')`
+36. `('created_workspace', '.', False)`
 
 ## REMOTE-002: A machine offline at launch offers a reconnect and disables restart
 
@@ -1156,10 +1176,15 @@ Fixture: `isolated local installation`.
 
 1. `('write_config', 'close_empty_tabs = false\n')`
 2. `('relaunch',)`
-3. `('command', 'Close Pane')`
+3. `('chord', 'ctrl+shift+w')`
 4. `('count', 'panes', 0)`
 5. `('count', 'tabs', 1)`
 6. `('count', 'workspaces', 1)`
+7. `('visible', 'No terminals')`
+8. `('click', 'New Terminal', 'button')`
+9. `('count', 'panes', 1)`
+10. `('run_focused', 'printf empty-state-restored')`
+11. `('output', 'empty-state-restored')`
 
 ## LIFECFG-002: close_empty_tabs=True controls the last pane lifecycle
 
@@ -1167,10 +1192,15 @@ Fixture: `isolated local installation`.
 
 1. `('write_config', 'close_empty_tabs = true\n')`
 2. `('relaunch',)`
-3. `('command', 'Close Pane')`
+3. `('chord', 'ctrl+shift+w')`
 4. `('count', 'panes', 0)`
 5. `('count', 'tabs', 0)`
 6. `('count', 'workspaces', 1)`
+7. `('visible', 'No terminals')`
+8. `('click', 'New Tab', 'button')`
+9. `('count', 'panes', 1)`
+10. `('run_focused', 'printf empty-state-restored')`
+11. `('output', 'empty-state-restored')`
 
 ## LIFECFG-003: close_empty_workspaces=True controls the last pane lifecycle
 
@@ -1178,10 +1208,14 @@ Fixture: `isolated local installation`.
 
 1. `('write_config', 'close_empty_workspaces = true\n')`
 2. `('relaunch',)`
-3. `('command', 'Close Pane')`
+3. `('chord', 'ctrl+shift+w')`
 4. `('count', 'panes', 0)`
 5. `('count', 'tabs', 0)`
 6. `('count', 'workspaces', 0)`
+7. `('click', 'Open Terminal', 'button')`
+8. `('count', 'panes', 1)`
+9. `('run_focused', 'printf empty-state-restored')`
+10. `('output', 'empty-state-restored')`
 
 ## PALETTE-001: Cancelling a filtered command leaves the layout and keyboard focus intact
 
@@ -1242,7 +1276,16 @@ Behaviors: `accounts`.
 
 1. `('target_visible', 'Show Codex usage details', 'button')`
 2. `('target_visible', 'Show Claude usage details', 'button')`
-3. `('visible', '5h')`
+3. `('no_control', 'Show usage details', 'button')`
+4. `('visible', '5h')`
+5. `('click', 'Show Claude usage details', 'button')`
+6. `('visible', 'Extra usage')`
+7. `('visible', '60%')`
+8. `('visible', '300 / 500 EUR')`
+9. `('click', 'Done', 'button')`
+10. `('click', 'Show Codex usage details', 'button')`
+11. `('visible', '43 credits')`
+12. `('click', 'Done', 'button')`
 
 ## USAGE-002: usage weekly external user workflow
 
@@ -1278,13 +1321,12 @@ Fixture: `usage-auth-error`.
 
 Behaviors: `accounts`.
 
-1. `('visible', 'Sign in again to read usage')`
-2. `('click', 'Show Codex usage details', 'button')`
-3. `('visible', 'Codex usage')`
-4. `('visible', 'Sign in again to read usage')`
-5. `('key', 'ESCAPE')`
-6. `('run', 'printf usage-auth-shell-alive')`
-7. `('output', 'usage-auth-shell-alive')`
+1. `('visible', 'Login required')`
+2. `('no_control', 'Show Codex usage details', 'button')`
+3. `('click', 'Login required')`
+4. `('absent', 'Codex usage')`
+5. `('run', 'printf usage-auth-shell-alive')`
+6. `('output', 'usage-auth-shell-alive')`
 
 ## UPDATE-004: update available external user workflow
 
@@ -1919,8 +1961,8 @@ Fixture: `dirty-checkout`.
 Fixture: `provider-detected`.
 
 1. `('context', 'Fixture')`
-2. `('click', 'Add Coordinator')`
-3. `('click', 'Claude')`
+2. `('click', 'Add Coordinator', 'menu')`
+3. `('click', 'Claude', 'menu')`
 4. `('visible', 'fixture-agent-resumed')`
 5. `('agent_field', 'provider', 'claude')`
 
@@ -1929,10 +1971,62 @@ Fixture: `provider-detected`.
 Fixture: `provider-detected`.
 
 1. `('context', 'Fixture')`
-2. `('click', 'Add Coordinator')`
-3. `('click', 'Codex')`
+2. `('click', 'Add Coordinator', 'menu')`
+3. `('click', 'Codex', 'menu')`
 4. `('visible', 'fixture-agent-resumed')`
 5. `('agent_field', 'provider', 'codex')`
+
+## COORD-009: Closing the selected coordinator returns to its parent's active shell
+
+Fixture: `single-coordinator`.
+
+1. `('click', 'Fixture', 'row')`
+2. `('command', 'New Tab')`
+3. `('target_visible', 'Tab 2', 'button')`
+4. `('run', 'slot=second')`
+5. `('click', 'Coordinator', 'row')`
+6. `('command', 'Close Pane')`
+7. `('visible', 'Close coordinator?')`
+8. `('click', 'Cancel', 'button')`
+9. `('target_visible', 'Coordinator', 'row')`
+10. `('count', 'panes', 3)`
+11. `('context', 'Coordinator', 'row')`
+12. `('disabled', 'Resume', 'menu')`
+13. `('target_visible', 'Tint', 'menu')`
+14. `('click', 'Close Coordinator', 'menu')`
+15. `('visible', 'Close coordinator?')`
+16. `('click', 'Close', 'button')`
+17. `('no_control', 'Coordinator', 'row')`
+18. `('absent', 'pane missing')`
+19. `('count', 'workspaces', 1)`
+20. `('count', 'tabs', 2)`
+21. `('count', 'panes', 2)`
+22. `('target_visible', 'New Tab', 'button')`
+23. `('run_focused', 'printf \'%s\' "$slot" > after-coordinator-close')`
+24. `('file_text', 'after-coordinator-close', 'second')`
+
+## COORD-013: A stopped coordinator resumes from its row menu and can be closed from the parent
+
+Fixture: `stopped-coordinator`.
+
+1. `('click', 'Coordinator', 'row')`
+2. `('visible', 'Coordinator stopped')`
+3. `('context', 'Coordinator', 'row')`
+4. `('enabled', 'Resume', 'menu')`
+5. `('click', 'Resume', 'menu')`
+6. `('visible', 'fixture-agent-resumed')`
+7. `('click', 'Fixture', 'row')`
+8. `('run', 'slot=parent')`
+9. `('context', 'Coordinator', 'row')`
+10. `('disabled', 'Resume', 'menu')`
+11. `('click', 'Close Coordinator', 'menu')`
+12. `('visible', 'Close coordinator?')`
+13. `('click', 'Close', 'button')`
+14. `('no_control', 'Coordinator', 'row')`
+15. `('absent', 'pane missing')`
+16. `('count', 'panes', 1)`
+17. `('run_focused', 'printf \'%s\' "$slot" > after-background-close')`
+18. `('file_text', 'after-background-close', 'parent')`
 
 ## COORD-010: Resume retains the conversation without submitting input
 
@@ -2252,25 +2346,27 @@ Behaviors: `diagnostics`.
 2. `('remember_pids',)`
 3. `('suspend_daemon',)`
 4. `('server_unresponsive',)`
-5. `('context', 'Local', 'machine')`
-6. `('visible', 'Offline', 60)`
-7. `('absent', 'Take Over Server…')`
-8. `('absent', 'Server update required')`
-9. `('disabled', 'Restart Server…', 'menu')`
-10. `('click', 'Server Details…', 'menu')`
-11. `('visible', 'Server — Local')`
-12. `('visible', 'without stopping running sessions')`
-13. `('visible', 'Local server is not responding')`
-14. `('enabled', 'Retry', 'button')`
-15. `('click', 'Retry', 'button')`
+5. `('click', 'Local', 'machine')`
+6. `('absent', 'Server — Local')`
+7. `('context', 'Local', 'machine')`
+8. `('visible', 'Offline', 60)`
+9. `('absent', 'Take Over Server…')`
+10. `('absent', 'Server update required')`
+11. `('disabled', 'Restart Server…', 'menu')`
+12. `('click', 'Server Details…', 'menu')`
+13. `('visible', 'Server — Local')`
+14. `('visible', 'without stopping running sessions')`
+15. `('visible', 'Local server is not responding')`
 16. `('enabled', 'Retry', 'button')`
-17. `('visible', 'without stopping running sessions')`
-18. `('resume_daemon',)`
-19. `('absent', 'Server — Local')`
-20. `('same_layout',)`
-21. `('same_pids',)`
-22. `('run', 'printf daemon-recovered-without-restart')`
-23. `('output', 'daemon-recovered-without-restart')`
+17. `('click', 'Retry', 'button')`
+18. `('enabled', 'Retry', 'button')`
+19. `('visible', 'without stopping running sessions')`
+20. `('resume_daemon',)`
+21. `('absent', 'Server — Local')`
+22. `('same_layout',)`
+23. `('same_pids',)`
+24. `('run', 'printf daemon-recovered-without-restart')`
+25. `('output', 'daemon-recovered-without-restart')`
 
 ## DIAG-002: A broken SSH path exposes inspection and Retry without enabling destructive actions
 
@@ -2779,18 +2875,17 @@ Behaviors: `accounts`.
 
 1. `('remote_shell',)`
 2. `('usage_requests_from_both_hosts',)`
-3. `('visible', 'Sign in again to read usage')`
-4. `('click', 'Show Codex usage details', 'button')`
-5. `('visible', 'Sign in again to read usage')`
-6. `('absent', 'Allow Keychain Access')`
-7. `('click', 'Done', 'button')`
-8. `('no_control', 'Done', 'button')`
-9. `('click', 'Next usage account', 'button')`
-10. `('click', 'Show Codex usage details', 'button')`
-11. `('visible', '25%')`
-12. `('absent', 'Sign in again to read usage')`
-13. `('key', 'ESCAPE')`
-14. `('remote_workspace_preserved',)`
+3. `('visible', 'Login required')`
+4. `('no_control', 'Show Codex usage details', 'button')`
+5. `('click', 'Login required')`
+6. `('absent', 'Codex usage')`
+7. `('absent', 'Allow Keychain Access')`
+8. `('click', 'Next usage account', 'button')`
+9. `('click', 'Show Codex usage details', 'button')`
+10. `('visible', '25%')`
+11. `('absent', 'Login required')`
+12. `('key', 'ESCAPE')`
+13. `('remote_workspace_preserved',)`
 
 ## TAKEOVER-004: A replacement refused by the remote service rolls back to the previous server
 
@@ -3214,6 +3309,19 @@ Behaviors: `update-settings`.
 13. `('same_layout',)`
 14. `('same_pids',)`
 
+## UPDATE-SETTINGS-008: A manual check on the current release briefly shows an inline confirmation
+
+Fixture: `update-current`.
+
+Behaviors: `update-settings`.
+
+1. `('settings', 'General')`
+2. `('absent', 'Up to date')`
+3. `('click', 'Check for Updates…', 'button')`
+4. `('stable_visible', 'Up to date', 1)`
+5. `('absent', 'Up to date', 5)`
+6. `('enabled', 'Check for Updates…', 'button')`
+
 ## THEME-001: Warm is applied only on Save and survives relaunch without changing dark appearance
 
 Fixture: `isolated local installation`.
@@ -3396,22 +3504,37 @@ Fixture: `usage-rate-limited`.
 
 Behaviors: `accounts`, `persistent-usage`.
 
-1. `('visible', 'Usage service rate limited. Retrying later')`
-2. `('remember_usage_requests',)`
-3. `('click', 'Show Codex usage details', 'button')`
-4. `('visible', 'Codex usage')`
-5. `('visible', 'Usage service rate limited. Retrying later')`
-6. `('key', 'ESCAPE')`
-7. `('run', 'printf usage-rate-shell-alive')`
-8. `('output', 'usage-rate-shell-alive')`
-9. `('usage_service_error', None)`
-10. `('remember_local_server',)`
-11. `('stop_local_daemon',)`
-12. `('relaunch',)`
-13. `('local_server_replaced',)`
-14. `('click', 'Show Codex usage details', 'button')`
-15. `('visible', 'Usage service rate limited. Retrying later')`
-16. `('usage_requests_unchanged',)`
+1. `('target_visible', 'Show Codex usage details', 'button')`
+2. `('absent', 'Usage service rate limited. Retrying later')`
+3. `('absent', 'Login required')`
+4. `('remember_usage_requests',)`
+5. `('click', 'Show Codex usage details', 'button')`
+6. `('visible', 'Codex usage')`
+7. `('absent', 'Usage service rate limited. Retrying later')`
+8. `('key', 'ESCAPE')`
+9. `('run', 'printf usage-rate-shell-alive')`
+10. `('output', 'usage-rate-shell-alive')`
+11. `('usage_service_error', None)`
+12. `('remember_local_server',)`
+13. `('stop_local_daemon',)`
+14. `('relaunch',)`
+15. `('local_server_replaced',)`
+16. `('click', 'Show Codex usage details', 'button')`
+17. `('visible', 'Codex usage')`
+18. `('absent', 'Usage service rate limited. Retrying later')`
+19. `('usage_requests_unchanged',)`
+
+## USAGE-009: A throttled Claude usage endpoint and a rejected profile show Login required
+
+Fixture: `usage-throttled-invalid-login`.
+
+Behaviors: `accounts`.
+
+1. `('visible', 'Login required')`
+2. `('absent', 'Usage service rate limited. Retrying later')`
+3. `('no_control', 'Show Claude usage details', 'button')`
+4. `('click', 'Login required')`
+5. `('absent', 'Claude usage')`
 
 ## UPDATE-014: Expiry hides the interrupted-upgrade notice while Settings still offers recovery
 
@@ -3693,6 +3816,62 @@ Behaviors: `toolbar-tabs`.
 8. `('target_visible', 'Tab 2', 'button')`
 9. `('output', 'toolbar-keyboard-owner')`
 
+## TAB-006: Closing the selected tab follows its displayed position and focuses the surviving shell
+
+Fixture: `isolated local installation`.
+
+Behaviors: `toolbar-tabs`, `focus-close`.
+
+1. `('command', 'New Tab')`
+2. `('target_visible', 'Tab 2', 'button')`
+3. `('run', 'slot=two')`
+4. `('command', 'New Tab')`
+5. `('target_visible', 'Tab 3', 'button')`
+6. `('command', 'New Tab')`
+7. `('target_visible', 'Tab 4', 'button')`
+8. `('run', 'slot=four')`
+9. `('click', 'Tab 3', 'button')`
+10. `('context', 'Tab 3', 'button')`
+11. `('click', 'Close Tab', 'menu')`
+12. `('no_control', 'Tab 3', 'button')`
+13. `('run_focused', 'printf \'%s\' "$slot" > after-middle')`
+14. `('file_text', 'after-middle', 'four')`
+15. `('chord', 'ctrl+shift+w')`
+16. `('no_control', 'Tab 4', 'button')`
+17. `('run_focused', 'printf \'%s\' "$slot" > after-last')`
+18. `('file_text', 'after-last', 'two')`
+19. `('middle', 'Tab 1')`
+20. `('no_control', 'Tab 1', 'button')`
+21. `('run_focused', 'printf \'%s\' "$slot" > after-background')`
+22. `('file_text', 'after-background', 'two')`
+
+## TAB-007: The coordinator hides its parent's tab bar and returning restores the selected shell
+
+Fixture: `single-coordinator`.
+
+Behaviors: `toolbar-tabs`.
+
+1. `('click', 'Fixture', 'row')`
+2. `('command', 'New Tab')`
+3. `('target_visible', 'Tab 2', 'button')`
+4. `('run', 'slot=second')`
+5. `('click', 'Coordinator', 'row')`
+6. `('visible', 'Codex · Coordinator')`
+7. `('no_control', 'Tab 1', 'button')`
+8. `('no_control', 'Tab 2', 'button')`
+9. `('no_control', 'New Tab', 'button')`
+10. `('target_visible', 'Settings', 'button')`
+11. `('click', 'Fixture', 'row')`
+12. `('target_visible', 'Tab 1', 'button')`
+13. `('target_visible', 'Tab 2', 'button')`
+14. `('target_visible', 'New Tab', 'button')`
+15. `('run_focused', 'printf \'%s\' "$slot" > restored-tab')`
+16. `('file_text', 'restored-tab', 'second')`
+17. `('click', 'Coordinator', 'row')`
+18. `('command', 'New Tab')`
+19. `('target_visible', 'Tab 3', 'button')`
+20. `('target_visible', 'New Tab', 'button')`
+
 ## CLOSE-005: A pending group closure shows progress and preserves the checkout's working files
 
 Fixture: `dirty-checkout`.
@@ -3757,18 +3936,23 @@ Behaviors: `free-resets`.
 1. `('reset_offer', 'listed')`
 2. `('click', 'Show Codex usage details', 'button')`
 3. `('visible', 'Use reset…')`
-4. `('click', 'Use reset…', 'button')`
-5. `('visible', 'Use one free reset for fixture@example.invalid?')`
-6. `('click', 'Cancel', 'button')`
-7. `('reset_receipts', 'codex', 0, 'listed')`
-8. `('visible', 'Use reset…')`
-9. `('click', 'Use reset…', 'button')`
-10. `('click', 'Use free reset', 'button')`
-11. `('visible', 'Free reset applied.')`
-12. `('absent', '0 resets available')`
-13. `('no_control', 'Use reset…', 'button')`
-14. `('reset_receipts', 'codex', 1, 'listed')`
-15. `('click', 'Done', 'button')`
+4. `('absent', 'Free resets')`
+5. `('absent', 'No usage limits reported')`
+6. `('absent', '1 reset available')`
+7. `('click', 'Use reset…', 'button')`
+8. `('visible', 'Use one free reset for fixture@example.invalid?')`
+9. `('click', 'Cancel', 'button')`
+10. `('reset_receipts', 'codex', 0, 'listed')`
+11. `('visible', 'Use reset…')`
+12. `('click', 'Use reset…', 'button')`
+13. `('click', 'Use free reset', 'button')`
+14. `('visible', '13%')`
+15. `('visible', '7%')`
+16. `('absent', '0 resets available')`
+17. `('no_control', 'Use reset…', 'button')`
+18. `('reset_receipts', 'codex', 1, 'listed')`
+19. `('click', 'Done', 'button')`
+20. `('visible', '7%')`
 
 ## RESET-002: Codex count reset requires confirmation and refreshes the remaining balance
 
@@ -3779,18 +3963,23 @@ Behaviors: `free-resets`.
 1. `('reset_offer', 'count')`
 2. `('click', 'Show Codex usage details', 'button')`
 3. `('visible', 'Use reset…')`
-4. `('click', 'Use reset…', 'button')`
-5. `('visible', 'Use one free reset for fixture@example.invalid?')`
-6. `('click', 'Cancel', 'button')`
-7. `('reset_receipts', 'codex', 0, 'count')`
-8. `('visible', 'Use reset…')`
-9. `('click', 'Use reset…', 'button')`
-10. `('click', 'Use free reset', 'button')`
-11. `('visible', 'Free reset applied.')`
-12. `('absent', '0 resets available')`
-13. `('no_control', 'Use reset…', 'button')`
-14. `('reset_receipts', 'codex', 1, 'count')`
-15. `('click', 'Done', 'button')`
+4. `('absent', 'Free resets')`
+5. `('absent', 'No usage limits reported')`
+6. `('absent', '1 reset available')`
+7. `('click', 'Use reset…', 'button')`
+8. `('visible', 'Use one free reset for fixture@example.invalid?')`
+9. `('click', 'Cancel', 'button')`
+10. `('reset_receipts', 'codex', 0, 'count')`
+11. `('visible', 'Use reset…')`
+12. `('click', 'Use reset…', 'button')`
+13. `('click', 'Use free reset', 'button')`
+14. `('visible', '13%')`
+15. `('visible', '7%')`
+16. `('absent', '0 resets available')`
+17. `('no_control', 'Use reset…', 'button')`
+18. `('reset_receipts', 'codex', 1, 'count')`
+19. `('click', 'Done', 'button')`
+20. `('visible', '7%')`
 
 ## RESET-003: Claude claude reset requires confirmation and refreshes the remaining balance
 
@@ -3801,18 +3990,23 @@ Behaviors: `free-resets`.
 1. `('reset_offer', 'claude')`
 2. `('click', 'Show Claude usage details', 'button')`
 3. `('visible', 'Use reset…')`
-4. `('click', 'Use reset…', 'button')`
-5. `('visible', 'Use one free reset for fixture@example.invalid?')`
-6. `('click', 'Cancel', 'button')`
-7. `('reset_receipts', 'claude', 0, 'claude')`
-8. `('visible', 'Use reset…')`
-9. `('click', 'Use reset…', 'button')`
-10. `('click', 'Use free reset', 'button')`
-11. `('visible', 'Free reset applied.')`
-12. `('absent', '0 resets available')`
-13. `('no_control', 'Use reset…', 'button')`
-14. `('reset_receipts', 'claude', 1, 'claude')`
-15. `('click', 'Done', 'button')`
+4. `('absent', 'Free resets')`
+5. `('absent', 'No usage limits reported')`
+6. `('absent', '1 reset available')`
+7. `('click', 'Use reset…', 'button')`
+8. `('visible', 'Use one free reset for fixture@example.invalid?')`
+9. `('click', 'Cancel', 'button')`
+10. `('reset_receipts', 'claude', 0, 'claude')`
+11. `('visible', 'Use reset…')`
+12. `('click', 'Use reset…', 'button')`
+13. `('click', 'Use free reset', 'button')`
+14. `('visible', '13%')`
+15. `('visible', '7%')`
+16. `('absent', '0 resets available')`
+17. `('no_control', 'Use reset…', 'button')`
+18. `('reset_receipts', 'claude', 1, 'claude')`
+19. `('click', 'Done', 'button')`
+20. `('visible', '7%')`
 
 ## RESET-004: An unconfirmed Codex reset reuses its attempt ID after the app relaunches
 
@@ -3832,7 +4026,7 @@ Behaviors: `free-resets`.
 10. `('click', 'Show Codex usage details', 'button')`
 11. `('click', 'Use reset…', 'button')`
 12. `('click', 'Use free reset', 'button')`
-13. `('visible', 'Free reset applied.')`
+13. `('visible', '13%')`
 14. `('reset_receipts', 'codex', 2, 'unconfirmed')`
 
 ## RESET-005: A cached free reset survives reopening and relaunching the app without another provider read

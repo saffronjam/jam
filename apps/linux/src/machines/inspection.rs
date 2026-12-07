@@ -7,7 +7,15 @@ use std::{
     rc::{Rc, Weak},
 };
 
+#[derive(Clone)]
+pub(super) struct Cached {
+    destination: String,
+    facts: Value,
+    at: std::time::Instant,
+}
+
 struct Form {
+    machine: Option<Weak<super::Machine>>,
     desktop: Weak<Desktop>,
     dialog: adw::Dialog,
     name: gtk::Entry,
@@ -27,11 +35,12 @@ fn label(value: &str) -> gtk::Label {
         .label(value)
         .xalign(0.)
         .wrap(true)
-        .selectable(true)
+        .selectable(false)
         .build()
 }
 
-pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
+pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) {
+    let endpoint = machine.map(|m| m.endpoint.as_str());
     let saved = endpoint.is_some();
     let (dialog, body, next, footer) = creation::form_with_footer(
         if saved {
@@ -80,6 +89,7 @@ pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
     footer.append(&choices);
     let form = Rc::new(Form {
         desktop: Rc::downgrade(desktop),
+        machine: machine.map(Rc::downgrade),
         dialog: dialog.clone(),
         name,
         address,
@@ -112,9 +122,25 @@ pub(super) fn open(desktop: &Rc<Desktop>, endpoint: Option<&str>) {
         ));
     }
     form.validate();
-    dialog.set_focus(Some(&form.name));
+    if !saved {
+        dialog.set_focus(Some(&form.name));
+    }
     dialog.present(Some(&desktop.view));
     if saved {
+        let cached = machine
+            .and_then(|m| m.inspection.borrow().clone())
+            .filter(|c| c.destination == form.address.text().trim());
+        if let Some(cached) = cached {
+            form.name.set_visible(false);
+            form.address.set_visible(false);
+            form.next.set_visible(false);
+            form.dialog.set_content_width(530);
+            form.dialog.set_default_widget(None::<&gtk::Widget>);
+            form.review(&cached.facts);
+            if cached.at.elapsed() < std::time::Duration::from_secs(60) {
+                return;
+            }
+        }
         form.run(None);
     }
 }
@@ -162,7 +188,10 @@ impl Form {
         let applying = choice.is_some();
         let token = self.generation.get().wrapping_add(1);
         self.generation.set(token);
-        self.clear();
+        let refreshing = !applying && self.saved && !self.snapshot.borrow().is_null();
+        if !refreshing {
+            self.clear();
+        }
         self.dialog.set_title(if self.saved {
             "Server Details"
         } else {
@@ -174,16 +203,24 @@ impl Form {
         self.address.set_visible(false);
         self.next.set_visible(false);
         self.dialog.set_default_widget(None::<&gtk::Widget>);
-        self.facts.append(&label(&format!(
-            "{} · {}",
-            self.name.text().trim(),
-            self.address.text().trim()
-        )));
-        self.status.set_text(if applying {
-            "Applying server action…"
-        } else {
-            "Inspecting machine…"
-        });
+        if !refreshing {
+            let spinner = gtk::Spinner::builder()
+                .spinning(true)
+                .width_request(24)
+                .height_request(24)
+                .vexpand(true)
+                .halign(gtk::Align::Center)
+                .valign(gtk::Align::Center)
+                .build();
+            spinner.update_property(&[gtk::accessible::Property::Label(if applying {
+                "Applying server action"
+            } else {
+                "Inspecting machine"
+            })]);
+            self.facts.set_vexpand(true);
+            self.facts.append(&spinner);
+        }
+        self.status.set_text("");
         if !self.saved && !applying {
             self.button("Back", Form::back);
         }
@@ -195,6 +232,11 @@ impl Form {
         let request = json!({"action": if applying { "apply_machine" } else { "inspect_machine" }, "id":self.id,
             "name":self.name.text().trim(), "destination":self.address.text().trim(), "artifacts":artifacts,
             "inspection":self.snapshot.borrow().to_string(), "choice":choice});
+        let machine_generation = self
+            .machine
+            .as_ref()
+            .and_then(Weak::upgrade)
+            .map(|machine| machine.generation.get());
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to=form)]
             self,
@@ -210,9 +252,8 @@ impl Form {
                     return;
                 }
                 form.dialog.set_can_close(true);
-                while let Some(child) = form.choices.first_child() {
-                    form.choices.remove(&child);
-                }
+                form.clear();
+                form.facts.set_vexpand(false);
                 match reply {
                     Ok(Ok(reply)) if applying && reply["id"].is_string() => {
                         let Some(desktop) = form.desktop.upgrade() else {
@@ -231,10 +272,23 @@ impl Form {
                         form.status.set_text(if changed.is_some() {
                         reply["notice"].as_str().unwrap_or("The machine or its sessions changed. Review these details before continuing.")
                     } else { "" });
-                        form.review(changed.unwrap_or(&reply));
+                        let facts = changed.unwrap_or(&reply);
+                        if let Some(machine) = form.machine.as_ref().and_then(Weak::upgrade)
+                            && Some(machine.generation.get()) == machine_generation
+                        {
+                            machine.inspection.replace(Some(Cached {
+                                destination: form.address.text().trim().into(),
+                                facts: facts.clone(),
+                                at: std::time::Instant::now(),
+                            }));
+                        }
+                        form.review(facts);
                     }
                     result => {
                         form.snapshot.take();
+                        if let Some(machine) = form.machine.as_ref().and_then(Weak::upgrade) {
+                            machine.inspection.take();
+                        }
                         let error = match result {
                             Ok(Err(e)) => format!("{e:#}"),
                             _ => "Could not inspect machine".into(),
@@ -362,44 +416,9 @@ impl Form {
         }
         self.facts.append(&grid);
         let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
-        let explanation = if let Some(problem) = host["problem"].as_str() {
-            problem.into()
-        } else if choices.contains(&"update_client") {
-            host["minimum_version"].as_str().map_or_else(
-                || "Update this client to connect.".into(),
-                |v| format!("Update this client to {v} or later to connect."),
-            )
-        } else if choices.contains(&"install") {
-            "Install the server under your account and start it.".into()
-        } else if choices.contains(&"start") && choices.contains(&"upgrade_stopped") {
-            "Start the installed server, or upgrade it before connecting.".into()
-        } else if choices.contains(&"start") {
-            "Start the installed server and connect to its workspaces.".into()
-        } else if choices.contains(&"upgrade_stopped") {
-            "Upgrade the stopped server and start it.".into()
-        } else if choices.iter().any(|c| interrupts(c)) {
-            let action = if choices.contains(&"takeover") {
-                "Replace the detected Jam server and preserve its saved workspace layout."
-            } else if choices.contains(&"recover") {
-                "Finish the interrupted server operation."
-            } else {
-                "Connect to the current sessions, or upgrade the server."
-            };
-            let impact = match host["terminals"].as_u64() {
-                Some(0) => "No terminals are running.".to_owned(),
-                Some(n) => format!(
-                    "Restarting ends {n} running terminal{}.",
-                    if n == 1 { "" } else { "s" }
-                ),
-                None => {
-                    "The terminal count is unknown. Restarting ends all running terminals.".into()
-                }
-            };
-            format!("{action} {impact}")
-        } else {
-            "Connect to the existing workspaces and live terminals.".into()
-        };
-        self.facts.append(&label(&explanation));
+        if let Some(problem) = host["problem"].as_str() {
+            self.status.set_text(problem);
+        }
         if choices.is_empty() {
             self.button("Retry", |form| form.run(None));
         }

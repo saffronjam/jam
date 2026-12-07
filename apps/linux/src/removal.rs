@@ -87,15 +87,7 @@ fn confirm(
     body: &str,
     button: &str,
 ) {
-    let dialog = adw::AlertDialog::builder()
-        .heading(title)
-        .body(body)
-        .build();
-    dialog.add_response("cancel", "Cancel");
-    dialog.add_response("confirm", button);
-    dialog.set_default_response(Some("cancel"));
-    dialog.set_close_response("cancel");
-    dialog.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+    let dialog = confirmation(title, body, button);
     let id = id.to_owned();
     dialog.connect_response(
         Some("confirm"),
@@ -106,6 +98,19 @@ fn confirm(
         ),
     );
     dialog.present(Some(&desktop.view));
+}
+
+pub(super) fn confirmation(title: &str, body: &str, button: &str) -> adw::AlertDialog {
+    let dialog = adw::AlertDialog::builder()
+        .heading(title)
+        .body(body)
+        .build();
+    dialog.add_response("cancel", "Cancel");
+    dialog.add_response("confirm", button);
+    dialog.set_default_response(Some("cancel"));
+    dialog.set_close_response("cancel");
+    dialog.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+    dialog
 }
 
 fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {

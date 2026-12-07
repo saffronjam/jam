@@ -791,10 +791,15 @@ class Desktop:
             bounds = wait(enabled_bounds, f"enabled menu item {name!r} with visible bounds")
             self._click_bounds(actions, bounds)
             return
-        if self.platform == "linux" and role == "button" and index is None:
+        if self.platform == "linux" and role in {"button", "toggle"} and index is None:
             self._reveal_control(name, role)
         # A terminal can accept physical input even when XCTest reports it disabled.
         element = self.element(name, role, index=index, enabled=role in {"menu", "button"})
+        if self.platform == "linux" and role == "menu":
+            # KWin starts a new input synthesizer at (0, 0) for each request.
+            # Interpolating from that fictional point leaves the open submenu.
+            self._click_bounds(ActionBuilder(self.session, duration=0), element.rect)
+            return
         if self.platform == "macos" and role == "disclosure":
             # SwiftUI's disclosure label ignores the default center click.
             # Target its chevron within the observed accessible control bounds.
@@ -879,11 +884,18 @@ class Desktop:
         parents = {child: parent for parent in root.iter() for child in parent}
         if role == "button":
             tags = {"push_button", "button"}
+        elif role == "toggle":
+            tags = {"switch", "check_box", "toggle_button"}
         else:
             tags = {"XCUIElementTypeTextField"} if self.platform == "macos" else {"text", "entry"}
         matches = [node for node in root.iter() if node.tag in tags and name in (
             node.get("name"), node.get("label"), node.get("description"),
             node.get("identifier"), node.get("accessibility-id"), node.get("placeholderValue"))]
+        if role == "toggle":
+            # AdwSwitchRow exposes both the row and its nested switch.
+            matched = set(matches)
+            matches = [node for node in matches if not any(
+                other is not node and node in other.iter() for other in matched)]
         if len(matches) != 1:
             # Ordinary lookup handles not-yet-present and ambiguous controls.
             return
@@ -891,6 +903,10 @@ class Desktop:
         ancestor = parents.get(control)
         scroll_tag = "XCUIElementTypeScrollView" if self.platform == "macos" else "scroll_pane"
         while ancestor is not None and ancestor.tag != scroll_tag:
+            # GTK exposes popover controls below the button that owns the
+            # popup. Scrolling the anchor's viewport cannot move the popup.
+            if self.platform == "linux" and ancestor.tag in {"button", "push_button", "dialog", "menu"}:
+                return
             ancestor = parents.get(ancestor)
         if ancestor is None:
             return
@@ -923,12 +939,22 @@ class Desktop:
             self.session.execute_script("macos: scroll", {
                 "x": center_x, "y": center_y, "deltaX": 0, "deltaY": -distance,
             })
-        else:
-            actions = ActionBuilder(self.session)
-            actions.wheel_action.scroll(round(center_x), round(center_y), 0, round(distance), 250)
-            actions.perform()
+        def reveal():
+            if inside():
+                return True
+            if self.platform == "linux":
+                # KWin injects wheel-axis units. GTK determines their pixel
+                # distance from the viewport, so measure again after each step.
+                current = target.rect
+                offset = current["y"] + current["height"] / 2 - center_y
+                step = max(-30, min(30, round(offset / 4)))
+                actions = ActionBuilder(self.session)
+                actions.wheel_action.scroll(round(center_x), round(center_y), 0, step, 120)
+                actions.perform()
+            return False
+
         try:
-            wait(inside, f"{role} {name!r} inside its scroll viewport")
+            wait(reveal, f"{role} {name!r} inside its scroll viewport")
         finally:
             try:
                 observation["after"] = target.rect

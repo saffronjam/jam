@@ -43,6 +43,10 @@ def prepare(root, recipe, repo):
         timeout=30,
     )
     settings = []
+    if recipe == "usage-auth-error":
+        settings.append('enabled_agents = ["codex"]')
+    if recipe == "usage-throttled-invalid-login":
+        settings.append('enabled_agents = ["claude"]')
     if recipe == "checkout-deletion-disabled":
         settings.append("allow_workspace_deletion = false")
     if recipe in ("stopped-coordinator", "codex-conversations", "provider-launch-failed"):
@@ -128,7 +132,7 @@ def prepare(root, recipe, repo):
     scenario = {}
     if recipe.startswith("update-"):
         scenario["version"] = "0.0.5"
-        if recipe == "update-required-without-compatible-release":
+        if recipe in ("update-current", "update-required-without-compatible-release"):
             scenario["version"] = "0.0.4"
         if recipe == "update-bad-signature":
             scenario["bad_signature"] = True
@@ -142,8 +146,12 @@ def prepare(root, recipe, repo):
             scenario["asset_delay"] = 5
     if recipe == "usage-auth-error":
         scenario["http_error"] = 401
+    if recipe == "usage-two-providers":
+        scenario["capped_extra"] = True
     if recipe == "usage-rate-limited":
         scenario["http_error"] = 429
+    if recipe == "usage-throttled-invalid-login":
+        scenario["throttled_invalid_claude_login"] = True
     if recipe == "usage-remote-other-organization":
         scenario["distinct_organization_usage"] = True
     if recipe == "usage-remote-auth-error":

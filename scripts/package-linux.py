@@ -122,6 +122,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
     symbols = prefix / "share/icons/hicolor/scalable/actions"
     symbols.mkdir(parents=True, exist_ok=True)
     shutil.copy2(root / "assets/jam-branch-symbolic.svg", symbols)
+    shutil.copy2(root / "assets/jam-settings-symbolic.svg", symbols)
     for symbol in (root / "assets/machine-icons").glob("*.svg"):
         shutil.copyfile(symbol, symbols / f"jam-machine-{symbol.stem}-symbolic.svg")
     shutil.copytree(root / "assets/machine-icons", resources / "machine-icons", dirs_exist_ok=True)

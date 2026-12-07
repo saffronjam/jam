@@ -93,6 +93,17 @@ pub fn begin(desktop: &Rc<Desktop>, name: &str, request: Request) {
     begin_on(desktop, endpoint, name, request);
 }
 
+pub fn new_workspace(desktop: &Rc<Desktop>, endpoint: String) {
+    begin_on(
+        desktop,
+        endpoint,
+        "~",
+        Request::NewWorkspace {
+            path: String::new(),
+        },
+    );
+}
+
 fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Request) {
     let parent = match &request {
         Request::WorktreeCreate { workspace, .. }

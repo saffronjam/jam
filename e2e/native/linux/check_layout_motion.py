@@ -11,11 +11,14 @@ import subprocess
 import sys
 import time
 
-from hover_feedback import check_machines, check_pane_hover
+from tab_motion import check_tabs, check_divider
+from hover_feedback import check_context_hover, check_machines, check_pane_hover, check_progress_hover
 from inline_rename import check_rename
 from settings_layout import check_settings
 from sidebar_reorder import check_reorder, check_workspace_group_drag
 from measure_terminal import Atspi, Desktop, GLib, close, wait, widgets
+from toast_feedback import check_toasts
+from PIL import ImageChops
 
 
 def main(bindir, output):
@@ -25,7 +28,7 @@ def main(bindir, output):
     assert actual["reduced_motion"] == reduced_motion, actual
     config = Path.home() / ".config/jam/config.toml"
     config.parent.mkdir(parents=True, exist_ok=True)
-    scheme = "dark" if reduced_motion else "light"
+    scheme = "light" if reduced_motion else "dark"
     config.write_text(f'appearance = "{scheme}"\nclose_empty_tabs = false\nclose_empty_workspaces = false\n')
     project = Path.home() / "project"
     subprocess.run(["git", "init", "-q", "-b", "main", project], check=True)
@@ -42,7 +45,13 @@ def main(bindir, output):
         desktop = Desktop(cleanup, output)
         desktop.chord(42)  # Register the headless keyboard before GTK binds the seat.
         log = cleanup.enter_context((output / "client.log").open("w"))
-        app = subprocess.Popen([bindir / "Jam", "--directory", project], stdout=log, stderr=log)
+        provider = Path.home() / "tools" / "codex"
+        provider.parent.mkdir()
+        provider.symlink_to("/usr/bin/true")
+        daemon_link = provider.parent / "jamd"
+        app_env = {**os.environ, "PATH": f"{provider.parent}:{os.environ['PATH']}",
+                   "JAM_DAEMON": str(daemon_link)}
+        app = subprocess.Popen([bindir / "Jam", "--directory", project], stdout=log, stderr=log, env=app_env)
         cleanup.callback(subprocess.run, [bindir / "jam", "daemon", "stop"], capture_output=True)
         cleanup.callback(close, app)
 
@@ -68,8 +77,7 @@ def main(bindir, output):
             rows = sorted(showing(Atspi.Role.LIST_ITEM), key=lambda row: rect(row).y)
             return [row.get_name() for row in rows]
 
-        wait(lambda: Path(os.environ["JAM_SOCKET"]).is_socket() and
-             showing(Atspi.Role.TEXT, "Terminal"), "first terminal")
+        check_toasts(desktop, showing, rect, daemon_link, bindir / "jamd")
         workspace = cli("workspace", "list")["State"]["workspaces"][0]["id"]
         for branch in ("Maple", "Birch"):
             cli("worktree", "create", "--workspace", workspace, "--branch", branch,
@@ -109,8 +117,56 @@ def main(bindir, output):
             assert all(ink(trunk, y) for y in range(start, elbow + 1))
         assert not ink(trunk, elbow + 5), "Worktree guide extends past the last sibling"
 
+        # Hold only this private daemon's reply so the pending frame is observable.
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+            peer.connect(os.environ["JAM_SOCKET"])
+            credentials = peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+            pid, uid, _ = struct.unpack("3i", credentials)
+        assert uid == os.getuid() and Path(f"/proc/{pid}/exe").resolve().name == "jamd"
+
+        @contextmanager
+        def held_reply():
+            os.kill(pid, signal.SIGSTOP)
+            try:
+                yield
+            finally:
+                os.kill(pid, signal.SIGCONT)
+
+        # The toolbar and keyboard must agree on when this particular leaf
+        # has room for a split, including after several nested splits.
+        for key, label in ((18, "Split right"), (24, "Split down")):
+            count = 1
+            while count <= 6:
+                focused = wait(lambda: next((t for t in showing(Atspi.Role.TEXT, "Terminal")
+                                             if t.get_state_set().contains(Atspi.StateType.FOCUSED)), None),
+                               "focused terminal before splitting")
+                leaf = rect(focused)
+                control = min(showing(Atspi.Role.PUSH_BUTTON, label),
+                              key=lambda b: abs(rect(b).x + rect(b).width - leaf.x - leaf.width)
+                              + abs(rect(b).y + rect(b).height - leaf.y))
+                enabled = control.get_state_set().contains(Atspi.StateType.SENSITIVE)
+                desktop.chord(29, 42, key)
+                if not enabled:
+                    time.sleep(.35)
+                    assert len(showing(Atspi.Role.TEXT, "Terminal")) == count, (label, count, leaf)
+                    break
+                count += 1
+                wait(lambda: len(showing(Atspi.Role.TEXT, "Terminal")) == count, f"{label} accepted")
+                time.sleep(.25)
+            assert 1 < count <= 6, (label, count)
+            for remaining in reversed(range(1, count)):
+                desktop.chord(29, 42, 17)
+                wait(lambda: len(showing(Atspi.Role.TEXT, "Terminal")) == remaining, "nested split closed")
+                time.sleep(.25)
+        check_context_hover(desktop, showing, (dx, dy))
+        check_tabs(desktop, showing, (dx, dy), output, reduced_motion, held_reply, cli)
+        check_divider(desktop, showing, (dx, dy))
         check_pane_hover(desktop, showing, (dx, dy), output)
         pane = cli("workspace", "list")["State"]["workspaces"][0]["tabs"][0]["root"]["Leaf"]
+        cli("status", "progress", "--pane", pane, "--step", "Fetch=100", "--step", "Build=50")
+        check_progress_hover(desktop, showing, (dx, dy), output)
+        cli("status", "progress", "--pane", pane, "--clear")
+        wait(lambda: not showing(Atspi.Role.PUSH_BUTTON, "Task progress"), "progress cleared")
         def link_chip(title):
             return wait(lambda: showing(Atspi.Role.PUSH_BUTTON, title), title)[0]
         settings_button = rect(link_chip("Settings"))
@@ -134,23 +190,40 @@ def main(bindir, output):
             entry = next(w for w in cli("workspace", "list")["State"]["workspaces"] if w["id"] == workspace)
             return (entry["tabs"][0] if tab else entry).get("tint")
 
-        def child_has_teal_icon():
-            r = rect(showing(Atspi.Role.LIST_ITEM, "Maple")[0])
+        def child_has_parent_tint(teal):
+            children = [rect(showing(Atspi.Role.LIST_ITEM, name)[0]) for name in ("Coordinator", "Maple", "Birch")]
             sample = desktop.frame()
             if sample is None:
-                return None
-            area = sample[1].crop((dx + r.x, dy + r.y, dx + r.x + 95, dy + r.y + r.height))
-            return any(max(abs(c - ref) for c, ref in zip(pixel, (113, 185, 180))) <= 8
-                       for pixel in area.getdata())
+                return False
+            image = sample[1]
+            last_child = children[-1]
+            sidebar = image.getpixel((trunk - 5, dy + last_child.y + last_child.height + 16))
+            for index, child in enumerate(children):
+                seam = dy + child.y
+                area = image.crop((dx + child.x + 50, seam, dx + child.x + 95, seam + child.height))
+                icon = any(max(abs(c - ref) for c, ref in zip(pixel, (113, 185, 180))) <= 8
+                           for pixel in area.getdata())
+                # The selected root has its own highlight. Check the first child
+                # just below that edge, then sample both sides of the sibling seams.
+                start = seam + child.height // 2 if index == 0 else seam - 5
+                band = [image.getpixel((trunk - 5, y)) for y in range(start, max(start + 1, seam + 12))]
+                if icon != teal or any((pixel != sidebar) != teal for pixel in band):
+                    return False
+            return True
 
         for tab in (True, False):
+            if not tab:
+                agent = cli("coordinate", "start", "--workspace", workspace, "--provider", "codex")["Coordination"]["agent"]
+                wait(lambda: showing(Atspi.Role.LIST_ITEM, "Coordinator"), "coordinator row")
             for color, expected in (("Teal", "#71B9B4"), ("Default", None if tab else "default")):
                 widget = link_chip("Tab 1") if tab else showing(Atspi.Role.LIST_ITEM, "project")[0]
                 set_tint(widget, color)
                 wait(lambda: tint_value(tab) == expected, f"saved {color} tint")
                 if not tab:
-                    wait(lambda: child_has_teal_icon() is (color == "Teal"),
-                         f"worktree icon follows the parent’s {color} tint")
+                    wait(lambda: child_has_parent_tint(color == "Teal"),
+                         f"{color} tint on the coordinator, worktrees, and continuous group background")
+        cli("pane", "close", "--pane", agent["pane"])
+        wait(lambda: not showing(Atspi.Role.LIST_ITEM, "Coordinator"), "closed coordinator")
         assert Atspi.Action.do_action(link_chip("Collapse project"), 0)
         wait(lambda: not showing(Atspi.Role.LIST_ITEM, "Maple"), "collapsed worktrees")
         assert Atspi.Action.do_action(link_chip("Expand project"), 0)
@@ -158,9 +231,24 @@ def main(bindir, output):
 
         def context_action(title, action):
             r = rect(link_chip(title))
-            desktop.move_to(dx + r.x + r.width // 2, dy + r.y + r.height // 2)
+            px, py = dx + r.x + r.width - 3, dy + r.y + r.height // 2
+            desktop.move_to(px, py)
+            before = wait(desktop.frame, "preview chip")[1]
             desktop.click(0x111)
             item = wait(lambda: showing(Atspi.Role.MENU_ITEM, action), action)[0]
+            if action == "Rename…":
+                time.sleep(.2)
+                menu = wait(desktop.frame, "preview context menu")[1]
+                band = (px - 180, py + 62, px + 180, py + 63)
+                change = ImageChops.difference(before.crop(band), menu.crop(band)).convert("L").point(
+                    lambda v: 255 if v > 4 else 0).getbbox()
+                assert change, ("invisible menu", band)
+                left, right = change[0] - 180, change[2] - 180
+                right_space = dx + window.width - px
+                if right - left > right_space + 5:
+                    assert abs(right) <= 10, ("menu should flip left", left, right, right_space)
+                else:
+                    assert abs(left) <= 10, ("menu should extend right", left, right, right_space)
             assert Atspi.Action.do_action(item, 0)
         cli("pane", "link", "add", "--pane", pane, "--name", "API docs", "--url", "http://localhost:9000")
         link_chip("API docs")
@@ -329,26 +417,12 @@ def main(bindir, output):
         before = row_names()
         remote_index = before.index("Offline fixture")
         expected = before[:remote_index] + ["~"] + before[remote_index:]
-        # Hold only this private daemon's reply so the pending frame is observable.
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
-            peer.connect(os.environ["JAM_SOCKET"])
-            credentials = peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
-            pid, uid, _ = struct.unpack("3i", credentials)
-        assert uid == os.getuid() and Path(f"/proc/{pid}/exe").resolve().name == "jamd"
         def select_row(name):
             row = showing(Atspi.Role.LIST_ITEM, name)[0]
             box = rect(row)
             desktop.move_to(dx + box.x + box.width / 2, dy + box.y + box.height / 2)
             desktop.click()
             wait(lambda: row.get_state_set().contains(Atspi.StateType.SELECTED), f"selected {name}")
-
-        @contextmanager
-        def held_reply():
-            os.kill(pid, signal.SIGSTOP)
-            try:
-                yield
-            finally:
-                os.kill(pid, signal.SIGCONT)
 
         with held_reply():
             desktop.chord(29, 42, 49)  # Ctrl+Shift+N
@@ -451,18 +525,21 @@ def main(bindir, output):
             assert Atspi.Action.do_action(link_chip("New Tab"), 0)
             wait(lambda: any(w["id"] == after["id"] and len(w["tabs"]) == n
                              for w in workspaces()), f"created tab {n}")
+        geometry = {}
         def last_tab_visible():
             last = rect(link_chip("Tab 9"))
             add = rect(link_chip("New Tab"))
             first = showing(Atspi.Role.PUSH_BUTTON, "Tab 1")
             frame = rect(showing(Atspi.Role.FRAME)[0])
-            geometry = dict(first=rect(first[0]).x if first else None, initial=strip_start,
+            geometry.update(first=rect(first[0]).x if first else None, initial=strip_start,
                             last=last.x, width=last.width, plus=add.x, window=frame.width)
             return geometry if (last.width > 0 and strip_start <= last.x and last.x + last.width <= add.x
                                 and add.x + add.width < frame.width - 80
                                 and (not first or rect(first[0]).x < strip_start - 20)) else None
-        geometry = wait(last_tab_visible, "active tab in the scrolled title bar")
-        (output / "tab-overflow.json").write_text(json.dumps(geometry, indent=2) + "\n")
+        try:
+            wait(last_tab_visible, "active tab in the scrolled title bar")
+        finally:
+            (output / "tab-overflow.json").write_text(json.dumps(geometry, indent=2) + "\n")
         print("Workspace guides, pane resizing, sidebar motion, pending placement and stopped-pane selection verified.", flush=True)
 
 

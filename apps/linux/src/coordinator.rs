@@ -61,6 +61,78 @@ pub fn start(desktop: &Rc<Desktop>, workspace: &str, provider: &str) {
     });
 }
 
+// Older daemons expose launch ownership in the coordination list.
+async fn legacy_resume_record(pane: &str) -> anyhow::Result<AgentResume> {
+    let records = query(
+        endpoint::of(pane).into(),
+        json!({"action":"list","include_archived":true}),
+    )
+    .await?;
+    let record = records["agents"]
+        .as_array()
+        .and_then(|agents| agents.iter().find(|r| r["pane"] == pane))
+        .ok_or_else(|| anyhow::anyhow!("Saved launch details are unavailable"))?;
+    Ok(AgentResume {
+        id: record["id"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Missing agent ID"))?
+            .into(),
+        verified_launch: record["verified_launch"] == true,
+        session: record["session"].as_str().map(str::to_owned),
+    })
+}
+
+fn enable_managed_resume(action: &gio::SimpleAction, desktop: &Rc<Desktop>, record: &AgentResume) {
+    if !record.verified_launch {
+        return;
+    }
+    let agent = record.id.clone();
+    action.set_enabled(true);
+    action.connect_activate(glib::clone!(
+        #[weak]
+        desktop,
+        move |action, _| {
+            action.set_enabled(false);
+            let action = action.clone();
+            let desktop = desktop.clone();
+            let id = agent.clone();
+            glib::spawn_future_local(async move {
+                if let Err(e) = query(
+                    endpoint::of(&id).into(),
+                    json!({"action":"resume","agent":id}),
+                )
+                .await
+                {
+                    desktop.error(&e.to_string());
+                    action.set_enabled(true);
+                }
+            });
+        }
+    ));
+}
+
+pub(super) fn sidebar_resume(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio::SimpleAction {
+    let action = gio::SimpleAction::new("resume", None);
+    action.set_enabled(false);
+    if let Some(pane) = pane.filter(|pane| pane.exited || pane.status == "recovery_failed") {
+        if let Some(record) = &pane.agent_resume {
+            enable_managed_resume(&action, desktop, record);
+        } else {
+            let id = pane.id.clone();
+            let action = action.downgrade();
+            let desktop = Rc::downgrade(desktop);
+            glib::spawn_future_local(async move {
+                if let Ok(record) = legacy_resume_record(&id).await
+                    && let (Some(action), Some(desktop)) = (action.upgrade(), desktop.upgrade())
+                {
+                    enable_managed_resume(&action, &desktop, &record);
+                }
+            });
+        }
+    }
+    action
+}
+
 pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
     let coordinator = pane.agent_role.as_deref() == Some("coordinator");
     let page = adw::StatusPage::builder()
@@ -77,30 +149,15 @@ pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
     if let Some(record) = &pane.agent_resume {
         resume_actions(desktop, &page, &controls, pane, record);
     } else {
-        // Older daemons keep launch ownership in the coordination list.
         page.set_description(Some("Checking saved conversation…"));
         let weak = Rc::downgrade(desktop);
         let pane = pane.clone();
         let anchor = page.downgrade();
         glib::spawn_future_local(async move {
-            let records = query(endpoint::of(&pane.id).into(), json!({"action":"list"})).await;
+            let result = legacy_resume_record(&pane.id).await;
             let (Some(page), Some(desktop)) = (anchor.upgrade(), weak.upgrade()) else {
                 return;
             };
-            let result = records.and_then(|v| {
-                let record = v["agents"]
-                    .as_array()
-                    .and_then(|a| a.iter().find(|r| r["pane"] == pane.id))
-                    .ok_or_else(|| anyhow::anyhow!("Saved launch details are unavailable"))?;
-                Ok(AgentResume {
-                    id: record["id"]
-                        .as_str()
-                        .ok_or_else(|| anyhow::anyhow!("Missing agent ID"))?
-                        .into(),
-                    verified_launch: record["verified_launch"] == true,
-                    session: record["session"].as_str().map(str::to_owned),
-                })
-            });
             match result {
                 Ok(record) => resume_actions(&desktop, &page, &controls, &pane, &record),
                 Err(e) => page.set_description(Some(&e.to_string())),
@@ -154,24 +211,13 @@ fn resume_actions(
     }
     let resume = gtk::Button::with_label("Resume");
     resume.add_css_class("suggested-action");
-    let agent = record.id.clone();
-    resume.connect_clicked(glib::clone!(
-        #[weak]
-        desktop,
-        move |button| {
-            button.set_sensitive(false);
-            let id = agent.clone();
-            let desktop = desktop.clone();
-            let button = button.clone();
-            glib::spawn_future_local(async move {
-                let machine = endpoint::of(&id);
-                if let Err(e) = query(machine.into(), json!({"action":"resume","agent":id})).await {
-                    desktop.error(&e.to_string());
-                }
-                button.set_sensitive(true);
-            });
-        }
-    ));
+    let action = gio::SimpleAction::new("resume", None);
+    enable_managed_resume(&action, desktop, record);
+    action
+        .bind_property("enabled", &resume, "sensitive")
+        .sync_create()
+        .build();
+    resume.connect_clicked(move |_| action.activate(None));
     controls.append(&resume);
 }
 

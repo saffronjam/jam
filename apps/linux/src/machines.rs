@@ -2,7 +2,11 @@ use crate::{session::Selection, sidebar::transition, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
 mod inspection;
 mod management;
 
@@ -32,16 +36,17 @@ pub struct Machine {
     pub home: std::cell::RefCell<String>,
     endpoint: String,
     status: gtk::Label,
-    status_button: gtk::Button,
+    open_details: Option<gtk::Button>,
     indicator: gtk::Box,
     offline: Cell<bool>,
     paused: Cell<bool>,
     generation: Cell<u64>,
     interactive: Cell<bool>,
-    warning: gtk::Button,
+    warning: gtk::MenuButton,
     warning_slide: gtk::Revealer,
     last_error: std::cell::RefCell<String>,
     details: std::cell::RefCell<Option<(adw::Dialog, gtk::Label)>>,
+    inspection: RefCell<Option<inspection::Cached>>,
     control: management::Control,
     capabilities: std::cell::RefCell<Vec<String>>,
     icon: gtk::Image,
@@ -51,7 +56,7 @@ impl Machine {
     pub fn new(endpoint: &str, name: &str) -> Rc<Self> {
         let row = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
-            .spacing(7)
+            .spacing(0)
             .hexpand(true)
             .css_classes(["jam-machine-row"])
             .accessible_role(gtk::AccessibleRole::Group)
@@ -64,9 +69,10 @@ impl Machine {
             .valign(gtk::Align::Center)
             .accessible_role(gtk::AccessibleRole::Img)
             .build();
-        row.append(&indicator);
+        let content = gtk::Box::new(Orientation::Horizontal, 7);
+        content.append(&indicator);
         let icon = gtk::Image::from_icon_name("computer-symbolic");
-        row.append(&icon);
+        content.append(&icon);
         let label = gtk::Label::builder()
             .label(name)
             .ellipsize(gtk::pango::EllipsizeMode::End)
@@ -74,21 +80,35 @@ impl Machine {
             .hexpand(true)
             .build();
         label.add_css_class("heading");
-        row.append(&label);
+        content.append(&label);
         let status = gtk::Label::new(None);
         status.add_css_class("caption");
-        let status_button = gtk::Button::builder()
-            .has_frame(false)
-            .css_classes(["flat", "jam-machine-status"])
-            .child(&status)
-            .build();
         status
-            .bind_property("label", &status_button, "visible")
+            .bind_property("label", &status, "visible")
             .transform_to(|_, label: String| Some(!label.is_empty()))
             .sync_create()
             .build();
-        row.append(&status_button);
-        let warning = gtk::Button::builder()
+        content.append(&status);
+        let open_details = if endpoint.is_empty() {
+            content.set_hexpand(true);
+            content.set_margin_start(10);
+            content.set_margin_end(10);
+            row.append(&content);
+            None
+        } else {
+            let button = gtk::Button::builder()
+                .hexpand(true)
+                .css_classes(["flat", "jam-machine-open"])
+                .child(&content)
+                .build();
+            button.update_property(&[gtk::accessible::Property::Label(name)]);
+            button.update_relation(&[gtk::accessible::Relation::DescribedBy(&[
+                status.upcast_ref()
+            ])]);
+            row.append(&button);
+            Some(button)
+        };
+        let warning = gtk::MenuButton::builder()
             .icon_name("dialog-warning-symbolic")
             .has_frame(false)
             .tooltip_text(format!("Session persistence warning for {name}"))
@@ -96,13 +116,13 @@ impl Machine {
         warning.update_property(&[gtk::accessible::Property::Label(&format!(
             "Session persistence warning for {name}"
         ))]);
-        let controls = gtk::Box::new(Orientation::Horizontal, 2);
-        controls.append(&row);
+        warning.add_css_class("jam-machine-status");
+        warning.set_margin_end(6);
         let warning_slide = transition::new(gtk::RevealerTransitionType::SlideLeft, 220);
         warning_slide.set_child(Some(&warning));
-        controls.append(&warning_slide);
+        row.append(&warning_slide);
         let view = transition::new(gtk::RevealerTransitionType::SlideUp, 240);
-        view.set_child(Some(&controls));
+        view.set_child(Some(&row));
         let machine = Rc::new(Self {
             view,
             row,
@@ -110,7 +130,7 @@ impl Machine {
             home: Default::default(),
             endpoint: endpoint.into(),
             status,
-            status_button,
+            open_details,
             indicator,
             offline: Cell::new(!endpoint.is_empty()),
             paused: Cell::default(),
@@ -120,6 +140,7 @@ impl Machine {
             warning_slide,
             last_error: Default::default(),
             details: Default::default(),
+            inspection: Default::default(),
             control: Default::default(),
             capabilities: Default::default(),
             icon,
@@ -133,10 +154,12 @@ impl Machine {
     }
 
     pub fn invalidate(&self) {
+        self.inspection.take();
+        self.control.invalidate();
         self.generation.set(self.generation.get().wrapping_add(1));
     }
 
-    pub fn group_heading(self: &Rc<Self>, desktop: &Rc<Desktop>) -> gtk::Box {
+    pub fn group_heading(&self) -> gtk::Box {
         let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
         if !self.endpoint.is_empty() {
@@ -165,7 +188,6 @@ impl Machine {
             .build();
         line.append(&name);
         line.append(&status);
-        self.context(desktop, &line);
         line
     }
 
@@ -174,11 +196,21 @@ impl Machine {
     }
 
     pub fn set_os(&self, platform: &str, distro: &str) {
-        self.icon.set_icon_name(Some(&os_icon(platform, distro)));
+        if !self.endpoint.is_empty() {
+            self.icon.set_icon_name(Some(&os_icon(platform, distro)));
+        }
     }
 
     pub fn connected(&self) -> bool {
         !self.offline.get()
+    }
+
+    pub fn connection_message(&self) -> String {
+        if self.connected() {
+            "Connected".into()
+        } else {
+            self.status.text().into()
+        }
     }
 
     pub fn bind_available(self: &Rc<Self>, action: &gio::SimpleAction) {
@@ -200,9 +232,6 @@ impl Machine {
 
     fn set_status(&self, text: &str, indicator: &str) {
         self.status.set_label(text);
-        let actionable = indicator != "connected" && text != "Connecting…";
-        self.status_button.set_can_target(actionable);
-        self.status_button.set_focusable(actionable);
         self.indicator
             .set_css_classes(&["jam-machine-dot", indicator]);
         let description = if text.is_empty() { "Connected" } else { text };
@@ -223,40 +252,90 @@ impl Machine {
 
     pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
         self.watch_server(desktop);
-        self.status_button.connect_clicked(glib::clone!(
+        if let Some(button) = &self.open_details {
+            button.connect_clicked(glib::clone!(
+                #[weak(rename_to=machine)]
+                self,
+                #[weak]
+                desktop,
+                move |_| machine.open_server_details(&desktop)
+            ));
+        }
+        let popover = gtk::Popover::builder()
+            .position(gtk::PositionType::Right)
+            .autohide(true)
+            .build();
+        let body = gtk::Box::builder()
+            .orientation(Orientation::Vertical)
+            .spacing(10)
+            .margin_start(12)
+            .margin_end(12)
+            .margin_top(12)
+            .margin_bottom(12)
+            .build();
+        let title = gtk::Label::builder()
+            .label("Session persistence is not enabled")
+            .xalign(0.)
+            .css_classes(["heading"])
+            .build();
+        body.append(&title);
+        body.append(&gtk::Label::builder().label(format!("{} is connected, but its terminals may stop when you log out of the remote machine.", self.name))
+            .xalign(0.).wrap(true).max_width_chars(38).build());
+        let enable = gtk::Button::with_label("Enable Persistence");
+        enable.set_halign(gtk::Align::End);
+        body.append(&enable);
+        popover.set_child(Some(&body));
+        self.warning.set_popover(Some(&popover));
+        enable.connect_clicked(glib::clone!(
             #[weak(rename_to=machine)]
             self,
             #[weak]
             desktop,
-            move |_| machine.open_status(&desktop)
-        ));
-        self.warning.connect_clicked(glib::clone!(#[weak(rename_to=machine)] self, #[weak] desktop, move |_| {
-            let dialog = adw::AlertDialog::builder().heading("Keep sessions running after disconnect").body("Enable session persistence on this machine to keep terminals running after logout.").build();
-            dialog.add_response("cancel","Cancel");
-            dialog.add_response("enable","Enable Persistence");
-            dialog.set_close_response("cancel");
-            dialog.connect_response(Some("enable"),glib::clone!(#[weak] machine, #[weak] desktop, move |_,_| {
-                let endpoint=machine.endpoint.clone();
-                let weak=Rc::downgrade(&desktop);
-                let warning=machine.warning_slide.downgrade();
-                glib::spawn_future_local(async move {
-                    match gio::spawn_blocking(move || jam_core::remote::enable_persistence(&endpoint)).await {
-                        Ok(Ok(()))=>{if let Some(w)=warning.upgrade(){transition::show(&w, false);}}
-                        Ok(Err(e))=>{if let Some(d)=weak.upgrade(){d.error(&e.to_string());}}
-                        _=>{}
+            #[weak]
+            popover,
+            move |button| {
+                button.set_sensitive(false);
+                let endpoint = machine.endpoint.clone();
+                glib::spawn_future_local(glib::clone!(
+                    #[weak]
+                    machine,
+                    #[weak]
+                    desktop,
+                    #[weak]
+                    popover,
+                    #[weak]
+                    button,
+                    async move {
+                        let result = gio::spawn_blocking(move || {
+                            jam_core::remote::enable_persistence(&endpoint)
+                        })
+                        .await;
+                        button.set_sensitive(true);
+                        match result {
+                            Ok(Ok(())) => {
+                                popover.popdown();
+                                transition::show(&machine.warning_slide, false);
+                            }
+                            Ok(Err(err)) => desktop.error(&err.to_string()),
+                            Err(_) => desktop.error("Could not enable session persistence"),
+                        }
                     }
-                });
-            }));
-            dialog.present(Some(&desktop.view));
-        }));
+                ));
+            }
+        ));
         self.context(desktop, &self.row);
         let weak = Rc::downgrade(desktop);
         let machine = Rc::downgrade(self);
+        let mut usage_wakeup = desktop.usage.poll_wakeup(&self.endpoint);
         glib::spawn_future_local(async move {
+            use futures_util::{FutureExt, StreamExt};
             let mut incarnation = None;
             let mut last_config = None;
             loop {
-                glib::timeout_future(Duration::from_secs(3)).await;
+                futures_util::select! {
+                    _ = glib::timeout_future(Duration::from_secs(3)).fuse() => {},
+                    wake = usage_wakeup.next().fuse() => if wake.is_none() { break; }
+                }
                 let (Some(machine), Some(desktop)) = (machine.upgrade(), weak.upgrade()) else {
                     break;
                 };
@@ -355,14 +434,15 @@ impl Machine {
                         if let Some((dialog, _)) = details {
                             dialog.close();
                         }
-                        if incarnation.as_ref().is_some_and(|old| old != &current) || recovered {
-                            desktop.request(Request::State);
+                        if replaced || recovered {
+                            machine.inspection.take();
                         }
                         incarnation = Some(current);
                     }
                     result => {
                         desktop.usage.update(&machine.endpoint, &machine.name, None);
                         if !machine.offline.replace(true) {
+                            machine.inspection.take();
                             desktop.set_machine_connected(&machine.endpoint, false);
                         }
                         transition::show(&machine.warning_slide, false);
@@ -374,7 +454,14 @@ impl Machine {
                             if let Some((_, status)) = machine.details.borrow().as_ref() {
                                 status.set_label(&error);
                             } else if interactive {
-                                desktop.error(&error);
+                                desktop.error_with_retry(
+                                    &error,
+                                    glib::clone!(
+                                        #[weak]
+                                        machine,
+                                        move || machine.reconnect()
+                                    ),
+                                );
                             }
                         }
                         machine.last_error.replace(error);
@@ -423,9 +510,7 @@ impl Machine {
                             machine.offline.set(true);
                             desktop.set_machine_connected(&machine.endpoint, false);
                             machine.interactive.set(false);
-                            machine
-                                .generation
-                                .set(machine.generation.get().wrapping_add(1));
+                            machine.invalidate();
                             transition::show(&machine.warning_slide, false);
                             machine.set_status("Disconnected", "offline");
                             desktop.usage.update(&machine.endpoint, &machine.name, None);
@@ -453,9 +538,7 @@ impl Machine {
                             match jam_core::remote::remove(&machine.endpoint) {
                                 Ok(()) => {
                                     machine.paused.set(true);
-                                    machine
-                                        .generation
-                                        .set(machine.generation.get().wrapping_add(1));
+                                    machine.invalidate();
                                     let id = machine.endpoint.clone();
                                     gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
                                     desktop.sidebar.load_machines(&desktop);

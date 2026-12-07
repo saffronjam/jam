@@ -1,20 +1,76 @@
+mod meters;
+
 use crate::sidebar::{section_label, transition};
 use adw::prelude::*;
+use futures_channel::mpsc;
 use gtk::{Orientation, glib};
 use jam_client::usage::{self, Host, Page, Source, provider_name};
-use jam_core::usage::{Provider, Report};
+use jam_core::usage::{LOGIN_REQUIRED, Provider, RATE_LIMITED, Report};
+use meters::Meters;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 pub struct Usage {
     pub view: gtk::Revealer,
     content: gtk::Box,
     header: gtk::Box,
-    providers: [(Provider, gtk::Revealer); 2],
+    providers: [(Provider, gtk::Revealer, RefCell<Option<Card>>); 2],
+    pollers: RefCell<BTreeMap<String, mpsc::Sender<()>>>,
     hosts: RefCell<BTreeMap<String, Host>>,
     pages: RefCell<Vec<Page>>,
     selected: RefCell<Option<String>>,
     endpoint: RefCell<String>,
     enabled: RefCell<Vec<String>>,
+    open_details: RefCell<Option<OpenDetails>>,
+}
+
+struct OpenDetails {
+    endpoint: String,
+    profile_key: String,
+    account: Option<String>,
+    account_label: Option<String>,
+    offline: bool,
+    popover: glib::WeakRef<gtk::Popover>,
+    meters: Meters,
+    notes: gtk::Box,
+    updated: gtk::Label,
+}
+
+struct Card {
+    source: Rc<RefCell<Source>>,
+    meters: Meters,
+    error: gtk::Label,
+}
+
+impl Card {
+    fn matches(&self, src: &Source) -> bool {
+        let previous = self.source.borrow();
+        previous.endpoint == src.endpoint
+            && previous.report.profile_key == src.report.profile_key
+            && previous.report.account_key == src.report.account_key
+            && previous.report.account_label == src.report.account_label
+            && has_details(&previous.report) == has_details(&src.report)
+    }
+
+    fn update(&self, src: &Source) {
+        self.meters.update(&src.report);
+        let message = src.report.display_error().filter(|s| *s != RATE_LIMITED);
+        if message == Some(LOGIN_REQUIRED) {
+            self.meters.view.set_visible(false);
+        }
+        self.error.set_label(message.unwrap_or_default());
+        self.error.set_visible(message.is_some());
+        self.source.replace(src.clone());
+    }
+}
+
+fn has_details(report: &Report) -> bool {
+    match report.display_error() {
+        Some(LOGIN_REQUIRED) => false,
+        Some(RATE_LIMITED) => {
+            report.account_key.is_some() || !report.windows.is_empty() || report.extra.is_some()
+        }
+        _ => true,
+    }
 }
 
 impl Usage {
@@ -25,14 +81,13 @@ impl Usage {
         content.set_margin_end(12);
         content.set_margin_bottom(10);
         content.set_margin_top(8);
-        content.append(&gtk::Separator::new(Orientation::Horizontal));
         let header = gtk::Box::new(Orientation::Horizontal, 2);
         header.set_margin_top(6);
         content.append(&header);
         let providers = [Provider::Codex, Provider::Claude].map(|provider| {
             let slide = transition::new(gtk::RevealerTransitionType::SlideUp, 240);
             content.append(&slide);
-            (provider, slide)
+            (provider, slide, RefCell::new(None))
         });
         view.set_child(Some(&content));
         Rc::new(Self {
@@ -40,11 +95,13 @@ impl Usage {
             content,
             header,
             providers,
+            pollers: Default::default(),
             enabled: RefCell::new(enabled),
             hosts: Default::default(),
             pages: Default::default(),
             selected: Default::default(),
             endpoint: Default::default(),
+            open_details: Default::default(),
         })
     }
     pub fn update(self: &Rc<Self>, endpoint: &str, name: &str, data: Option<Vec<Report>>) {
@@ -61,13 +118,74 @@ impl Usage {
             return;
         }
         host.offline = offline;
+        if let Some(open) = self.open_details.borrow().as_ref()
+            && open.endpoint == endpoint
+            && let Some(popover) = open.popover.upgrade()
+        {
+            if let Some(report) = host
+                .reports
+                .iter()
+                .find(|r| r.profile_key == open.profile_key)
+                && has_details(report)
+                && report.account_key == open.account
+                && report.account_label == open.account_label
+                && offline == open.offline
+            {
+                open.update(report, name);
+            } else {
+                popover.popdown();
+            }
+        }
         drop(hosts);
         self.rebuild();
     }
     pub fn remove(self: &Rc<Self>, endpoint: &str) {
+        self.pollers.borrow_mut().remove(endpoint);
         self.hosts.borrow_mut().remove(endpoint);
+        if let Some(open) = self.open_details.borrow().as_ref()
+            && open.endpoint == endpoint
+            && let Some(popover) = open.popover.upgrade()
+        {
+            popover.popdown();
+        }
         self.rebuild();
     }
+    pub fn poll_wakeup(&self, endpoint: &str) -> mpsc::Receiver<()> {
+        let (sender, receiver) = mpsc::channel(1);
+        self.pollers.borrow_mut().insert(endpoint.into(), sender);
+        receiver
+    }
+
+    fn refresh_after_reset(self: &Rc<Self>, source: &Source) {
+        let wake = |usage: &Usage, endpoint: &str| {
+            if let Some(sender) = usage.pollers.borrow_mut().get_mut(endpoint) {
+                let _ = sender.try_send(());
+            }
+        };
+        wake(self, &source.endpoint);
+        let source = source.clone();
+        let usage = Rc::downgrade(self);
+        glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
+            let Some(usage) = usage.upgrade() else { return };
+            let still_waiting = usage
+                .hosts
+                .borrow()
+                .get(&source.endpoint)
+                .is_some_and(|host| {
+                    !host.offline
+                        && host.reports.iter().any(|r| {
+                            r.profile_key == source.report.profile_key
+                                && r.account_key == source.report.account_key
+                                && r.windows == source.report.windows
+                                && r.last_success_at == source.report.last_success_at
+                        })
+                });
+            if still_waiting {
+                wake(&usage, &source.endpoint);
+            }
+        });
+    }
+
     pub fn configure(self: &Rc<Self>, enabled: Vec<String>) {
         self.enabled.replace(enabled);
         self.rebuild();
@@ -105,7 +223,6 @@ impl Usage {
             })
             .unwrap_or(0);
         let page = &pages[index];
-        let details = named("Show usage details");
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         heading.append(&section_label("USAGE"));
         if pages.len() > 1 {
@@ -113,11 +230,8 @@ impl Usage {
             page_label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
             heading.append(&page_label);
         }
-        details.add_css_class("jam-usage-heading");
-        details.set_child(Some(&heading));
-        details.set_hexpand(true);
-        self.header.append(&details);
-        show_on_click(&details, &self.content, &page.providers[0]);
+        heading.set_hexpand(true);
+        self.header.append(&heading);
         if pages.len() > 1 {
             for (name, icon, next) in [
                 (
@@ -133,7 +247,7 @@ impl Usage {
             ] {
                 let button = named(name);
                 button.set_icon_name(icon);
-                button.set_tooltip_text(Some(name));
+                button.add_css_class("jam-sidebar-action");
                 let id = pages[next].id.clone();
                 button.connect_clicked(glib::clone!(
                     #[weak(rename_to=usage)]
@@ -146,7 +260,7 @@ impl Usage {
                 self.header.append(&button);
             }
         }
-        for (kind, slide) in &self.providers {
+        for (kind, slide, card) in &self.providers {
             let Some(src) = page
                 .providers
                 .iter()
@@ -155,44 +269,57 @@ impl Usage {
                 transition::show(slide, false);
                 continue;
             };
+            if let Some(card) = card.borrow().as_ref().filter(|card| card.matches(src)) {
+                card.update(src);
+                transition::show(slide, true);
+                continue;
+            }
             let provider = provider_name(src.report.provider);
-            let button = named(&format!("Show {provider} usage details"));
             let content = gtk::Box::new(Orientation::Vertical, 3);
             content.append(&provider_heading(
                 provider,
                 src.report.account_label.as_deref(),
                 false,
             ));
-            let windows = &src.report.windows;
-            for w in windows
-                .iter()
-                .filter(|w| matches!(w.key.as_str(), "five_hour" | "weekly"))
-                .take(2)
-            {
-                content.append(&bar(w, false));
-            }
-            if let Some(error) = &src.report.error {
-                let label = text(error);
-                label.add_css_class("caption");
-                content.append(&label);
-            }
-            button.set_child(Some(&content));
-            show_on_click(&button, &self.content, src);
-            button.set_margin_top(6);
-            slide.set_child(Some(&button));
+            let meters = Meters::new(false);
+            content.append(&meters.view);
+            let error = text("");
+            error.add_css_class("caption");
+            content.append(&error);
+            let source = Rc::new(RefCell::new(src.clone()));
+            let widget: gtk::Widget = if has_details(&src.report) {
+                let button = named(&format!("Show {provider} usage details"));
+                button.add_css_class("jam-usage-card");
+                button.set_child(Some(&content));
+                button.connect_clicked(glib::clone!(
+                    #[weak(rename_to = usage)]
+                    self,
+                    #[strong]
+                    source,
+                    move |b| {
+                        if let Some(open) = details(b, &usage, &source.borrow()) {
+                            usage.open_details.replace(Some(open));
+                        }
+                    }
+                ));
+                button.upcast()
+            } else {
+                content.add_css_class("jam-usage-card");
+                content.upcast()
+            };
+            let next_card = Card {
+                source,
+                meters,
+                error,
+            };
+            next_card.update(src);
+            widget.set_margin_top(6);
+            slide.set_child(Some(&widget));
+            card.replace(Some(next_card));
             transition::show(slide, true);
         }
         transition::show(&self.view, true);
     }
-}
-
-fn show_on_click(button: &gtk::Button, anchor: &gtk::Box, source: &Source) {
-    let source = source.clone();
-    button.connect_clicked(glib::clone!(
-        #[weak]
-        anchor,
-        move |b| details(b, &anchor, &source)
-    ));
 }
 
 fn named(label: &str) -> gtk::Button {
@@ -230,47 +357,22 @@ fn provider_heading(title: &str, account: Option<&str>, selectable: bool) -> gtk
     row
 }
 
-fn bar(w: &jam_core::usage::Window, detailed: bool) -> gtk::Box {
-    let row = gtk::Box::new(Orientation::Horizontal, if detailed { 10 } else { 6 });
-    row.add_css_class("jam-usage-meter");
-    if detailed {
-        row.add_css_class("detailed");
-    }
-    let name = text(&w.label);
-    name.set_width_chars(3);
-    name.add_css_class("caption");
-    let bar = gtk::ProgressBar::builder()
-        .fraction((w.percent.unwrap_or_default() / 100.).clamp(0., 1.))
-        .hexpand(true)
-        .valign(gtk::Align::Center)
-        .build();
-    bar.update_property(&[gtk::accessible::Property::Label(&w.label)]);
-    if let Some(percent) = w.percent {
-        if percent >= 100. {
-            bar.add_css_class("limit");
-        } else if percent > 90. {
-            bar.add_css_class("warning");
-        }
-    }
-    let pct = text(&w.percent.map_or_else(|| "—".into(), |p| format!("{p:.0}%")));
-    pct.add_css_class("caption");
-    pct.set_xalign(1.);
-    pct.set_width_chars(4);
-    row.append(&name);
-    row.append(&bar);
-    row.append(&pct);
-    row
+fn timestamp(seconds: i64) -> Option<String> {
+    glib::DateTime::from_unix_local(seconds)
+        .ok()?
+        .format("%x %X")
+        .ok()
+        .map(Into::into)
 }
 
-fn details(button: &gtk::Button, anchor: &gtk::Box, source: &Source) {
+fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<OpenDetails> {
+    let anchor = &usage.content;
     let r = &source.report;
     let dialog = gtk::Popover::builder()
         .position(gtk::PositionType::Right)
         .autohide(true)
         .build();
-    let Some(rect) = button.compute_bounds(anchor) else {
-        return;
-    };
+    let rect = button.compute_bounds(anchor)?;
     dialog.set_parent(anchor);
     dialog.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
         rect.x() as i32,
@@ -278,64 +380,52 @@ fn details(button: &gtk::Button, anchor: &gtk::Box, source: &Source) {
         rect.width() as i32,
         rect.height() as i32,
     )));
-    let body = gtk::Box::new(Orientation::Vertical, 10);
-    body.set_margin_top(12);
-    body.set_margin_bottom(16);
-    body.set_margin_start(18);
-    body.set_margin_end(18);
-    body.append(&provider_heading(
+    let panel = gtk::Box::new(Orientation::Vertical, 14);
+    panel.set_width_request(368);
+    panel.set_margin_top(16);
+    panel.set_margin_bottom(16);
+    panel.set_margin_start(16);
+    panel.set_margin_end(16);
+    panel.append(&provider_heading(
         &format!("{} usage", provider_name(r.provider)),
         r.account_label.as_deref(),
         true,
     ));
-    if r.account_label.is_none() {
-        body.append(&text(&format!(
-            "{} · Account email unavailable",
-            source.machine
-        )));
-    }
-    for w in &r.windows {
-        body.append(&bar(w, true));
-    }
-    if let Some(extra) = &r.extra {
-        if let Some(n) = extra.balance {
-            body.append(&text(&format!("{n} {}", extra.unit)));
-        }
-        if let Some(n) = extra.used {
-            let limit = extra.limit.map(|v| format!(" / {v}")).unwrap_or_default();
-            body.append(&text(&format!(
-                "{} · {n}{limit} {}",
-                extra.label, extra.unit
-            )));
-        }
-    }
-    if let Some(e) = &r.error {
-        body.append(&text(e));
-    } else if r.windows.is_empty() {
-        body.append(&text(if r.checking {
-            "Reading usage…"
-        } else {
-            "No usage limits reported"
-        }));
-    }
-    if source.offline {
-        body.append(&text(&format!(
-            "Showing last known usage from {}.",
-            source.machine
-        )));
-    }
-    body.append(&gtk::Separator::new(Orientation::Horizontal));
-    let heading = text("Free resets");
-    heading.add_css_class("heading");
-    body.append(&heading);
+    panel.append(&gtk::Separator::new(Orientation::Horizontal));
+    let body = gtk::Box::new(Orientation::Vertical, 14);
+    let meters = Meters::new(true);
+    body.append(&meters.view);
+    let notes = gtk::Box::new(Orientation::Vertical, 14);
+    body.append(&notes);
+    let resets = gtk::Box::new(Orientation::Vertical, 7);
+    let reset_section = gtk::Revealer::builder()
+        .transition_type(gtk::RevealerTransitionType::Crossfade)
+        .transition_duration(180)
+        .child(&resets)
+        .reveal_child(true)
+        .build();
+    body.append(&reset_section);
+    resets.append(&gtk::Separator::new(Orientation::Horizontal));
     if r.account_key.is_none() {
-        body.append(&text(
+        resets.append(&text(
             "Account identity unavailable. Refresh usage after signing in.",
         ));
     } else if source.offline {
-        body.append(&text("Reconnect to check availability."));
+        resets.append(&text("Reconnect to check availability."));
     } else {
-        crate::usage_resets::install(&body, source);
+        let source = source.clone();
+        crate::usage_resets::install(
+            &resets,
+            &reset_section,
+            &source,
+            glib::clone!(
+                #[weak]
+                usage,
+                #[strong]
+                source,
+                move || usage.refresh_after_reset(&source)
+            ),
+        );
     }
     let done = gtk::Button::with_label("Done");
     done.set_halign(gtk::Align::End);
@@ -347,22 +437,105 @@ fn details(button: &gtk::Button, anchor: &gtk::Box, source: &Source) {
         }
     ));
     let footer = gtk::Box::new(Orientation::Horizontal, 0);
-    footer.set_halign(gtk::Align::End);
-    footer.set_margin_end(18);
-    footer.set_margin_bottom(12);
+    let updated = text("");
+    updated.set_css_classes(&["caption", "dim-label"]);
+    updated.set_hexpand(true);
+    footer.append(&updated);
     footer.append(&done);
-    body.append(&footer);
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
-        .width_request(370)
-        .max_content_height(500)
+        .max_content_height(395)
         .child(&body)
         .build();
-    dialog.set_child(Some(&scroll));
-    dialog.connect_map(move |_| {
+    panel.append(&scroll);
+    panel.append(&gtk::Separator::new(Orientation::Horizontal));
+    panel.append(&footer);
+    dialog.set_child(Some(&panel));
+    dialog.connect_map(move |popover| {
         done.grab_focus();
+        crate::motion::animate(
+            popover,
+            200,
+            glib::clone!(
+                #[weak]
+                popover,
+                move |progress| popover.set_opacity(progress)
+            ),
+        );
     });
     dialog.connect_closed(|p| p.unparent());
+    let open = OpenDetails {
+        endpoint: source.endpoint.clone(),
+        profile_key: r.profile_key.clone(),
+        account: r.account_key.clone(),
+        account_label: r.account_label.clone(),
+        offline: source.offline,
+        popover: dialog.downgrade(),
+        meters,
+        notes,
+        updated,
+    };
+    open.update(r, &source.machine);
     dialog.popup();
+    Some(open)
+}
+
+impl OpenDetails {
+    fn update(&self, report: &Report, machine: &str) {
+        self.meters.update(report);
+        let mut lines = Vec::new();
+        if report.account_label.is_none() {
+            lines.push(format!("{machine} · Account email unavailable"));
+        }
+        if let Some(extra) = &report.extra {
+            if let Some(n) = extra.balance {
+                lines.push(format!("{n:.0} {}", extra.unit));
+            }
+            if let Some(used) = extra.used
+                && !extra
+                    .limit
+                    .is_some_and(|v| v.is_finite() && v > 0. && used.is_finite())
+            {
+                let limit = extra.limit.map(|v| format!(" / {v}")).unwrap_or_default();
+                lines.push(format!("{} · {used}{limit} {}", extra.label, extra.unit));
+            }
+        }
+        match report.display_error() {
+            Some(RATE_LIMITED) => {}
+            Some(error) => lines.push(error.to_owned()),
+            None if self.meters.is_empty() => lines.push(
+                if report.checking {
+                    "Reading usage…"
+                } else {
+                    "No usage limits reported"
+                }
+                .into(),
+            ),
+            _ => {}
+        }
+        if self.offline {
+            lines.push(format!("Showing last known usage from {machine}."));
+        }
+        let mut next = self.notes.first_child();
+        for line in &lines {
+            if let Some(child) = next {
+                next = child.next_sibling();
+                child.downcast::<gtk::Label>().unwrap().set_label(line);
+            } else {
+                self.notes.append(&text(line));
+            }
+        }
+        while let Some(child) = next {
+            next = child.next_sibling();
+            self.notes.remove(&child);
+        }
+        self.notes.set_visible(!lines.is_empty());
+        let updated = report
+            .last_success_at
+            .and_then(timestamp)
+            .map(|t| format!("Updated {t}"));
+        self.updated
+            .set_label(updated.as_deref().unwrap_or_default());
+    }
 }

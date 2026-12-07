@@ -231,7 +231,7 @@ impl Links {
             match result {
                 Ok(Ok(url)) if copy => {
                     d.view.clipboard().set_text(&url);
-                    let _ = d.view.activate_action("win.copied", None);
+                    d.notifications.copied("URL copied");
                 }
                 Ok(Ok(url)) => gtk::UriLauncher::new(&url).launch(
                     d.view.root().and_downcast::<gtk::Window>().as_ref(),

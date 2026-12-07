@@ -95,18 +95,21 @@ class Desktop:
         self.call(INPUT, self.remote, ".Session", "NotifyPointerMotionAbsolute",
                   GLib.Variant("(sdd)", (self.stream, x, y)))
 
+    def pointer_button(self, button, down):
+        self.call(INPUT, self.remote, ".Session", "NotifyPointerButton",
+                  GLib.Variant("(ib)", (button, down)))
+
     def click(self, button=0x110):
         for down in (True, False):
-            self.call(INPUT, self.remote, ".Session", "NotifyPointerButton",
-                      GLib.Variant("(ib)", (button, down)))
+            self.pointer_button(button, down)
 
     def type_command(self, command):
         for char in command:
             self.key(ord(char))
         self.key(0xff0d)
 
-    def frame(self):
-        sample = self.sink.try_pull_sample(Gst.SECOND)
+    def frame(self, timeout_ms=1000):
+        sample = self.sink.try_pull_sample(timeout_ms * Gst.MSECOND)
         if sample is None:
             error = self.pipe.get_bus().pop_filtered(Gst.MessageType.ERROR)
             if error:

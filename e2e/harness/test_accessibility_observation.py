@@ -102,12 +102,17 @@ def test_linux_reveals_a_clipped_button_before_the_pointer_click(monkeypatch):
     ui.element = Mock(return_value=button)
     ui._click_element = Mock()
     wheel = Mock()
-    wheel.perform.side_effect = lambda: button.rect.update(y=80)
+    # A wheel step can move the field past the viewport. The next step
+    # must reverse direction before the driver can click the control.
+    positions = iter([8, 80])
+    wheel.perform.side_effect = lambda: button.rect.update(y=next(positions))
     monkeypatch.setattr("jam_e2e.driver.ActionBuilder", lambda session: wheel)
 
     ui.click("Recover", "button")
 
-    wheel.wheel_action.scroll.assert_called_once_with(120, 80, 0, 57, 250)
+    down, up = [step.args for step in wheel.wheel_action.scroll.call_args_list]
+    assert down[:3] == up[:3] == (120, 80, 0)
+    assert down[3] > 0 > up[3]
     ui._click_element.assert_called_once_with(button)
     assert ui.observations[-1]["action"] == "reveal_button"
 

@@ -3,7 +3,7 @@ use gtk::{glib, prelude::*};
 pub fn mount(row: &gtk::Box, child: &impl IsA<gtk::Widget>, animate: bool) -> gtk::Revealer {
     let slot = gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideRight)
-        .transition_duration(200)
+        .transition_duration(if animate { 200 } else { 0 })
         .child(child)
         .build();
     row.append(&slot);
@@ -15,7 +15,13 @@ pub fn mount(row: &gtk::Box, child: &impl IsA<gtk::Widget>, animate: bool) -> gt
             glib::clone!(
                 #[weak]
                 widget,
-                move |p| widget.set_opacity(p)
+                #[weak]
+                slot,
+                move |p| {
+                    if !slot.has_css_class("retiring") {
+                        widget.set_opacity(p);
+                    }
+                }
             ),
         );
     }
@@ -30,7 +36,10 @@ pub fn retire(row: &gtk::Box, slot: gtk::Revealer) {
         return;
     }
     slot.set_can_target(false);
-    slot.set_sensitive(false);
+    slot.set_can_focus(false);
+    slot.add_css_class("retiring");
+    slot.update_state(&[gtk::accessible::State::Hidden(true)]);
+    slot.set_transition_duration(200);
     let Some(child) = slot.child() else {
         row.remove(&slot);
         return;
@@ -44,14 +53,15 @@ pub fn retire(row: &gtk::Box, slot: gtk::Revealer) {
             }
         }
     ));
-    crate::motion::animate(
+    let opacity = child.opacity();
+    crate::motion::interpolate(
         &slot,
         120,
         glib::clone!(
             #[weak]
             slot,
             move |p| {
-                child.set_opacity(1. - p);
+                child.set_opacity(opacity * (1. - p * p * (3. - 2. * p)));
                 if p >= 1. {
                     slot.set_reveal_child(false);
                     if !slot.is_child_revealed()

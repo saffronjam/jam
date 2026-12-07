@@ -1056,8 +1056,9 @@ final class Store: ObservableObject {
   }
   func close(_ pane: String) {
     guard currentRemoval == nil, !Self.layoutPlaceholder(pane) else { return }
-    if panes[pane]?.agentRole == "coordinator" {
-      request(["Close": ["pane": pane]])
+    if let owner = workspaces.first(where: { $0.coordinator?.pane == pane }) {
+      guard !isWorkspacePending(owner.id) else { return }
+      presentRemovalConfirmation(owner, target: .coordinator(pane: pane))
       return
     }
     guard let target = currentTab, target.root.ids.contains(pane) else { return }

@@ -9,6 +9,16 @@ use std::{path::Path, rc::Rc};
 #[boxed_type(name = "JamDraggedPane")]
 struct DraggedPane(String);
 
+fn fits_split(width: i32, height: i32, down: bool) -> bool {
+    // Same leaf size and divider as the macOS SplitLayout.
+    let (w, h, divider) = (180, 120, 4);
+    if down {
+        width >= w && height >= 2 * h + divider
+    } else {
+        width >= 2 * w + divider && height >= h
+    }
+}
+
 mod imp {
     use super::*;
     use std::cell::{Cell, OnceCell};
@@ -74,8 +84,8 @@ mod imp {
                 links.resize(width);
             }
             if let Some((right, down, progress)) = self.controls.get() {
-                right.set_sensitive(width >= 364 && height >= 120);
-                down.set_sensitive(width >= 180 && height >= 244);
+                right.set_sensitive(fits_split(width, height, false));
+                down.set_sensitive(fits_split(width, height, true));
                 progress.set_child_visible(width >= 360);
             }
             if let Some(child) = self.obj().first_child() {
@@ -108,12 +118,9 @@ pub struct PaneCard {
 
 impl PaneCard {
     pub(super) fn can_split(&self, down: bool) -> bool {
-        let b = if down {
-            &self.split_down
-        } else {
-            &self.split_right
-        };
-        b.is_visible() && b.is_sensitive()
+        self.view.is_mapped()
+            && self.split_right.is_visible()
+            && fits_split(self.view.width(), self.view.height(), down)
     }
     pub fn new(desktop: &Rc<Desktop>, pane: &Pane, content: &gtk::Widget) -> Self {
         let view: CardFrame = glib::Object::new();

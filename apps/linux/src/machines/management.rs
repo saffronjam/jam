@@ -18,6 +18,13 @@ pub(super) struct Control {
     checked: Cell<Option<Instant>>,
 }
 
+impl Control {
+    pub(super) fn invalidate(&self) {
+        self.info.take();
+        self.checked.set(None);
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Action {
     Update,
@@ -26,30 +33,14 @@ enum Action {
 }
 
 impl Machine {
-    pub(super) fn open_status(self: &Rc<Self>, desktop: &Rc<Desktop>) {
-        if self.control.busy.get() || self.interactive.get() {
+    pub(super) fn open_server_details(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+        if self.control.busy.get() {
             return;
         }
-        if !self.endpoint.is_empty() {
-            super::inspection::open(desktop, Some(&self.endpoint));
-            return;
-        }
-        let info = self.control.info.borrow();
-        match info["state"].as_str() {
-            Some("client_update_required") => {
-                desktop.updates.check();
-                desktop.command("settings");
-            }
-            Some("unsupported" | "recovery_required" | "takeover_required") => {
-                if info["can_takeover"] == true {
-                    self.confirm_takeover(desktop);
-                }
-            }
-            Some("inspection_failed") => self.inspect(desktop),
-            _ if self.offline.get() && self.endpoint.is_empty() => self.inspect(desktop),
-            _ if self.offline.get() => self.reconnect(),
-            Some("update_available") => self.confirm(desktop, Action::Update),
-            _ => {}
+        if self.endpoint.is_empty() {
+            self.inspect(desktop);
+        } else {
+            super::inspection::open(desktop, Some(self));
         }
     }
 
@@ -122,6 +113,9 @@ impl Machine {
                         os["distro"].as_str().unwrap_or(""),
                     );
                 }
+                if !control.info.borrow().is_null() && *control.info.borrow() != info {
+                    machine.inspection.take();
+                }
                 control.info.replace(info);
                 machine.show_server_status();
                 if schedule {
@@ -148,16 +142,13 @@ impl Machine {
                 self,
                 #[weak]
                 desktop,
-                move |_, _| if machine.endpoint.is_empty() {
-                    machine.inspect(&desktop);
-                } else {
-                    super::inspection::open(&desktop, Some(&machine.endpoint));
-                }
+                move |_, _| machine.open_server_details(&desktop)
             ));
             items.push(("Server Details…", inspect));
         }
         let manageable = !self.offline.get()
             && !self.control.busy.get()
+            && !self.interactive.get()
             && !self.paused.get()
             && status["management_available"] != false
             && matches!(
@@ -268,6 +259,7 @@ impl Machine {
                     self,
                     move |_, _| {
                         m.control.scheduled.set(true);
+                        m.inspection.take();
                         m.control.checked.set(None);
                     }
                 ),
@@ -322,9 +314,15 @@ impl Machine {
         if self.control.busy.replace(true) {
             return;
         }
+        if let Some(button) = &self.open_details {
+            button.set_sensitive(false);
+        }
         self.generation.set(self.generation.get().wrapping_add(1));
         self.control.scheduled.set(false);
         self.status.set_label("Preparing…");
+        if self.endpoint.is_empty() {
+            desktop.session.set_local_server_restarting(true);
+        }
         let mut request = self.control_request(
             desktop,
             if kind == Action::Takeover {
@@ -357,17 +355,30 @@ impl Machine {
             desktop,
             async move {
                 let result = run_operation(request, &m.status).await;
+                if m.endpoint.is_empty() {
+                    desktop.session.set_local_server_restarting(false);
+                }
                 m.control.busy.set(false);
+                if let Some(button) = &m.open_details {
+                    button.set_sensitive(true);
+                }
+                m.inspection.take();
                 m.control.checked.set(None);
                 m.generation.set(m.generation.get().wrapping_add(1));
                 match result {
                     Ok(deferred) if deferred => m.control.scheduled.set(true),
                     Ok(_) => {
-                        m.paused.set(false);
+                        m.reconnect();
+                        let generation = m.generation.get();
                         let result =
                             gio::spawn_blocking(move || restore_visible(&endpoint, &visible)).await;
+                        if m.generation.get() != generation
+                            || !desktop.sidebar.known_endpoint(&m.endpoint)
+                        {
+                            return;
+                        }
                         match result {
-                            Ok(Ok(())) => desktop.request(Request::State),
+                            Ok(Ok(state)) => desktop.refresh_state(&m.endpoint, state, true),
                             Ok(Err(e)) => desktop.error(&e.to_string()),
                             Err(_) => desktop.error("Could not refresh server state."),
                         }
@@ -438,21 +449,32 @@ async fn run_operation(mut request: Value, status: &gtk::Label) -> Result<bool> 
     }
 }
 
-fn restore_visible(endpoint: &str, visible: &[String]) -> Result<()> {
+fn restore_visible(endpoint: &str, visible: &[String]) -> Result<jam_core::State> {
     use jam_client::endpoint;
     if let Message::HostInfo { incarnation, .. } = endpoint::call(endpoint, Request::HostInfo)? {
         input::observe_server(&endpoint::path(endpoint)?, &incarnation);
     }
-    if let Message::State(state) = endpoint::call(endpoint, Request::State)? {
-        for p in state.panes.iter().filter(|p| {
+    let Message::State(mut state) = endpoint::call(endpoint, Request::State)? else {
+        anyhow::bail!("Could not read the restored workspace layout");
+    };
+    let shells: Vec<_> = state
+        .panes
+        .iter()
+        .filter(|p| {
             visible.contains(&p.id)
                 && p.exited
                 && p.session_generation.is_none()
                 && p.agent_role.is_none()
                 && p.agent_provider.is_none()
-        }) {
-            endpoint::call(endpoint, Request::Restart { pane: p.id.clone() })?;
+        })
+        .map(|p| p.id.clone())
+        .collect();
+    for pane in shells {
+        let reply = endpoint::call(endpoint, Request::Restart { pane })
+            .context("Could not resume a visible terminal after the server restarted")?;
+        if let Message::State(updated) = reply {
+            state = updated;
         }
     }
-    Ok(())
+    Ok(state)
 }

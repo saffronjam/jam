@@ -20,22 +20,34 @@ paned.jam-split.vertical > separator { min-height: 4px; }
 .jam-review-link, .jam-git-count { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padding: 0; }
 
-.jam-tab { border-radius: 999px; min-height: 28px; padding: 0 12px; }
+.jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 28px; padding: 0 12px; }
 .jam-tab.flat { border: 1px solid alpha(currentColor, .17); }
 .jam-tab.raised { background: @jam_selection; color: white; }
+.jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
+.jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
+.jam-desktop button.jam-sidebar-add image { color: var(--window-fg-color); opacity: .68; }
+.jam-desktop .jam-usage-card { padding: 5px 10px; }
+.jam-desktop button.jam-sidebar-action:hover,
+.jam-desktop button.jam-settings-action:hover,
+.jam-desktop button.jam-usage-card:hover {
+  background: transparent;
+  box-shadow: none;
+}
 .jam-machine-heading {
   min-height: 32px; margin: 0 8px 0 2px;
   font-size: 12px; color: alpha(currentColor, .72);
 }
 .jam-machine-heading.remote { margin-top: 12px; }
 .jam-machine-heading .jam-machine-detail { font-size: 10px; opacity: .78; }
-.jam-usage-heading { padding-left: 0; }
 .jam-palette-body { padding: 16px; }
-.jam-machine-row { min-height: 32px; padding: 0 10px; border-radius: 6px; }
+.jam-machine-row { min-height: 32px; border-radius: 6px; }
 .jam-machine-row:hover { background-color: alpha(currentColor, .055); }
 .jam-machine-status { min-height: 0; min-width: 0; padding: 0 2px; }
-.jam-machine-row button.jam-machine-status:hover,
-.jam-machine-row button.jam-machine-status:active {
+.jam-machine-row button.jam-machine-open { min-height: 32px; padding: 0 10px; }
+.jam-machine-row button.jam-machine-open:hover,
+.jam-machine-row button.jam-machine-open:active,
+.jam-machine-row menubutton.jam-machine-status > button:hover,
+.jam-machine-row menubutton.jam-machine-status > button:active {
   background: transparent;
   box-shadow: none;
 }
@@ -63,6 +75,18 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-desktop button:focus-visible, .jam-desktop switch:focus-visible { outline-color: @jam_accent; }
 .jam-desktop entry:focus-within { outline-color: @jam_accent; }
+.jam-desktop .jam-template-input {
+  min-height: 34px;
+  border-radius: 8px;
+  background-color: @jam_surface;
+}
+.jam-desktop .jam-template-input textview, .jam-desktop .jam-template-input text {
+  background-color: transparent;
+}
+.jam-desktop .jam-template-input:focus-within {
+  outline: 2px solid @jam_accent;
+  outline-offset: -2px;
+}
 .jam-desktop dialog floating-sheet > sheet { outline: none; background-color: @jam_bg; }
 .jam-desktop .jam-palette-body entry:focus-within { outline: none; }
 .jam-desktop button.jam-settings-category.selected { color: white; background-color: @jam_selection; }
@@ -114,6 +138,8 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   padding-right: 0; color: inherit; background-color: transparent;
 }
 .jam-workspace-content { min-height: 22px; padding: 7px 8px; border-radius: 7px; }
+.jam-group-start .jam-workspace-band { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.jam-group-end .jam-workspace-band { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
 .jam-workspace-row:hover .jam-workspace-content { background-color: alpha(currentColor, .055); }
 .jam-workspace-row:selected .jam-workspace-content { background-color: alpha(@jam_accent, .10); }
 
@@ -123,9 +149,26 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border-radius: 20px; font-size: 10px; background: alpha(@jam_accent, 0.13); color: @jam_accent; }
 
 .jam-progress-track trough, .jam-progress-track progress { min-height: 5px; border-radius: 6px; }
+.jam-pane-header button.jam-progress-summary { background: transparent; box-shadow: none; }
+.jam-progress-track trough { min-width: 0; }
 .jam-progress-track trough { background: alpha(currentColor,.20); }
 .jam-progress-track progress { background: #252830; }
 .jam-desktop.dark .jam-progress-track progress { background: white; }
 .jam-new-file text { background: alpha(#40a067,.12); }
 
 button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity: .7; }
+
+.jam-status-transition { opacity: 0; transition: opacity 200ms ease-out; }
+.jam-status-transition.open { opacity: 1; }
+.jam-status-card, .jam-copy-toast {
+  color: var(--window-fg-color);
+  background-color: @jam_bg;
+  border: 1px solid alpha(currentColor, .12);
+  box-shadow: 0 4px 12px alpha(black, .18);
+}
+.jam-status-card { padding: 14px; border-radius: 12px; }
+.jam-status-card button { min-height: 26px; padding: 0 10px; }
+.jam-status-card button.jam-status-close { min-width: 20px; min-height: 20px; padding: 0; }
+.jam-status-close image { -gtk-icon-size: 12px; }
+.jam-copy-toast { padding: 6px 10px; border-radius: 99px; font-size: 12px; font-weight: 500; }
+.jam-copy-toast image { -gtk-icon-size: 14px; }

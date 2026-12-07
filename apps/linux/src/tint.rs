@@ -53,14 +53,22 @@ impl Tints {
             .filter(|v| valid(v))
     }
     pub fn apply(&self, widget: &impl IsA<gtk::Widget>, color: Option<&str>) {
+        self.apply_class(widget, color, "jam-tint-");
+    }
+
+    pub fn apply_group(&self, widget: &gtk::ListBoxRow, color: Option<&str>) {
+        self.apply_class(widget, color, "jam-group-tint-");
+    }
+
+    fn apply_class(&self, widget: &impl IsA<gtk::Widget>, color: Option<&str>, prefix: &str) {
         let value = color.filter(|v| valid(v));
         let class = value
             .as_ref()
-            .map(|v| format!("jam-tint-{}", v[1..].to_ascii_lowercase()));
+            .map(|v| format!("{prefix}{}", v[1..].to_ascii_lowercase()));
         for old in widget
             .css_classes()
             .iter()
-            .filter(|c| c.starts_with("jam-tint-") && Some(c.as_str()) != class.as_deref())
+            .filter(|c| c.starts_with(prefix) && Some(c.as_str()) != class.as_deref())
         {
             widget.remove_css_class(old);
         }
@@ -89,7 +97,15 @@ impl Tints {
                 .min(1.);
             let [r, g, b] = components.map(|c| (255. * c * gain).round() as u8);
             let name = &hex[1..];
-            css.push_str(&format!(".jam-desktop .jam-tab.jam-tint-{name} {{background:mix(@jam_bg,{hex},0.15);}} .jam-desktop row.jam-tint-{name} .jam-workspace-content {{background:alpha({hex},0.035);}} .jam-desktop row.jam-tint-{name} .jam-workspace-symbol {{color:{hex};}} .jam-desktop .jam-tab.jam-tint-{name}.raised, .jam-desktop row.jam-tint-{name}:selected .jam-workspace-content {{background:#{r:02x}{g:02x}{b:02x};color:white;}}\n"));
+            css.push_str(&format!(
+                ".jam-desktop .jam-tab.jam-tint-{name} {{background:mix(@jam_bg,{hex},0.15);}}
+                 .jam-desktop .jam-tab.jam-tint-{name}.raised {{background:#{r:02x}{g:02x}{b:02x};color:white;}}
+                 .jam-desktop row.jam-tint-{name} .jam-workspace-symbol {{color:{hex};}}
+                 .jam-desktop row.jam-group-tint-{name} .jam-workspace-band {{background-color:alpha({hex},0.035);}}
+                 .jam-desktop row.jam-own-tint.jam-tint-{name} .jam-workspace-content {{background:alpha({hex},0.035);}}
+                 .jam-desktop row.jam-tint-{name}:hover .jam-workspace-content {{background:alpha({hex},0.075);}}
+                 .jam-desktop row.jam-tint-{name}:selected .jam-workspace-content {{background:alpha({hex},0.10);}}"
+            ));
         }
         self.provider.load_from_string(&css);
     }

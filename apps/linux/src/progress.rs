@@ -70,12 +70,17 @@ impl Progress {
         let single = Track::new(64);
         let summary = Track::new(64);
         let button = gtk::Button::builder()
+            .css_classes(["flat", "jam-progress-summary"])
             .has_frame(false)
             .focus_on_click(false)
             .child(&summary.bar)
             .build();
         button.update_property(&[gtk::accessible::Property::Label("Task progress")]);
         let rows = gtk::Box::new(Orientation::Vertical, 8);
+        rows.set_margin_top(12);
+        rows.set_margin_bottom(12);
+        rows.set_margin_start(12);
+        rows.set_margin_end(12);
         let desktop = Rc::new(RefCell::new(Weak::<crate::window::Desktop>::new()));
         let popover = Rc::new(glib::WeakRef::<gtk::Popover>::new());
         button.connect_clicked(glib::clone!(

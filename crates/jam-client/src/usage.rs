@@ -69,6 +69,7 @@ pub fn pages(hosts: &BTreeMap<String, Host>, enabled: &[String]) -> Vec<Page> {
                 || r.account_key.is_some()
                 || r.account_label.is_some()
                 || r.last_success_at.is_some()
+                || r.display_error() == Some(jam_core::usage::LOGIN_REQUIRED)
             {
                 reports.push((id, host, r, name, email));
             }

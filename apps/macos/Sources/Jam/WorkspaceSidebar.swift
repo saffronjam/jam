@@ -665,7 +665,15 @@ struct WorkspaceSidebar: NSViewRepresentable {
         menu.addItem(SidebarMenuItem(title: "Open Workspace…") { self.store.openFolder() })
         return menu
       }
-      if let endpoint = item.machine { return store.machineMenu(endpoint) }
+      if let endpoint = item.machine {
+        let create = SidebarMenuItem(title: "New Workspace") {
+          self.store.beginCreation(.new, endpoint: endpoint)
+        }
+        let state = store.machineActions(endpoint)
+        create.isEnabled = state.connected && !state.busy
+        menu.addItem(create)
+        return menu
+      }
       guard let w = item.workspace else { return menu }
       guard !store.isWorkspacePending(w.id) else { return menu }
       if item.isCoordinator {

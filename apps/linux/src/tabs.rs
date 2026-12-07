@@ -1,80 +1,70 @@
 use crate::{session::Selection, window::Desktop};
-use gtk::{gdk, gio, glib, prelude::*};
+use gtk::{gio, glib, prelude::*};
 use jam_core::{Request, Tab};
 use std::rc::Rc;
 
-#[derive(Clone, glib::Boxed)]
-#[boxed_type(name = "JamDraggedTab")]
-struct DraggedTab(String);
+pub(super) struct Strip {
+    pub page: gtk::Box,
+    pub row: gtk::Box,
+    pub add: gtk::Button,
+    pub scroll: gtk::ScrolledWindow,
+}
 
-fn install_drag(button: &gtk::Button, desktop: &Rc<Desktop>, id: &str) {
-    let drag = gtk::DragSource::builder()
-        .actions(gdk::DragAction::MOVE)
-        .build();
-    drag.set_content(Some(&gdk::ContentProvider::for_value(
-        &DraggedTab(id.into()).to_value(),
-    )));
-    button.add_controller(drag);
-    let drop = gtk::DropTarget::new(DraggedTab::static_type(), gdk::DragAction::MOVE);
-    let destination = id.to_owned();
-    drop.connect_drop(glib::clone!(
-        #[weak]
-        desktop,
-        #[weak]
-        button,
-        #[upgrade_or]
-        false,
-        move |_, value, x, _| {
-            let Ok(DraggedTab(source)) = value.get() else {
-                return false;
-            };
-            if source == destination {
-                return false;
-            }
-            let layout = desktop.layout.borrow();
-            let Some(workspace) = layout
-                .workspaces
-                .iter()
-                .find(|w| w.tabs.iter().any(|t| t.id == destination))
-            else {
-                return false;
-            };
-            let Some(index) = workspace
-                .tabs
-                .iter()
-                .filter(|t| t.id != source)
-                .position(|t| t.id == destination)
-            else {
-                return false;
-            };
-            let index = index + usize::from(x >= f64::from(button.width()) / 2.);
-            desktop.request(Request::MoveTab {
-                tab: source,
-                workspace: workspace.id.clone(),
-                index,
-            });
-            true
+impl Strip {
+    pub fn new() -> Self {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        row.set_margin_start(6);
+        row.set_margin_end(6);
+        crate::tab_drag::strip(&row);
+        let viewport = gtk::Viewport::builder()
+            .hscroll_policy(gtk::ScrollablePolicy::Natural)
+            .child(&row)
+            .build();
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::External)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_width(true)
+            .child(&viewport)
+            .build();
+        let add = gtk::Button::builder()
+            .icon_name("list-add-symbolic")
+            .has_frame(false)
+            .action_name("win.new_tab")
+            .build();
+        add.update_property(&[gtk::accessible::Property::Label("New Tab")]);
+        // Each page retains its natural width while the stack crossfades.
+        // The add button follows its workspace's chips through the fade.
+        let page = gtk::Box::new(gtk::Orientation::Horizontal, 3);
+        page.set_halign(gtk::Align::Start);
+        page.append(&scroll);
+        page.append(&add);
+        Self {
+            page,
+            row,
+            add,
+            scroll,
         }
-    ));
-    button.add_controller(drop);
+    }
 }
 
 pub fn reveal(button: &gtk::Button, tabs: &gtk::Box) {
-    if let Some(scroll) = tabs
-        .ancestor(gtk::ScrolledWindow::static_type())
-        .and_downcast::<gtk::ScrolledWindow>()
+    if button.is_mapped()
+        && let Some(scroll) = tabs
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
         && let Some(bounds) = button.compute_bounds(tabs)
         && button.width() > 0
         && bounds.x() >= 0.
     {
-        let start = f64::from(tabs.margin_start()) + f64::from(bounds.x());
-        scroll
-            .hadjustment()
-            .clamp_page(start, start + f64::from(bounds.width()));
+        let left = f64::from(bounds.x()) + f64::from(tabs.margin_start());
+        scroll.hadjustment().clamp_page(
+            left - f64::from(tabs.margin_start()),
+            left + f64::from(bounds.width()) + f64::from(tabs.margin_end()),
+        );
     }
 }
 
-pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool) -> gtk::Button {
+pub fn mount(strip: &gtk::Box, title: &str, animate: bool) -> gtk::Button {
     let host = gtk::Overlay::new();
     let button = gtk::Button::new();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -83,17 +73,23 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool)
     icon.set_pixel_size(12);
     content.append(&icon);
     let label = gtk::Label::builder()
-        .label(&tab.name)
+        .label(title)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .max_width_chars(25)
         .build();
     content.append(&label);
     button.set_child(Some(&content));
-    button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
+    button.update_property(&[gtk::accessible::Property::Label(title)]);
     button.add_css_class("jam-tab");
-    button.set_tooltip_text(Some(&tab.name));
+    button.set_tooltip_text(Some(title));
     host.set_child(Some(&button));
     crate::chip::mount(strip, &host, animate);
+    button
+}
+
+pub fn bind(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &Tab) {
+    let host = button.parent().unwrap().downcast::<gtk::Overlay>().unwrap();
+    let content = button.child().unwrap();
     let id = tab.id.clone();
     let weak = Rc::downgrade(desktop);
     button.connect_clicked(glib::clone!(
@@ -147,13 +143,14 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool)
         weak,
         move |_, _| {
             if let Some(d) = weak.upgrade() {
+                d.restore_focus();
                 d.request(Request::CloseTab { tab: id.clone() });
             }
         }
     ));
-    install_drag(&button, desktop, &id);
+    crate::tab_drag::source(button, desktop, &id);
     crate::pane_card::dock_destination(
-        &button,
+        button,
         desktop,
         jam_core::PaneDestination::Tab { tab: id.clone() },
     );
@@ -196,6 +193,4 @@ pub fn append(strip: &gtk::Box, desktop: &Rc<Desktop>, tab: &Tab, animate: bool)
         }
     ));
     button.add_controller(click);
-
-    button
 }

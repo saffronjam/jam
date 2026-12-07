@@ -65,7 +65,7 @@ impl Sidebar {
         header.pack_start(&workspaces);
         let add = gtk::Button::builder()
             .icon_name("list-add-symbolic")
-            .tooltip_text("New Workspace")
+            .css_classes(["flat", "jam-sidebar-action", "jam-sidebar-add"])
             .action_name("win.new_workspace")
             .build();
         add.update_property(&[gtk::accessible::Property::Label("New Workspace")]);
@@ -73,13 +73,6 @@ impl Sidebar {
         view.add_top_bar(&header);
         let body = gtk::Box::new(Orientation::Vertical, 4);
         let local = crate::machines::Machine::new("", "Local");
-        let os = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
-        let distro = os
-            .lines()
-            .find_map(|line| line.strip_prefix("ID="))
-            .unwrap_or("linux")
-            .trim_matches('"');
-        local.set_os("linux", distro);
         let footer = gtk::Box::new(Orientation::Vertical, 4);
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         let label = section_label("MACHINES");
@@ -87,7 +80,7 @@ impl Sidebar {
         heading.append(&label);
         let add = gtk::Button::builder()
             .icon_name("list-add-symbolic")
-            .has_frame(false)
+            .css_classes(["flat", "jam-sidebar-action", "jam-sidebar-add"])
             .action_name("win.add_remote")
             .build();
         add.update_property(&[gtk::accessible::Property::Label("Add Machine")]);
@@ -108,7 +101,6 @@ impl Sidebar {
             .max_content_height(146)
             .build();
         footer.append(&machine_scroll);
-        view.add_bottom_bar(&footer);
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
         list.add_css_class("navigation-sidebar");
@@ -118,7 +110,12 @@ impl Sidebar {
             .hscrollbar_policy(gtk::PolicyType::Never)
             .child(&body)
             .build();
-        view.set_content(Some(&scroll));
+        // The footer is sidebar content. A toolbar makes empty heading space
+        // a native window handle, including the compositor's secondary-click menu.
+        let column = gtk::Box::new(Orientation::Vertical, 0);
+        column.append(&scroll);
+        column.append(&footer);
+        view.set_content(Some(&column));
         Self {
             desktop: Default::default(),
             local,
@@ -139,6 +136,7 @@ impl Sidebar {
     pub fn connect(&self, desktop: &Rc<Desktop>) {
         let _ = self.desktop.set(Rc::downgrade(desktop));
         crate::workspace_drag::install(&self.list, desktop);
+        crate::tab_drag::sidebar(&self.list, desktop);
         self.local.connect(desktop);
         self.load_machines(desktop);
         let weak = Rc::downgrade(desktop);
@@ -222,18 +220,42 @@ impl Sidebar {
                     return;
                 };
                 let id = row.widget_name().to_string();
+                if let Some(endpoint) = id.strip_prefix("machine:") {
+                    let new = gtk::gio::SimpleAction::new("new-workspace", None);
+                    desktop.sidebar.bind_available(endpoint, &new);
+                    let endpoint = endpoint.to_owned();
+                    new.connect_activate(glib::clone!(
+                        #[weak]
+                        desktop,
+                        move |_, _| crate::creation::new_workspace(&desktop, endpoint.clone())
+                    ));
+                    crate::menu::popup(&list, x, y, &[&[("New Workspace", new)]]);
+                    gesture.set_state(gtk::EventSequenceState::Claimed);
+                    return;
+                }
                 let state = desktop.layout.borrow();
                 let Some(workspace) = state.workspaces.iter().find(|w| w.id == id) else {
-                    if state
+                    if let Some(owner) = state
                         .workspaces
                         .iter()
-                        .any(|w| crate::coordinator::pane(w) == Some(&id))
+                        .find(|w| crate::coordinator::pane(w) == Some(&id))
+                        && !desktop.removing.borrow().contains(&owner.id)
                     {
+                        let pane = state.panes.iter().find(|pane| pane.id == id);
+                        let resume = crate::coordinator::sidebar_resume(&desktop, pane);
+                        let close = gtk::gio::SimpleAction::new("close-coordinator", None);
+                        close.connect_activate(glib::clone!(
+                            #[weak]
+                            desktop,
+                            #[strong]
+                            id,
+                            move |_, _| desktop.pane_action(&id, "close_pane")
+                        ));
                         crate::menu::popup_with_providers(
                             &list,
                             x,
                             y,
-                            &[&[]],
+                            &[&[("Resume", resume)], &[("Close Coordinator", close)]],
                             &[],
                             Some(crate::tint::menu(&desktop, &id, None, false)),
                         );
@@ -473,6 +495,15 @@ impl Sidebar {
                 .get(endpoint)
                 .is_some_and(|machine| machine.supports(feature))
         }
+    }
+    pub fn known_endpoint(&self, endpoint: &str) -> bool {
+        endpoint.is_empty() || self.remotes.borrow().contains_key(endpoint)
+    }
+    pub fn connection_message(&self, endpoint: &str) -> Option<String> {
+        self.remotes
+            .borrow()
+            .get(endpoint)
+            .map(|m| m.connection_message())
     }
     pub fn connected(&self, endpoint: &str) -> bool {
         endpoint.is_empty()
@@ -805,11 +836,9 @@ impl Sidebar {
                     row.set_activatable(false);
                     row.set_selectable(false);
                     row.update_property(&[gtk::accessible::Property::Label(&machine.name)]);
-                    if let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade) {
-                        let heading = machine.group_heading(&desktop);
-                        self.add_disclosure(&heading, item);
-                        slide.set_child(Some(&heading));
-                    }
+                    let heading = machine.group_heading();
+                    self.add_disclosure(&heading, item);
+                    slide.set_child(Some(&heading));
                     transition::show(&slide, true);
                     continue;
                 }
@@ -930,7 +959,8 @@ impl Sidebar {
                 .map(|r| (r.widget_name(), r))
                 .collect();
             let mut group_tint = None;
-            for item in self.rows.borrow().iter() {
+            let rows = self.rows.borrow();
+            for (index, item) in rows.iter().enumerate() {
                 let shared = state
                     .workspaces
                     .iter()
@@ -941,9 +971,25 @@ impl Sidebar {
                     group_tint = own.clone();
                 }
                 if let Some(row) = widgets.get(item.id.as_str()) {
+                    desktop.tints.apply_group(row, group_tint.as_deref());
                     desktop
                         .tints
                         .apply(row, own.as_deref().or(group_tint.as_deref()));
+                    for (class, enabled) in [
+                        ("jam-group-start", item.branches.is_empty()),
+                        (
+                            "jam-group-end",
+                            rows.get(index + 1)
+                                .is_none_or(|next| next.branches.is_empty()),
+                        ),
+                        ("jam-own-tint", !item.branches.is_empty() && own.is_some()),
+                    ] {
+                        if enabled {
+                            row.add_css_class(class);
+                        } else {
+                            row.remove_css_class(class);
+                        }
+                    }
                 }
             }
         }

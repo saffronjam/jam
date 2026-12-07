@@ -36,22 +36,38 @@ pub fn saved_theme() -> crate::theme::Theme {
     crate::theme::Theme::from_name(&std::fs::read_to_string(theme_path()).unwrap_or_default())
 }
 
-fn page(container: &gtk::Stack, name: &str) -> adw::PreferencesGroup {
-    let group = adw::PreferencesGroup::builder().title(name).build();
+fn page(container: &gtk::Stack, name: &str) -> gtk::Box {
+    let outer = gtk::Box::new(Orientation::Vertical, 0);
+    let heading = gtk::Label::builder()
+        .label(name)
+        .xalign(0.)
+        .margin_start(22)
+        .margin_top(24)
+        .margin_bottom(20)
+        .css_classes(["title-3"])
+        .build();
+    outer.append(&heading);
     let body = gtk::Box::builder()
         .orientation(Orientation::Vertical)
-        .margin_start(16)
-        .margin_end(16)
-        .margin_top(16)
-        .margin_bottom(16)
+        .spacing(24)
+        .margin_start(22)
+        .margin_end(22)
+        .margin_bottom(20)
         .build();
+    outer.append(
+        &gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .vexpand(true)
+            .child(&body)
+            .build(),
+    );
+    container.add_named(&outer, Some(name));
+    body
+}
+
+fn island(body: &gtk::Box, title: &str) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder().title(title).build();
     body.append(&group);
-    let scroll = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .vexpand(true)
-        .child(&body)
-        .build();
-    container.add_named(&scroll, Some(name));
     group
 }
 
@@ -60,7 +76,7 @@ fn toggle(
     title: &str,
     initial: bool,
     change: impl Fn(bool) + 'static,
-) {
+) -> adw::SwitchRow {
     let row = adw::SwitchRow::builder()
         .title(title)
         .active(initial)
@@ -69,6 +85,7 @@ fn toggle(
         .update_property(&[gtk::accessible::Property::Label(title)]);
     row.connect_active_notify(move |row| change(row.is_active()));
     group.add(&row);
+    row
 }
 
 fn field(
@@ -148,7 +165,27 @@ fn segment(
     group.add(&row);
 }
 
-fn general(group: &adw::PreferencesGroup, draft: &Draft) {
+fn general(
+    body: &gtk::Box,
+    draft: &Draft,
+    desktop: &crate::window::Desktop,
+    save: &gtk::Button,
+    conflict: &Rc<Cell<bool>>,
+) {
+    let updates = island(body, "Updates");
+    let automatic = draft.borrow().automatic_check_updates;
+    toggle(
+        &updates,
+        "Automatically check for updates",
+        automatic,
+        glib::clone!(
+            #[strong]
+            draft,
+            move |on| draft.borrow_mut().automatic_check_updates = on
+        ),
+    );
+    desktop.updates.settings(&updates);
+    let workspaces = island(body, "Workspaces");
     type Flag = fn(&mut Config) -> &mut bool;
     let flags: &[(&str, Flag)] = &[
         ("Close workspace after its last tab closes", |c| {
@@ -160,35 +197,174 @@ fn general(group: &adw::PreferencesGroup, draft: &Draft) {
         ("Allow deleting checkout files", |c| {
             &mut c.allow_workspace_deletion
         }),
-        ("Copy text on selection", |c| &mut c.copy_on_select),
-        ("Automatically check for updates", |c| {
-            &mut c.automatic_check_updates
-        }),
     ];
     for &(title, flag) in flags {
         let initial = *flag(&mut draft.borrow_mut());
-        let draft = draft.clone();
-        toggle(group, title, initial, move |on| {
-            *flag(&mut draft.borrow_mut()) = on
-        });
+        toggle(
+            &workspaces,
+            title,
+            initial,
+            glib::clone!(
+                #[strong]
+                draft,
+                move |on| *flag(&mut draft.borrow_mut()) = on
+            ),
+        );
     }
-    let initial = draft.borrow().worktrees_directory.clone();
-    let draft = draft.clone();
-    field(group, "Worktree path template", &initial, move |s| {
-        draft.borrow_mut().worktrees_directory = s.into()
+    let terminal = island(body, "Terminal");
+    let copy = draft.borrow().copy_on_select;
+    toggle(
+        &terminal,
+        "Copy text on selection",
+        copy,
+        glib::clone!(
+            #[strong]
+            draft,
+            move |on| draft.borrow_mut().copy_on_select = on
+        ),
+    );
+    let group = island(body, "Worktrees");
+    let buffer = gtk::TextBuffer::builder().enable_undo(true).build();
+    buffer.set_text(&draft.borrow().worktrees_directory);
+    let entry = gtk::TextView::builder()
+        .buffer(&buffer)
+        .accepts_tab(false)
+        .top_margin(7)
+        .bottom_margin(7)
+        .left_margin(8)
+        .right_margin(8)
+        .build();
+    entry.update_property(&[gtk::accessible::Property::Label("Worktree path template")]);
+    let input = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .child(&entry)
+        .build();
+    input.add_css_class("jam-template-input");
+    // Match a single-line path field when pasting or committing composed text.
+    buffer.connect_insert_text(|buffer, iter, value| {
+        if let Some((line, _)) = value.split_once(['\n', '\r']) {
+            buffer.stop_signal_emission_by_name("insert-text");
+            if !line.is_empty() {
+                buffer.insert(iter, line);
+            }
+        }
     });
+    let editor = gtk::Box::builder()
+        .orientation(Orientation::Vertical)
+        .spacing(8)
+        .margin_start(12)
+        .margin_end(12)
+        .margin_top(10)
+        .margin_bottom(10)
+        .build();
+    let surface = gtk::ListBox::new();
+    surface.add_css_class("boxed-list");
+    surface.set_selection_mode(gtk::SelectionMode::None);
+    let row = gtk::ListBoxRow::builder()
+        .activatable(false)
+        .selectable(false)
+        .child(&editor)
+        .build();
+    surface.append(&row);
+    group.add(&surface);
+    editor.append(
+        &gtk::Label::builder()
+            .label("Path template")
+            .xalign(0.)
+            .build(),
+    );
+    editor.append(&input);
+    let insert = gtk::Box::new(Orientation::Horizontal, 6);
+    insert.append(&gtk::Label::new(Some("Insert")));
+    for name in ["repo", "worktree"] {
+        let button = gtk::Button::with_label(&format!("{{{{{name}}}}}"));
+        button.set_focus_on_click(false);
+        button.connect_clicked(glib::clone!(
+            #[weak]
+            entry,
+            move |_| {
+                entry.grab_focus();
+                let buffer = entry.buffer();
+                buffer.begin_user_action();
+                buffer.delete_selection(true, true);
+                let mut cursor = buffer.iter_at_mark(&buffer.get_insert());
+                let start = cursor.offset();
+                // Wrap the name inside this edit group so consecutive button
+                // presses remain independent entries in GTK's undo history.
+                buffer.insert(&mut cursor, name);
+                buffer.insert(&mut buffer.iter_at_offset(start), "{{");
+                cursor = buffer.iter_at_offset(start + 2 + name.len() as i32);
+                buffer.insert(&mut cursor, "}}");
+                buffer.place_cursor(&cursor);
+                buffer.end_user_action();
+                entry.scroll_mark_onscreen(&buffer.get_insert());
+            }
+        ));
+        insert.append(&button);
+    }
+    editor.append(&insert);
+    let preview = gtk::Label::builder().xalign(0.).wrap(true).build();
+    preview.add_css_class("caption");
+    editor.append(&preview);
+    let change = glib::clone!(
+        #[strong]
+        draft,
+        #[weak]
+        preview,
+        #[weak]
+        save,
+        #[strong]
+        conflict,
+        move |buffer: &gtk::TextBuffer| {
+            let (start, end) = buffer.bounds();
+            let template = buffer.text(&start, &end, false);
+            draft.borrow_mut().worktrees_directory = template.as_str().into();
+            let path = jam_core::worktree_template::render(
+                &template,
+                "jam",
+                "feature/login",
+                &glib::home_dir(),
+            );
+            save.set_sensitive(path.is_ok() && !conflict.get());
+            match path {
+                Ok(p) => {
+                    preview.remove_css_class("error");
+                    preview.set_text(&p.to_string_lossy());
+                }
+                Err(err) => {
+                    preview.add_css_class("error");
+                    preview.set_text(&err.to_string());
+                }
+            }
+        }
+    );
+    change(&buffer);
+    buffer.connect_changed(change);
 }
 
 fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
     for (id, title) in [("claude", "Claude"), ("codex", "Codex")] {
         let draft = draft.clone();
         let initial = draft.borrow().enabled_agents.iter().any(|p| p == id);
-        toggle(group, title, initial, move |on| {
+        let row = toggle(group, title, initial, move |on| {
             let mut draft = draft.borrow_mut();
             draft.enabled_agents.retain(|p| p != id);
             if on {
                 draft.enabled_agents.push(id.into());
             }
+        });
+        if let Some(brand) = crate::activity::brand(id) {
+            let icon = gtk::Image::from_gicon(&brand);
+            icon.set_pixel_size(16);
+            row.add_prefix(&icon);
+        }
+        let detected = glib::find_program_in_path(id).is_some()
+            || glib::find_program_in_path(glib::home_dir().join(".local/bin").join(id)).is_some();
+        row.set_subtitle(if detected {
+            "Detected"
+        } else {
+            "Not found on this machine"
         });
     }
 }
@@ -259,7 +435,9 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
     (button, selected)
 }
 
-fn coordination(group: &adw::PreferencesGroup, draft: &Draft, desktop: &crate::window::Desktop) {
+fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
+    let team = island(body, "Team");
+    let group = &team;
     let initial = draft.borrow().resume_interrupted_work;
     toggle(
         group,
@@ -286,6 +464,8 @@ fn coordination(group: &adw::PreferencesGroup, draft: &Draft, desktop: &crate::w
     row.add_suffix(&spin);
     group.add(&row);
 
+    let model_group = island(body, "Models");
+    let group = &model_group;
     let models = gtk::Stack::new();
     segment(
         group,
@@ -465,6 +645,57 @@ fn nav_button(name: &str, icon: &str) -> gtk::Button {
     button
 }
 
+async fn reveal_settings_file(
+    path: &std::path::Path,
+    context: gtk::gdk::AppLaunchContext,
+) -> anyhow::Result<()> {
+    use anyhow::Context;
+    let file = gio::File::for_path(path);
+    if !path.try_exists()? {
+        let directory = path
+            .parent()
+            .context("Settings file has no parent folder")?;
+        std::fs::create_dir_all(directory)?;
+        let folder = gio::File::for_path(directory);
+        gio::AppInfo::launch_default_for_uri_future(&folder.uri(), Some(&context)).await?;
+        return Ok(());
+    }
+
+    // Ask the desktop file manager to select the file. Some portal backends
+    // acknowledge OpenDirectory even when their own ShowItems call times out.
+    if let Ok(bus) = gio::bus_get_future(gio::BusType::Session).await {
+        let manager = gio::AppInfo::default_for_type("inode/directory", false);
+        let token = manager
+            .as_ref()
+            .and_then(|app| context.startup_notify_id(Some(app), std::slice::from_ref(&file)));
+        let arguments = (vec![file.uri().to_string()], token.as_deref().unwrap_or("")).to_variant();
+        let shown = bus
+            .call_future(
+                Some("org.freedesktop.FileManager1"),
+                "/org/freedesktop/FileManager1",
+                "org.freedesktop.FileManager1",
+                "ShowItems",
+                Some(&arguments),
+                None,
+                gio::DBusCallFlags::NONE,
+                3000,
+            )
+            .await;
+        if shown.is_ok() {
+            return Ok(());
+        }
+        if let Some(token) = token {
+            context.launch_failed(&token);
+        }
+    }
+    let editor = gio::AppInfo::default_for_type("text/plain", false)
+        .context("The file manager is unavailable and no text editor is registered")?;
+    editor
+        .launch_uris_future(&[&file.uri()], Some(&context))
+        .await?;
+    Ok(())
+}
+
 pub fn open(
     parent: &adw::ApplicationWindow,
     workspace: &str,
@@ -476,8 +707,8 @@ pub fn open(
     let theme = Rc::new(Cell::new(saved_theme()));
     let dialog = adw::Dialog::builder()
         .title("Settings")
-        .content_width(760)
-        .content_height(510)
+        .content_width(860)
+        .content_height(660)
         .build();
     let shell = adw::ToolbarView::new();
     let cancel = gtk::Button::with_label("Cancel");
@@ -515,6 +746,7 @@ pub fn open(
     body.append(&detail);
     shell.set_content(Some(&body));
     dialog.set_child(Some(&shell));
+    let conflict = Rc::new(Cell::new(false));
     for (name, icon) in [
         ("General", "preferences-system-symbolic"),
         ("Agents", "system-users-symbolic"),
@@ -550,17 +782,17 @@ pub fn open(
             move |_| pages.set_visible_child_name(name)
         ));
         nav.append(&button);
-        let group = page(&pages, name);
+        let content = page(&pages, name);
         match name {
-            "General" => {
-                general(&group, &draft);
-                desktop.updates.settings(&group);
+            "General" => general(&content, &draft, desktop, &save, &conflict),
+            "Agents" => agents(&island(&content, "Enabled integrations"), &draft),
+            "Coordination" => coordination(&content, &draft, desktop),
+            "Tasks and Agents" => crate::tasks::install(&island(&content, ""), workspace),
+            "Integrations" => {
+                crate::preview_integrations::install(&island(&content, "File previews"))
             }
-            "Agents" => agents(&group, &draft),
-            "Coordination" => coordination(&group, &draft, desktop),
-            "Tasks and Agents" => crate::tasks::install(&group, workspace),
-            "Integrations" => crate::preview_integrations::install(&group),
             "Appearance" => {
+                let group = island(&content, "Theme");
                 segment(
                     &group,
                     "Theme",
@@ -582,6 +814,7 @@ pub fn open(
                         }
                     ),
                 );
+                let group = island(&content, "Color scheme");
                 let initial = draft.borrow().appearance.clone();
                 segment(
                     &group,
@@ -604,6 +837,52 @@ pub fn open(
                 );
             }
             "Keyboard" => {
+                let group = island(&content, "Shortcuts");
+                let recording = Rc::new(RefCell::new(None::<(gtk::Entry, gtk::Button)>));
+                let stop = glib::clone!(
+                    #[strong]
+                    recording,
+                    move || {
+                        if let Some((_, button)) = recording.take() {
+                            button.set_label("Record");
+                        }
+                    }
+                );
+                let key_controller = gtk::EventControllerKey::new();
+                key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+                key_controller.connect_key_pressed(glib::clone!(
+                    #[strong]
+                    recording,
+                    #[strong]
+                    stop,
+                    move |_, key, _, mods| {
+                        let Some((entry, _)) = recording.borrow().clone() else {
+                            return glib::Propagation::Proceed;
+                        };
+                        if key == gtk::gdk::Key::Escape {
+                            stop();
+                        } else if mods.intersects(
+                            gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::ALT_MASK,
+                        ) && let Some(chord) = crate::terminal::shortcut_chord(key, mods)
+                            && key.to_unicode().is_some_and(|c| !c.is_control())
+                        {
+                            entry.set_text(&chord);
+                            stop();
+                        }
+                        glib::Propagation::Stop
+                    }
+                ));
+                dialog.add_controller(key_controller);
+                pages.connect_visible_child_name_notify(glib::clone!(
+                    #[strong]
+                    stop,
+                    move |_| stop()
+                ));
+                dialog.connect_closed(glib::clone!(
+                    #[strong]
+                    stop,
+                    move |_| stop()
+                ));
                 for &(key, title) in SHORTCUTS {
                     let initial = draft
                         .borrow()
@@ -623,8 +902,50 @@ pub fn open(
                                 .collect(),
                         );
                     });
-                    entry.set_hexpand(false);
-                    entry.set_width_chars(28);
+                    entry.set_width_chars(12);
+                    entry.set_hexpand(true);
+                    entry.add_css_class("monospace");
+                    let row = entry
+                        .ancestor(adw::ActionRow::static_type())
+                        .and_downcast::<adw::ActionRow>()
+                        .unwrap();
+                    let record = gtk::Button::with_label("Record");
+                    record.set_valign(gtk::Align::Center);
+                    record.connect_clicked(glib::clone!(
+                        #[strong]
+                        stop,
+                        #[strong]
+                        recording,
+                        #[weak]
+                        entry,
+                        move |b| {
+                            stop();
+                            b.set_label("Press keys…");
+                            recording.replace(Some((entry.clone(), b.clone())));
+                        }
+                    ));
+                    let reset = gtk::Button::with_label("Reset");
+                    reset.set_valign(gtk::Align::Center);
+                    reset.connect_clicked(glib::clone!(
+                        #[weak]
+                        entry,
+                        #[strong]
+                        stop,
+                        move |_| {
+                            stop();
+                            let defaults = Config::default();
+                            entry.set_text(
+                                &defaults
+                                    .bindings
+                                    .get(key)
+                                    .cloned()
+                                    .unwrap_or_default()
+                                    .join(", "),
+                            );
+                        }
+                    ));
+                    row.add_suffix(&record);
+                    row.add_suffix(&reset);
                     gtk::prelude::EditableExt::set_alignment(&entry, 1.);
                 }
             }
@@ -633,37 +954,30 @@ pub fn open(
     }
     let file = nav_button("Settings File", "text-x-generic-symbolic");
     let path = config::path();
-    file.add_css_class("dim-label");
+    let opening_file = Rc::new(Cell::new(false));
     file.connect_clicked(glib::clone!(
         #[weak]
-        parent,
-        #[weak]
         error,
-        move |_| {
-            let file = gio::File::for_path(&path);
-            let done = glib::clone!(
+        move |button| {
+            if opening_file.replace(true) {
+                return;
+            }
+            let context = gtk::prelude::WidgetExt::display(button).app_launch_context();
+            glib::spawn_future_local(glib::clone!(
                 #[weak]
                 error,
-                move |result: Result<(), glib::Error>| {
-                    if let Err(e) = result {
-                        error.set_title(&e.to_string());
+                #[strong]
+                opening_file,
+                #[strong]
+                path,
+                async move {
+                    if let Err(e) = reveal_settings_file(&path, context).await {
+                        error.set_title(&format!("Could not open {}. {e}", path.display()));
                         error.set_revealed(true);
                     }
+                    opening_file.set(false);
                 }
-            );
-            if path.is_file() {
-                gtk::FileLauncher::new(Some(&file)).open_containing_folder(
-                    Some(&parent),
-                    gio::Cancellable::NONE,
-                    done,
-                );
-            } else if let Some(dir) = file.parent() {
-                gtk::FileLauncher::new(Some(&dir)).launch(
-                    Some(&parent),
-                    gio::Cancellable::NONE,
-                    done,
-                );
-            }
+            ));
         }
     ));
     nav.append(&file);
@@ -745,6 +1059,7 @@ pub fn open(
             glib::ControlFlow::Break,
             move || {
                 if config::revision_at(&config::path()).ok().as_ref() != Some(&revision) {
+                    conflict.set(true);
                     error.set_title("Settings changed outside this window");
                     error.set_revealed(true);
                     save.set_sensitive(false);
