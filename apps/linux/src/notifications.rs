@@ -1,0 +1,475 @@
+//! Window overlays for short copy feedback and actionable status messages.
+use adw::prelude::*;
+use gtk::{Align, Orientation, gio, glib};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+    time::Duration,
+};
+
+pub(super) struct Notifications {
+    warning: Rc<Slot>,
+    update: Rc<Slot>,
+    recovery: Rc<Slot>,
+    quick: Rc<Slot>,
+}
+
+impl Notifications {
+    pub fn install(
+        window: &adw::ApplicationWindow,
+        overlay: &gtk::Overlay,
+        size: &gtk::DrawingArea,
+    ) -> Self {
+        let reader = gio::SettingsSchemaSource::default()
+            .and_then(|source| source.lookup("org.gnome.desktop.a11y.applications", true))
+            .filter(|schema| schema.has_key("screen-reader-enabled"))
+            .map(|schema| gio::Settings::new_full(&schema, gio::SettingsBackend::NONE, None));
+        let status = gtk::Box::new(Orientation::Vertical, 0);
+        status.set_halign(Align::End);
+        status.set_valign(Align::End);
+        status.set_margin_end(12);
+        status.set_margin_bottom(12);
+        size.connect_resize(glib::clone!(
+            #[weak]
+            status,
+            move |_, width, _| {
+                status.set_width_request((width - 24).clamp(0, 360));
+            }
+        ));
+        let warning = Slot::status(&status, reader.as_ref());
+        let update = Slot::status(&status, reader.as_ref());
+        let recovery = Slot::status(&status, reader.as_ref());
+        for slot in [&warning, &update] {
+            recovery
+                .view
+                .bind_property("reveal-child", &slot.view, "visible")
+                .invert_boolean()
+                .sync_create()
+                .build();
+        }
+        window.connect_visible_dialog_notify(glib::clone!(
+            #[weak]
+            status,
+            move |window| {
+                status.set_visible(window.visible_dialog().is_none());
+            }
+        ));
+        overlay.add_overlay(&status);
+
+        let quick = Slot::new(
+            Duration::from_millis(1250),
+            gtk::RevealerTransitionType::Crossfade,
+            None,
+        );
+        quick.view.set_can_target(false);
+        quick.view.set_halign(Align::Center);
+        quick.view.set_valign(Align::End);
+        quick.view.set_margin_bottom(14);
+        overlay.add_overlay(&quick.view);
+        Self {
+            warning,
+            update,
+            recovery,
+            quick,
+        }
+    }
+
+    pub fn copied(&self, message: &str) {
+        let pill = gtk::Box::builder()
+            .orientation(Orientation::Horizontal)
+            .spacing(6)
+            .accessible_role(gtk::AccessibleRole::Status)
+            .css_classes(["jam-copy-toast"])
+            .build();
+        pill.append(&gtk::Image::from_icon_name("object-select-symbolic"));
+        pill.append(&gtk::Label::new(Some(message)));
+        self.quick.show(&pill);
+    }
+}
+
+struct Slot {
+    view: gtk::Revealer,
+    duration: Duration,
+    timeout: RefCell<Option<glib::SourceId>>,
+    hover: gtk::EventControllerMotion,
+    focus: gtk::EventControllerFocus,
+    expanded: Cell<bool>,
+    reader: Option<gio::Settings>,
+}
+
+impl Slot {
+    fn status(parent: &gtk::Box, reader: Option<&gio::Settings>) -> Rc<Self> {
+        let slot = Self::new(
+            Duration::from_secs(8),
+            gtk::RevealerTransitionType::SlideUp,
+            reader,
+        );
+        slot.view.add_css_class("jam-status-transition");
+        parent.append(&slot.view);
+        slot
+    }
+
+    fn new(
+        duration: Duration,
+        transition: gtk::RevealerTransitionType,
+        reader: Option<&gio::Settings>,
+    ) -> Rc<Self> {
+        let slot = Rc::new(Self {
+            view: gtk::Revealer::builder()
+                .transition_type(transition)
+                .transition_duration(if transition == gtk::RevealerTransitionType::Crossfade {
+                    120
+                } else {
+                    200
+                })
+                .build(),
+            duration,
+            timeout: Default::default(),
+            expanded: Cell::new(false),
+            hover: gtk::EventControllerMotion::new(),
+            focus: gtk::EventControllerFocus::new(),
+            reader: reader.cloned(),
+        });
+        slot.view.add_controller(slot.hover.clone());
+        slot.view.add_controller(slot.focus.clone());
+        slot.hover.connect_contains_pointer_notify(glib::clone!(
+            #[weak]
+            slot,
+            move |_| slot.arm()
+        ));
+        slot.focus.connect_contains_focus_notify(glib::clone!(
+            #[weak]
+            slot,
+            move |_| slot.arm()
+        ));
+        slot.view.connect_map(glib::clone!(
+            #[weak]
+            slot,
+            move |_| slot.arm()
+        ));
+        slot.view.connect_unmap(glib::clone!(
+            #[weak]
+            slot,
+            move |_| slot.cancel_timeout()
+        ));
+        if let Some(reader) = reader {
+            reader.connect_changed(
+                Some("screen-reader-enabled"),
+                glib::clone!(
+                    #[weak]
+                    slot,
+                    move |_, _| slot.arm()
+                ),
+            );
+        }
+        slot
+    }
+
+    fn cancel_timeout(&self) {
+        if let Some(id) = self.timeout.take() {
+            id.remove();
+        }
+    }
+
+    fn arm(self: &Rc<Self>) {
+        self.cancel_timeout();
+        if self.view.reveals_child()
+            && self.view.is_mapped()
+            && !self.expanded.get()
+            && !self.hover.contains_pointer()
+            && !self.focus.contains_focus()
+            && !self
+                .reader
+                .as_ref()
+                .is_some_and(|s| s.boolean("screen-reader-enabled"))
+        {
+            self.timeout.replace(Some(glib::timeout_add_local_once(
+                self.duration,
+                glib::clone!(
+                    #[weak(rename_to=slot)]
+                    self,
+                    move || {
+                        slot.timeout.take();
+                        slot.dismiss();
+                    }
+                ),
+            )));
+        }
+    }
+
+    fn show(self: &Rc<Self>, content: &gtk::Box) {
+        self.expanded.set(false);
+        self.view.set_child(Some(content));
+        self.view.add_css_class("open");
+        self.view.set_reveal_child(true);
+        self.arm();
+    }
+
+    fn dismiss(&self) {
+        self.cancel_timeout();
+        self.view.remove_css_class("open");
+        self.view.set_reveal_child(false);
+    }
+
+    fn dismiss_button(self: &Rc<Self>, name: &str) -> gtk::Button {
+        let close = gtk::Button::builder()
+            .icon_name("window-close-symbolic")
+            .valign(Align::Start)
+            .css_classes(["flat", "jam-status-close"])
+            .build();
+        close.update_property(&[gtk::accessible::Property::Label(name)]);
+        close.connect_clicked(glib::clone!(
+            #[weak(rename_to=slot)]
+            self,
+            move |_| slot.dismiss()
+        ));
+        close
+    }
+}
+
+impl Notifications {
+    pub fn warning(&self, message: &str, retry: Option<Box<dyn Fn()>>) {
+        let slot = &self.warning;
+        let plain = plain_diagnostic(message);
+        let summary = warning_summary(plain.trim());
+        let card = card(gtk::AccessibleRole::Alert);
+        let heading = gtk::Box::new(Orientation::Horizontal, 10);
+        let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+        icon.set_valign(Align::Start);
+        icon.add_css_class("warning");
+        heading.append(&icon);
+        heading.append(&label(&summary));
+        heading.append(&slot.dismiss_button("Dismiss warning"));
+        card.append(&heading);
+        let footer = gtk::Box::new(Orientation::Vertical, 0);
+        let actions = buttons();
+        if let Some(retry) = retry {
+            let button = gtk::Button::with_label("Retry");
+            button.connect_clicked(glib::clone!(
+                #[weak]
+                slot,
+                move |_| {
+                    slot.dismiss();
+                    retry();
+                }
+            ));
+            actions.append(&button);
+        }
+        if !plain.trim().is_empty() && plain.trim() != summary {
+            let detail = label(&plain);
+            detail.set_selectable(true);
+            let scroll = gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::Never)
+                .max_content_height(180)
+                .propagate_natural_height(true)
+                .child(&detail)
+                .build();
+            scroll.set_margin_bottom(12);
+            let disclosure = gtk::Revealer::builder()
+                .transition_type(gtk::RevealerTransitionType::SlideDown)
+                .transition_duration(160)
+                .child(&scroll)
+                .build();
+            footer.append(&disclosure);
+            let details = gtk::Button::with_label("Details");
+            details.connect_clicked(glib::clone!(
+                #[weak]
+                slot,
+                #[weak]
+                disclosure,
+                move |button| {
+                    let expanded = !disclosure.reveals_child();
+                    slot.expanded.set(expanded);
+                    disclosure.set_reveal_child(expanded);
+                    button.set_label(if expanded { "Less" } else { "Details" });
+                    slot.arm();
+                }
+            ));
+            actions.append(&details);
+            let copy = gtk::Button::with_label("Copy");
+            let original = message.to_owned();
+            copy.connect_clicked(move |b| b.clipboard().set_text(&original));
+            actions.append(&copy);
+        }
+        if actions.first_child().is_some() {
+            footer.append(&actions);
+            card.append(&footer);
+        }
+        slot.show(&card);
+    }
+
+    pub fn update(&self, message: &str, version: Option<&str>) {
+        let slot = &self.update;
+        let card = card(gtk::AccessibleRole::Status);
+        let row = gtk::Box::new(Orientation::Horizontal, 8);
+        row.append(&label(message));
+        row.append(&slot.dismiss_button("Dismiss update notification"));
+        card.append(&row);
+        if let Some(version) = version {
+            let url = format!(
+                "{}/releases/tag/v{}",
+                env!("CARGO_PKG_REPOSITORY"),
+                version.trim_start_matches('v')
+            );
+            let notes = gtk::Button::with_label("Open Release Notes");
+            notes.connect_clicked(move |b| {
+                gtk::UriLauncher::new(&url).launch(
+                    b.root().and_downcast::<gtk::Window>().as_ref(),
+                    gio::Cancellable::NONE,
+                    |_| {},
+                )
+            });
+            let actions = buttons();
+            actions.append(&notes);
+            card.append(&actions);
+        }
+        slot.show(&card);
+    }
+
+    pub fn dismiss_recovery(&self) {
+        self.recovery.dismiss();
+    }
+
+    pub fn recovery(&self, recover: impl Fn() + 'static) {
+        let slot = &self.recovery;
+        let card = card(gtk::AccessibleRole::Alert);
+        let title = label("A Jam upgrade was interrupted");
+        title.add_css_class("heading");
+        card.append(&title);
+        card.append(&label(
+            "Recover the installation before starting another upgrade.",
+        ));
+        let actions = buttons();
+        let later = gtk::Button::with_label("Later");
+        later.connect_clicked(glib::clone!(
+            #[weak]
+            slot,
+            move |_| slot.dismiss()
+        ));
+        let open = gtk::Button::with_label("Recover…");
+        open.connect_clicked(move |_| recover());
+        actions.append(&later);
+        actions.append(&open);
+        card.append(&actions);
+        slot.show(&card);
+    }
+}
+
+fn label(message: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(message)
+        .hexpand(true)
+        .xalign(0.)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .max_width_chars(40)
+        .build()
+}
+
+fn card(role: gtk::AccessibleRole) -> gtk::Box {
+    gtk::Box::builder()
+        .orientation(Orientation::Vertical)
+        .spacing(10)
+        .margin_top(8)
+        .css_classes(["jam-status-card"])
+        .accessible_role(role)
+        .build()
+}
+
+fn buttons() -> gtk::Box {
+    let actions = gtk::Box::new(Orientation::Horizontal, 8);
+    actions.set_halign(Align::End);
+    actions
+}
+
+fn plain_diagnostic(message: &str) -> String {
+    if message.contains('\x1b')
+        && let Ok(Some(sgr)) = glib::Regex::new(
+            r"\x1B\[[0-9:;]*m",
+            glib::RegexCompileFlags::empty(),
+            glib::RegexMatchFlags::empty(),
+        )
+        && let Ok(clean) = sgr.replace_literal(message, 0, "", glib::RegexMatchFlags::empty())
+    {
+        return clean.to_string();
+    }
+    message.to_owned()
+}
+
+fn warning_summary(clean: &str) -> String {
+    let lower = clean.to_lowercase();
+    let friendly: &[(&[&str], &str)] = &[
+        (
+            &["local server is not responding"],
+            "Local server is not responding.",
+        ),
+        (
+            &["incompatible jam daemon", "protocol mismatch"],
+            "The Jam server needs an update. Update it from Machines.",
+        ),
+        (
+            &["permission denied (publickey", "authentication failed"],
+            "SSH authentication failed. Check this machine’s SSH user and key.",
+        ),
+        (
+            &["timed out", "operation timeout"],
+            "The remote machine did not respond. Check your network or VPN, then retry.",
+        ),
+        (
+            &["connection refused"],
+            "The remote machine refused the connection. Check that SSH is running.",
+        ),
+        (
+            &["no route to host", "could not resolve hostname"],
+            "The remote machine could not be reached. Check its address and your network.",
+        ),
+        (
+            &[
+                "previous conversation was not linked",
+                "previous session identity is unknown",
+            ],
+            "Jam could not identify the previous conversation. Choose a saved session or start a new conversation.",
+        ),
+        (
+            &["codex response is too large"],
+            "Jam could not read the full Codex reply for this conversation.",
+        ),
+        (
+            &[
+                "could not read the saved codex conversation",
+                "could not resume",
+                "no saved session found",
+            ],
+            "The saved agent conversation could not be resumed. Choose another saved session or start a new conversation.",
+        ),
+        (
+            &["codex did not finish", "codex session service"],
+            "Codex could not start. See Details for the reported error.",
+        ),
+        (
+            &["not installed or executable"],
+            "The selected agent is not installed on this machine. Install it before starting the coordinator.",
+        ),
+        (
+            &["already has a coordinator"],
+            "This workspace already has a coordinator. Open its Coordinator in the sidebar.",
+        ),
+        (
+            &["pane is stopped or missing"],
+            "This terminal session is no longer running.",
+        ),
+    ];
+    for (matches, summary) in friendly {
+        if matches.iter().any(|needle| lower.contains(needle)) {
+            return summary.to_string();
+        }
+    }
+    let first = clean.lines().next().unwrap_or_default();
+    let headline = first.strip_prefix("Error: ").unwrap_or(first);
+    let mut chars = headline.chars();
+    let mut summary: String = chars.by_ref().take(180).collect();
+    if chars.next().is_some() {
+        summary.push('…');
+    }
+    summary
+}

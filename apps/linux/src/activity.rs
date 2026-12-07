@@ -1,0 +1,118 @@
+use gtk::{gio, glib, prelude::*};
+use jam_core::{Pane, State, Tab};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Status {
+    Stopped,
+    Unknown,
+    Idle,
+    Done,
+    Working,
+    Blocked,
+    Error,
+}
+
+impl Status {
+    pub fn pane(p: &Pane) -> Option<Self> {
+        if p.agent_provider.is_none() && p.agent_role.is_none() {
+            return None;
+        }
+        Some(if p.exited {
+            Self::Stopped
+        } else {
+            match p.status.as_str() {
+                "error" => Self::Error,
+                "blocked" => Self::Blocked,
+                "working" => Self::Working,
+                "done" => Self::Done,
+                "idle" => Self::Idle,
+                "stopped" => Self::Stopped,
+                _ => Self::Unknown,
+            }
+        })
+    }
+
+    pub fn tab(tab: &Tab, state: &State) -> Option<Self> {
+        state
+            .panes
+            .iter()
+            .filter(|p| tab.root.contains(&p.id))
+            .filter_map(Self::pane)
+            .max()
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Error => "Error",
+            Self::Blocked => "Needs attention",
+            Self::Working => "Working",
+            Self::Done => "Done",
+            Self::Stopped => "Stopped",
+            Self::Idle | Self::Unknown => "No pending activity",
+        }
+    }
+}
+
+pub fn icon_stack(size: i32) -> gtk::Stack {
+    gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(140)
+        .width_request(size)
+        .height_request(size)
+        .valign(gtk::Align::Center)
+        .halign(gtk::Align::Center)
+        .accessible_role(gtk::AccessibleRole::Img)
+        .build()
+}
+
+pub fn indicator() -> gtk::Stack {
+    let view = icon_stack(10);
+    for name in ["quiet", "done", "blocked", "error"] {
+        let dot = gtk::Box::builder()
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .css_classes(["jam-status-dot", name])
+            .build();
+        view.add_named(&dot, Some(name));
+    }
+    let spin = gtk::Spinner::builder()
+        .spinning(true)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .css_classes(["jam-working"])
+        .build();
+    view.add_named(&spin, Some("working"));
+    update(&view, Some(Status::Unknown));
+    view
+}
+
+pub fn update(view: &gtk::Stack, status: Option<Status>) {
+    view.set_visible(status.is_some());
+    if let Some(status) = status {
+        view.update_property(&[gtk::accessible::Property::Label(status.label())]);
+        view.set_tooltip_text(Some(status.label()));
+        view.set_visible_child_name(match status {
+            Status::Error => "error",
+            Status::Blocked => "blocked",
+            Status::Done => "done",
+            Status::Working => "working",
+            _ => "quiet",
+        });
+    }
+}
+
+pub fn brand(provider: &str) -> Option<gio::BytesIcon> {
+    let svg = match provider {
+        "claude" => include_str!("../../../assets/agent-icons/claude.svg"),
+        "codex" => include_str!("../../../assets/agent-icons/openai.svg"),
+        _ => return None,
+    };
+    let color = if adw::StyleManager::default().is_dark() {
+        "#eeeef0"
+    } else {
+        "#252528"
+    };
+    Some(gio::BytesIcon::new(&glib::Bytes::from_owned(
+        svg.replace("currentColor", color).into_bytes(),
+    )))
+}

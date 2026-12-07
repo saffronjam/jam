@@ -248,7 +248,7 @@ pub fn revision_at(path: &std::path::Path) -> Result<String> {
         Err(e) => Err(e.into()),
     }
 }
-pub fn snapshot() -> Result<serde_json::Value> {
+pub fn load_versioned() -> Result<(Config, String)> {
     let p = path();
     let before = revision_at(&p)?;
     let c = load_at(&p)?;
@@ -256,7 +256,11 @@ pub fn snapshot() -> Result<serde_json::Value> {
     if before != after {
         bail!("Settings changed while opening. Reopen Settings")
     }
-    Ok(serde_json::json!({"config":c,"revision":after,"path":p}))
+    Ok((c, after))
+}
+pub fn snapshot() -> Result<serde_json::Value> {
+    let (c, revision) = load_versioned()?;
+    Ok(serde_json::json!({"config":c,"revision":revision,"path":path()}))
 }
 pub fn save(c: &Config) -> Result<()> {
     save_checked_at(&path(), c, None)

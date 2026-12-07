@@ -4,6 +4,7 @@ import json
 import os
 import plistlib
 import shlex
+import signal
 import socket
 import subprocess
 import time
@@ -18,6 +19,7 @@ from selenium.common.exceptions import (
     InvalidElementStateException,
     NoSuchElementException,
     StaleElementReferenceException,
+    WebDriverException,
 )
 from selenium.webdriver.common.actions.action_builder import ActionBuilder
 from selenium.webdriver.common.actions.key_input import KeyInput
@@ -56,6 +58,8 @@ class Desktop:
         self.saved_binary_clipboard = None
         self.clipboard_owner = self
         self.dialog_active = False
+        self.linux_primary_session = None
+        self.attached_linux_pid = None
         self.composition = None
         self.observations = []
         self.input_sources = []
@@ -68,7 +72,7 @@ class Desktop:
         self.wda_port = None
         self.observed_process = None
 
-    def launch(self, directory=None, externally_owned=False, attach_existing=False):
+    def launch(self, directory=None, externally_owned=False, attach_existing=False, linux_pid=None):
         self.observed_process = None
         options = AppiumOptions()
         arguments = ["--directory", str(directory or self.profile.repo)]
@@ -110,7 +114,7 @@ class Desktop:
                 )
             caps = {
                 "platformName": "linux",
-                "appium:app": shlex.join([str(self.app), *arguments]),
+                "appium:app": str(linux_pid) if linux_pid is not None else shlex.join([str(self.app), *arguments]),
                 "appium:environ": dict(self.profile.env, GDK_BACKEND="wayland"),
                 "timeouts": {"implicit": 15000},
             }
@@ -121,6 +125,7 @@ class Desktop:
             init_args_for_pool_manager={"init_args_for_pool_manager": {"retries": False}},
         )
         self.session = webdriver.Remote(self.endpoint, options=options, client_config=config)
+        self.attached_linux_pid = linux_pid
         # Initial WDA compilation has its own larger budget. An unavailable
         # driver must not leave diagnostics and teardown waiting indefinitely.
         config.timeout = 30
@@ -134,8 +139,12 @@ class Desktop:
             self.session.implicitly_wait(0)
             self.session.update_settings({"fetchFullText": True})
 
-    def quit(self):
-        if self.session is not None or (self.platform == "macos" and (self.external_app or self.dialog_active)):
+    def quit(self, *, cleanup_installation=False):
+        if self.linux_primary_session is not None:
+            self.session.quit()
+            self.session, self.linux_primary_session = self.linux_primary_session, None
+        if (self.session is not None or (cleanup_installation and self.platform == "linux")
+                or (self.platform == "macos" and (self.external_app or self.dialog_active))):
             failures = []
             if self.platform == "macos" and self.external_app and not self.dialog_active:
                 try:
@@ -170,6 +179,24 @@ class Desktop:
                     session.quit()
             except Exception as error:
                 failures.append(error)
+            if self.platform == "linux" and self.app.is_relative_to(self.profile.root):
+                # WebDriver owns ordinary launches. A PID attachment leaves
+                # the relaunched client running. Sibling clients share its path.
+                owned = set()
+                if cleanup_installation:
+                    owned = self.application_pids()
+                elif self.attached_linux_pid is not None:
+                    owned.add(self.attached_linux_pid)
+                for pid in owned:
+                    try:
+                        with os.fdopen(os.pidfd_open(pid), "rb", buffering=0) as handle:
+                            if pid in self.application_pids():
+                                signal.pidfd_send_signal(handle.fileno(), signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                if owned:
+                    wait(lambda: owned.isdisjoint(self.application_pids()), "owned Linux client quit")
+                self.attached_linux_pid = None
             if failures:
                 raise AssertionError("Native client cleanup failed: " + "; ".join(map(str, failures))) from failures[0]
 
@@ -327,6 +354,27 @@ class Desktop:
             self.observations.append({"action": "native_dialog", "title": title,
                                       "pids": sorted(pids)})
         else:
+            if self.linux_primary_session is None:
+                self.dialog_primary = {self.client_pid()}
+            else:
+                self.session.quit()
+                self.session, self.linux_primary_session = self.linux_primary_session, None
+
+            def prompt_process():
+                helpers = self.application_pids() - self.dialog_primary
+                assert len(helpers) <= 1, f"Multiple SSH prompts in the private installation: {helpers}"
+                return next(iter(helpers), None)
+
+            self.dialog_pid = wait(prompt_process, "OpenSSH starts its native prompt", timeout=45)
+            # The KDE driver accepts a PID to attach to an existing accessible
+            # application. Closing that automation session leaves the process alone.
+            options = AppiumOptions().load_capabilities({
+                "platformName": "linux", "appium:app": str(self.dialog_pid),
+                "timeouts": {"implicit": 10000},
+            })
+            prompt = webdriver.Remote(self.endpoint, options=options)
+            self.linux_primary_session, self.session = self.session, prompt
+            assert self.client_pid() == self.dialog_pid
             self.expect(title)
 
     def dialog_window(self):
@@ -361,9 +409,16 @@ class Desktop:
                                       "bounds": bounds, "pid": self.dialog_pid})
             wait(lambda: self.dialog_pid not in self.application_pids(), "acted-on native prompt exits")
         else:
+            assert self.client_pid() == self.dialog_pid
             self.click(title, "button")
+            wait(lambda: self.dialog_pid not in self.application_pids(), "acted-on SSH prompt exits")
 
     def finish_dialogs(self):
+        if self.platform == "linux" and self.linux_primary_session is not None:
+            self.session.quit()
+            self.session, self.linux_primary_session = self.linux_primary_session, None
+            wait(lambda: self.application_pids() == self.dialog_primary, "SSH prompt closes")
+            assert {self.client_pid()} == self.dialog_primary
         if self.platform == "macos":
             wait(lambda: self.application_pids() == self.dialog_primary,
                  "authentication completes with the original client")
@@ -429,13 +484,8 @@ class Desktop:
         self.chord("cmd+c" if self.platform == "macos" else "ctrl+shift+c")
 
     def choose_directory(self, path):
-        if self.platform == "macos":
-            self.fill("Folder path", str(path))
-            self.click("Open Workspace", "button")
-        else:
-            self.chord("ctrl+l")
-            self.type(str(path))
-            self.key("ENTER")
+        self.fill("Folder path", str(path))
+        self.click("Open Workspace", "button")
 
     def _actions(self, desktop=False):
         if (self.platform == "macos" and (desktop or self.observed_process is not None)
@@ -458,15 +508,45 @@ class Desktop:
             # Observe the replacement first, so launchApp cannot conceal a
             # missing automatic relaunch by creating one for the product.
             self.session.execute_script("macos: launchApp", {"path": str(self.app)})
+        else:
+            assert self.app.is_relative_to(self.profile.root), "Expected a private Linux installation"
+            self.session.quit()
+            self.session = None
+            self.launch(linux_pid=next(iter(current)))
+            assert self.client_pid() in current
         assert self.application_pids() == current, "Automation changed the restarted process"
         self.observations.append({"action": "follow_restart", "previous": sorted(previous),
                                   "current": sorted(current)})
 
+    def _read_accessibles(self, read):
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                return read()
+            except WebDriverException as error:
+                message = str(error)
+                gone = "/a11y/" in message and (
+                    "atspi_error: Object does not exist at path" in message or
+                    ("atspi_error: No such interface" in message and "org.a11y.atspi.Accessible" in message)
+                )
+                # KDE resolves an XPath match by child index after sampling the
+                # tree. Retiring a tab in between invalidates that path as well.
+                removed_child = ("in locator" in message and "in Accessible_getitem" in message
+                                 and "IndexError" in message)
+                if self.platform != "linux" or not (gone or removed_child) or time.monotonic() >= deadline:
+                    raise
+                # Source and XPath both walk a live tree. Read its replacement
+                # before returning a target for any subsequent input.
+                time.sleep(.05)
+
     def tree(self):
-        return self.session.page_source
+        return self._read_accessibles(lambda: self.session.page_source)
 
     def texts(self):
-        root = ElementTree.fromstring(self.tree())
+        return self._read_accessibles(self._visible_texts)
+
+    def _visible_texts(self):
+        root = ElementTree.fromstring(self.session.page_source)
         values = []
         touchbar = {node for bar in root.iter("XCUIElementTypeTouchBar") for node in bar.iter()}
         for node in root.iter():
@@ -490,7 +570,10 @@ class Desktop:
         if self.platform == "linux":
             # KDE's XML snapshot omits the AT-SPI Text interface contents.
             # Read visible text widgets through the driver's standard API.
-            for element in self.session.find_elements(By.XPATH, "//text | //entry"):
+            roles = "//text | //entry"
+            if root.find(".//document_web") is not None:
+                roles += " | //document_web//table_cell | //document_web//column_header | //document_web//paragraph"
+            for element in self.session.find_elements(By.XPATH, roles):
                 if element.is_displayed():
                     values.append(self._live_text(element))
         else:
@@ -546,10 +629,14 @@ class Desktop:
 
         def visible_count():
             root = ElementTree.fromstring(self.tree())
-            elements = {node for sheet in root.iter(modal) for node in sheet.iter()
-                        if heading in (node.get(key) for key in ("name", "label", "value", "title"))}
-            assert len(elements) <= 1, f"Duplicate sheet heading {heading!r}"
-            return len(elements) == 1
+            def owns_heading(node):
+                if heading in (node.get(key) for key in ("name", "label", "value", "title")):
+                    return True
+                return any(owns_heading(child) for child in node if child.tag != modal)
+
+            sheets = [sheet for sheet in root.iter(modal) if owns_heading(sheet)]
+            assert len(sheets) <= 1, f"Duplicate sheet heading {heading!r}"
+            return len(sheets) == 1
 
         wait(visible_count, f"one native sheet with heading {heading!r}")
 
@@ -563,11 +650,17 @@ class Desktop:
         return wait(find, f"{state} target {name!r} ({role})", timeout)
 
     def _find_element(self, name, role, index):
+        return self._read_accessibles(lambda: self._query_element(name, role, index))
+
+    def _query_element(self, name, role, index):
         if role == "machine":
             matches = self.machine_elements(name)
             assert len(matches) <= 1, f"Ambiguous machine row {name!r}"
             return matches[0] if matches else None
         roles = {
+            # SwiftUI's segmented selector and GTK's stack switcher expose
+            # their choices differently. GTK also names the content panel.
+            "preview_mode": ("*", "page_tab"),
             "button": ("XCUIElementTypeButton", "*[self::push_button or self::button]"),
             "picker": ("XCUIElementTypePopUpButton", "combo_box"),
             "progress": ("XCUIElementTypeProgressIndicator", "progress_bar"),
@@ -581,19 +674,40 @@ class Desktop:
             ),
             "toggle": (
                 "*[self::XCUIElementTypeSwitch or self::XCUIElementTypeCheckBox]",
-                "*[self::check_box or self::toggle_button]",
+                "*[self::switch or self::check_box or self::toggle_button]",
             ),
         }
         tag = roles[role][self.platform == "linux"] if role else "*"
         value = literal(name)
         screen = "[not(ancestor::XCUIElementTypeTouchBar)]" if self.platform == "macos" else ""
-        query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value}]"
+        query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value} or @help={value}]"
+        if self.platform == "linux" and role is None:
+            # GTK exposes the text inside named buttons and rows as a second accessible.
+            # Sibling controls with the same name must still be ambiguous.
+            query += (f"[not(self::label and ancestor::*[@name={value}]"
+                      "[self::button or self::push_button or self::toggle_button or self::menu_item "
+                      "or self::switch or self::check_box or self::radio_button or self::list_item or self::tree_item])]")
+            # GtkMenuButton wraps a toggle carrying the same accessible name.
+            query += f"[not(self::toggle_button and parent::*[self::button or self::push_button][@name={value}])]"
+        if self.platform == "linux" and role == "toggle":
+            # AdwSwitchRow exposes the whole row and its nested switch with the
+            # same role and name. The row handles clicks across its full width.
+            query += f"[not(ancestor::*[self::switch or self::check_box or self::toggle_button][@name={value}])]"
         sheet = "XCUIElementTypeSheet" if self.platform == "macos" else "dialog"
         # The active upgrade sheet nests inside the Settings sheet, which can
         # still report its own Cancel button as displayed in the native tree.
-        modal = f"//{sheet}[not(descendant::{sheet})]"
+        modal = (f"//{sheet}[not(descendant::{sheet})]" if self.platform == "macos" else
+                 "//*[self::dialog or self::alert][not(descendant::*[self::dialog or self::alert])]")
 
         matches = [e for e in self.session.find_elements(By.XPATH, modal + query) if e.is_displayed()]
+        if self.platform == "linux" and len(matches) > 1:
+            # Adwaita presents successive dialogs as siblings under the window.
+            # The front dialog owns keyboard focus even when its predecessor
+            # still reports showing during the transition.
+            focused = modal + "[descendant-or-self::*[contains(concat(', ', @states, ', '), ', focused, ')]]"
+            front = [e for e in self.session.find_elements(By.XPATH, focused + query) if e.is_displayed()]
+            if front:
+                matches = front
         if not matches:
             matches = [e for e in self.session.find_elements(By.XPATH, query) if e.is_displayed()]
         if not matches:
@@ -625,7 +739,8 @@ class Desktop:
         # Scope to the machine list's direct scroll children; outline rows can
         # legitimately have the same name as the machine or a local workspace.
         if self.platform == "linux":
-            query = f"//*[@accessibility-id={literal('machine.' + name)}]"
+            identity = literal("machine." + name)
+            query = f"//*[@accessibility-id={identity} or @description={identity}]"
         else:
             root = ElementTree.fromstring(self.tree())
             targets = []
@@ -676,8 +791,15 @@ class Desktop:
             bounds = wait(enabled_bounds, f"enabled menu item {name!r} with visible bounds")
             self._click_bounds(actions, bounds)
             return
+        if self.platform == "linux" and role in {"button", "toggle"} and index is None:
+            self._reveal_control(name, role)
         # A terminal can accept physical input even when XCTest reports it disabled.
         element = self.element(name, role, index=index, enabled=role in {"menu", "button"})
+        if self.platform == "linux" and role == "menu":
+            # KWin starts a new input synthesizer at (0, 0) for each request.
+            # Interpolating from that fictional point leaves the open submenu.
+            self._click_bounds(ActionBuilder(self.session, duration=0), element.rect)
+            return
         if self.platform == "macos" and role == "disclosure":
             # SwiftUI's disclosure label ignores the default center click.
             # Target its chevron within the observed accessible control bounds.
@@ -687,6 +809,16 @@ class Desktop:
                 "y": bounds["y"] + bounds["height"] * .5,
             })
             wait(lambda: element.get_attribute("value") == "1", f"expanded {name}")
+        elif self.platform == "linux" and role == "disclosure":
+            # Adwaita transforms its alert content. Wayland's AT-SPI rectangle
+            # can be offset from the rendered disclosure header.
+            from .dialogs import screen_target
+
+            point = screen_target(self, name, prefix="dialog-disclosure", region=self.window_rect)
+            actions = self._actions()
+            actions.pointer_action.move_to_location(round(point["x"]), round(point["y"]))
+            actions.pointer_action.click()
+            actions.perform()
         else:
             self._click_element(element)
 
@@ -732,7 +864,7 @@ class Desktop:
         actions.perform()
 
     def fill(self, name, text):
-        self._reveal_field(name)
+        self._reveal_control(name, "field")
         field = self.element(name, "field")
         self._click_element(field)
         self.chord("cmd+a" if self.platform == "macos" else "ctrl+a")
@@ -746,34 +878,48 @@ class Desktop:
         else:
             self.type(text)
 
-    def _reveal_field(self, name):
-        """Scroll a real field into its viewport before physical input."""
+    def _reveal_control(self, name, role):
+        """Scroll a control into its viewport before physical input."""
         root = ElementTree.fromstring(self.tree())
         parents = {child: parent for parent in root.iter() for child in parent}
-        tags = {"XCUIElementTypeTextField"} if self.platform == "macos" else {"text", "entry"}
-        fields = [node for node in root.iter() if node.tag in tags and name in (
+        if role == "button":
+            tags = {"push_button", "button"}
+        elif role == "toggle":
+            tags = {"switch", "check_box", "toggle_button"}
+        else:
+            tags = {"XCUIElementTypeTextField"} if self.platform == "macos" else {"text", "entry"}
+        matches = [node for node in root.iter() if node.tag in tags and name in (
             node.get("name"), node.get("label"), node.get("description"),
             node.get("identifier"), node.get("accessibility-id"), node.get("placeholderValue"))]
-        if len(fields) != 1:
+        if role == "toggle":
+            # AdwSwitchRow exposes both the row and its nested switch.
+            matched = set(matches)
+            matches = [node for node in matches if not any(
+                other is not node and node in other.iter() for other in matched)]
+        if len(matches) != 1:
             # Ordinary lookup handles not-yet-present and ambiguous controls.
             return
-        field = fields[0]
-        ancestor = parents.get(field)
+        control = matches[0]
+        ancestor = parents.get(control)
         scroll_tag = "XCUIElementTypeScrollView" if self.platform == "macos" else "scroll_pane"
         while ancestor is not None and ancestor.tag != scroll_tag:
+            # GTK exposes popover controls below the button that owns the
+            # popup. Scrolling the anchor's viewport cannot move the popup.
+            if self.platform == "linux" and ancestor.tag in {"button", "push_button", "dialog", "menu"}:
+                return
             ancestor = parents.get(ancestor)
         if ancestor is None:
             return
         if self.platform == "macos":
             viewport = {key: float(ancestor.get(key, 0)) for key in ("x", "y", "width", "height")}
-            target = self.element(name, "field")
+            target = self.element(name, role)
         else:
             if "showing" not in ancestor.get("states", "").lower():
                 return
-            target = self.session.find_element(By.XPATH, f"//*[@path={literal(field.attrib['path'])}]")
+            target = self.session.find_element(By.XPATH, f"//*[@path={literal(control.attrib['path'])}]")
             scroller = self.session.find_element(By.XPATH, f"//*[@path={literal(ancestor.attrib['path'])}]")
             viewport = scroller.rect
-        assert viewport["width"] > 0 and viewport["height"] > 0, "The field's scroll view is hidden"
+        assert viewport["width"] > 0 and viewport["height"] > 0, "The control's scroll view is hidden"
 
         def inside():
             bounds = target.rect
@@ -786,19 +932,29 @@ class Desktop:
         center_y = viewport["y"] + viewport["height"] / 2
         distance = bounds["y"] + bounds["height"] / 2 - center_y
         center_x = viewport["x"] + viewport["width"] / 2
-        observation = {"action": "reveal_field", "name": name, "viewport": viewport,
+        observation = {"action": f"reveal_{role}", "name": name, "viewport": viewport,
                        "before": bounds, "distance": distance}
         self.observations.append(observation)
         if self.platform == "macos":
             self.session.execute_script("macos: scroll", {
                 "x": center_x, "y": center_y, "deltaX": 0, "deltaY": -distance,
             })
-        else:
-            actions = ActionBuilder(self.session)
-            actions.wheel_action.scroll(round(center_x), round(center_y), 0, round(distance), 250)
-            actions.perform()
+        def reveal():
+            if inside():
+                return True
+            if self.platform == "linux":
+                # KWin injects wheel-axis units. GTK determines their pixel
+                # distance from the viewport, so measure again after each step.
+                current = target.rect
+                offset = current["y"] + current["height"] / 2 - center_y
+                step = max(-30, min(30, round(offset / 4)))
+                actions = ActionBuilder(self.session)
+                actions.wheel_action.scroll(round(center_x), round(center_y), 0, step, 120)
+                actions.perform()
+            return False
+
         try:
-            wait(inside, f"field {name!r} inside its scroll viewport")
+            wait(reveal, f"{role} {name!r} inside its scroll viewport")
         finally:
             try:
                 observation["after"] = target.rect
@@ -1056,7 +1212,10 @@ class Desktop:
         self.composition = None
 
     def context(self, name, role=None):
-        self._click_element(self.element(name, role), button=2)
+        # A GTK window title can repeat the selected workspace’s name.
+        # Its sidebar row owns the workspace context menu.
+        row = self._find_element(name, "row", None) if self.platform == "linux" and role is None else None
+        self._click_element(row if row is not None else self.element(name, role), button=2)
 
     def middle(self, name):
         self._click_element(self.element(name), button=1)

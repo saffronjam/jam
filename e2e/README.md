@@ -40,7 +40,54 @@ tesseract` on macOS; `tesseract` plus `tesseract-langpack-eng` in the pinned Fed
 image). Pillow is pinned in the Python lockfile. The OCR command follows
 [Tesseract's documented CLI](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage).
 
-On Linux, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
+From a Linux checkout with rootless Podman, rustup, Python 3 and just, run
+`just linux-ui-test` at the repository root. It builds the current source and
+runs the ten shared terminal journeys plus the split/relaunch check in a private
+KWin session. Podman caches the image and Cargo build across runs. Results and
+screenshots go to `e2e/artifacts/linux-terminal/`.
+Pass case IDs to run a focused set, for example `just linux-ui-test TERM-003 CLIP-002`.
+Use `JAM_UI_FIXTURES=1 just linux-ui-test RESET-001` to run against the local
+TLS service and its private test key. For SSH cases, set `JAM_UI_REMOTE_ARCHIVE`
+to the compiled x86-64 Debian server archive. The runner provisions a separate
+Debian guest with its own filesystem for each case and uses KVM when available.
+Set `JAM_UI_SERVERS` to the matching server package directory for server
+management journeys. The `previous`, `limited` and `legacy` variants use
+`JAM_UI_REMOTE_PREVIOUS_ARCHIVE`, `JAM_UI_REMOTE_LIMITED_ARCHIVE` and
+`JAM_UI_REMOTE_LEGACY_ARCHIVE`. Set `JAM_UI_RELEASES` to the signed fixture
+release directory for update and rollback cases. With the fixtures provisioned,
+`just linux-ui-test --all` runs the complete catalog and reports missing fixtures
+and failing cases. `JAM_UI_SOURCE` selects an immutable checkout for the product
+build when testing matching desktop and server identities.
+To use a separate Podman store for this checkout, put its `storage.conf` at
+`.cache/linux-ui-storage.conf` or set `CONTAINERS_STORAGE_CONF`.
+
+On x86-64 Linux, `just linux-ui-parity` builds signed baseline, upgrade and
+rollback releases from the current Git commit, prepares the SSH guest, and runs
+all 349 journeys. Pass case IDs to reuse those fixtures for a focused run.
+It uses rootless Podman, the pinned Rust toolchain, Python 3.11+, OpenSSL and
+curl. The first run compiles both Linux server architectures and downloads the
+published legacy server. Subsequent runs reuse completed builds for the same
+commit and signing identity. `just linux-ui-test` tests working-tree edits.
+
+To measure an installed build on a physical Linux GPU, run
+`e2e/native/linux/measure-terminal /path/to/bin /path/to/results`. It uses
+Mutter, PipeWire, WirePlumber, GStreamer, AT-SPI, Python GI and Pillow. Pass
+`--kwin` before the paths to run Jam on KWin nested inside the capture desktop.
+The probe measures 80 keystrokes and 80 warm tab clicks against actual
+composited pixels and records idle CPU and RSS with one and sixteen visible
+panes. The results directory contains the individual timings and screenshots.
+
+Use `--layout-motion` before the paths to check inline workspace and tab rename,
+row height and focus during editing, the rendered worktree guides,
+horizontal and nested vertical pane closures, keyboard focus after closing,
+workspace placement during creation, and the movement of neighbouring rows
+when worktrees, workspaces and machines are added or removed. A held pointer
+drag also checks worktree and workspace-group insertion, reversals, cancellation
+and the stationary machine headings. The normal run saves the worktree drag as a GIF.
+Add `--reduced-motion` after `--layout-motion` to check immediate resizing
+on the private GNOME desktop.
+
+For a manually provisioned Linux runner, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
 and screenshot/input synthesis dependencies. Use its `selenium-webdriver-at-spi-run`
 wrapper to run the command below inside its private Wayland session. The driver
 must have `KWIN_PID` configured; an Xvfb-only session is not equivalent. Follow

@@ -25,7 +25,7 @@ if [ -n "${E2E_SHARD_INDEX:-}" ]; then
 fi
 /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/tests \
   --app /work/build/linux/bin/Jam --platform linux \
-  --cli /work/build/fixture-server/jam --daemon /work/build/fixture-server/jamd \
+  --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
   --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
   "$@" -o cache_dir=/tmp/pytest-acceptance-cache --junitxml=e2e/artifacts/acceptance.xml || acceptance=$?
 test "$probe" -eq 0 && test "$acceptance" -eq 0

@@ -87,6 +87,15 @@ struct AgentUsageTests {
 
     let service = try unavailable("Usage service is temporarily unavailable")
     assert(!service.needsKeychainAccess && service.availabilityText == service.error)
+    for error in ["Login required", "Sign in again to read usage"] {
+      let login = try unavailable(error)
+      assert(login.loginRequired && login.availabilityText == "Login required")
+      assert(!login.hasDetails)
+    }
+    let throttled = try unavailable("Usage service rate limited. Retrying later")
+    assert(!throttled.loginRequired && throttled.availabilityText == nil)
+    assert(!throttled.hasDetails && throttled.detailsError == nil)
+    assert(local.hasDetails && blocked.hasDetails)
     let checking = try unavailable("Keychain unavailable", checking: true)
     assert(checking.availabilityText == "Reading usage…")
     print(

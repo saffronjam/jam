@@ -4,6 +4,7 @@ import io
 import json
 import shlex
 import shutil
+import subprocess
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
@@ -19,7 +20,7 @@ def open_file(jam, recipe, remote=False):
     filename = {
         "text": "./notes.txt", "line": "notes.md:2:4", "markdown": "notes.md",
         "large": "large.md", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
-        "quoted": '"sample notes.txt"',
+        "quoted": '"sample notes.txt"', "git_modified": "sample.rs", "git_new": "sample.rs",
     }[recipe]
     if remote:
         assert recipe == "text"
@@ -33,6 +34,15 @@ def open_file(jam, recipe, remote=False):
             "# Fixture heading\n**Source marker**\n\n| Field | Value |\n|---|---|\n| Fruit | Pear |\n"
             "\n```mermaid\ngraph LR\nNorth --> South\n```\n"
         )
+    elif recipe in {"git_modified", "git_new"}:
+        path = profile.repo / filename
+        if recipe == "git_modified":
+            path.write_text("// committed preview marker\n")
+            git = ["git", "-C", str(profile.repo)]
+            subprocess.run([*git, "add", "--", filename], check=True)
+            subprocess.run([*git, "-c", "user.name=Jam fixture", "-c", "user.email=fixture@example.test",
+                            "-c", "commit.gpgSign=false", "commit", "-m", "Preview base", "--", filename], check=True)
+        path.write_text("// working preview marker\n")
     elif recipe == "large":
         (profile.repo / filename).write_bytes(b"First page\n" + (b"x" * 100 + b"\n") * 3200 + b"Later source marker\n" + b"other line\n" * 200_000)
     elif recipe == "image":
@@ -111,8 +121,20 @@ def set_playback(ui, playing):
         ui.click("play/pause", "toggle")
         wait(lambda: checked() == playing, "native playback control changed state")
     else:
-        ui.click("Play" if playing else "Pause", "button")
-        ui.element("Pause" if playing else "Play", "button")
+        def pause_button():
+            # GtkMediaControls uses a pause icon. Some GTK versions expose
+            # its accessible name as "Stop". Both toggle the same stream.
+            for name in ("Pause", "Stop"):
+                button = ui._find_element(name, "button", None)
+                if button is not None and button.is_enabled():
+                    return button
+
+        if playing:
+            ui.click("Play", "button")
+            wait(pause_button, "movie is playing")
+        else:
+            ui._click_element(wait(pause_button, "movie pause control"))
+            ui.element("Play", "button")
 
 
 def check_integrations(ui, expected):

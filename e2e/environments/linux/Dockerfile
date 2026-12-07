@@ -11,7 +11,7 @@ RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture
       kwin libkscreen at-spi2-core gtk3 gtk4 libadwaita ibus ibus-gtk4 ibus-mozc \
       python3 python3-pip python3-pyatspi python3-gobject python3-lxml python3-numpy python3-pillow \
       xorg-x11-server-Xvfb \
-      ruby ruby-bundled-gems which libcap dbus-daemon dbus-tools pipewire wireplumber \
+      ruby ruby-bundled-gems which libcap procps-ng dbus-daemon dbus-tools pipewire wireplumber \
       mesa-dri-drivers mesa-vulkan-drivers dejavu-sans-fonts vulkan-loader \
       tesseract tesseract-langpack-eng \
     && dnf clean all \
@@ -58,6 +58,14 @@ RUN ruby -rfileutils -rlogger -rshellwords -rtmpdir -rnet/http -e 'puts RUBY_VER
     && command -v ibus-daemon \
     && command -v ibus \
     && /opt/atspi/bin/flask --version
+# Native GTK file previews use the desktop's WebKit and GStreamer backends.
+RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates \
+      install -y --setopt=install_weak_deps=False webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav \
+    && dnf clean all
+COPY input-ticks.patch /opt/input-ticks.patch
+RUN git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
+    && cmake --build /opt/atspi-build --parallel 1 \
+    && cmake --install /opt/atspi-build
 USER tester
 WORKDIR /work
 ENTRYPOINT ["jam-e2e-wayland-run"]

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Run the compositor and the installed app on a private bus, display and PipeWire socket.
+set -euo pipefail
+kwin=
+driver=measure_terminal.py
+if [[ ${1:-} == --kwin ]]; then
+    kwin=$(command -v kwin_wayland)
+    shift
+elif [[ ${1:-} == --layout-motion ]]; then
+    driver=check_layout_motion.py
+    shift
+fi
+reduced_motion=0
+if [[ $driver == check_layout_motion.py && ${1:-} == --reduced-motion ]]; then
+    reduced_motion=1
+    shift
+fi
+if [[ $# != 2 ]]; then
+    echo "Usage: $0 [--kwin | --layout-motion [--reduced-motion]] /path/to/installation/bin /path/to/results" >&2
+    exit 2
+fi
+bin=$(realpath -e "$1")
+results=$(realpath -m "$2")
+probe=$(realpath "$(dirname "$0")/$driver")
+mkdir -p "$results"
+seat=$(mktemp -d)
+cleanup() {
+    for mount in "$seat/run/doc" "$seat/run/gvfs"; do
+        if mountpoint -q "$mount"; then fusermount3 -u "$mount"; fi
+    done
+    rm -rf --one-file-system -- "$seat"
+}
+trap cleanup EXIT
+mkdir -m 700 "$seat/home" "$seat/run"
+mkdir "$seat/home/project"
+settings_backend=memory
+if [[ $reduced_motion == 1 ]]; then
+    settings_backend=keyfile
+    mkdir -p "$seat/home/.config/gtk-4.0"
+    printf '[Settings]\ngtk-enable-animations=false\n' >"$seat/home/.config/gtk-4.0/settings.ini"
+fi
+env -i PATH=/usr/bin:/bin HOME="$seat/home" XDG_RUNTIME_DIR="$seat/run" \
+    SHELL=/bin/bash JAM_CHECK_REDUCED_MOTION="$reduced_motion" GSETTINGS_BACKEND="$settings_backend" GDK_BACKEND=wayland GTK_A11Y=atspi JAM_BENCHMARK_KWIN="$kwin" \
+    GST_GL_PLATFORM=egl GST_GL_WINDOW=wayland G_MESSAGES_DEBUG=Jam \
+    JAM_SOCKET="$seat/run/jam.sock" JAM_STATE_DIR="$seat/home/state" \
+    timeout -k 5 240 dbus-run-session -- bash -eu -c '
+        if [[ $JAM_CHECK_REDUCED_MOTION == 1 ]]; then
+            gsettings set org.gnome.desktop.interface enable-animations false
+        fi
+        export AT_SPI_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/a11y"
+        dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf \
+            --address="$AT_SPI_BUS_ADDRESS" --nofork >"$2/accessibility-bus.log" 2>&1 &
+        children=($!)
+        cleanup() { kill "${children[@]}" 2>/dev/null || true; }
+        trap cleanup EXIT
+        for ((attempt=0; attempt<100; attempt++)); do
+            [[ -S $XDG_RUNTIME_DIR/a11y ]] && break
+            sleep .05
+        done
+        /usr/libexec/at-spi2-registryd >"$2/accessibility.log" 2>&1 &
+        children+=($!)
+        pipewire >"$2/pipewire.log" 2>&1 &
+        children+=($!)
+        for ((attempt=0; attempt<100; attempt++)); do
+            [[ -S $XDG_RUNTIME_DIR/pipewire-0 ]] && break
+            sleep .05
+        done
+        wireplumber -p policy >"$2/wireplumber.log" 2>&1 &
+        children+=($!)
+        mutter --headless --wayland --no-x11 --wayland-display jam-benchmark \
+            --virtual-monitor 1280x800 -- python3 "$3" "$1" "$2"
+    ' measure "$bin" "$results" "$probe" >"$results/compositor.log" 2>&1

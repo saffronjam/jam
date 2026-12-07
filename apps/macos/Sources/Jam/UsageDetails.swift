@@ -17,6 +17,7 @@ struct UsageResetSource: Equatable {
 struct UsageDetails: View {
   @EnvironmentObject private var store: Store
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let selection: UsageSelection
   @ObservedObject var cache: UsageResetCache
   private var cacheKey: String { selection.report.id }
@@ -24,13 +25,22 @@ struct UsageDetails: View {
   private var resetError: String? { cache.errors[cacheKey] }
   private var redeeming: Bool { cache.redeeming.contains(cacheKey) }
   @State private var confirmation: ResetCredits.Credit?
+  @State private var refreshingCredits = false
+  private var applyingReset: Bool { redeeming || refreshingCredits }
   @State private var feedback: String?
   @State private var detailsHeight: CGFloat = 0
 
   private var current: AgentUsageReport? {
-    store.agentUsage[selection.endpoint]?.first {
+    let selected = store.agentUsage[selection.endpoint]?.first {
       $0.profileKey == selection.report.profileKey && $0.id == selection.report.id
     }
+    guard let source = store.usageResetSource(for: selection.report, preferred: selection.endpoint),
+      source.endpoint != selection.endpoint,
+      let alternate = store.agentUsage[source.endpoint]?.first(where: {
+        $0.profileKey == source.profile && $0.id == selection.report.id
+      }), (alternate.lastSuccessAt ?? 0) > (selected?.lastSuccessAt ?? 0)
+    else { return selected }
+    return alternate
   }
   private var report: AgentUsageReport { current ?? selection.report }
   private var stale: Bool { current == nil || store.usageUnavailable(selection.endpoint) }
@@ -69,8 +79,16 @@ struct UsageDetails: View {
     .buttonStyle(UsageActionStyle(theme: store.theme))
     .padding(16).frame(width: 400).frame(maxHeight: 550)
     .background(Color(nsColor: store.theme.menuBackground))
+    .onChange(of: store.agentUsage[selection.endpoint]) {
+      if let active = store.agentUsage[selection.endpoint]?.first(where: {
+        $0.profileKey == selection.report.profileKey
+      }), !active.hasDetails {
+        dismiss()
+      }
+    }
     .onChange(of: credits?.redeemable.map(\.id)) {
-      if let confirmation, credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
+      if !applyingReset, let confirmation,
+        credits?.redeemable.contains(where: { $0.id == confirmation.id }) != true
       {
         self.confirmation = nil
       }
@@ -89,18 +107,21 @@ struct UsageDetails: View {
       if !report.windows.isEmpty || report.extra?.percent != nil {
         UsageBars(windows: report.windows, detailed: true, extra: report.extra)
       }
-      if report.windows.isEmpty && report.extra?.percent == nil && report.error == nil {
-        Text(report.availabilityText).foregroundStyle(.secondary)
+      if report.windows.isEmpty && report.extra?.percent == nil && report.error == nil,
+        let message = report.availabilityText
+      {
+        Text(message).foregroundStyle(.secondary)
       }
       if let extra = report.extra {
         if let balance = extra.balance {
-          Text("\(balance.formatted()) \(extra.unit)").foregroundStyle(.secondary)
+          Text("\(balance.formatted(.number.precision(.fractionLength(0)))) \(extra.unit)")
+            .foregroundStyle(.secondary)
         }
         if extra.percent == nil, let amount = extra.amount {
           Text("\(extra.label) · \(amount)").foregroundStyle(.secondary)
         }
       }
-      if let error = report.error { ErrorNotice(message: error) }
+      if let error = report.detailsError { ErrorNotice(message: error) }
       if report.needsKeychainAccess, selection.endpoint.isEmpty, current != nil {
         UsageKeychainAccess(report: report)
       }
@@ -108,7 +129,7 @@ struct UsageDetails: View {
         Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
           .secondary)
       }
-      if credits?.available != 0 || resetError != nil || redeeming || feedback != nil {
+      if credits?.available != 0 || resetError != nil || applyingReset || feedback != nil {
         Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
         resetSection
       }
@@ -117,14 +138,28 @@ struct UsageDetails: View {
 
   private var resetSection: some View {
     VStack(alignment: .leading, spacing: 7) {
-      Text("Free resets").font(.headline)
       if let source = resetSource, source.endpoint != selection.endpoint {
         Text("Using this account on \(source.machine)").font(.caption).foregroundStyle(.secondary)
       }
-      if credits == nil && resetError == nil && report.accountKey != nil && !redeeming {
-        ProgressView("Checking availability…").controlSize(.small)
-      }
-      if let credits {
+      if let selected = confirmation {
+        Text("Use one free reset for \(report.accountLabel ?? "this account")?")
+          .opacity(applyingReset ? 0 : 1).accessibilityHidden(applyingReset)
+          .transition(.opacity)
+        HStack {
+          Spacer()
+          if applyingReset {
+            applyingSpinner
+          } else {
+            Button("Cancel") { confirmation = nil }
+            Button("Use free reset") { Task { await redeem(selected) } }
+          }
+        }.frame(minHeight: 24).transition(.opacity)
+      } else if applyingReset {
+        HStack {
+          Spacer()
+          applyingSpinner
+        }
+      } else if let credits {
         ForEach(credits.redeemable) { credit in
           HStack {
             VStack(alignment: .leading, spacing: 3) {
@@ -134,24 +169,12 @@ struct UsageDetails: View {
               }
             }
             Spacer()
-            if confirmation == nil {
-              Button("Use reset…") { confirmation = credit }.disabled(redeeming)
-            }
-          }
-          if let selected = confirmation, selected.id == credit.id {
-            Text("Use one free reset for \(report.accountLabel ?? "this account")?")
-            HStack {
-              Spacer()
-              Button("Cancel") { confirmation = nil }
-              Button("Use free reset") {
-                confirmation = nil
-                Task { await redeem(credit) }
-              }
-            }
+            Button("Use reset…") { confirmation = credit }
           }
         }
+      } else if resetError == nil && report.accountKey != nil {
+        ProgressView("Checking availability…").controlSize(.small)
       }
-      if redeeming { ProgressView("Redeeming reset…").controlSize(.small) }
       if let feedback { Text(feedback) }
       if let resetError {
         Text(resetError).font(.caption).foregroundStyle(.secondary)
@@ -163,6 +186,12 @@ struct UsageDetails: View {
         Text("No reset is currently claimable.").font(.caption).foregroundStyle(.secondary)
       }
     }
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: confirmation != nil)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: applyingReset)
+  }
+
+  private var applyingSpinner: some View {
+    ProgressView().controlSize(.small).accessibilityLabel("Applying reset").transition(.opacity)
   }
 
   private func timestamp(_ seconds: Int64) -> String {
@@ -216,10 +245,11 @@ struct UsageDetails: View {
     JamDefaults.shared.set(attempt, forKey: attemptKey)
     var params = ["attempt": attempt]
     params["credit"] = credit.id
+    let endpoint = resetSource?.endpoint ?? selection.endpoint
     let reply = await request("RedeemUsageReset", additional: params)
     let outcome = reply["UsageResetOutcome"] as? String
     switch outcome {
-    case "reset": feedback = "Free reset applied."
+    case "reset": feedback = nil
     case "alreadyRedeemed": feedback = "This reset was already used."
     case "nothingToReset":
       feedback = "No usage window needs a reset yet. Your reset is still available."
@@ -231,9 +261,17 @@ struct UsageDetails: View {
       feedback = reply["error"] as? String ?? "\(report.name) did not confirm this reset."
     }
     if reply["UsageResetOutcome"] != nil { JamDefaults.shared.removeObject(forKey: attemptKey) }
+    if outcome == "reset" || outcome == "alreadyRedeemed" {
+      store.refreshUsageAfterReset(endpoint: endpoint, account: account)
+    }
+    refreshingCredits = true
     cache.finishRedemption(
       cacheKey, invalidate: outcome != "nothingToReset" && outcome != "cooldown")
     await loadCredits(force: true)
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+      confirmation = nil
+      refreshingCredits = false
+    }
   }
 }
 

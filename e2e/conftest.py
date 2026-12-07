@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import traceback
 from pathlib import Path
@@ -352,6 +353,18 @@ def jam(request, case):
                 cli = app / "Contents/Resources/bin/jam"
             if not options.getoption("--daemon"):
                 daemon = app / "Contents/MacOS/jamd"
+        elif archive is not None:
+            parent = Path(temporary) / ("unmanaged" if case.fixture == "update-unmanaged" else "data/jam")
+            parent.mkdir(parents=True)
+            with tarfile.open(archive, "r:gz") as bundle:
+                for member in bundle:
+                    parts = Path(member.name).parts
+                    if not parts or parts[0] != "Jam" or ".." in parts or not (member.isdir() or member.isreg()):
+                        pytest.fail(f"Invalid member in Linux desktop fixture: {member.name}")
+                    bundle.extract(member, parent, filter="data")
+            installation = parent / "desktop"
+            (parent / "Jam").rename(installation)
+            app, cli, daemon = (installation / "bin" / name for name in ("Jam", "jam", "jamd"))
         profile = Profile(Path(temporary), Path(cli).resolve(), Path(daemon).resolve())
         ui = Desktop(platform, options.getoption("--webdriver-url"), app, profile)
         client = Jam(ui, profile)
@@ -408,7 +421,7 @@ def jam(request, case):
                 failures.append("Native evidence retention:\n" + traceback.format_exc())
             callbacks = [profile.release_checkout, profile.resume_daemon, client.close_clients,
                          ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
-                         ui.quit, profile.stop]
+                         lambda: ui.quit(cleanup_installation=True), profile.stop]
             if resources:
                 callbacks.append(resources.stop)
             callbacks.append(profile.release_native_home)

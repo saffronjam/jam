@@ -86,7 +86,7 @@ def test_linux_drag_starts_with_a_pointer_move_without_keyboard_ticks():
 
 def test_linux_click_injects_pointer_input_at_accessible_center():
     ui = Desktop("linux", "unused", Mock(), Mock())
-    ui.session = Mock()
+    ui.session = Mock(page_source='<application><push_button name="Increment"/></application>')
     target = Mock(rect={"x": 10, "y": 20, "width": 80, "height": 30})
     ui.element = Mock(return_value=target)
     ui.click("Increment", "button")

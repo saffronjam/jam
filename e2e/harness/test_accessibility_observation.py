@@ -4,7 +4,7 @@ from unittest.mock import Mock, PropertyMock
 
 from lxml import etree
 import pytest
-from selenium.common.exceptions import InvalidElementStateException
+from selenium.common.exceptions import InvalidElementStateException, WebDriverException
 
 from jam_e2e.driver import Desktop
 from jam_e2e.steps import execute
@@ -68,6 +68,53 @@ def test_atspi_visible_text_is_read_through_the_text_interface():
     assert "actual terminal 日本語" in text
     assert "Hidden command" not in text
     assert "hidden editor text" not in text
+
+
+def test_linux_live_text_query_restarts_the_observation_if_a_widget_disappears():
+    ui = Desktop("linux", "unused", Mock(), Mock())
+    ui.session = Mock()
+    type(ui.session).page_source = PropertyMock(side_effect=[
+        '<application><label name="Connecting" states="SHOWING"/></application>',
+        '<application><label name="Connected" states="SHOWING"/></application>',
+    ])
+    terminal = Mock(text="shell ready")
+    terminal.is_displayed.return_value = True
+    ui.session.find_elements.side_effect = [
+        WebDriverException(
+            "atspi_error: No such interface org.a11y.atspi.Accessible on /dev/jam/a11y/1"
+        ),
+        [terminal],
+    ]
+
+    text = ui.texts()
+    assert "Connected" in text and "shell ready" in text
+    assert "Connecting" not in text
+
+
+def test_linux_reveals_a_clipped_button_before_the_pointer_click(monkeypatch):
+    ui = Desktop("linux", "unused", Mock(), Mock())
+    ui.session = Mock(page_source="""<application><scroll_pane path="0" states="SHOWING">
+        <push_button path="0 1" name="Recover" states="SHOWING"/></scroll_pane></application>""")
+    scroller = Mock(rect={"x": 20, "y": 30, "width": 200, "height": 100})
+    button = Mock(rect={"x": 30, "y": 125, "width": 60, "height": 24})
+    button.is_displayed.return_value = True
+    ui.session.find_element.side_effect = [button, scroller]
+    ui.element = Mock(return_value=button)
+    ui._click_element = Mock()
+    wheel = Mock()
+    # A wheel step can move the field past the viewport. The next step
+    # must reverse direction before the driver can click the control.
+    positions = iter([8, 80])
+    wheel.perform.side_effect = lambda: button.rect.update(y=next(positions))
+    monkeypatch.setattr("jam_e2e.driver.ActionBuilder", lambda session: wheel)
+
+    ui.click("Recover", "button")
+
+    down, up = [step.args for step in wheel.wheel_action.scroll.call_args_list]
+    assert down[:3] == up[:3] == (120, 80, 0)
+    assert down[3] > 0 > up[3]
+    ui._click_element.assert_called_once_with(button)
+    assert ui.observations[-1]["action"] == "reveal_button"
 
 
 def test_adjacent_text_does_not_make_a_semantic_control_ambiguous():

@@ -1,5 +1,6 @@
 mod tasks;
 use crate::*;
+mod pty_input;
 use anyhow::{Context, Result, bail};
 use crossbeam_channel::{Sender, bounded};
 use fs2::FileExt;
@@ -7,7 +8,7 @@ use portable_pty::{PtySize, native_pty_system};
 use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
-    io::{Read, Write},
+    io::Read,
     os::unix::{
         fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
         net::UnixListener,
@@ -459,24 +460,7 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
             );
             drop(pair.slave);
             let mut reader = pair.master.try_clone_reader()?;
-            let mut writer = pair.master.take_writer()?;
-            let (write_tx, write_rx) = bounded::<Vec<u8>>(16);
-            thread::spawn(move || {
-                while let Ok(bytes) = write_rx.recv() {
-                    if writer.write_all(&bytes).is_err() {
-                        break;
-                    }
-                }
-            });
-            let write = |bytes: &[u8]| -> Result<()> {
-                if bytes.len() > 1024 * 1024 {
-                    bail!("input exceeds 1 MiB limit")
-                }
-                write_tx
-                    .try_send(bytes.to_vec())
-                    .context("terminal input queue is full or closed")?;
-                Ok(())
-            };
+            let write = pty_input::writer(pair.master.take_writer()?);
             let mut vt = vt::terminal(80, 24)?;
             let replies = Arc::new(Mutex::new(Vec::<u8>::new()));
             let q = replies.clone();

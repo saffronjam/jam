@@ -115,3 +115,42 @@ class ReleaseTests(unittest.TestCase):
                 {'version': '0.0.2', 'platform': 'macos', 'arch': 'aarch64'}))
         with self.assertRaisesRegex(ValueError, 'marker'):
             self.prepare()
+
+    def linux_desktop(self, wrong_server=False):
+        output = self.root / 'build/release'
+        marker = {'platform': 'linux-desktop', 'version': '0.0.1', 'arch': 'x86_64'}
+        with tarfile.open(output / 'Jam-v0.0.1-linux-desktop-x86_64.tar.gz', 'w:gz') as archive:
+            files = {'release.json': json.dumps(marker).encode()}
+            for arch in ('x86_64', 'aarch64'):
+                files[f'servers/{arch}.tar.gz'] = (self.root / f'build/remote/{arch}.tar.gz').read_bytes()
+            if wrong_server:
+                files['servers/x86_64.tar.gz'] = files['servers/aarch64.tar.gz']
+            for name, data in files.items():
+                member = tarfile.TarInfo('Jam/share/jam/' + name)
+                member.size = len(data)
+                archive.addfile(member, io.BytesIO(data))
+
+    def test_linux_desktop_has_its_own_authenticated_manifest(self):
+        self.linux_desktop()
+        self.prepare()
+        output = self.root / 'build/release'
+        names = [path.name.casefold() for path in output.iterdir()]
+        self.assertEqual(len(names), len(set(names)), 'Release files must coexist on macOS')
+        signed = output / 'manifest-linux-desktop.json'
+        assets = json.loads(signed.read_text())['assets']
+        self.assertCountEqual([a['platform'] for a in assets], ['linux-desktop', 'linux', 'linux'])
+        for asset in assets:
+            with (output / asset['name']).open('rb') as file:
+                self.assertEqual(hashlib.file_digest(file, 'sha256').hexdigest(), asset['sha256'])
+        legacy = json.loads((output / 'manifest.json').read_text())
+        self.assertNotIn('linux-desktop', [a['platform'] for a in legacy['assets']])
+        signature = output / 'desktop.sig'
+        signature.write_bytes(bytes.fromhex((output / 'manifest-linux-desktop.sig').read_text()))
+        subprocess.run(['openssl', 'pkeyutl', '-verify', '-rawin', '-inkey', self.key,
+                        '-in', signed, '-sigfile', signature], check=True, capture_output=True)
+
+    def test_linux_desktop_rejects_a_different_bundled_server(self):
+        self.linux_desktop(wrong_server=True)
+        with self.assertRaisesRegex(ValueError, 'Bundled x86_64'):
+            self.prepare()
+        self.assertFalse((self.root / 'build/release/manifest-linux-desktop.sig').exists())

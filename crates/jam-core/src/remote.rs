@@ -153,8 +153,10 @@ fn ssh_connection(destination: &str, control: Option<&std::path::Path>) -> Resul
                 "-oNumberOfPasswordPrompts=1",
             ]);
             cmd.env("SSH_ASKPASS", helper)
-                .env("SSH_ASKPASS_REQUIRE", "force")
-                .env("DISPLAY", ":0");
+                .env("SSH_ASKPASS_REQUIRE", "force");
+            if std::env::var_os("DISPLAY").is_none() {
+                cmd.env("DISPLAY", ":0");
+            }
         } else {
             cmd.args(["-oBatchMode=yes", "-oStrictHostKeyChecking=yes"]);
         }

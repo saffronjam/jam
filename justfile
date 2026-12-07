@@ -17,8 +17,20 @@ bootstrap:
 
 [doc('Build macOS app')]
 [group('build')]
+[macos]
 build: bootstrap
     python3 scripts/macos_toolchain.py -- just _build-macos
+
+[doc('Build Linux app')]
+[group('build')]
+[linux]
+build: _linux-desktop
+    python3 scripts/package-linux.py --dev-servers available
+
+[linux]
+[private]
+_linux-desktop: bootstrap
+    bash scripts/build-linux-desktop
 
 [private]
 _build-macos:
@@ -30,8 +42,17 @@ _build-macos:
 
 [doc('Build and launch')]
 [group('dev')]
+[macos]
 dev: build
     open build/Jam.app --args --directory "$JAM_LAUNCH_DIRECTORY"
+
+# OpenGL avoids GTK Vulkan swapchain warnings during interactive Wayland resizes.
+[doc('Build and launch the Linux app')]
+[group('dev')]
+[linux]
+dev: _linux-desktop
+    python3 scripts/package-linux.py --dev-servers required
+    GSK_RENDERER="${GSK_RENDERER:-gl}" exec build/linux/bin/Jam --directory "$JAM_LAUNCH_DIRECTORY"
 
 [doc('Launch UI preview')]
 [group('dev')]
@@ -64,6 +85,18 @@ check: test lint format-check
 [group('check')]
 linux-check:
     ./scripts/linux-check
+
+[doc('Run the Linux desktop terminal journeys in local headless KWin')]
+[group('check')]
+[positional-arguments]
+linux-ui-test *cases: bootstrap
+    bash scripts/linux-ui-test "$@"
+
+[doc('Build signed fixtures from HEAD and run the complete Linux desktop suite locally')]
+[group('check')]
+[positional-arguments]
+linux-ui-parity *cases: bootstrap
+    bash scripts/linux-ui-test --with-release-fixtures "$@"
 
 [doc('Measure resize performance')]
 [group('check')]

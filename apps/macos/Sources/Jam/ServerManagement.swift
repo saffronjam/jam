@@ -21,6 +21,15 @@ extension Store {
       busy: serverBusy.contains(endpoint), checking: checkingServers.contains(endpoint),
       status: serverStatuses[endpoint])
   }
+  func openServerDetails(_ endpoint: String) {
+    guard !serverBusy.contains(endpoint) else { return }
+    if endpoint.isEmpty || serverStatuses[endpoint]?.state == "inspection_failed" {
+      showServerAction(endpoint, kind: .inspect)
+    } else {
+      inspectMachine(endpoint)
+    }
+  }
+
   func inspectMachine(_ endpoint: String) {
     guard let machine = remotes.first(where: { $0.id == endpoint }) else { return }
     editingRemote = machine
@@ -186,7 +195,11 @@ extension Store {
   func showServerAction(_ endpoint: String, kind: ServerAction.Kind) {
     guard !serverBusy.contains(endpoint) else { return }
     let name = endpoint.isEmpty ? "Local" : remotes.first { $0.id == endpoint }?.name ?? endpoint
-    serverAction = ServerAction(endpoint: endpoint, name: name, kind: kind)
+    let recovering =
+      (endpoint.isEmpty && localTimeout != nil)
+      || serverStatuses[endpoint]?.state == "inspection_failed"
+    serverAction = ServerAction(
+      endpoint: endpoint, name: name, kind: kind, dismissOnRecovery: kind == .inspect && recovering)
     if kind == .takeover {
       serverGenerations[endpoint, default: 0] &+= 1
       let generation = serverGenerations[endpoint, default: 0]
@@ -269,6 +282,7 @@ extension Store {
             self.serverActionErrors[endpoint] = error
           } else {
             self.serverAction = nil
+            self.serverStatuses.removeValue(forKey: endpoint)
             self.pendingServerRecovery.insert(endpoint)
             self.capabilitiesByEndpoint.removeValue(forKey: endpoint)
             if endpoint.isEmpty {
@@ -312,6 +326,16 @@ struct ServerActionSheet: View {
   }
   private var explanation: String {
     if action.kind == .inspect {
+      if let status, status.running, status.state != "inspection_failed", status.error == nil,
+        !(action.endpoint.isEmpty && store.localTimeout != nil)
+      {
+        var details = [status.label ?? "Server running"]
+        if let build = status.build { details.append(build) }
+        if let count = status.terminals {
+          details.append("\(count) running terminal\(count == 1 ? "" : "s")")
+        }
+        return details.joined(separator: " · ")
+      }
       return
         "Could not verify the server. Jam will keep retrying without stopping running sessions."
     }
@@ -419,7 +443,7 @@ struct ServerActionSheet: View {
       store.serverBusy.contains(action.endpoint)
     ).padding(24).frame(width: 540)
       .onChange(of: status?.state) { _, state in
-        if action.kind == .inspect, state != nil, state != "inspection_failed",
+        if action.dismissOnRecovery, state != nil, state != "inspection_failed",
           !(action.endpoint.isEmpty && store.localTimeout != nil), status?.error == nil
         {
           dismiss()

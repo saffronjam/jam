@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """Run inside the Linux build container; produce a verified, self-contained archive."""
-import argparse, hashlib, json, pathlib, platform, shutil, subprocess, tarfile
+import argparse, hashlib, json, os, pathlib, platform, shutil, subprocess, tarfile
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--fixture-services', action='store_true')
 args = parser.parse_args()
 features = ['--features', 'jam-core/fixture-services'] if args.fixture_services else []
 root = pathlib.Path(__file__).resolve().parent.parent
-import os
-os.environ['JAM_BOOTSTRAP_CACHE'] = str(root / '.cache' / ('remote-' + platform.machine()))
+# Cargo limits Rust jobs separately. Zig sizes its own worker pool from CPU
+# affinity and can otherwise start a compiler per host CPU in a small container.
+jobs = os.environ.get('CARGO_BUILD_JOBS', '')
+if jobs.isdecimal() and int(jobs) > 0:
+    os.sched_setaffinity(0, sorted(os.sched_getaffinity(0))[:int(jobs)])
+os.environ.setdefault('JAM_BOOTSTRAP_CACHE', str(root / '.cache' / ('remote-' + platform.machine())))
 subprocess.run(['python3', 'scripts/bootstrap.py'], cwd=root, check=True)
-import os
 os.environ['PATH'] = str(pathlib.Path(os.environ['JAM_BOOTSTRAP_CACHE']) / 'zig') + ':' + os.environ['PATH']
 subprocess.run(['cargo', 'build', '--locked', '--release', '-p', 'jam', *features], cwd=root, check=True)
 arch = os.environ.get('CARGO_BUILD_TARGET', platform.machine()).split('-')[0]
 if arch != platform.machine():
-    loader = {'x86_64':'ld-linux-x86-64.so.2', 'aarch64':'ld-linux-aarch64.so.1'}[arch]
-    prefix = pathlib.Path('/usr') / (arch + '-linux-gnu') / 'lib'
-    runner = str(prefix / loader) + ' --library-path ' + str(prefix)
+    prefix = pathlib.Path('/usr') / (arch + '-linux-gnu')
+    runner = f'qemu-{arch} -L {prefix}'
     os.environ['CARGO_TARGET_' + os.environ['CARGO_BUILD_TARGET'].upper().replace('-', '_') + '_RUNNER'] = runner
 fixture = root / 'build/remote' / (arch + '.snapshot')
 fixture.parent.mkdir(parents=True, exist_ok=True)

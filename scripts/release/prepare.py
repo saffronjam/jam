@@ -8,12 +8,58 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import struct
 import tempfile
 import tarfile
 import zipfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def sign_appimage(image, version, key, servers):
+    # Inspect the squashfs without executing the artifact in the signing job.
+    with image.open('rb') as stream:
+        header = stream.read(64)
+        if header[:6] != b'\x7fELF\x02\x01' or header[8:11] != b'AI\x02' or header[18:20] != b'\x3e\x00':
+            raise ValueError('Expected an x86-64 type 2 AppImage')
+        shoff, = struct.unpack_from('<Q', header, 40)
+        entry_size, count = struct.unpack_from('<HH', header, 58)
+        offset = shoff + entry_size * count
+        stream.seek(offset)
+        if stream.read(4) != b'hsqs':
+            raise ValueError('Missing AppImage filesystem')
+        stream.seek(-8, os.SEEK_END)
+        if stream.read() == b'JAMIMG01':
+            raise ValueError('AppImage is already signed')
+
+    def read(member):
+        return subprocess.check_output(['unsquashfs', '-o', str(offset), '-cat', image, member])
+
+    if json.loads(read('usr/share/jam/release.json')) != {
+            'version': version, 'platform': 'linux-desktop', 'arch': 'x86_64'}:
+        raise ValueError('AppImage release marker differs from this release')
+    for arch in ('x86_64', 'aarch64', 'macos-aarch64'):
+        for suffix in ('json', 'tar.gz'):
+            name = f'{arch}.{suffix}'
+            if read(f'usr/share/jam/servers/{name}') != (servers / name).read_bytes():
+                raise ValueError(f'Bundled server differs from release: {name}')
+    if read('usr/bin/SKILL.md') != (ROOT / 'skills/jam/SKILL.md').read_bytes():
+        raise ValueError('Bundled agent skill differs from this release')
+
+    with image.open('rb+') as stream:
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        with tempfile.NamedTemporaryFile() as message:
+            message.write(f'Jam AppImage x86_64\n{version}\n{digest}\n'.encode())
+            message.flush()
+            signature = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-rawin',
+                                                 '-inkey', str(key), '-in', message.name])
+        if len(signature) != 64:
+            raise ValueError('Invalid Ed25519 signature length')
+        stream.seek(0, os.SEEK_END)
+        stream.write(signature + b'JAMIMG01')
+    with image.open('rb') as stream:
+        return {'name': image.name, 'sha256': hashlib.file_digest(stream, 'sha256').hexdigest()}
 
 
 def prepare(version, key):
@@ -64,22 +110,47 @@ def prepare(version, key):
             raise ValueError(f'Empty release asset: {asset["name"]}')
         asset.update(sha256=hashlib.sha256(data).hexdigest(), size=len(data))
     manifest = {'schema': 1, 'version': version, 'protocol': protocols.pop(), 'min_macos': '14.0', 'assets': assets}
-    path = output / 'manifest.json'
-    path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     public = subprocess.check_output(['openssl', 'pkey', '-in', str(key), '-pubout', '-outform', 'DER'])
     trusted = bytes.fromhex((ROOT / 'assets/update-public-key.hex').read_text().strip())
     if public != bytes.fromhex('302a300506032b6570032100') + trusted:
         raise ValueError('Release signing key does not match embedded updater trust key')
+    sign(output, 'manifest', manifest, key)
+    desktop_name = f'Jam-v{version}-linux-desktop-x86_64.tar.gz'
+    desktop = output / desktop_name
+    if desktop.is_file():
+        with tarfile.open(desktop, 'r:gz') as archive:
+            marker = json.load(archive.extractfile('Jam/share/jam/release.json'))
+            if marker != {'version': version, 'platform': 'linux-desktop', 'arch': 'x86_64'}:
+                raise ValueError('Linux desktop release marker differs from this release')
+            for arch in ('aarch64', 'x86_64'):
+                embedded = hashlib.file_digest(archive.extractfile(f'Jam/share/jam/servers/{arch}.tar.gz'), 'sha256').hexdigest()
+                if embedded != next(a['sha256'] for a in assets if a['platform'] == 'linux' and a['arch'] == arch):
+                    raise ValueError(f'Bundled {arch} server differs from the release')
+        with desktop.open('rb') as file:
+            asset = {'name': desktop_name, 'platform': 'linux-desktop', 'arch': 'x86_64',
+                     'sha256': hashlib.file_digest(file, 'sha256').hexdigest(), 'size': desktop.stat().st_size}
+        # Earlier clients reject unknown platforms in their signed asset list.
+        sign(output, 'manifest-linux-desktop', {
+            **manifest, 'assets': [asset] + [a for a in assets if a['platform'] == 'linux']
+        }, key)
+        assets = [*assets, asset]
+    image = output / 'Jam-x86_64.AppImage'
+    if image.is_file():
+        assets = [*assets, sign_appimage(image, version, key, ROOT / 'build/remote')]
+    (output / 'SHA256SUMS').write_text(''.join(f'{a["sha256"]}  {a["name"]}\n' for a in assets))
+
+def sign(output, name, manifest, key):
+    path = output / (name + '.json')
+    path.write_text(json.dumps(manifest, sort_keys=True, indent=2) + '\n')
     signature = output / '.signature'
     try:
         subprocess.run(['openssl', 'pkeyutl', '-sign', '-rawin', '-inkey', str(key), '-in', str(path), '-out', str(signature)], check=True)
         data = signature.read_bytes()
         if len(data) != 64:
             raise ValueError('Invalid Ed25519 signature length')
-        (output / 'manifest.sig').write_text(data.hex() + '\n')
+        (output / (name + '.sig')).write_text(data.hex() + '\n')
     finally:
         signature.unlink(missing_ok=True)
-    (output / 'SHA256SUMS').write_text(''.join(f'{a["sha256"]}  {a["name"]}\n' for a in assets))
 
 
 if __name__ == '__main__':

@@ -30,7 +30,7 @@ pub fn preferred_daemon(bundled: &Path) -> PathBuf {
     }
     bundled.to_owned()
 }
-use crate::{Message, Request, call_at, remote, server, socket, state_dir, stop_local_at};
+use crate::{Message, Request, call_at, remote, server, socket, state_dir};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::{
@@ -131,6 +131,8 @@ pub(super) fn start_local(
         .custom_flags(libc::O_NOFOLLOW)
         .open(local_state.join("jamd.log"))?;
     let mut command = Command::new(daemon);
+    #[cfg(target_os = "linux")]
+    crate::upgrade::appimage::clean_environment(&mut command);
     command
         .env("JAM_SOCKET", local_socket)
         .env("JAM_STATE_DIR", local_state)
@@ -306,7 +308,19 @@ pub fn manage_at(request: &Value, local_socket: &Path, local_state: &Path) -> Re
                     ),
                 }
             }
-            stop_local_at(local_socket)?;
+            let identity = &inspected["identity"];
+            crate::protocol::stop_local_expected(
+                local_socket,
+                identity["pid"].as_i64().context("Missing server PID")? as i32,
+                Path::new(
+                    identity["executable"]
+                        .as_str()
+                        .context("Missing server executable")?,
+                ),
+                identity["start"]
+                    .as_str()
+                    .context("Missing server start time")?,
+            )?;
             let deadline = Instant::now() + Duration::from_secs(10);
             while UnixStream::connect(local_socket).is_ok() {
                 if Instant::now() >= deadline {

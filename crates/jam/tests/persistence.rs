@@ -364,6 +364,52 @@ fn unverified_legacy_server_is_never_replaced_by_force() {
     let _ = saved;
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn rebuilt_local_daemon_remains_manageable_only_from_its_installation() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let bin = dir.path().join("jamd");
+    let socket = dir.path().join("jamd.sock");
+    let state = dir.path().join("state");
+    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &bin).unwrap();
+    let child = Command::new(&bin)
+        .env("JAM_SOCKET", &socket)
+        .env("JAM_STATE_DIR", &state)
+        .spawn()
+        .unwrap();
+    let d = Daemon { child, dir, socket };
+    d.until(|| {
+        matches!(
+            call_at(&d.socket, Request::HostInfo),
+            Ok(Message::HostInfo { .. })
+        )
+    });
+    let replacement = d.dir.path().join("replacement");
+    std::fs::copy(env!("CARGO_BIN_EXE_jamd"), &replacement).unwrap();
+    std::fs::rename(replacement, &bin).unwrap();
+    let manage = |action, daemon: &std::path::Path| {
+        server_control::manage_at(
+            &serde_json::json!({"action":action,"daemon":daemon,"force":true}),
+            &d.socket,
+            &state,
+        )
+    };
+    let other = std::path::Path::new(env!("CARGO_BIN_EXE_jamd"));
+    assert_eq!(
+        manage("status", other).unwrap()["management_available"],
+        false
+    );
+    assert!(manage("update", other).is_err());
+    assert_eq!(
+        manage("status", &bin).unwrap()["management_available"],
+        true
+    );
+    assert_eq!(manage("update", &bin).unwrap()["ok"], true);
+    assert_eq!(manage("status", &bin).unwrap()["state"], "connected");
+    stop_local_at(&d.socket).unwrap();
+}
+
 #[test]
 fn server_management_detects_builds_defers_active_sessions_and_restarts_explicitly() {
     let d = Daemon::start();

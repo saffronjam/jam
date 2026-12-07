@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ -z ${CONTAINERS_STORAGE_CONF:-} && -f .cache/linux-ui-storage.conf ]]; then
+    export CONTAINERS_STORAGE_CONF="$PWD/.cache/linux-ui-storage.conf"
+    export TMPDIR="${TMPDIR:-/tmp}"
+fi
+
+environment="$PWD/e2e/environments/linux"
+upstream="$environment/upstream"
+revision=$(sed -n 's/^ARG ATSPI_REV=//p' "$environment/Dockerfile")
+if [[ ! -e "$upstream" ]]; then
+    clone=$(mktemp -d)
+    trap 'rm -rf -- "$clone"' EXIT
+    git init -q "$clone"
+    git -C "$clone" fetch --depth=1 https://github.com/KDE/selenium-webdriver-at-spi.git "$revision"
+    git -C "$clone" checkout -q --detach FETCH_HEAD
+    mv -T "$clone" "$upstream"
+    trap - EXIT
+fi
+if [[ $(git -C "$upstream" rev-parse HEAD) != "$revision" ]]; then
+    echo "The KWin driver checkout at $upstream must be at $revision" >&2
+    exit 1
+fi
+
+build=(podman build --layers --jobs=1 --memory=2g --cpu-period=100000 --cpu-quota=200000)
+"${build[@]}" --build-arg "TEST_UID=$(id -u)" -t localhost/jam-e2e-wayland "$environment"
+"${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+
+# Build against the runner's libraries so newer hosts can use the same image.
+toolchain=$(rustc --print sysroot)
+zig=$(realpath "${JAM_BOOTSTRAP_CACHE:-$PWD/.cache}/zig")
+stage="$PWD/build/linux-ui-test"
+artifacts="$PWD/e2e/artifacts/linux-terminal"
+mkdir -p "$stage" "$artifacts"
+exec 9>"$stage/runner.lock"
+flock 9
+fixture_build=()
+fixture_run=()
+package=()
+server_bundle=()
+release_args=()
+release_mount=()
+prepare_releases=false
+if [[ ${1:-} == --with-release-fixtures ]]; then
+    shift
+    if (( $# == 0 )); then set -- --all; fi
+    JAM_UI_FIXTURES=1
+    prepare_releases=true
+fi
+if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI_RELEASES:-} ]]; then
+    trust="$stage/e2e-trust"
+    if ! openssl x509 -checkend 3600 -noout -in "$trust/localhost.pem" >/dev/null 2>&1; then
+        python3 e2e/fixtures/prepare_trust.py "$trust" >/dev/null
+    fi
+fi
+if [[ $prepare_releases == true ]]; then
+    source scripts/e2e/linux-parity-fixtures
+    prepare_linux_parity_fixtures
+fi
+if [[ -n ${JAM_UI_RELEASES:-} ]]; then
+    releases=$(realpath -e "$JAM_UI_RELEASES")
+    release_mount=(-v "$releases:/mnt/releases:ro")
+    release_args=(--releases /mnt/releases)
+fi
+if [[ -n ${JAM_UI_SERVERS:-} ]]; then
+    server_bundle=(-v "$(realpath -e "$JAM_UI_SERVERS"):/mnt/servers:ro")
+    package+=(--servers /mnt/servers)
+fi
+if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI_RELEASES:-} ]]; then
+    if [[ -z ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
+        host_args=()
+        if [[ -n ${JAM_UI_RELEASES:-} ]]; then host_args=(--releases "$releases"); fi
+        python3 e2e/fixtures/build_bundle.py "$stage/local-fixtures" --trust "$trust" "${host_args[@]}" >/dev/null
+    fi
+    fixture_build=(-e JAM_FIXTURE_ORIGIN=https://localhost:49651
+                   -e JAM_FIXTURE_CA_FILE=/work/build/e2e-trust/ca.pem
+                   -e JAM_FIXTURE_UPDATE_KEY_FILE=/work/build/e2e-trust/update-public-key.hex)
+    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/local-fixtures/manifest.json)
+    package+=(--fixture-services)
+fi
+run=(podman run --rm --security-opt label=disable --cpus=2
+     -v "$PWD:/work:ro" -v "$stage:/work/build")
+if [[ -n ${JAM_UI_INSTALLATION:-} ]]; then
+    installation=$(realpath -e "$JAM_UI_INSTALLATION")
+    for binary in Jam jam jamd; do test -x "$installation/bin/$binary"; done
+    run+=(-v "$installation:/work/build/linux:ro")
+else
+    source_tree=$(realpath -e "${JAM_UI_SOURCE:-$PWD}")
+    # Cargo uses both source paths and mtimes in its fingerprints. Two archived
+    # revisions can have identical mtimes even when their daemon sources differ.
+    source_mount="/src/$(printf '%s' "$source_tree" | sha256sum | cut -c1-20)"
+    podman run --rm --security-opt label=disable --cpus=2 --user=0 --memory=3g --entrypoint /bin/bash \
+        -v "$source_tree:$source_mount:ro" -w "$source_mount" -v "$stage:$source_mount/build" -v "$stage:/work/build" \
+        -v "$toolchain:/opt/rust:ro" -v "$zig:/opt/zig:ro" \
+        -v jam-linux-ui-cargo:/home/tester/.cargo:U -v jam-linux-ui-target:/target:U \
+        -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_JOBS=1 \
+        "${fixture_build[@]}" "${server_bundle[@]}" localhost/jam-e2e-terminal-build \
+        -ec 'PATH="/opt/rust/bin:/opt/zig:$PATH" python3 scripts/package-linux.py "$@"' bash "${package[@]}"
+fi
+
+seat=localhost/jam-e2e-wayland
+if [[ ${JAM_UI_VM:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
+    seat=localhost/jam-e2e-wayland-vm
+    "${build[@]}" -f "$environment/Dockerfile.acceptance" -t "$seat" \
+        --build-arg 'QEMU_PACKAGES=qemu-system-x86-core seabios-bin' \
+        --build-arg QEMU_BINARY=qemu-system-x86_64 \
+        --build-arg VM_FIRMWARE=/usr/share/seabios/bios-256k.bin "$environment"
+fi
+if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
+    image="$PWD/.cache/debian-bookworm-amd64.qcow2"
+    python3 e2e/fixtures/fetch_vm_image.py --arch amd64 "$image"
+    vm=(-v "$image:/mnt/guest.qcow2:ro")
+    archive=$(realpath -e "$JAM_UI_REMOTE_ARCHIVE")
+    extras=()
+    mounts=()
+    for variant in previous next incompatible legacy limited; do
+        variable="JAM_UI_REMOTE_${variant^^}_ARCHIVE"
+        if [[ -n ${!variable:-} ]]; then
+            mounts+=(-v "$(realpath -e "${!variable}"):/mnt/$variant.tar.gz:ro")
+            extras+=("--remote-$variant-archive" "/mnt/$variant.tar.gz")
+        fi
+    done
+    "${run[@]}" --user=0 "${vm[@]}" "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
+        e2e/fixtures/build_bundle.py /work/build/remote-fixtures --trust /work/build/e2e-trust \
+        --remote-archive /mnt/server.tar.gz --vm-image /mnt/guest.qcow2 \
+        --qemu /usr/bin/qemu-system-x86_64 --qemu-img /usr/bin/qemu-img \
+        --vm-firmware /usr/share/seabios/bios-256k.bin "${extras[@]}" "${release_args[@]}"
+    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json "${vm[@]}")
+    if [[ -r /dev/kvm && -w /dev/kvm ]]; then fixture_run+=(--device /dev/kvm); fi
+fi
+
+status=0
+"${run[@]}" --userns=keep-id --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
+    -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+    -e PYTEST_ADDOPTS='-o cache_dir=/tmp/pytest-terminal-cache' \
+    -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
+    -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-terminal/session \
+    "${fixture_run[@]}" "$seat" bash e2e/environments/linux/run-terminal-milestone.sh "$@" || status=$?
+log="$artifacts/session/appium_artifact_bash_kwin_stdout.log"
+if [[ -f "$log" ]]; then
+    tail -n 12 "$log"
+fi
+exit "$status"

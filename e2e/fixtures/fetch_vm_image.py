@@ -23,9 +23,19 @@ def digest(path):
     return result.hexdigest()
 
 
-def fetch(output):
+AMD64_IMAGE = "debian-12-genericcloud-amd64-20261117-2665.qcow2"
+AMD64_SHA512 = (
+    "946b917a37882f16e5b3b0b2cbe5744637d0cd36190b5b53cbb21d14a54557d5b"
+    "45e9e523021b8f52c1707dbe470489f3515458e0680ded76ee2574b4a8daf1b"
+)
+
+
+def fetch(output, arch="arm64"):
+    images = {"arm64": (URL, SHA512),
+              "amd64": (URL.rsplit("/", 1)[0] + "/" + AMD64_IMAGE, AMD64_SHA512)}
+    url, expected = images[arch]
     if output.exists():
-        if digest(output) != SHA512:
+        if digest(output) != expected:
             raise ValueError("Existing VM image differs from the pinned Debian image")
         return
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -34,11 +44,11 @@ def fetch(output):
     ) as stream:
         partial = Path(stream.name)
         try:
-            with urlopen(URL, timeout=60) as response:
+            with urlopen(url, timeout=60) as response:
                 for block in iter(lambda: response.read(1024 * 1024), b""):
                     stream.write(block)
             stream.flush()
-            if digest(partial) != SHA512:
+            if digest(partial) != expected:
                 raise ValueError("Downloaded Debian VM image failed SHA-512 verification")
             os.replace(partial, output)
         finally:
@@ -48,4 +58,6 @@ def fetch(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    fetch(parser.parse_args().output)
+    parser.add_argument("--arch", choices=("arm64", "amd64"), default="arm64")
+    args = parser.parse_args()
+    fetch(args.output, args.arch)

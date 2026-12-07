@@ -1,0 +1,177 @@
+/* Tooltip popups have their own native surface, outside the Jam window node. */
+tooltip { opacity: 0; }
+
+.jam-pane-canvas { background-color: @jam_bg; }
+.jam-pane { border-radius: 10px; border: 1px solid @jam_border; background: @jam_surface; box-shadow: 0 4px 10px alpha(black, .07); }
+.jam-pane.selected { border-color: @jam_focused_border; }
+.jam-stopped-icon { min-width: 28px; min-height: 28px; border: 2px solid currentColor; border-radius: 50%; }
+.jam-stopped-title { font-size: 17px; font-weight: bold; }
+.jam-stopped-controls button { min-height: 24px; padding: 0 10px; font-size: 13px; font-weight: 500; }
+.jam-pane-header { min-height: 33px; background-color: alpha(currentColor, .025); border-bottom: 1px solid alpha(currentColor, .15); font: 11px monospace; }
+.jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
+.jam-pane-header button.jam-pane-close:hover {
+  background: radial-gradient(circle, alpha(currentColor, .12) 8px, transparent 9px);
+}
+.jam-pane-header button.jam-pane-close:active {
+  background: radial-gradient(circle, alpha(currentColor, .22) 8px, transparent 9px);
+}
+.jam-pane-header button image { -gtk-icon-size: 12px; }
+.jam-split-down image { transform: rotate(90deg); }
+paned.jam-split > separator { background: transparent; box-shadow: none; }
+paned.jam-split.horizontal > separator { min-width: 4px; }
+paned.jam-split.vertical > separator { min-height: 4px; }
+.jam-review-link, .jam-git-count { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padding: 0; }
+
+.jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 28px; padding: 0 12px; }
+.jam-tab.flat { border: 1px solid alpha(currentColor, .17); }
+.jam-tab.raised { background: @jam_selection; color: white; }
+.jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
+.jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
+.jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
+.jam-desktop .jam-usage-card { padding: 5px 10px; }
+.jam-desktop button.jam-sidebar-action:hover,
+.jam-desktop button.jam-settings-action:hover,
+.jam-desktop button.jam-usage-card:hover {
+  background: transparent;
+  box-shadow: none;
+}
+.jam-machine-heading {
+  min-height: 32px; margin: 0 8px 0 2px;
+  font-size: 12px; color: alpha(currentColor, .72);
+}
+.jam-machine-heading.remote { margin-top: 12px; }
+.jam-machine-heading .jam-machine-detail { font-size: 10px; opacity: .78; }
+.jam-palette-body { padding: 16px; }
+.jam-machine-row { min-height: 32px; border-radius: 6px; }
+.jam-machine-row:hover { background-color: alpha(currentColor, .055); }
+.jam-machine-status { min-height: 0; min-width: 0; padding: 0 2px; }
+.jam-machine-row button.jam-machine-open { min-height: 32px; padding: 0 10px; }
+.jam-machine-row button.jam-machine-open:hover,
+.jam-machine-row button.jam-machine-open:active,
+.jam-machine-row menubutton.jam-machine-status > button:hover,
+.jam-machine-row menubutton.jam-machine-status > button:active {
+  background: transparent;
+  box-shadow: none;
+}
+.jam-machine-dot {
+  min-width: 6px; min-height: 6px; border-radius: 50%;
+  background-color: alpha(currentColor, .45);
+  transition: background-color 140ms ease-out;
+}
+.jam-machine-dot.connected { background-color: @success_color; }
+.jam-machine-dot.attention { background-color: @warning_color; }
+
+window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
+.jam-desktop overlaysplitview > sidebar, .jam-desktop .navigation-sidebar,
+.jam-desktop dialog > contents, .jam-desktop popover > contents {
+  background-color: @jam_bg;
+}
+.jam-desktop entry, .jam-desktop textview, .jam-desktop .boxed-list {
+  background-color: @jam_surface;
+}
+.jam-desktop .navigation-sidebar > row:selected,
+.jam-desktop list > row:selected,
+.jam-desktop button.suggested-action {
+  color: white;
+  background-color: @jam_selection;
+}
+.jam-desktop button:focus-visible, .jam-desktop switch:focus-visible { outline-color: @jam_accent; }
+.jam-desktop entry:focus-within { outline-color: @jam_accent; }
+.jam-desktop .jam-template-input {
+  min-height: 34px;
+  border-radius: 8px;
+  background-color: @jam_surface;
+}
+.jam-desktop .jam-template-input textview, .jam-desktop .jam-template-input text {
+  background-color: transparent;
+}
+.jam-desktop .jam-template-input:focus-within {
+  outline: 2px solid @jam_accent;
+  outline-offset: -2px;
+}
+.jam-desktop dialog floating-sheet > sheet { outline: none; background-color: @jam_bg; }
+.jam-desktop .jam-palette-body entry:focus-within { outline: none; }
+.jam-desktop button.jam-settings-category.selected { color: white; background-color: @jam_selection; }
+.jam-desktop switch:checked { background-color: @jam_selection; }
+.jam-usage-meter { font-variant-numeric: tabular-nums; }
+.jam-usage-meter trough, .jam-usage-meter progress { min-height: 4px; border-radius: 99px; border: 0; }
+.jam-usage-meter.detailed trough, .jam-usage-meter.detailed progress { min-height: 8px; }
+.jam-usage-meter trough { background: alpha(currentColor, .09); }
+.jam-usage-meter progress { background: #252830; }
+.jam-desktop.dark .jam-usage-meter progress { background: #fff; }
+.jam-usage-meter .warning progress { background: #866810; }
+.jam-desktop.dark .jam-usage-meter .warning progress { background: #c3a03a; }
+.jam-usage-meter .limit progress { background: #982f3b; }
+.jam-desktop.dark .jam-usage-meter .limit progress { background: #c55258; }
+.jam-desktop.warm .jam-usage-meter .warning progress { background: #896210; }
+.jam-desktop.warm.dark .jam-usage-meter .warning progress { background: #c89b32; }
+.jam-desktop.warm .jam-usage-meter .limit progress { background: #9b3429; }
+.jam-desktop.warm.dark .jam-usage-meter .limit progress { background: #c65546; }
+.jam-desktop entry.jam-inline-rename {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+}
+.jam-desktop entry.jam-tab-rename {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.jam-desktop .jam-tab.raised + entry.jam-tab-rename {
+  color: white;
+}
+.jam-desktop selection { background-color: @jam_selection; color: white; }
+.jam-desktop button.link { color: @jam_accent; }
+.jam-status-dot { min-width: 6px; min-height: 6px; border-radius: 50%; }
+.jam-status-dot.quiet { box-shadow: inset 0 0 0 1px alpha(currentColor, .45); }
+.jam-status-dot.done { background-color: @success_color; }
+.jam-status-dot.blocked { background-color: @warning_color; }
+.jam-status-dot.error { background-color: @error_color; }
+.jam-working { color: #4588dd; -gtk-icon-size: 9px; min-width: 9px; min-height: 9px; }
+.jam-dock-target { outline: 2px solid @jam_accent; outline-offset: -2px; background-color: alpha(@jam_accent, .18); }
+
+/* Keep the full hit target inside the revealer so a closed row takes zero space. */
+.jam-desktop .navigation-sidebar > row {
+  min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0;
+}
+.jam-desktop .navigation-sidebar > row.jam-workspace-row {
+  padding-right: 0; color: inherit; background-color: transparent;
+}
+.jam-workspace-content { min-height: 22px; padding: 7px 8px; border-radius: 7px; }
+.jam-group-start .jam-workspace-band { border-top-left-radius: 7px; border-top-right-radius: 7px; }
+.jam-group-end .jam-workspace-band { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+.jam-workspace-row:hover .jam-workspace-content { background-color: alpha(currentColor, .055); }
+.jam-workspace-row:selected .jam-workspace-content { background-color: alpha(@jam_accent, .10); }
+
+.jam-sidebar-transition { opacity: 0; transition: opacity 220ms cubic-bezier(.22, 1, .36, 1); }
+.jam-sidebar-transition.open { opacity: 1; }
+
+button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border-radius: 20px; font-size: 10px; background: alpha(@jam_accent, 0.13); color: @jam_accent; }
+
+.jam-progress-track trough, .jam-progress-track progress { min-height: 5px; border-radius: 6px; }
+.jam-pane-header button.jam-progress-summary { background: transparent; box-shadow: none; }
+.jam-progress-track trough { min-width: 0; }
+.jam-progress-track trough { background: alpha(currentColor,.20); }
+.jam-progress-track progress { background: #252830; }
+.jam-desktop.dark .jam-progress-track progress { background: white; }
+.jam-new-file text { background: alpha(#40a067,.12); }
+
+button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity: .7; }
+
+.jam-status-transition { opacity: 0; transition: opacity 200ms ease-out; }
+.jam-status-transition.open { opacity: 1; }
+.jam-status-card, .jam-copy-toast {
+  color: @window_fg_color;
+  background-color: @jam_bg;
+  border: 1px solid alpha(currentColor, .12);
+  box-shadow: 0 4px 12px alpha(black, .18);
+}
+.jam-status-card { padding: 14px; border-radius: 12px; }
+.jam-status-card button { min-height: 26px; padding: 0 10px; }
+.jam-status-card button.jam-status-close { min-width: 20px; min-height: 20px; padding: 0; }
+.jam-status-close image { -gtk-icon-size: 12px; }
+.jam-copy-toast { padding: 6px 10px; border-radius: 99px; font-size: 12px; font-weight: 500; }
+.jam-copy-toast image { -gtk-icon-size: 14px; }

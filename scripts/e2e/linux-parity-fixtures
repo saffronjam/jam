@@ -1,0 +1,99 @@
+# Sourced by scripts/linux-ui-test after its desktop builder and TLS trust exist.
+# The release versions model a real upgrade, independently of the version on main.
+prepare_linux_parity_fixtures() {
+    local revision trust_key root variant version source container_source trust_mount output arch release legacy temporary
+    revision=$(git rev-parse HEAD)
+    printf 'Building Linux parity fixtures from %s\n' "$revision"
+    trust_key=$(cat "$trust/ca.pem" "$trust/update-public-key.hex" | sha256sum | cut -c1-16)
+    root="$stage/parity/$revision-$trust_key"
+    mkdir -p "$root"
+    if [[ ! -f "$root/complete" ]]; then
+        cargo fetch --locked
+        local server_builder_ready=false
+        local -a options arches mounts
+        for variant in base next rollback previous limited incompatible; do
+            options=()
+            arches=(x86_64)
+            case "$variant" in
+                base) version=0.0.4; arches+=(aarch64) ;;
+                next) version=0.0.5; arches+=(aarch64) ;;
+                rollback) version=0.0.5; arches+=(aarch64); options=(--failing-daemon) ;;
+                previous) version=0.0.3 ;;
+                limited) version=0.0.4; options=(--limited-capabilities) ;;
+                incompatible) version=0.0.4; options=(--wire-protocol jam/6:e2e-incompatible) ;;
+            esac
+            source="$root/$variant"
+            container_source="/src/$revision-$trust_key/$variant"
+            output="$root/output/$variant"
+            mkdir -p "$output"
+            if [[ ! -e "$source/fixture-variant.json" ]]; then
+                temporary=$(mktemp -d "$root/.prepare-$variant-XXXXXX")
+                python3 scripts/e2e/prepare_variant.py --source "$PWD" --revision "$revision" \
+                    --output "$temporary/tree" --version "$version" --cargo-target "$stage/fixture-target" "${options[@]}"
+                mv "$temporary/tree" "$source"
+                rmdir "$temporary"
+            fi
+            # Cargo watches the trust paths. Give each fixture its own path so a
+            # shared target cannot carry a sibling release's build ID into this one.
+            trust_mount="/trust/$revision-$trust_key/$variant"
+            mounts=(--rm --user=0 --security-opt label=disable --memory=3g --cpus=2 \
+                -v "$source:$container_source:ro" -v "$output:$container_source/build" -v "$trust:$trust_mount:ro" -w "$container_source" \
+                -v "$(dirname "$zig"):/bootstrap:ro" -e JAM_BOOTSTRAP_CACHE=/bootstrap \
+                -e JAM_FIXTURE_ORIGIN=https://localhost:49651 -e JAM_FIXTURE_CA_FILE="$trust_mount/ca.pem" \
+                -e JAM_FIXTURE_UPDATE_KEY_FILE="$trust_mount/update-public-key.hex" -e CARGO_BUILD_JOBS=1)
+            for arch in "${arches[@]}"; do
+                if [[ ! -f "$output/$arch.complete" ]]; then
+                    if [[ $server_builder_ready == false ]]; then
+                        podman build --jobs=1 -t localhost/jam-e2e-server-build - < scripts/Remote.Dockerfile
+                        server_builder_ready=true
+                    fi
+                    podman run "${mounts[@]}" -v jam-linux-ui-server-cargo:/usr/local/cargo/registry \
+                        -v jam-linux-ui-server-git:/usr/local/cargo/git -v jam-linux-ui-server-target:/target \
+                        -e CARGO_TARGET_DIR=/target -e CARGO_BUILD_TARGET="$arch-unknown-linux-gnu" \
+                        localhost/jam-e2e-server-build python3 scripts/remote-build.py --fixture-services
+                    touch "$output/$arch.complete"
+                fi
+            done
+            if (( ${#arches[@]} == 2 )); then
+                if [[ ! -f "$output/desktop.complete" ]]; then
+                    podman run "${mounts[@]}" -v "$toolchain:/opt/rust:ro" \
+                        -v jam-linux-ui-cargo:/home/tester/.cargo -v jam-linux-ui-target:/target \
+                        -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target \
+                        --entrypoint bash localhost/jam-e2e-terminal-build -ec \
+                        'export PATH="/opt/rust/bin:/bootstrap/zig:$PATH"
+                         python3 scripts/package-linux.py --prefix build/desktop --servers build/remote --release-dir build/release --fixture-services'
+                    touch "$output/desktop.complete"
+                fi
+                release="$root/releases/v$version"
+                if [[ "$variant" == rollback ]]; then release="$root/releases/rollback/v$version"; fi
+                mkdir -p "$release"
+                ln -f "$output/release/Jam-v$version-linux-desktop-x86_64.tar.gz" "$release/"
+                for arch in "${arches[@]}"; do
+                    ln -f "$output/remote/$arch.tar.gz" "$release/jam-v$version-linux-$arch.tar.gz"
+                done
+            fi
+        done
+        python3 e2e/fixtures/sign_releases.py --linux-desktop --artifacts "$root/releases" \
+            --trust "$trust" --versions 0.0.4 0.0.5 --rollback-version 0.0.5 \
+            --daemon "$root/output/base/desktop/bin/jamd"
+        touch "$root/complete"
+    fi
+
+    legacy="$stage/legacy-server/jam-v0.0.4-linux-x86_64.tar.gz"
+    local legacy_digest=0e473b5e361d0cc902c96a21a3d212299c4ff69416c6888eb11318cbfa7c83cb
+    if ! printf '%s  %s\n' "$legacy_digest" "$legacy" | sha256sum --check --status; then
+        mkdir -p "$(dirname "$legacy")"
+        curl --fail --location --retry 2 --output "$legacy.part" \
+            https://github.com/saffronjam/jam/releases/download/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz
+        printf '%s  %s\n' "$legacy_digest" "$legacy.part" | sha256sum --check
+        mv "$legacy.part" "$legacy"
+    fi
+
+    export JAM_UI_INSTALLATION="$root/output/base/desktop" JAM_UI_SERVERS="$root/output/base/remote"
+    export JAM_UI_RELEASES="$root/releases" JAM_UI_REMOTE_ARCHIVE="$JAM_UI_SERVERS/x86_64.tar.gz"
+    export JAM_UI_REMOTE_NEXT_ARCHIVE="$root/output/next/remote/x86_64.tar.gz"
+    export JAM_UI_REMOTE_PREVIOUS_ARCHIVE="$root/output/previous/remote/x86_64.tar.gz"
+    export JAM_UI_REMOTE_LIMITED_ARCHIVE="$root/output/limited/remote/x86_64.tar.gz"
+    export JAM_UI_REMOTE_INCOMPATIBLE_ARCHIVE="$root/output/incompatible/remote/x86_64.tar.gz"
+    export JAM_UI_REMOTE_LEGACY_ARCHIVE="$legacy"
+}

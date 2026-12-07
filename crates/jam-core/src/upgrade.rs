@@ -11,6 +11,12 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
+#[cfg(target_os = "linux")]
+pub mod appimage;
+mod desktop;
+#[cfg(target_os = "linux")]
+use desktop::{exchange, relaunch};
+
 const ORIGIN: &str = crate::services::RELEASE_ORIGIN;
 const LATEST: &str = crate::services::RELEASE_LATEST;
 const KEY: &str = crate::services::UPDATE_KEY;
@@ -84,6 +90,9 @@ const PROFILE_ENV: &[&str] = &[
     "XDG_DATA_HOME",
     "XDG_STATE_HOME",
     "JAM_DEFAULTS_SUITE",
+    "WAYLAND_DISPLAY",
+    "DISPLAY",
+    "DBUS_SESSION_BUS_ADDRESS",
 ];
 #[cfg(target_os = "macos")]
 fn relaunch(journal: &Journal) -> Result<()> {
@@ -111,7 +120,6 @@ const CHECKPOINT_FILES: &[&str] = &[
     "app-settings.json",
     ".upgrade-boot.json",
 ];
-#[cfg(target_os = "macos")]
 fn checkpoint(path: &Path) -> Result<()> {
     checkpoint_at(path, &crate::state_dir())
 }
@@ -232,6 +240,14 @@ fn authenticate(bytes: &[u8], signature: &str, key: &str) -> Result<Release> {
     let mut names = std::collections::HashSet::new();
     for asset in &release.assets {
         let expected = match (asset.platform.as_str(), asset.arch.as_str()) {
+            ("linux-desktop", "x86_64") => {
+                let legacy = format!("Jam-v{}-linux-x86_64.tar.gz", release.version);
+                if asset.name == legacy {
+                    legacy
+                } else {
+                    format!("Jam-v{}-linux-desktop-x86_64.tar.gz", release.version)
+                }
+            }
             ("macos", "aarch64") => format!("Jam-v{}-macos-arm64.zip", release.version),
             ("linux", "x86_64" | "aarch64") => {
                 format!("jam-v{}-linux-{}.tar.gz", release.version, asset.arch)
@@ -250,7 +266,7 @@ fn authenticate(bytes: &[u8], signature: &str, key: &str) -> Result<Release> {
     }
     Ok(release)
 }
-fn get(url: &str, limit: u64) -> Result<Vec<u8>> {
+fn response_body(url: &str) -> Result<ureq::Body> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .tls_config(crate::services::tls_config())
         .timeout_global(Some(Duration::from_secs(180)))
@@ -260,10 +276,20 @@ fn get(url: &str, limit: u64) -> Result<Vec<u8>> {
         .get(url)
         .header("User-Agent", concat!("Jam/", env!("CARGO_PKG_VERSION")))
         .call()?
-        .body_mut()
-        .with_config()
+        .into_body())
+}
+fn get(url: &str, limit: u64) -> Result<Vec<u8>> {
+    Ok(response_body(url)?
+        .into_with_config()
         .limit(limit)
         .read_to_vec()?)
+}
+fn download_asset(base: &str, asset: &Asset, path: &Path) -> Result<()> {
+    let body = response_body(&format!("{base}/{}", asset.name))?;
+    let mut reader = body.into_with_config().limit(asset.size).reader();
+    let mut file = fs::File::create_new(path)?;
+    std::io::copy(&mut reader, &mut file)?;
+    verify_file(path, asset)
 }
 pub fn check() -> Result<Check> {
     let current = crate::RELEASE_VERSION.to_owned();
@@ -302,9 +328,22 @@ pub fn check() -> Result<Check> {
     if !candidate.pre.is_empty() || !candidate.build.is_empty() {
         bail!("Not a stable release");
     }
+    #[cfg(target_os = "linux")]
+    if appimage::current().is_some()
+        || (desktop::app_process()
+            && appimage::asset(&metadata).is_some()
+            && managed_installation().is_err())
+    {
+        return Ok(Check {
+            current,
+            available: true,
+            release: Some(appimage::available(&metadata, version)?),
+        });
+    }
     let base = format!("{ORIGIN}/v{candidate}");
-    let manifest = get(&format!("{base}/manifest.json"), 1024 * 1024)?;
-    let sig = String::from_utf8(get(&format!("{base}/manifest.sig"), 1024)?)?;
+    let name = manifest_name(platform());
+    let manifest = get(&format!("{base}/{name}.json"), 1024 * 1024)?;
+    let sig = String::from_utf8(get(&format!("{base}/{name}.sig"), 1024)?)?;
     let release = authenticate(&manifest, &sig, KEY)?;
     if release.version != version {
         bail!("Release tag and signed manifest do not match");
@@ -315,9 +354,18 @@ pub fn check() -> Result<Check> {
         release: Some(release),
     })
 }
+fn manifest_name(platform: &str) -> &'static str {
+    if platform == "linux-desktop" {
+        "manifest-linux-desktop"
+    } else {
+        "manifest"
+    }
+}
 fn platform() -> &'static str {
     if cfg!(target_os = "macos") {
         "macos"
+    } else if desktop::app_process() {
+        "linux-desktop"
     } else {
         "linux"
     }
@@ -445,12 +493,15 @@ pub fn stage(release: &Release) -> Result<Staged> {
             bail!("This release requires macOS {} or later", release.min_macos);
         }
     }
-    let directory = root()?.join(format!("stage-{}", crate::id()));
-    crate::server::private_dir(&directory)?;
+    let scratch = tempfile::Builder::new()
+        .prefix("stage-")
+        .tempdir_in(root()?)?;
+    let directory = scratch.path().to_owned();
     // Authenticate again when given a release by an FFI/UI caller.
     let base = format!("{ORIGIN}/v{}", semver::Version::parse(&release.version)?);
-    let bytes = get(&format!("{base}/manifest.json"), 1024 * 1024)?;
-    let sig = String::from_utf8(get(&format!("{base}/manifest.sig"), 1024)?)?;
+    let name = manifest_name(platform());
+    let bytes = get(&format!("{base}/{name}.json"), 1024 * 1024)?;
+    let sig = String::from_utf8(get(&format!("{base}/{name}.sig"), 1024)?)?;
     let verified = authenticate(&bytes, &sig, KEY)?;
     if serde_json::to_vec(&verified)? != serde_json::to_vec(release)? {
         bail!("Release metadata changed. Check for updates again");
@@ -463,9 +514,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         .find(|a| a.platform == platform() && a.arch == std::env::consts::ARCH)
         .context("No release for this platform")?;
     let archive = directory.join(&asset.name);
-    let body = get(&format!("{base}/{}", asset.name), asset.size)?;
-    fs::write(&archive, body)?;
-    verify_file(&archive, asset)?;
+    download_asset(&base, asset, &archive)?;
     // Stage every platform artifact needed by connected remotes before the
     // interruption prompt. A later offline machine still needs fresh consent.
     for remote_asset in release
@@ -474,11 +523,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         .filter(|asset| asset.platform == "linux")
     {
         let remote_archive = directory.join(format!("remote-{}.tar.gz", remote_asset.arch));
-        fs::write(
-            &remote_archive,
-            get(&format!("{base}/{}", remote_asset.name), remote_asset.size)?,
-        )?;
-        verify_file(&remote_archive, remote_asset)?;
+        download_asset(&base, remote_asset, &remote_archive)?;
     }
     if platform() != "macos"
         && crate::remote::list()?
@@ -500,6 +545,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         archive,
     };
     unpack(&staged)?;
+    let _ = scratch.keep();
     Ok(staged)
 }
 fn managed(exe: &Path) -> Result<PathBuf> {
@@ -509,6 +555,27 @@ fn managed(exe: &Path) -> Result<PathBuf> {
         .any(|p| p.join("Cargo.toml").exists() || p.join(".git").exists())
     {
         bail!("Development checkouts are never self-updated. Install the release app first");
+    }
+    #[cfg(target_os = "linux")]
+    if desktop::app_process() {
+        let root = desktop::managed_root()?;
+        anyhow::ensure!(
+            root.is_dir()
+                && root.canonicalize()?.join("bin")
+                    == exe.parent().context("Missing installation")?,
+            "Install the managed Linux desktop release to enable upgrades"
+        );
+        let marker: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join(desktop::MARKER))
+                .context("Missing managed desktop release metadata")?,
+        )?;
+        anyhow::ensure!(
+            marker["platform"] == "linux-desktop"
+                && marker["version"] == crate::RELEASE_VERSION
+                && marker["arch"] == std::env::consts::ARCH,
+            "Installed Jam release metadata does not match this executable"
+        );
+        return Ok(root.canonicalize()?);
     }
     if cfg!(target_os = "macos") {
         let app = exe
@@ -555,8 +622,8 @@ pub fn install_cli() -> Result<PathBuf> {
             target.display()
         );
     }
-    let link = if cfg!(target_os = "macos") {
-        managed(&exe)?.join("Contents/Resources/bin/jam")
+    let link = if desktop::app_process() {
+        managed(&exe)?.join(desktop::CLI)
     } else {
         exe.parent().unwrap().parent().unwrap().join("current/jam")
     };
@@ -583,7 +650,6 @@ fn probe(path: &Path, request: crate::Request) -> Result<crate::Message> {
     }
     Ok(response)
 }
-#[cfg(target_os = "macos")]
 fn control(path: &Path, request: crate::Request) -> Result<()> {
     if !matches!(
         request,
@@ -623,7 +689,6 @@ fn admission(target: &Target, token: &str) -> crate::Request {
         sessions: target.sessions.clone(),
     }
 }
-#[cfg(target_os = "macos")]
 fn wait_stopped(path: &Path) -> Result<()> {
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
     while std::os::unix::net::UnixStream::connect(path).is_ok() {
@@ -688,7 +753,6 @@ fn revalidate_target(approved: &mut Target, current: &Target) -> Result<()> {
         .retain(|pane, _| current.panes.contains(pane));
     Ok(())
 }
-#[cfg(any(target_os = "macos", test))]
 fn revalidate_remote_target(approved: &mut Target) -> Result<Option<PathBuf>> {
     let Ok((socket, current)) = connect_remote_target(&approved.endpoint, &approved.name) else {
         return Ok(None);
@@ -696,7 +760,6 @@ fn revalidate_remote_target(approved: &mut Target) -> Result<Option<PathBuf>> {
     revalidate_target(approved, &current)?;
     Ok(Some(socket))
 }
-#[cfg(any(target_os = "macos", test))]
 fn revalidate_plan_targets(plan: &mut Plan) -> Result<()> {
     let mut unavailable = std::collections::HashSet::new();
     for target in &mut plan.targets {
@@ -742,7 +805,16 @@ fn app_pids(_installation: &Path) -> Result<Vec<i32>> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        Ok(vec![])
+        let app = _installation.join(desktop::APP);
+        if !app.is_file() {
+            return Ok(Vec::new());
+        }
+        Ok(fs::read_dir("/proc")?
+            .filter_map(|entry| {
+                let pid = entry.ok()?.file_name().to_str()?.parse::<i32>().ok()?;
+                (desktop::process_path(pid).as_ref() == Some(&app)).then_some(pid)
+            })
+            .collect())
     }
 }
 fn tree_bytes(path: &Path) -> Result<u64> {
@@ -807,8 +879,8 @@ pub fn plan(staged: &Staged) -> Result<Plan> {
     let local_running = running && !independent_server;
     if local_running {
         let local = state_target("", "Local", &crate::socket())?;
-        let expected = if cfg!(target_os = "macos") {
-            installation.join("Contents/MacOS/jamd")
+        let expected = if desktop::desktop_release(&staged.release) {
+            installation.join(desktop::DAEMON)
         } else {
             installation.join("jamd")
         };
@@ -869,7 +941,8 @@ pub fn launch(staged: &Staged, plan: &Plan) -> Result<PathBuf> {
         .append(true)
         .create(true)
         .open(directory.join("update.log"))?;
-    let mut command = if cfg!(target_os = "linux") {
+    let service = cfg!(target_os = "linux") && !desktop::desktop_release(&staged.release);
+    let mut command = if service {
         let mut c = Command::new("systemd-run");
         c.args(["--user", "--collect", "--quiet", "--unit"])
             .arg(format!("jam-upgrade-{}", crate::id()));
@@ -903,7 +976,7 @@ pub fn launch(staged: &Staged, plan: &Plan) -> Result<PathBuf> {
     // another launcher must see this journal before it can create its own.
     drop(lock);
     let mut child = command.spawn()?;
-    if cfg!(target_os = "linux") && !child.wait()?.success() {
+    if service && !child.wait()?.success() {
         bail!("Could not launch detached updater service");
     }
     Ok(journal)
@@ -919,7 +992,6 @@ fn run(command: &mut Command) -> Result<()> {
     }
     Ok(())
 }
-#[cfg(target_os = "macos")]
 fn sync_tree(path: &Path) -> Result<()> {
     let metadata = path.symlink_metadata()?;
     if metadata.is_symlink() {
@@ -994,10 +1066,11 @@ fn unpack(staged: &Staged) -> Result<PathBuf> {
         bail!("Invalid release archive");
     }
     safe_names(std::str::from_utf8(&listing.stdout)?)?;
-    if std::str::from_utf8(&details.stdout)?
-        .lines()
-        .any(|l| l.starts_with('l') || l.starts_with('h'))
-    {
+    if std::str::from_utf8(&details.stdout)?.lines().any(|l| {
+        l.starts_with('l')
+            || l.starts_with('h')
+            || (asset.platform == "linux-desktop" && !l.starts_with(['d', '-']))
+    }) {
         bail!("Release archives may not contain symbolic or hard links");
     }
     if asset.platform == "macos" {
@@ -1028,6 +1101,36 @@ fn unpack(staged: &Staged) -> Result<PathBuf> {
             .arg(&staged.archive)
             .arg("-C")
             .arg(&destination))?;
+    }
+    if asset.platform == "linux-desktop" {
+        let prefix = destination.join("Jam");
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(prefix.join("share/jam/release.json"))?)?;
+        anyhow::ensure!(
+            marker["version"] == staged.release.version
+                && marker["platform"] == asset.platform
+                && marker["arch"] == asset.arch,
+            "Packaged Linux desktop metadata differs from signed manifest"
+        );
+        for binary in ["Jam", "jam", "jamd"] {
+            anyhow::ensure!(
+                prefix
+                    .join("bin")
+                    .join(binary)
+                    .symlink_metadata()?
+                    .is_file(),
+                "Missing desktop executable {binary}"
+            );
+        }
+        let version = Command::new(prefix.join("bin/jam"))
+            .arg("--version")
+            .output()?;
+        anyhow::ensure!(
+            version.status.success()
+                && std::str::from_utf8(&version.stdout)?.trim()
+                    == format!("jam {}", staged.release.version),
+            "Packaged CLI failed version verification"
+        );
     }
     Ok(destination)
 }
@@ -1099,17 +1202,13 @@ pub fn apply(path: &Path) -> Result<()> {
         // Before preparation, no app, daemon or live state has been changed.
         // A refusal (such as fresh sessions invalidating consent) must not
         // run restoration or relaunch another copy of the still-running app.
-        if cfg!(target_os = "macos") && journal.phase == "staged" {
+        if desktop::desktop_release(&journal.staged.release) && journal.phase == "staged" {
             journal.error = Some(format!("{error:#}"));
             save_journal(path, &mut journal, "abandoned")?;
             return result;
         }
         if journal.plan.local_running {
-            let expected = if cfg!(target_os = "macos") {
-                journal.plan.installation.join("Contents/MacOS/jamd")
-            } else {
-                journal.plan.installation.join("jamd")
-            };
+            let expected = desktop::daemon_for_plan(&journal, false)?;
             if let Ok(expected) = fs::canonicalize(expected) {
                 let _ = owned_call(
                     &crate::socket(),
@@ -1151,7 +1250,6 @@ pub fn apply(path: &Path) -> Result<()> {
     }
     result
 }
-#[cfg(target_os = "macos")]
 fn candidate_path(path: &Path, journal: &Journal) -> Result<PathBuf> {
     Ok(journal
         .plan
@@ -1186,7 +1284,6 @@ fn owned_call(socket: &Path, executable: &Path, request: crate::Request) -> Resu
         reply => Ok(reply),
     }
 }
-#[cfg(target_os = "macos")]
 fn stop_owned_rollback_daemon(
     socket: &Path,
     installation: &Path,
@@ -1197,7 +1294,7 @@ fn stop_owned_rollback_daemon(
     if !crash_recovery::daemon_present(socket)? {
         return Ok(());
     }
-    let executable = fs::canonicalize(installation.join("Contents/MacOS/jamd"))?;
+    let executable = fs::canonicalize(installation.join(desktop::DAEMON))?;
     let crate::Message::HostInfo {
         release_version,
         build,
@@ -1244,7 +1341,6 @@ fn stop_owned_rollback_daemon(
     }
     wait_stopped(socket)
 }
-#[cfg(target_os = "macos")]
 fn rollback_files_at(
     path: &Path,
     journal: &mut Journal,
@@ -1253,13 +1349,12 @@ fn rollback_files_at(
     after_exchange: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
     let destination = journal.plan.installation.clone();
-    let marker: serde_json::Value = serde_json::from_slice(&fs::read(
-        destination.join("Contents/Resources/release.json"),
-    )?)?;
+    let marker: serde_json::Value =
+        serde_json::from_slice(&fs::read(destination.join(desktop::MARKER))?)?;
     if marker["version"] == journal.staged.release.version {
         let previous = candidate_path(path, journal)?;
         let previous_marker: serde_json::Value =
-            serde_json::from_slice(&fs::read(previous.join("Contents/Resources/release.json"))?)?;
+            serde_json::from_slice(&fs::read(previous.join(desktop::MARKER))?)?;
         if semver::Version::parse(
             previous_marker["version"]
                 .as_str()
@@ -1328,8 +1423,7 @@ fn rollback_files_at(
     Ok(())
 }
 fn recover_previous(path: &Path, journal: &Journal) -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
+    if desktop::desktop_release(&journal.staged.release) {
         let mut rollback = read_journal(path)?;
         rollback_files_at(
             path,
@@ -1339,7 +1433,7 @@ fn recover_previous(path: &Path, journal: &Journal) -> Result<()> {
             || Ok(()),
         )?;
         let destination = &journal.plan.installation;
-        let mut restore = Command::new(destination.join("Contents/Resources/bin/jam"));
+        let mut restore = Command::new(destination.join(desktop::CLI));
         restore.arg("__upgrade-restore").arg(path);
         if !path
             .parent()
@@ -1355,10 +1449,6 @@ fn recover_previous(path: &Path, journal: &Journal) -> Result<()> {
             relaunch(journal)?;
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (path, journal);
-    }
     Ok(())
 }
 fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
@@ -1366,12 +1456,10 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
         return Ok(());
     }
     let extracted = unpack(&journal.staged)?;
-    #[cfg(target_os = "macos")]
-    {
+    if desktop::desktop_release(&journal.staged.release) {
         let destination = journal.plan.installation.clone();
-        let marker: serde_json::Value = serde_json::from_slice(&fs::read(
-            destination.join("Contents/Resources/release.json"),
-        )?)?;
+        let marker: serde_json::Value =
+            serde_json::from_slice(&fs::read(destination.join(desktop::MARKER))?)?;
         let installed = semver::Version::parse(
             marker["version"]
                 .as_str()
@@ -1395,9 +1483,14 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
             if candidate.exists() {
                 fs::remove_dir_all(&candidate)?;
             }
-            run(Command::new("/usr/bin/ditto")
-                .arg(extracted.join("Jam.app"))
-                .arg(&candidate))?;
+            let mut copy = if cfg!(target_os = "macos") {
+                Command::new("/usr/bin/ditto")
+            } else {
+                let mut copy = Command::new("cp");
+                copy.args(["-a", "--reflink=auto", "--"]);
+                copy
+            };
+            run(copy.arg(extracted.join(desktop::BUNDLE)).arg(&candidate))?;
             sync_tree(&candidate)?;
             save_journal(path, journal, "prepared")?;
             if journal.plan.local_running {
@@ -1407,7 +1500,7 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
                     .iter()
                     .find(|target| target.endpoint.is_empty())
                     .context("Missing local upgrade consent")?;
-                let expected = journal.plan.installation.join("Contents/MacOS/jamd");
+                let expected = journal.plan.installation.join(desktop::DAEMON);
                 if crate::protocol::local_daemon_executable(&crate::socket())? != expected {
                     bail!("Local daemon installation changed after consent. Left unchanged");
                 }
@@ -1415,11 +1508,7 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
             }
             // Only stop the exact managed app processes approved in the plan.
             for pid in &pids {
-                if process_path(*pid).as_ref() == Some(&destination.join("Contents/MacOS/Jam")) {
-                    unsafe {
-                        libc::kill(*pid, libc::SIGTERM);
-                    }
-                }
+                desktop::stop_app(*pid, &destination.join(desktop::APP))?;
             }
             let deadline = std::time::Instant::now() + Duration::from_secs(10);
             while !app_pids(&destination)?.is_empty() {
@@ -1449,7 +1538,7 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
             exchange(&destination, &candidate)?;
             save_journal(path, journal, "activated")?;
         }
-        let cli = destination.join("Contents/Resources/bin/jam");
+        let cli = destination.join(desktop::CLI);
         run(Command::new(&cli).arg("__upgrade-restore").arg(path))?;
         if !journal.plan.app_pids.is_empty() {
             relaunch(journal)?;
@@ -1457,9 +1546,7 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
         if candidate.exists() {
             fs::remove_dir_all(candidate)?;
         }
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
+    } else {
         // systemd-run places this helper in its own cgroup, outside the daemon
         // being restarted, unlike setsid alone.
         let mut installer = Command::new("python3");
@@ -1554,18 +1641,7 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
                 ..
             }) = crate::call_at(&crate::socket(), crate::Request::HostInfo)
             {
-                let expected = if cfg!(target_os = "macos") {
-                    journal.plan.installation.join("Contents/MacOS/jamd")
-                } else {
-                    fs::canonicalize(
-                        journal
-                            .plan
-                            .installation
-                            .parent()
-                            .context("Missing server parent")?
-                            .join("current/jamd"),
-                    )?
-                };
+                let expected = desktop::daemon_for_plan(&journal, true)?;
                 if crate::protocol::local_daemon_executable(&crate::socket())? != expected {
                     bail!("Another installation owns the daemon socket. It was left unchanged");
                 }
@@ -1605,18 +1681,7 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
             bail!("Upgrade boot hold is missing. Recover the installation before resuming work");
         }
         if held {
-            let expected = if cfg!(target_os = "macos") {
-                journal.plan.installation.join("Contents/MacOS/jamd")
-            } else {
-                fs::canonicalize(
-                    journal
-                        .plan
-                        .installation
-                        .parent()
-                        .context("Missing server parent")?
-                        .join("current/jamd"),
-                )?
-            };
+            let expected = desktop::daemon_for_plan(&journal, true)?;
             if !matches!(
                 owned_call(
                     &crate::socket(),
@@ -1644,7 +1709,9 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
         }
     }
     #[cfg(target_os = "linux")]
-    if crate::RELEASE_VERSION == journal.staged.release.version {
+    if !desktop::desktop_release(&journal.staged.release)
+        && crate::RELEASE_VERSION == journal.staged.release.version
+    {
         let source = journal.staged.directory.join("extracted");
         let mut command = Command::new("python3");
         command
@@ -1803,6 +1870,23 @@ pub fn cli(check_only: bool, yes: bool, json: bool) -> Result<()> {
         }
         return Ok(());
     }
+    #[cfg(target_os = "linux")]
+    if appimage::current().is_some() {
+        let release = result.release.context("Missing release")?;
+        appimage::Update::download(&release)?.apply(false)?;
+        if json {
+            println!(
+                "{}",
+                serde_json::json!({"version": release.version, "updated": true})
+            );
+        } else {
+            println!(
+                "Updated Jam to {}. Reopen the AppImage to use it.",
+                release.version
+            );
+        }
+        return Ok(());
+    }
     // Refuse developer/unmanaged locations before downloading anything.
     managed(&std::env::current_exe()?)?;
     let staged = stage(result.release.as_ref().unwrap())?;
@@ -1852,12 +1936,13 @@ pub fn cli(check_only: bool, yes: bool, json: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(target_os = "macos")]
     #[test]
     fn relaunch_keeps_an_existing_application_process() {
         let fixture = tempfile::tempdir().unwrap();
-        let installation = fs::canonicalize(fixture.path()).unwrap().join("Jam.app");
-        let executable = installation.join("Contents/MacOS/Jam");
+        let installation = fs::canonicalize(fixture.path())
+            .unwrap()
+            .join(desktop::BUNDLE);
+        let executable = installation.join(desktop::APP);
         fs::create_dir_all(executable.parent().unwrap()).unwrap();
         fs::copy("/bin/sleep", &executable).unwrap();
         let journal: Journal = serde_json::from_value(serde_json::json!({

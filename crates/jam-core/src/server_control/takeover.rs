@@ -72,7 +72,9 @@ fn running_server_state(info: &Value, status: &Value, foreign: bool) -> &'static
         "unsupported"
     } else if foreign {
         "takeover_required"
-    } else if status["compatible"] != true {
+    } else if status["compatible"] != true
+        || (status["update_available"] == true && status["management_available"] == false)
+    {
         "inspection_failed"
     } else if status["update_available"] == true {
         "update_available"
@@ -104,10 +106,26 @@ fn inspect(
         );
         // A bundle swap can unlink the old executable while its daemon is
         // still serving sessions. Live protocol metadata remains valid.
-        let executable = crate::protocol::local_daemon_executable_on(&stream)
-            .ok()
-            .filter(|path| path.is_file());
-        if let Some(executable) = &executable {
+        let executable = crate::protocol::local_daemon_executable_on(&stream).ok();
+        #[cfg(target_os = "linux")]
+        let replaced = value["compatible"] == true
+            && executable.as_ref().is_some_and(|path| {
+                use std::os::unix::fs::MetadataExt;
+                // Linux retains the mapped inode and its original name after an atomic rebuild.
+                let Ok(installed) = fs::canonicalize(daemon) else {
+                    return false;
+                };
+                let mut deleted_name = installed.into_os_string();
+                deleted_name.push(" (deleted)");
+                path.as_os_str() == deleted_name
+                    && fs::metadata(format!("/proc/{pid}/exe")).is_ok_and(|m| m.nlink() == 0)
+            });
+        #[cfg(not(target_os = "linux"))]
+        let replaced = false;
+        let executable = executable.filter(|path| replaced || path.is_file());
+        if let Some(executable) = &executable
+            && !replaced
+        {
             anyhow::ensure!(
                 matches!(
                     executable.file_name().and_then(|v| v.to_str()),
@@ -135,7 +153,7 @@ fn inspect(
         }
         value["management_available"] = json!(executable.is_some());
         if let Some(executable) = executable {
-            foreign = !belongs_to_installation(&executable, daemon)?;
+            foreign = !replaced && !belongs_to_installation(&executable, daemon)?;
             identity = json!({"pid":pid,"start":crate::protocol::process_start(pid)?,"executable":executable,"build":info["build"]});
         }
     }

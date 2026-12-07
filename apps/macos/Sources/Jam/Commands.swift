@@ -273,11 +273,11 @@ extension Store {
       beginWorkspaceRemoval(w, action: .close(group: group))
       return
     }
-    presentRemovalConfirmation(w, action: .close(group: group))
+    presentRemovalConfirmation(w, target: .workspace(.close(group: group)))
   }
   func removeWorktree(_ w: Workspace, force: Bool = false) {
     guard config?.allowWorkspaceDeletion != false, !isWorkspacePending(w.id) else { return }
-    presentRemovalConfirmation(w, action: .delete(force: force))
+    presentRemovalConfirmation(w, target: .workspace(.delete(force: force)))
   }
   func reloadConfig() {
     do {

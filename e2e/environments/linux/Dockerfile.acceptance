@@ -1,10 +1,13 @@
 FROM jam-e2e-wayland
 USER root
+ARG QEMU_PACKAGES="qemu-system-aarch64-core edk2-aarch64"
+ARG QEMU_BINARY=qemu-system-aarch64
+ARG VM_FIRMWARE=/usr/share/edk2/aarch64/QEMU_EFI.fd
 RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates \
       install -y --setopt=install_weak_deps=False \
-      openssh-clients openssl qemu-system-aarch64-core qemu-img edk2-aarch64 xorriso \
+      openssh-clients openssl qemu-img xorriso $QEMU_PACKAGES \
     && dnf clean all \
-    && test -f /usr/share/edk2/aarch64/QEMU_EFI.fd \
-    && qemu-system-aarch64 --version \
+    && test -f "$VM_FIRMWARE" \
+    && "$QEMU_BINARY" --version \
     && xorriso -version
 USER tester

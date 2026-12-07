@@ -70,6 +70,7 @@ struct ServerAction: Identifiable {
   let endpoint: String
   let name: String
   let kind: Kind
+  var dismissOnRecovery = false
   var id: String { endpoint + ":" + String(describing: kind) }
 }
 

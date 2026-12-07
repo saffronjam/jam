@@ -105,25 +105,29 @@ jobs:
           docker build -t jam-fixture-builder -f scripts/Remote.Dockerfile .
       - name: Build compatible releases and server variants
         run: |
-          for variant in "$BASELINE_VERSION" "$TARGET_VERSION" previous incompatible limited; do
+          for variant in "$BASELINE_VERSION" "$TARGET_VERSION" previous incompatible limited rollback; do
             version="$variant"
             extra=()
             case "$variant" in
               previous) version=0.0.3 ;;
+              rollback) version="$TARGET_VERSION"; extra=(--failing-daemon) ;;
               incompatible) version="$BASELINE_VERSION"; extra=(--wire-protocol jam/6:e2e-incompatible) ;;
               limited) version="$BASELINE_VERSION"; extra=(--limited-capabilities) ;;
             esac
             python3 scripts/e2e/prepare_variant.py --source "$PWD" --output "$PWD/.cache/variants/$variant" \
               --version "$version" --cargo-target "$PWD/.cache/fixture-target" "${extra[@]}"
-            docker run --rm -v "$PWD:/work" -w "/work/.cache/variants/$variant" \
+            # Cargo tracks the trust path, so same-version variants rebuild Jam.
+            fixture_trust="/work/.cache/variants/$variant/trust"
+            docker run --rm -v "$PWD:/work" -v "$PWD/build/e2e-trust:$fixture_trust:ro" -w "/work/.cache/variants/$variant" \
               -e CARGO_BUILD_JOBS=2 -e CARGO_TARGET_DIR=/work/.cache/fixture-target \
               -e JAM_FIXTURE_ORIGIN=https://localhost:49651 \
-              -e JAM_FIXTURE_CA_FILE=/work/build/e2e-trust/ca.pem \
-              -e JAM_FIXTURE_UPDATE_KEY_FILE=/work/build/e2e-trust/update-public-key.hex \
+              -e JAM_FIXTURE_CA_FILE="$fixture_trust/ca.pem" \
+              -e JAM_FIXTURE_UPDATE_KEY_FILE="$fixture_trust/update-public-key.hex" \
               jam-fixture-builder python3 scripts/remote-build.py --fixture-services
             output="build/e2e-input/v$version"
             asset="jam-v$version-linux-$FIXTURE_ARCH.tar.gz"
             case "$variant" in
+              rollback) output="build/e2e-input/rollback/v$version" ;;
               previous|incompatible|limited)
                 output="build/e2e-input/$variant"
                 asset="jam-$variant-linux-$FIXTURE_ARCH.tar.gz"
@@ -141,8 +145,62 @@ jobs:
           name: fixture-remote-${{ matrix.arch }}
           path: build/e2e-input/
           if-no-files-found: error
-  macos:
+  linux-desktop:
     needs: [trust, linux]
+    if: needs.trust.outputs.cached != 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.97.1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fixture-release-trust
+          path: build/e2e-trust
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: fixture-remote-*
+          merge-multiple: true
+          path: build/e2e-input
+      - name: Package baseline, update and rollback Linux desktops
+        env:
+          JAM_BOOTSTRAP_CACHE: ${{ github.workspace }}/.cache
+          JAM_FIXTURE_ORIGIN: https://localhost:49651
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+          cargo fetch --locked
+          python3 scripts/bootstrap.py
+          export PATH="$JAM_BOOTSTRAP_CACHE/zig:$PATH"
+          for variant in "v$BASELINE_VERSION" "v$TARGET_VERSION" "rollback/v$TARGET_VERSION"; do
+            version=${variant##*v}
+            source="$PWD/.cache/variants/$variant"
+            extra=()
+            if [[ "$variant" == rollback/* ]]; then extra+=(--failing-daemon); fi
+            python3 scripts/e2e/prepare_variant.py --source "$PWD" --output "$source" \
+              --version "$version" --cargo-target "$PWD/.cache/fixture-target" "${extra[@]}"
+            ln -s "$PWD/build/e2e-trust" "$source/trust"
+            export JAM_FIXTURE_CA_FILE="$source/trust/ca.pem"
+            export JAM_FIXTURE_UPDATE_KEY_FILE="$source/trust/update-public-key.hex"
+            directory="$PWD/build/e2e-input/$variant"
+            python3 "$source/scripts/package-linux.py" --fixture-services --prefix "$source/build/desktop" \
+              --servers "$directory/remote" --release-dir "$directory"
+          done
+          python3 e2e/fixtures/sign_releases.py --linux-desktop --artifacts build/e2e-input \
+            --trust build/e2e-trust --versions "$BASELINE_VERSION" "$TARGET_VERSION" \
+            --rollback-version "$TARGET_VERSION" --daemon ".cache/variants/v$BASELINE_VERSION/build/desktop/bin/jamd"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fixture-linux-desktops
+          path: |
+            build/e2e-input/**/Jam-*-linux-desktop-x86_64.tar.gz
+            build/e2e-input/**/manifest-linux-desktop.*
+          if-no-files-found: error
+  macos:
+    needs: [trust, linux, linux-desktop]
     if: needs.trust.outputs.cached != 'true'
     runs-on: macos-26
     timeout-minutes: 90
@@ -167,6 +225,10 @@ jobs:
         with:
           pattern: fixture-remote-*
           merge-multiple: true
+          path: build/e2e-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fixture-linux-desktops
           path: build/e2e-input
       - name: Build both managed macOS application versions
         run: |
@@ -198,8 +260,11 @@ jobs:
           variant="$PWD/.cache/variants/rollback"
           python3 scripts/e2e/prepare_variant.py --source "$PWD" --output "$variant" \
             --version "$TARGET_VERSION" --cargo-target "$PWD/.cache/fixture-target" --failing-daemon
+          ln -s "$PWD/build/e2e-trust" "$variant/trust"
+          export JAM_FIXTURE_CA_FILE="$variant/trust/ca.pem"
+          export JAM_FIXTURE_UPDATE_KEY_FILE="$variant/trust/update-public-key.hex"
           mkdir -p "$variant/build/remote"
-          cp "build/e2e-input/v$TARGET_VERSION/remote/"* "$variant/build/remote/"
+          cp "build/e2e-input/rollback/v$TARGET_VERSION/remote/"* "$variant/build/remote/"
           (cd "$variant" && scripts/release/build-macos.sh --fixture-services)
           output="build/e2e-input/rollback/v$TARGET_VERSION"
           mkdir -p "$output"

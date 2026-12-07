@@ -1,0 +1,541 @@
+mod meters;
+
+use crate::sidebar::{section_label, transition};
+use adw::prelude::*;
+use futures_channel::mpsc;
+use gtk::{Orientation, glib};
+use jam_client::usage::{self, Host, Page, Source, provider_name};
+use jam_core::usage::{LOGIN_REQUIRED, Provider, RATE_LIMITED, Report};
+use meters::Meters;
+use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
+
+pub struct Usage {
+    pub view: gtk::Revealer,
+    content: gtk::Box,
+    header: gtk::Box,
+    providers: [(Provider, gtk::Revealer, RefCell<Option<Card>>); 2],
+    pollers: RefCell<BTreeMap<String, mpsc::Sender<()>>>,
+    hosts: RefCell<BTreeMap<String, Host>>,
+    pages: RefCell<Vec<Page>>,
+    selected: RefCell<Option<String>>,
+    endpoint: RefCell<String>,
+    enabled: RefCell<Vec<String>>,
+    open_details: RefCell<Option<OpenDetails>>,
+}
+
+struct OpenDetails {
+    endpoint: String,
+    profile_key: String,
+    account: Option<String>,
+    account_label: Option<String>,
+    offline: bool,
+    popover: glib::WeakRef<gtk::Popover>,
+    meters: Meters,
+    notes: gtk::Box,
+    updated: gtk::Label,
+}
+
+struct Card {
+    source: Rc<RefCell<Source>>,
+    meters: Meters,
+    error: gtk::Label,
+}
+
+impl Card {
+    fn matches(&self, src: &Source) -> bool {
+        let previous = self.source.borrow();
+        previous.endpoint == src.endpoint
+            && previous.report.profile_key == src.report.profile_key
+            && previous.report.account_key == src.report.account_key
+            && previous.report.account_label == src.report.account_label
+            && has_details(&previous.report) == has_details(&src.report)
+    }
+
+    fn update(&self, src: &Source) {
+        self.meters.update(&src.report);
+        let message = src.report.display_error().filter(|s| *s != RATE_LIMITED);
+        if message == Some(LOGIN_REQUIRED) {
+            self.meters.view.set_visible(false);
+        }
+        self.error.set_label(message.unwrap_or_default());
+        self.error.set_visible(message.is_some());
+        self.source.replace(src.clone());
+    }
+}
+
+fn has_details(report: &Report) -> bool {
+    match report.display_error() {
+        Some(LOGIN_REQUIRED) => false,
+        Some(RATE_LIMITED) => {
+            report.account_key.is_some() || !report.windows.is_empty() || report.extra.is_some()
+        }
+        _ => true,
+    }
+}
+
+impl Usage {
+    pub fn new(enabled: Vec<String>) -> Rc<Self> {
+        let view = transition::new(gtk::RevealerTransitionType::SlideUp, 240);
+        let content = gtk::Box::new(Orientation::Vertical, 0);
+        content.set_margin_start(12);
+        content.set_margin_end(12);
+        content.set_margin_bottom(10);
+        content.set_margin_top(8);
+        let header = gtk::Box::new(Orientation::Horizontal, 2);
+        header.set_margin_top(6);
+        content.append(&header);
+        let providers = [Provider::Codex, Provider::Claude].map(|provider| {
+            let slide = transition::new(gtk::RevealerTransitionType::SlideUp, 240);
+            content.append(&slide);
+            (provider, slide, RefCell::new(None))
+        });
+        view.set_child(Some(&content));
+        Rc::new(Self {
+            view,
+            content,
+            header,
+            providers,
+            pollers: Default::default(),
+            enabled: RefCell::new(enabled),
+            hosts: Default::default(),
+            pages: Default::default(),
+            selected: Default::default(),
+            endpoint: Default::default(),
+            open_details: Default::default(),
+        })
+    }
+    pub fn update(self: &Rc<Self>, endpoint: &str, name: &str, data: Option<Vec<Report>>) {
+        let mut hosts = self.hosts.borrow_mut();
+        let host = hosts.entry(endpoint.to_owned()).or_default();
+        host.name = name.to_owned();
+        let offline = data.is_none();
+        if let Some(reports) = data {
+            if !host.offline && host.reports == reports {
+                return;
+            }
+            host.reports = reports;
+        } else if host.offline {
+            return;
+        }
+        host.offline = offline;
+        if let Some(open) = self.open_details.borrow().as_ref()
+            && open.endpoint == endpoint
+            && let Some(popover) = open.popover.upgrade()
+        {
+            if let Some(report) = host
+                .reports
+                .iter()
+                .find(|r| r.profile_key == open.profile_key)
+                && has_details(report)
+                && report.account_key == open.account
+                && report.account_label == open.account_label
+                && offline == open.offline
+            {
+                open.update(report, name);
+            } else {
+                popover.popdown();
+            }
+        }
+        drop(hosts);
+        self.rebuild();
+    }
+    pub fn remove(self: &Rc<Self>, endpoint: &str) {
+        self.pollers.borrow_mut().remove(endpoint);
+        self.hosts.borrow_mut().remove(endpoint);
+        if let Some(open) = self.open_details.borrow().as_ref()
+            && open.endpoint == endpoint
+            && let Some(popover) = open.popover.upgrade()
+        {
+            popover.popdown();
+        }
+        self.rebuild();
+    }
+    pub fn poll_wakeup(&self, endpoint: &str) -> mpsc::Receiver<()> {
+        let (sender, receiver) = mpsc::channel(1);
+        self.pollers.borrow_mut().insert(endpoint.into(), sender);
+        receiver
+    }
+
+    fn refresh_after_reset(self: &Rc<Self>, source: &Source) {
+        let wake = |usage: &Usage, endpoint: &str| {
+            if let Some(sender) = usage.pollers.borrow_mut().get_mut(endpoint) {
+                let _ = sender.try_send(());
+            }
+        };
+        wake(self, &source.endpoint);
+        let source = source.clone();
+        let usage = Rc::downgrade(self);
+        glib::timeout_add_local_once(std::time::Duration::from_millis(350), move || {
+            let Some(usage) = usage.upgrade() else { return };
+            let still_waiting = usage
+                .hosts
+                .borrow()
+                .get(&source.endpoint)
+                .is_some_and(|host| {
+                    !host.offline
+                        && host.reports.iter().any(|r| {
+                            r.profile_key == source.report.profile_key
+                                && r.account_key == source.report.account_key
+                                && r.windows == source.report.windows
+                                && r.last_success_at == source.report.last_success_at
+                        })
+                });
+            if still_waiting {
+                wake(&usage, &source.endpoint);
+            }
+        });
+    }
+
+    pub fn configure(self: &Rc<Self>, enabled: Vec<String>) {
+        self.enabled.replace(enabled);
+        self.rebuild();
+    }
+    fn rebuild(self: &Rc<Self>) {
+        let pages = usage::pages(&self.hosts.borrow(), &self.enabled.borrow());
+        if *self.pages.borrow() != pages {
+            self.pages.replace(pages);
+            self.render();
+        }
+    }
+    pub fn select(self: &Rc<Self>, endpoint: &str) {
+        if *self.endpoint.borrow() != endpoint {
+            self.endpoint.replace(endpoint.into());
+            self.selected.take();
+            self.render();
+        }
+    }
+    fn render(self: &Rc<Self>) {
+        let pages = self.pages.borrow();
+        if pages.is_empty() {
+            transition::show(&self.view, false);
+            return;
+        }
+        while let Some(widget) = self.header.first_child() {
+            self.header.remove(&widget);
+        }
+        let index = pages
+            .iter()
+            .position(|p| Some(&p.id) == self.selected.borrow().as_ref())
+            .or_else(|| {
+                pages
+                    .iter()
+                    .position(|p| p.endpoints.contains(self.endpoint.borrow().as_str()))
+            })
+            .unwrap_or(0);
+        let page = &pages[index];
+        let heading = gtk::Box::new(Orientation::Horizontal, 4);
+        heading.append(&section_label("USAGE"));
+        if pages.len() > 1 {
+            let page_label = section_label(&format!("({})", page.label));
+            page_label.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+            heading.append(&page_label);
+        }
+        heading.set_hexpand(true);
+        self.header.append(&heading);
+        if pages.len() > 1 {
+            for (name, icon, next) in [
+                (
+                    "Previous usage account",
+                    "go-previous-symbolic",
+                    (index + pages.len() - 1) % pages.len(),
+                ),
+                (
+                    "Next usage account",
+                    "go-next-symbolic",
+                    (index + 1) % pages.len(),
+                ),
+            ] {
+                let button = named(name);
+                button.set_icon_name(icon);
+                button.add_css_class("jam-sidebar-action");
+                let id = pages[next].id.clone();
+                button.connect_clicked(glib::clone!(
+                    #[weak(rename_to=usage)]
+                    self,
+                    move |_| {
+                        usage.selected.replace(Some(id.clone()));
+                        usage.render();
+                    }
+                ));
+                self.header.append(&button);
+            }
+        }
+        for (kind, slide, card) in &self.providers {
+            let Some(src) = page
+                .providers
+                .iter()
+                .find(|src| src.report.provider == *kind)
+            else {
+                transition::show(slide, false);
+                continue;
+            };
+            if let Some(card) = card.borrow().as_ref().filter(|card| card.matches(src)) {
+                card.update(src);
+                transition::show(slide, true);
+                continue;
+            }
+            let provider = provider_name(src.report.provider);
+            let content = gtk::Box::new(Orientation::Vertical, 3);
+            content.append(&provider_heading(
+                provider,
+                src.report.account_label.as_deref(),
+                false,
+            ));
+            let meters = Meters::new(false);
+            content.append(&meters.view);
+            let error = text("");
+            error.add_css_class("caption");
+            content.append(&error);
+            let source = Rc::new(RefCell::new(src.clone()));
+            let widget: gtk::Widget = if has_details(&src.report) {
+                let button = named(&format!("Show {provider} usage details"));
+                button.add_css_class("jam-usage-card");
+                button.set_child(Some(&content));
+                button.connect_clicked(glib::clone!(
+                    #[weak(rename_to = usage)]
+                    self,
+                    #[strong]
+                    source,
+                    move |b| {
+                        if let Some(open) = details(b, &usage, &source.borrow()) {
+                            usage.open_details.replace(Some(open));
+                        }
+                    }
+                ));
+                button.upcast()
+            } else {
+                content.add_css_class("jam-usage-card");
+                content.upcast()
+            };
+            let next_card = Card {
+                source,
+                meters,
+                error,
+            };
+            next_card.update(src);
+            widget.set_margin_top(6);
+            slide.set_child(Some(&widget));
+            card.replace(Some(next_card));
+            transition::show(slide, true);
+        }
+        transition::show(&self.view, true);
+    }
+}
+
+fn named(label: &str) -> gtk::Button {
+    let button = gtk::Button::new();
+    button.add_css_class("flat");
+    button.update_property(&[gtk::accessible::Property::Label(label)]);
+    button
+}
+
+pub fn text(value: &str) -> gtk::Label {
+    gtk::Label::builder()
+        .label(value)
+        .xalign(0.)
+        .wrap(true)
+        .build()
+}
+
+fn provider_heading(title: &str, account: Option<&str>, selectable: bool) -> gtk::Box {
+    let row = gtk::Box::new(Orientation::Horizontal, 8);
+    let title = gtk::Label::new(Some(title));
+    title.add_css_class("heading");
+    row.append(&title);
+    if let Some(account) = account {
+        let label = gtk::Label::builder()
+            .label(account)
+            .hexpand(true)
+            .xalign(1.)
+            .ellipsize(gtk::pango::EllipsizeMode::Middle)
+            .tooltip_text(account)
+            .selectable(selectable)
+            .css_classes(["caption", "dim-label"])
+            .build();
+        row.append(&label);
+    }
+    row
+}
+
+fn timestamp(seconds: i64) -> Option<String> {
+    glib::DateTime::from_unix_local(seconds)
+        .ok()?
+        .format("%x %X")
+        .ok()
+        .map(Into::into)
+}
+
+fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<OpenDetails> {
+    let anchor = &usage.content;
+    let r = &source.report;
+    let dialog = gtk::Popover::builder()
+        .position(gtk::PositionType::Right)
+        .autohide(true)
+        .build();
+    let rect = button.compute_bounds(anchor)?;
+    dialog.set_parent(anchor);
+    dialog.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
+        rect.x() as i32,
+        rect.y() as i32,
+        rect.width() as i32,
+        rect.height() as i32,
+    )));
+    let panel = gtk::Box::new(Orientation::Vertical, 14);
+    panel.set_width_request(368);
+    panel.set_margin_top(16);
+    panel.set_margin_bottom(16);
+    panel.set_margin_start(16);
+    panel.set_margin_end(16);
+    panel.append(&provider_heading(
+        &format!("{} usage", provider_name(r.provider)),
+        r.account_label.as_deref(),
+        true,
+    ));
+    panel.append(&gtk::Separator::new(Orientation::Horizontal));
+    let body = gtk::Box::new(Orientation::Vertical, 14);
+    let meters = Meters::new(true);
+    body.append(&meters.view);
+    let notes = gtk::Box::new(Orientation::Vertical, 14);
+    body.append(&notes);
+    let resets = gtk::Box::new(Orientation::Vertical, 7);
+    let reset_section = gtk::Revealer::builder()
+        .transition_type(gtk::RevealerTransitionType::Crossfade)
+        .transition_duration(180)
+        .child(&resets)
+        .reveal_child(true)
+        .build();
+    body.append(&reset_section);
+    resets.append(&gtk::Separator::new(Orientation::Horizontal));
+    if r.account_key.is_none() {
+        resets.append(&text(
+            "Account identity unavailable. Refresh usage after signing in.",
+        ));
+    } else if source.offline {
+        resets.append(&text("Reconnect to check availability."));
+    } else {
+        let source = source.clone();
+        crate::usage_resets::install(
+            &resets,
+            &reset_section,
+            &source,
+            glib::clone!(
+                #[weak]
+                usage,
+                #[strong]
+                source,
+                move || usage.refresh_after_reset(&source)
+            ),
+        );
+    }
+    let done = gtk::Button::with_label("Done");
+    done.set_halign(gtk::Align::End);
+    done.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        move |_| {
+            dialog.popdown();
+        }
+    ));
+    let footer = gtk::Box::new(Orientation::Horizontal, 0);
+    let updated = text("");
+    updated.set_css_classes(&["caption", "dim-label"]);
+    updated.set_hexpand(true);
+    footer.append(&updated);
+    footer.append(&done);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height(395)
+        .child(&body)
+        .build();
+    panel.append(&scroll);
+    panel.append(&gtk::Separator::new(Orientation::Horizontal));
+    panel.append(&footer);
+    dialog.set_child(Some(&panel));
+    dialog.connect_map(move |popover| {
+        done.grab_focus();
+        crate::motion::animate(
+            popover,
+            200,
+            glib::clone!(
+                #[weak]
+                popover,
+                move |progress| popover.set_opacity(progress)
+            ),
+        );
+    });
+    dialog.connect_closed(|p| p.unparent());
+    let open = OpenDetails {
+        endpoint: source.endpoint.clone(),
+        profile_key: r.profile_key.clone(),
+        account: r.account_key.clone(),
+        account_label: r.account_label.clone(),
+        offline: source.offline,
+        popover: dialog.downgrade(),
+        meters,
+        notes,
+        updated,
+    };
+    open.update(r, &source.machine);
+    dialog.popup();
+    Some(open)
+}
+
+impl OpenDetails {
+    fn update(&self, report: &Report, machine: &str) {
+        self.meters.update(report);
+        let mut lines = Vec::new();
+        if report.account_label.is_none() {
+            lines.push(format!("{machine} · Account email unavailable"));
+        }
+        if let Some(extra) = &report.extra {
+            if let Some(n) = extra.balance {
+                lines.push(format!("{n:.0} {}", extra.unit));
+            }
+            if let Some(used) = extra.used
+                && !extra
+                    .limit
+                    .is_some_and(|v| v.is_finite() && v > 0. && used.is_finite())
+            {
+                let limit = extra.limit.map(|v| format!(" / {v}")).unwrap_or_default();
+                lines.push(format!("{} · {used}{limit} {}", extra.label, extra.unit));
+            }
+        }
+        match report.display_error() {
+            Some(RATE_LIMITED) => {}
+            Some(error) => lines.push(error.to_owned()),
+            None if self.meters.is_empty() => lines.push(
+                if report.checking {
+                    "Reading usage…"
+                } else {
+                    "No usage limits reported"
+                }
+                .into(),
+            ),
+            _ => {}
+        }
+        if self.offline {
+            lines.push(format!("Showing last known usage from {machine}."));
+        }
+        let mut next = self.notes.first_child();
+        for line in &lines {
+            if let Some(child) = next {
+                next = child.next_sibling();
+                child.downcast::<gtk::Label>().unwrap().set_label(line);
+            } else {
+                self.notes.append(&text(line));
+            }
+        }
+        while let Some(child) = next {
+            next = child.next_sibling();
+            self.notes.remove(&child);
+        }
+        self.notes.set_visible(!lines.is_empty());
+        let updated = report
+            .last_success_at
+            .and_then(timestamp)
+            .map(|t| format!("Updated {t}"));
+        self.updated
+            .set_label(updated.as_deref().unwrap_or_default());
+    }
+}

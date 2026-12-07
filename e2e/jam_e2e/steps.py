@@ -212,6 +212,23 @@ done
             if time.monotonic() >= until:
                 break
             time.sleep(0.5)
+    elif op == "publish_preview_link":
+        [pane] = profile.layout()["panes"]
+        profile.call("pane", "link", "add", "--pane", pane["id"], "--name", args[0], "--url", args[1])
+    elif op == "remote_installation":
+        from .remote import peer_call, peer_command
+
+        if args[0] == "absent":
+            assert not profile.call("remote", "list")
+            peer_command(profile, 'test ! -e "$HOME/.local/share/jam/servers/current"')
+        else:
+            def registered():
+                return any(r["name"] == "New machine" and r["destination"] == "jam-fixture"
+                           for r in profile.call("remote", "list"))
+            wait(registered, "machine registered after a successful install", timeout=90)
+            assert peer_command(profile, "systemctl --user is-active jamd.service").strip() == "active"
+            assert peer_call(profile, "daemon", "info")["HostInfo"]["incarnation"]
+            ui.element("New machine", "machine", timeout=30)
     elif op == "remote_linger":
         from .remote import peer_command
 
@@ -970,7 +987,7 @@ done
         receipt = profile.socket.parent / "release.json"
         if op == "restart_server":
             before = json.loads(receipt.read_text())
-            ui.context("Local")
+            ui.context("Local", "machine")
             ui.click("Restart Server…")
             ui.click("Restart Server", "button")
         else:

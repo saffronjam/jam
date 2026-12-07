@@ -39,6 +39,8 @@ HTTPS = (
     "usage-configured-login",
     "usage-auth-error",
     "usage-rate-limited",
+    "usage-throttled-invalid-login",
+    "update-current",
     "update-available",
     "update-slow-prepare",
     "update-foreign-server",
@@ -49,6 +51,7 @@ HTTPS = (
     "update-rollback",
 )
 REMOTE = (
+    "remote-blank",
     "remote-connected",
     "remote-creation-transport",
     "remote-long-sidebar",
@@ -239,7 +242,7 @@ def build(
                     raise ValueError("Missing absolute VM resource: " + name)
             from fetch_vm_image import fetch
 
-            fetch(Path(vm["image"]))
+            fetch(Path(vm["image"]), "amd64" if Path(vm["qemu"]).name == "qemu-system-x86_64" else "arm64")
         (output / "remote").mkdir(exist_ok=True)
         shutil.copy2(remote_archive, output / "remote/server.tar.gz")
         if any(variants.values()):
@@ -284,12 +287,22 @@ def build(
                 shutil.copy2(archive, output / f"remote/{name}.tar.gz")
             builds["archives"] = receipts
             (output / "remote/builds.json").write_text(json.dumps(builds) + "\n")
-    (output / "manifest.json").write_text(
-        json.dumps(recipes(ssh_image, engine, vm,
-                           unmanaged=(output / "releases/unmanaged/Jam-macos-arm64.zip").is_file(),
-                           **{name: bool(path) for name, path in variants.items()}),
-                   indent=2) + "\n"
-    )
+    unmanaged_mac = "releases/unmanaged/Jam-macos-arm64.zip"
+    baseline_linux = "releases/v0.0.4/Jam-v0.0.4-linux-desktop-x86_64.tar.gz"
+    has_linux = releases is not None and (output / baseline_linux).is_file()
+    has_unmanaged_mac = releases is not None and (output / unmanaged_mac).is_file()
+    catalog = recipes(ssh_image, engine, vm, unmanaged=has_linux or has_unmanaged_mac,
+                      **{name: bool(path) for name, path in variants.items()})
+    for recipe, spec in catalog["recipes"].items():
+        if has_linux and recipe.startswith("update-"):
+            installs = spec.setdefault("installations", {})
+            installs["linux"] = baseline_linux
+            if "macos" in installs and not has_unmanaged_mac:
+                del installs["macos"]
+            managed_mac = "releases/v0.0.4/Jam-v0.0.4-macos-arm64.zip"
+            if recipe != "update-unmanaged" and (output / managed_mac).is_file():
+                installs["macos"] = managed_mac
+    (output / "manifest.json").write_text(json.dumps(catalog, indent=2) + "\n")
 
 
 def main():

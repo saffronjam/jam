@@ -15,18 +15,17 @@ def original_texts(directory):
 
 
 def collect():
-    metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--locked', '--format-version', '1'], cwd=ROOT))
+    metadata_args = ['cargo', 'metadata', '--locked', '--format-version', '1', '--features', 'jam-linux/desktop']
+    metadata = json.loads(subprocess.check_output(metadata_args, cwd=ROOT))
     # Cargo metadata lists test-only and foreign-platform packages too. Follow
     # only normal/build edges reachable from the actual shipped entry points.
     shipped = set()
     for target, roots in (
         ('aarch64-apple-darwin', ('jam', 'jam-native')),
-        ('x86_64-unknown-linux-gnu', ('jam',)),
+        ('x86_64-unknown-linux-gnu', ('jam', 'jam-linux')),
         ('aarch64-unknown-linux-gnu', ('jam',)),
     ):
-        graph = json.loads(subprocess.check_output([
-            'cargo', 'metadata', '--locked', '--format-version', '1',
-            '--filter-platform', target], cwd=ROOT))
+        graph = json.loads(subprocess.check_output([*metadata_args, '--filter-platform', target], cwd=ROOT))
         nodes = {node['id']: node for node in graph['resolve']['nodes']}
         todo = [p['id'] for p in graph['packages'] if p['source'] is None and p['name'] in roots]
         reached = set()

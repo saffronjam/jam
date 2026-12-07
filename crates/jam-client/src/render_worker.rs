@@ -13,9 +13,29 @@ pub struct Frame {
 
 #[derive(Default)]
 pub struct RenderResult {
+    pub image: Option<Image>,
     pub text: Option<String>,
     pub presented: bool,
     pub error: Option<String>,
+}
+
+pub struct Pixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+pub enum Image {
+    Rgba(Pixels),
+    #[cfg(target_os = "linux")]
+    Dmabuf(jam_render::dmabuf::Dmabuf),
+}
+
+pub enum Output {
+    Surface,
+    Pixels,
+    #[cfg(target_os = "linux")]
+    Dmabuf(Vec<u64>),
 }
 
 #[derive(Default)]
@@ -23,12 +43,18 @@ struct Queue {
     frame: Option<Frame>,
     result: RenderResult,
     stopped: bool,
+    #[cfg(target_os = "linux")]
+    disable_export: bool,
 }
 
 pub struct RenderWorker(Arc<(Mutex<Queue>, Condvar)>);
 
 impl RenderWorker {
-    pub fn new(factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static) -> Self {
+    pub fn new(
+        factory: impl FnOnce() -> anyhow::Result<Renderer> + Send + 'static,
+        output: Output,
+        notify: jam_core::client::FrameNotifier,
+    ) -> Self {
         let worker = Self(Arc::default());
         let queue = worker.0.clone();
         std::thread::spawn(move || {
@@ -37,10 +63,16 @@ impl RenderWorker {
                 Ok(renderer) => renderer,
                 Err(error) => {
                     lock.lock().unwrap().result.error = Some(error.to_string());
+                    notify();
                     return;
                 }
             };
             let mut last_revision = None;
+            #[cfg(target_os = "linux")]
+            let mut modifiers = match &output {
+                Output::Dmabuf(supported) => renderer.dmabuf_modifiers(supported).ok(),
+                _ => None,
+            };
             loop {
                 let frame = {
                     let mut state = signal
@@ -51,19 +83,39 @@ impl RenderWorker {
                     if state.stopped {
                         return;
                     }
+                    #[cfg(target_os = "linux")]
+                    if state.disable_export {
+                        modifiers = None;
+                    }
                     state.frame.take().unwrap()
                 };
                 let Viewport(width, height, scale) = frame.viewport;
                 if let Some((foreground, background)) = frame.theme {
                     renderer.set_theme(foreground, background);
                 }
-                let result = renderer.render_with_cursor(
-                    &frame.terminal,
-                    width,
-                    height,
-                    scale,
-                    frame.cursor,
-                );
+                let result = renderer
+                    .render_with_cursor(&frame.terminal, width, height, scale, frame.cursor)
+                    .and_then(|_| {
+                        #[cfg(target_os = "linux")]
+                        if let Some(supported) = &modifiers {
+                            match renderer.export_dmabuf(supported) {
+                                Ok(image) => return Ok(Some(Image::Dmabuf(image))),
+                                Err(error) => {
+                                    eprintln!("Jam: cannot export terminal texture: {error}");
+                                    modifiers = None;
+                                }
+                            }
+                        }
+                        if !matches!(output, Output::Surface) {
+                            Ok(Some(Image::Rgba(Pixels {
+                                width,
+                                height,
+                                rgba: renderer.read_pixels()?,
+                            })))
+                        } else {
+                            Ok(None)
+                        }
+                    });
                 let text = if last_revision != Some(frame.revision) {
                     last_revision = Some(frame.revision);
                     Some(
@@ -91,10 +143,18 @@ impl RenderWorker {
                 };
                 let mut state = lock.lock().unwrap();
                 state.result.presented |= result.is_ok();
-                state.result.error = result.err().map(|error| error.to_string());
+                match result {
+                    Ok(image) => {
+                        state.result.image = image;
+                        state.result.error = None;
+                    }
+                    Err(error) => state.result.error = Some(error.to_string()),
+                }
                 if text.is_some() {
                     state.result.text = text;
                 }
+                drop(state);
+                notify();
             }
         });
         worker
@@ -109,6 +169,7 @@ impl RenderWorker {
     pub fn result(&self) -> RenderResult {
         let mut state = self.0.0.lock().unwrap();
         RenderResult {
+            image: state.result.image.take(),
             text: state.result.text.take(),
             presented: state.result.presented,
             error: state.result.error.clone(),
@@ -117,6 +178,10 @@ impl RenderWorker {
 
     pub fn discard_pending(&self) {
         self.0.0.lock().unwrap().frame = None;
+    }
+    #[cfg(target_os = "linux")]
+    pub fn disable_export(&self) {
+        self.0.0.lock().unwrap().disable_export = true;
     }
 }
 

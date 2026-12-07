@@ -21,7 +21,8 @@ def test_all_owned_cleanup_runs_after_a_normal_scenario(tmp_path, monkeypatch, f
     events = []
 
     def cleanup(name):
-        def run():
+        def run(**options):
+            assert options == ({"cleanup_installation": True} if name == "ui" else {})
             events.append(name)
             if failed_restore and name == "input_source":
                 raise RuntimeError("Native source restoration failed")

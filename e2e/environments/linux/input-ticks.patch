@@ -1,0 +1,57 @@
+diff --git a/inputsynth/main.cpp b/inputsynth/main.cpp
+--- a/inputsynth/main.cpp
++++ b/inputsynth/main.cpp
+@@ -45,7 +45,38 @@
+     const auto document = QJsonDocument::fromJson(actionFile.readAll());
+     const auto jsonObject = document.object();
+     const auto jsonActions = jsonObject.value(QStringLiteral("actions")).toArray();
+-    for (const auto &jsonActionSet : jsonActions) {
++    // WebDriver dispatches one tick across all devices before the next.
++    // In particular, a modifier must remain down during a pointer press.
++    QJsonArray ordered;
++    for (qsizetype tick = 0; ; ++tick) {
++        bool pending = false;
++        int pause = 0;
++        for (const auto &source : jsonActions) {
++            auto device = source.toObject();
++            const auto steps = device.value(QStringLiteral("actions")).toArray();
++            if (tick >= steps.size()) {
++                continue;
++            }
++            pending = true;
++            const auto step = steps.at(tick).toObject();
++            if (step.value(QStringLiteral("type")).toString() == QStringLiteral("pause")) {
++                pause = qMax(pause, step.value(QStringLiteral("duration")).toInt());
++                continue;
++            }
++            device.insert(QStringLiteral("actions"), QJsonArray{step});
++            ordered.append(device);
++        }
++        if (!pending) {
++            break;
++        }
++        if (pause > 0) {
++            QJsonObject step{{QStringLiteral("type"), QStringLiteral("pause")},
++                             {QStringLiteral("duration"), pause}};
++            ordered.append(QJsonObject{{QStringLiteral("type"), QStringLiteral("key")},
++                                       {QStringLiteral("actions"), QJsonArray{step}}});
++        }
++    }
++    for (const auto &jsonActionSet : ordered) {
+         if (auto inputType = jsonActionSet[QLatin1String("type")]; inputType == QLatin1String("key")) {
+             for (const auto &jsonAction : jsonActionSet[QStringLiteral("actions")].toArray()) {
+                 const auto hash = jsonAction.toObject().toVariantHash();
+diff --git a/selenium-webdriver-at-spi.py b/selenium-webdriver-at-spi.py
+--- a/selenium-webdriver-at-spi.py
++++ b/selenium-webdriver-at-spi.py
+@@ -106 +106 @@
+-    e.set("name", accessible.name)
++    e.set("name", accessible.name or "")
+@@ -108,3 +108,4 @@
+-    e.set("description", accessible.description)
+-    if accessible.accessibleId != None:
+-        e.set("accessibility-id", accessible.accessibleId)
++    e.set("description", accessible.description or "")
++    accessible_id = accessible.accessibleId
++    if accessible_id is not None:
++        e.set("accessibility-id", accessible_id)

@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import ssl
 import subprocess
 import time
@@ -29,7 +30,7 @@ def load_config(path):
     return config
 
 
-def signed_manifest(directory, config, version, protocol, assets):
+def signed_manifest(directory, config, version, protocol, assets, name="manifest"):
     manifest = {
         "schema": 1,
         "version": version,
@@ -38,19 +39,20 @@ def signed_manifest(directory, config, version, protocol, assets):
         "assets": [],
     }
     for artifact in assets:
-        content = Path(artifact["path"]).read_bytes()
+        with Path(artifact["path"]).open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
         manifest["assets"].append(
             {
                 "name": artifact["name"],
                 "platform": artifact["platform"],
                 "arch": artifact["arch"],
-                "sha256": hashlib.sha256(content).hexdigest(),
-                "size": len(content),
+                "sha256": digest,
+                "size": Path(artifact["path"]).stat().st_size,
             }
         )
     data = (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / "manifest.json"
+    path = directory / (name + ".json")
     path.write_bytes(data)
     signature = directory / "signature.bin"
     subprocess.run(
@@ -70,9 +72,12 @@ def signed_manifest(directory, config, version, protocol, assets):
         capture_output=True,
         timeout=15,
     )
-    (directory / "manifest.sig").write_text(signature.read_bytes().hex() + "\n")
+    (directory / (name + ".sig")).write_text(signature.read_bytes().hex() + "\n")
     for asset in assets:
-        (directory / asset["name"]).write_bytes(Path(asset["path"]).read_bytes())
+        source = Path(asset["path"])
+        destination = directory / asset["name"]
+        if source.resolve() != destination.resolve():
+            shutil.copyfile(source, destination)
     return manifest
 
 
@@ -106,6 +111,13 @@ def handler(root, scenario, events):
             if state.get("http_error"):
                 self.send_error(int(state["http_error"]))
                 return
+            if state.get("throttled_invalid_claude_login"):
+                if path in ("/claude/usage", "/api/oauth/usage"):
+                    self.send_error(429)
+                    return
+                if path in ("/claude/profile", "/api/oauth/profile"):
+                    self.send_error(401)
+                    return
             if remote_login and state.get("remote_auth_error") and path == "/codex/usage":
                 self.send_error(401)
                 return
@@ -115,6 +127,12 @@ def handler(root, scenario, events):
                                   "resets_at": "2030-01-01T00:00:00Z"},
                     "seven_day": {"utilization": 50, "resets_at": "2030-01-05T00:00:00Z"},
                 }
+                if spent.exists():
+                    value["five_hour"]["utilization"] = 7
+                    value["seven_day_fixture"] = {"utilization": 13, "resets_at": "2030-01-05T00:00:00Z"}
+                if state.get("capped_extra"):
+                    value["extra_usage"] = {"is_enabled": True, "monthly_limit": 50000,
+                                            "used_credits": 30000, "currency": "EUR"}
                 if path == "/api/oauth/usage":
                     available = state.get("reset_offer") == "claude" and not spent.exists()
                     value["cedar_ember"] = {"eligible": True, "next_grant_id": "fixture-grant",
@@ -133,8 +151,12 @@ def handler(root, scenario, events):
                             "limit_window_seconds": 604800,
                         },
                     },
-                    "credits": {"balance": "42"},
+                    "credits": {"balance": "42.75"},
                 }
+                if not remote_login and (scenario.parent / "home" / "fixture-reset-spent").exists():
+                    value["rate_limit"]["primary_window"]["used_percent"] = 7
+                    value["additional_rate_limits"] = [{"limit_name": "fixture",
+                        "rate_limit": {"primary_window": {"limit_window_seconds": 604800, "used_percent": 13}}}]
             elif path in ("/claude/profile", "/api/oauth/profile"):
                 value = {
                     "account": {"uuid": "fixture-account", "email": "fixture@example.invalid"},
@@ -154,20 +176,24 @@ def handler(root, scenario, events):
                 if not file.is_relative_to(root.resolve()) or not file.is_file():
                     self.send_error(404)
                     return
-                data = file.read_bytes()
                 if state.get("asset_error") and file.suffix in (".zip", ".gz"):
                     self.send_error(int(state["asset_error"]))
                     return
                 if state.get("asset_delay") and file.suffix in (".zip", ".gz"):
                     time.sleep(min(15, state["asset_delay"]))
-                if state.get("bad_signature") and file.name == "manifest.sig":
-                    data = b"00" * 64
-                if state.get("bad_checksum") and file.suffix in (".zip", ".gz"):
-                    data = b"x" * len(data)
+                bad_sig = state.get("bad_signature") and file.name in ("manifest.sig", "manifest-linux-desktop.sig")
+                size = 128 if bad_sig else file.stat().st_size
                 self.send_response(200)
-                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Length", str(size))
                 self.end_headers()
-                self.wfile.write(data)
+                if bad_sig:
+                    self.wfile.write(b"00" * 64)
+                else:
+                    corrupt = state.get("bad_checksum") and file.suffix in (".zip", ".gz")
+                    with file.open("rb") as source:
+                        if corrupt and size:
+                            self.wfile.write(bytes([source.read(1)[0] ^ 1]))
+                        shutil.copyfileobj(source, self.wfile)
                 return
             else:
                 self.send_error(404)

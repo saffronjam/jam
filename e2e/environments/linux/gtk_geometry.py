@@ -79,7 +79,30 @@ def keyboard_layout(layout, inspect=False):
     return observation
 
 
-def window_origin(pid, title, rectangle=None, activate=False):
+def element_position(element):
+    import pyatspi
+
+    component = element.queryComponent()
+    x, y = component.getPosition(pyatspi.XY_WINDOW)
+    window = element
+    while window.parent and window.parent.getRole() != pyatspi.ROLE_APPLICATION:
+        # GtkMenuButton can expose its GtkPopover as a panel. Its children
+        # use the same popup-local coordinate system as a context menu.
+        if window.getRole() in (pyatspi.ROLE_MENU, pyatspi.ROLE_PANEL):
+            popup = window.queryComponent()
+            if popup.getLayer() == pyatspi.LAYER_POPUP:
+                # A Wayland popup is a separate native surface. GTK reports
+                # descendants relative to the accessible tree, whereas KWin
+                # places the popup after applying flip/slide constraints.
+                px, py = popup.getPosition(pyatspi.XY_WINDOW)
+                origin = window_origin(element.get_process_id(), "", popup_size=popup.getSize())
+                return x - px + origin["x"], y - py + origin["y"]
+        window = window.parent
+    origin = window_origin(element.get_process_id(), window.name)
+    return x + origin["x"], y + origin["y"]
+
+
+def window_origin(pid, title, rectangle=None, activate=False, popup_size=None):
     if rectangle is not None:
         assert set(rectangle) == {"x", "y", "width", "height"}
         assert all(type(value) is int for value in rectangle.values())
@@ -128,12 +151,20 @@ def window_origin(pid, title, rectangle=None, activate=False):
             invocation.return_value(None)
 
         registration = bus.register_object(path, description.interfaces[0], report, None, None)
+        window_filter = (f"window.captionNormal === {json.dumps(title)}"
+                         if popup_size is None else "window.popupWindow")
+        narrow = ""
+        if popup_size is not None:
+            width, height = map(int, popup_size)
+            narrow = ("if (matches.length > 1) matches = matches.filter(function(w) {"
+                      f"return w.bufferGeometry.width === {width} && w.bufferGeometry.height === {height};"
+                      "});\n")
         script = (
             "var result = [];\n"
             "var matches = workspace.windowList().filter(function(window) {\n"
-            f"  return window.pid === {int(pid)} && window.captionNormal === {json.dumps(title)};\n"
+            f"  return window.pid === {int(pid)} && {window_filter};\n"
             "});\n"
-            "if (matches.length === 1) {\n"
+            + narrow + "if (matches.length === 1) {\n"
             "    var window = matches[0];\n"
             + ("    workspace.activeWindow = window;\n" if activate else "")
             + (
@@ -144,7 +175,7 @@ def window_origin(pid, title, rectangle=None, activate=False):
                 "    window.frameGeometry = target;\n"
                 if rectangle is not None else ""
             ) +
-            "    var g = window.clientGeometry;\n"
+            f"    var g = window.{'bufferGeometry' if popup_size is not None else 'clientGeometry'};\n"
             "    var f = window.frameGeometry;\n"
             "    result.push({x:g.x,y:g.y,width:g.width,height:g.height,\n"
             "      frame:{x:f.x,y:f.y,width:f.width,height:f.height}});\n"
