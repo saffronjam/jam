@@ -6,7 +6,7 @@ The app bundle, CLI, and local daemon are distributed together. The app also car
 
 ### Linux desktop
 
-For releases after v0.0.16, download `Jam-x86_64.AppImage`, mark it executable, and open it. Keep the image in a directory you can write to. The AppImage includes its own CLI.
+Download `Jam-x86_64.AppImage`, mark it executable, and open it. Keep the image in a directory you can write to. The AppImage includes its own CLI.
 
 ```sh
 ./Jam-x86_64.AppImage --cli upgrade --check

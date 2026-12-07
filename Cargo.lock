@@ -1523,7 +1523,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jam"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "clap",
@@ -1535,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "jam-client"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "jam-core",
@@ -1547,7 +1547,7 @@ dependencies = [
 
 [[package]]
 name = "jam-core"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1577,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "jam-linux"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "futures-channel",
@@ -1594,7 +1594,7 @@ dependencies = [
 
 [[package]]
 name = "jam-native"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "jam-client",
@@ -1606,7 +1606,7 @@ dependencies = [
 
 [[package]]
 name = "jam-render"
-version = "0.0.16"
+version = "0.0.17"
 dependencies = [
  "anyhow",
  "ash",

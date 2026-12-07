@@ -18,7 +18,7 @@ Jam keeps terminals, Git worktrees, and agent conversations together. Work local
 
 **macOS (Apple Silicon, macOS 14+)**. Download the Mac ZIP from [GitHub Releases](https://github.com/saffronjam/jam/releases/latest), unzip it, and move `Jam.app` to `~/Applications`. Builds are ad-hoc signed. On first launch, macOS may ask you to approve Jam in **System Settings → Privacy & Security**. To install the CLI, run `~/Applications/Jam.app/Contents/Resources/bin/jam install-cli` and add `~/.local/bin` to your PATH.
 
-**Linux (x86-64, Wayland)**. Starting with the first release after v0.0.16, download **Jam-x86_64.AppImage** from the release. Save it in a writable folder, mark it executable, and open it. For example, from the download folder:
+**Linux (x86-64, Wayland)**. Download **Jam-x86_64.AppImage** from the release. Save it in a writable folder, mark it executable, and open it. For example, from the download folder:
 
 ```sh
 chmod +x Jam-x86_64.AppImage
