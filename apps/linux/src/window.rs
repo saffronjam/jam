@@ -954,8 +954,14 @@ impl Desktop {
                 crate::creation::open_directory(self, self.current_endpoint());
             }
             "new_workspace" => crate::creation::new_workspace(self, self.current_endpoint()),
-            "new_worktree" => crate::creation::new_worktree(self),
-            "open_worktree" => crate::creation::open_worktree(self),
+            "new_worktree" => {
+                let id = self.workspace.borrow().clone();
+                crate::creation::new_worktree(self, id);
+            }
+            "open_worktree" => {
+                let id = self.workspace.borrow().clone();
+                crate::creation::open_worktree(self, id);
+            }
             "add_remote" => crate::machines::editor(self, None),
             "agent_integrations" => crate::integrations::open(&self.view),
             "close_workspace" => {

@@ -38,6 +38,7 @@ def check_context_hover(desktop, showing, origin):
     def item(name):
         return wait(lambda: next((n for role in roles for n in showing(role, name)), None), name)
 
+    terminal = showing(Atspi.Role.TEXT, "Terminal")[0]
     child = showing(Atspi.Role.LIST_ITEM, "Maple")[0].get_extents(Atspi.CoordType.WINDOW)
     cx = dx + child.x + child.width * 3 // 4
     cy = dy + child.y + child.height // 2
@@ -56,8 +57,14 @@ def check_context_hover(desktop, showing, origin):
     still_hovered(observe(lambda: None, still_hovered))
     in_menu = observe(lambda: desktop.move_to(cx + 35, cy + 20)).getpixel(sample)
     assert in_menu == idle, "the worktree stayed highlighted after entering the context menu"
-    desktop.chord(1)
-    wait(lambda: not showing(Atspi.Role.MENU_ITEM, "Rename"), "closed worktree context menu")
+    assert Atspi.Action.do_action(item("New Worktree…"), 0)
+    wait(lambda: showing(Atspi.Role.TEXT, "Branch name"), "new worktree dialog")
+    cancel = showing(Atspi.Role.PUSH_BUTTON, "Cancel")[0]
+    assert Atspi.Action.do_action(cancel, 0)
+    wait(lambda: not showing(Atspi.Role.TEXT, "Branch name"), "dismissed worktree dialog")
+    project = showing(Atspi.Role.LIST_ITEM, "project")[0]
+    assert project.get_state_set().contains(Atspi.StateType.SELECTED), "worktree menu switched workspace"
+    wait(lambda: terminal.get_state_set().contains(Atspi.StateType.FOCUSED), "original terminal focus")
 
     listener = Atspi.EventListener.new(record)
     listener.register("object:state-changed:focused")

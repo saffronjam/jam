@@ -110,10 +110,7 @@ impl Updates {
         let popover = gtk::Popover::builder()
             .accessible_role(gtk::AccessibleRole::Menu)
             .build();
-        let skip = gtk::Button::builder()
-            .label("Skip This Version")
-            .accessible_role(gtk::AccessibleRole::MenuItem)
-            .build();
+        let skip = crate::menu::option_button("Skip This Version");
         popover.set_child(Some(&skip));
         options.set_popover(Some(&popover));
         view.append(&chip);

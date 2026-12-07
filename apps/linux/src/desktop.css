@@ -29,6 +29,9 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
 .jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
+.jam-sidebar-caption { font-size: 10px; font-weight: normal; }
+.jam-usage-provider { font-size: 10px; font-weight: 500; }
+.jam-workspace-symbol { color: alpha(@window_fg_color, .60); }
 .jam-desktop .jam-usage-card { padding: 5px 10px; }
 .jam-desktop button.jam-sidebar-action:hover,
 .jam-desktop button.jam-settings-action:hover,
@@ -78,6 +81,11 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-desktop button:focus-visible, .jam-desktop switch:focus-visible { outline-color: @jam_accent; }
 .jam-desktop entry:focus-within { outline-color: @jam_accent; }
+.jam-worktree-modes { background: @jam_surface; border-radius: 8px; }
+.jam-worktree-modes > button { border-radius: 8px; background: transparent; }
+.jam-worktree-modes > button:hover { background-color: alpha(@jam_accent, .12); }
+.jam-worktree-modes > button:checked { background-color: @jam_selection; color: white; }
+.jam-menu-option { font-weight: normal; }
 .jam-desktop .jam-template-input {
   min-height: 34px;
   border-radius: 8px;
