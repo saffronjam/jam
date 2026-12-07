@@ -149,18 +149,22 @@ pub fn branches(source: &Path) -> Result<Vec<Branch>> {
     Ok(branches)
 }
 
-pub fn create(
-    source: &Path,
+pub(crate) fn validate_task_checkout(path: &Path, repo: &Repository, branch: &str) -> Result<()> {
+    git(path, &["check-ref-format", "--branch", branch])?;
+    if let Some(reason) = &repo.create_disabled_reason {
+        bail!("{reason}");
+    }
+    if repo.checkouts.iter().any(|c| c.branch == branch) {
+        bail!("Branch {branch} already has a checkout. Select its existing workspace");
+    }
+    Ok(())
+}
+
+pub(crate) fn checkout_target(
+    repo: &Repository,
     branch: &str,
-    base: &str,
     path: Option<&str>,
-    mode: Option<BranchMode>,
 ) -> Result<PathBuf> {
-    git(source, &["check-ref-format", "--branch", branch])?;
-    if git(source, &["rev-parse", "--verify", "HEAD"]).is_err() {
-        bail!("Create an initial commit before adding a worktree")
-    };
-    let repo = inspect(source)?;
     let target = if let Some(p) = path.filter(|p| !p.is_empty()) {
         PathBuf::from(p)
     } else {
@@ -177,6 +181,22 @@ pub fn create(
     if !target.is_absolute() {
         bail!("Checkout path must be absolute")
     }
+    Ok(target)
+}
+
+pub fn create(
+    source: &Path,
+    branch: &str,
+    base: &str,
+    path: Option<&str>,
+    mode: Option<BranchMode>,
+) -> Result<PathBuf> {
+    git(source, &["check-ref-format", "--branch", branch])?;
+    if git(source, &["rev-parse", "--verify", "HEAD"]).is_err() {
+        bail!("Create an initial commit before adding a worktree")
+    };
+    let repo = inspect(source)?;
+    let target = checkout_target(&repo, branch, path)?;
     if target.exists() {
         bail!("Checkout path already exists. Use Open Worktree")
     }

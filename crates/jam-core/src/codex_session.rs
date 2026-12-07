@@ -237,8 +237,8 @@ pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
     let instructions = format!("{base}\n\n{guidance}");
     // The interactive client performs the resume. Reading metadata here validates
     // the durable ID without loading a second copy of the conversation history.
-    let (session, model) = if let Some(saved) = agent["session"].as_str() {
-        (saved.to_owned(), agent["model"].clone())
+    let (session, model, policy) = if let Some(saved) = agent["session"].as_str() {
+        (saved.to_owned(), agent["model"].clone(), Value::Null)
     } else {
         let result = start_thread(&mut rpc, agent, &instructions)?;
         let session = result["thread"]["id"]
@@ -246,7 +246,11 @@ pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
             .context("Codex did not return a session ID")?;
         // Naming commits a blank thread to disk without a user turn.
         rpc.call("thread/name/set", json!({"threadId":session,"name":format!("Jam {}",agent["role"].as_str().unwrap_or("agent"))}))?;
-        (session.to_owned(), result["model"].clone())
+        (
+            session.to_owned(),
+            result["model"].clone(),
+            json!({"sandbox":result["sandbox"], "approval":result["approvalPolicy"]}),
+        )
     };
     let metadata = rpc
         .call(
@@ -257,7 +261,9 @@ pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
     if metadata["thread"]["id"].as_str() != Some(session.as_str()) {
         bail!("Codex returned a different saved conversation");
     }
-    Ok(json!({"thread":{"id":session},"model":model,"jam_instructions":instructions}))
+    Ok(
+        json!({"thread":{"id":session},"model":model,"policy":policy,"jam_instructions":instructions}),
+    )
 }
 
 fn start_thread(rpc: &mut Rpc, agent: &Value, instructions: &str) -> Result<Value> {

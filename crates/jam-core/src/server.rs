@@ -1,3 +1,4 @@
+mod tasks;
 use crate::*;
 use anyhow::{Context, Result, bail};
 use crossbeam_channel::{Sender, bounded};
@@ -292,7 +293,7 @@ fn restart_saved_agents(server: &mut Server, resume_panes: Option<&[String]>) ->
         let Some(pane) = agent["pane"].as_str() else {
             continue;
         };
-        if agent["closed"] == true || agent["paused"] == true {
+        if agent["closed"] == true || agent["paused"] == true || agent["task_starting"] == true {
             continue;
         }
         if resume_panes.is_some_and(|panes| !panes.iter().any(|id| id == pane)) {
@@ -1569,6 +1570,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "coordinator_surface".into(),
                 "agent_recovery_v1".into(),
                 "workspace_initial_tab".into(),
+                "task_runs_v1".into(),
                 "worktree_regroup".into(),
                 "tab_appearance".into(),
                 "workspace_appearance".into(),
@@ -2239,6 +2241,51 @@ fn validate_initial_tab(s: &Server, location: &WorkspaceLocation, tab: &InitialT
     Ok(())
 }
 
+fn insert_workspace(
+    s: &mut Server,
+    workspace: String,
+    parent: Option<&str>,
+    path: String,
+    name: String,
+    identity: Option<crate::worktree::CheckoutIdentity>,
+) -> Result<()> {
+    let (owner, team_root) = if let Some(workspace) = parent {
+        let w = s
+            .state
+            .workspaces
+            .iter()
+            .find(|w| w.id == workspace)
+            .context("Workspace missing")?;
+        let owner = w.parent.as_ref().unwrap_or(&w.id);
+        (
+            Some(owner.clone()),
+            (w.coordination_root() != owner).then(|| w.coordination_root().to_owned()),
+        )
+    } else {
+        (None, None)
+    };
+    let automatic = name.trim().is_empty();
+    s.state.workspaces.push(Workspace {
+        id: workspace.clone(),
+        coordinator: None,
+        parent: owner,
+        team_root,
+        context: None,
+        tint: None,
+        auto_name: Some(automatic),
+        active_pane: None,
+        last_cwd: None,
+        name: if automatic { folder_name(&path) } else { name },
+        path: path.clone(),
+        tabs: vec![],
+        repository: identity.as_ref().map(|x| x.repository.clone()),
+        main_path: identity.as_ref().map(|x| x.main_path.clone()),
+        linked_checkout: identity.as_ref().is_some_and(|x| x.linked_root),
+        branch: identity.map(|x| x.branch),
+    });
+    Ok(())
+}
+
 fn create_with_initial_tab(
     server: &Arc<Mutex<Server>>,
     location: WorkspaceLocation,
@@ -2284,41 +2331,19 @@ fn create_with_initial_tab(
         bail!("Daemon is preparing an idle upgrade");
     }
     validate_initial_tab(&s, &location, &initial)?;
-    let (owner, team_root) = if let WorkspaceLocation::Worktree { workspace, .. } = &location {
-        let w = s
-            .state
-            .workspaces
-            .iter()
-            .find(|w| &w.id == workspace)
-            .context("Workspace missing")?;
-        let owner = w.parent.as_ref().unwrap_or(&w.id);
-        (
-            Some(owner.clone()),
-            (w.coordination_root() != owner).then(|| w.coordination_root().to_owned()),
-        )
-    } else {
-        (None, None)
-    };
     let workspace = id();
-    let automatic = name.trim().is_empty();
-    s.state.workspaces.push(Workspace {
-        id: workspace.clone(),
-        coordinator: None,
-        parent: owner,
-        team_root,
-        context: None,
-        tint: None,
-        auto_name: Some(automatic),
-        active_pane: None,
-        last_cwd: None,
-        name: if automatic { folder_name(&path) } else { name },
-        path: path.clone(),
-        tabs: vec![],
-        repository: identity.as_ref().map(|x| x.repository.clone()),
-        main_path: identity.as_ref().map(|x| x.main_path.clone()),
-        linked_checkout: identity.as_ref().is_some_and(|x| x.linked_root),
-        branch: identity.map(|x| x.branch),
-    });
+    let parent = match &location {
+        WorkspaceLocation::Worktree { workspace, .. } => Some(workspace.as_str()),
+        _ => None,
+    };
+    insert_workspace(
+        &mut s,
+        workspace.clone(),
+        parent,
+        path.clone(),
+        name,
+        identity,
+    )?;
     let result = (|| -> Result<(Option<String>, String, Option<String>)> {
         match initial {
             InitialTab::Terminal { name } => {
@@ -2727,6 +2752,16 @@ pub fn serve() -> Result<()> {
             restart_saved_agents(&mut s, None)?;
         }
     }
+    let recovering = server.clone();
+    thread::spawn(move || {
+        loop {
+            let draining = recovering.lock().unwrap().draining;
+            if !draining && tasks::recover(&recovering) {
+                break;
+            }
+            thread::sleep(std::time::Duration::from_secs(1));
+        }
+    });
     let monitor = server.clone();
     thread::spawn(move || {
         loop {
@@ -2904,6 +2939,11 @@ pub fn serve() -> Result<()> {
                         )?;
                         return Ok(());
                     }
+                }
+                if tasks::handles(&r) {
+                    let reply = tasks::dispatch(&server, &r)?;
+                    write_frame(&mut stream, &reply)?;
+                    return Ok(());
                 }
                 if let Request::FilePreview { pane, path, read } = r {
                     let handle = live_handle(&routes, &pane)?;

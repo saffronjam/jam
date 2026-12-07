@@ -66,6 +66,16 @@ impl Handoff {
         cmd.cwd(cwd);
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
+        cmd.env("TERM_PROGRAM", "Jam");
+        // The daemon may itself have started from a different terminal or agent.
+        for key in [
+            "TERM_PROGRAM_VERSION",
+            "HERDR_PANE_ID",
+            "JAM_AGENT_ID",
+            "JAM_AGENT_RUN_ID",
+        ] {
+            cmd.env_remove(key);
+        }
         if let Ok(cli) = crate::cli_path()
             && let Some(bin) = cli.parent()
         {

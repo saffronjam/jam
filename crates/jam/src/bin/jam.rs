@@ -1,6 +1,8 @@
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use jam_core::*;
+#[path = "jam/task.rs"]
+mod task;
 #[derive(Parser)]
 #[command(version, about = "Persistent terminal workspaces")]
 struct Args {
@@ -44,6 +46,9 @@ enum Command {
     },
     #[command(subcommand)]
     Coordinate(CoordinateCmd),
+    /// Manage a task and its worker runs.
+    #[command(subcommand)]
+    Task(task::TaskCmd),
     #[command(subcommand)]
     Remote(RemoteCmd),
     #[command(subcommand)]
@@ -746,6 +751,7 @@ fn main() -> Result<()> {
         socket()
     };
     let r = match a.command {
+        Command::Task(cmd) => return task::run(cmd, &endpoint, guard.0.as_deref(), a.json),
         Command::Coordinate(CoordinateCmd::Models { provider, refresh }) => {
             Request::AgentModels { provider, refresh }
         }

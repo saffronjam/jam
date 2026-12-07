@@ -319,6 +319,40 @@ pub enum Request {
     StopUpgrade {
         token: String,
     },
+    StartTask {
+        request_id: String,
+        workspace: String,
+        objective: String,
+        provider: Option<crate::agents::Agent>,
+        new_worktree: Option<String>,
+        caller: Option<String>,
+        #[serde(default)]
+        independent_review: bool,
+        #[serde(default)]
+        complex: bool,
+        #[serde(default)]
+        review_of: Option<String>,
+    },
+    SwitchTaskWorker {
+        request_id: String,
+        task: String,
+        expected_run: String,
+        provider: crate::agents::Agent,
+        note: Option<String>,
+        caller: Option<String>,
+    },
+    GetTask {
+        task: String,
+    },
+    CompleteTask {
+        task: String,
+        evidence: String,
+        caller: Option<String>,
+    },
+    CancelTask {
+        task: String,
+        caller: Option<String>,
+    },
     Coordination(serde_json::Value),
     AgentUsage,
     UsageResetCredits {
@@ -501,6 +535,7 @@ pub enum Request {
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub enum Message {
+    Task(serde_json::Value),
     PreviewWatch(PathBuf),
     PaneLinks(Vec<crate::pane_links::PaneLink>),
     PaneLink(crate::pane_links::PaneLink),
@@ -734,6 +769,7 @@ pub fn call_at(path: &std::path::Path, req: Request) -> Result<Message> {
     // calls. A slow profile must be able to return its specific startup error.
     let provider_timeout = match req {
         Request::Configure { .. } => Some(35),
+        Request::StartTask { .. } | Request::SwitchTaskWorker { .. } => Some(100),
         Request::AgentModels { .. }
         | Request::UsageResetCredits { .. }
         | Request::RedeemUsageReset { .. } => Some(100),

@@ -5,6 +5,9 @@ use std::{
     process::{Child, Command},
     time::{Duration, Instant},
 };
+#[path = "coordination/task_runs.rs"]
+mod task_runs;
+
 struct Fixture {
     child: Child,
     dir: tempfile::TempDir,
@@ -119,6 +122,12 @@ impl Fixture {
                 .env("SHELL", shell.trim())
                 .env("ENV", dir.join("interactive.sh"))
                 .env("ZDOTDIR", dir);
+        }
+        if dir.join("foreign-daemon").exists() {
+            command
+                .env("TERM_PROGRAM", "herdr")
+                .env("HERDR_PANE_ID", "wp:p1")
+                .env("CODEX_THREAD_ID", "foreign-thread");
         }
         command.env("XDG_CONFIG_HOME", dir.join(".config"));
         command
@@ -836,6 +845,9 @@ def record(value):
     with log.open('a') as out: out.write(json.dumps(value)+'\n')
 def saved():
     return json.loads(sessions.read_text()) if sessions.exists() else {}
+if 'queue' in sys.argv:
+    record({'queued_thread': sys.argv[sys.argv.index('--thread') + 1]})
+    sys.exit(0)
 if 'app-server' in sys.argv:
     if (home / 'fail-helper').exists():
         print('Invalid Codex configuration: fixture diagnostic', file=sys.stderr, flush=True); sys.exit(2)
@@ -850,7 +862,7 @@ if 'app-server' in sys.argv:
         elif method in ['thread/start', 'thread/resume']:
             identifier = params.get('threadId', str(uuid.uuid4()))
             if method == 'thread/resume' and identifier not in saved(): error = {'message': 'saved conversation missing'}
-            result = {'thread': {'id': identifier}, 'model': 'fixture-model'}
+            result = {'thread': {'id': identifier}, 'model': 'fixture-model', 'sandbox': {'type': 'readOnly'}, 'approvalPolicy': 'on-request'}
             if method == 'thread/resume':
                 result['thread']['turns'] = [{'text': 'x' * (2 * 1024 * 1024)}]
         elif method == 'thread/name/set':
@@ -865,7 +877,7 @@ if 'app-server' in sys.argv:
         response['error' if error else 'result'] = error or result
         print(json.dumps(response), flush=True)
 else:
-    record({'argv': sys.argv[1:], 'inherited_thread': os.environ.get('CODEX_THREAD_ID')})
+    record({'argv': sys.argv[1:], 'inherited_thread': os.environ.get('CODEX_THREAD_ID'), 'pane': os.environ.get('JAM_PANE_ID'), 'agent': os.environ.get('JAM_AGENT_ID'), 'term': os.environ.get('TERM_PROGRAM'), 'foreign_pane': os.environ.get('HERDR_PANE_ID')})
     assert 'resume' in sys.argv and sys.argv[-1] in saved(), 'TUI needs an already durable identity'
     assert '--no-daemon' in sys.argv
     assert os.environ.get('CODEX_THREAD_ID') is None
