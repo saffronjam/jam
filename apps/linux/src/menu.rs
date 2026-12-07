@@ -33,7 +33,7 @@ fn configure_submenu_hover(
             if hover.contains_pointer() && !menu.is_mapped() {
                 opener.grab_focus();
                 let timer = glib::timeout_add_local_once(
-                    Duration::from_millis(100),
+                    Duration::from_millis(200),
                     glib::clone!(
                         #[strong]
                         pending,

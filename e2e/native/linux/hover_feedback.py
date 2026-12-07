@@ -76,7 +76,7 @@ def check_context_hover(desktop, showing, origin):
 
         def cross_tint():
             desktop.move_to(mx + 45, tint_y)
-            time.sleep(.045)
+            time.sleep(.15)
             desktop.move_to(mx + 45, tint_y + tint.height)
 
         def choices_stay_closed(frame):
