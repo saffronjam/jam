@@ -38,7 +38,7 @@ fn summary_path(w: &Workspace) -> Option<&str> {
 
 pub struct Sidebar {
     desktop: std::cell::OnceCell<std::rc::Weak<Desktop>>,
-    local: Rc<crate::machines::Machine>,
+    pub(super) local: Rc<crate::machines::Machine>,
     remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
     pub view: adw::ToolbarView,
     pub footer: gtk::Box,
