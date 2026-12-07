@@ -323,6 +323,7 @@ finally:
     let staged_directory = directory.join("stage");
     fs::create_dir_all(staged_directory.join("extracted")).unwrap();
     let staged = Staged {
+        _lease: None,
         directory: staged_directory.clone(),
         archive: staged_directory.join("unused.zip"),
         release: Release {

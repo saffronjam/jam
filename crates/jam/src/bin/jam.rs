@@ -28,6 +28,11 @@ enum Command {
         yes: bool,
         #[arg(long, conflicts_with = "check")]
         recover: bool,
+        /// Retire superseded download stages while preserving recovery data.
+        #[arg(long, conflicts_with_all=["check","recover","yes"])]
+        cleanup: bool,
+        #[arg(long, requires = "cleanup")]
+        dry_run: bool,
     },
     #[cfg(target_os = "macos")]
     #[command(name = "__machine-apply", hide = true)]
@@ -583,7 +588,26 @@ fn main() -> Result<()> {
             check,
             yes,
             recover,
+            cleanup,
+            dry_run,
         } => {
+            if *cleanup {
+                let report = upgrade::retention::cleanup(*dry_run)?;
+                if a.json {
+                    println!("{}", serde_json::to_string(&report)?);
+                } else {
+                    println!(
+                        "{} obsolete upgrade stage(s) {}",
+                        report.stages.len(),
+                        if *dry_run {
+                            "eligible for cleanup"
+                        } else {
+                            "retired"
+                        }
+                    );
+                }
+                return Ok(());
+            }
             return if *recover {
                 upgrade::recover_cli(*yes, a.json)
             } else {

@@ -45,6 +45,10 @@ pub struct Check {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Staged {
+    // A prepared download may be awaiting confirmation in another process.
+    // The durable journal takes over ownership at launch.
+    #[serde(skip)]
+    _lease: Option<std::sync::Arc<fs::File>>,
     pub directory: PathBuf,
     pub release: Release,
     pub archive: PathBuf,
@@ -481,6 +485,14 @@ fn reuse_or_stage(
     Ok(staged)
 }
 
+fn stage_directory(root: &Path) -> Result<tempfile::TempDir> {
+    use std::os::unix::fs::PermissionsExt;
+    Ok(tempfile::Builder::new()
+        .prefix("stage-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir_in(root)?)
+}
+
 pub fn stage(release: &Release) -> Result<Staged> {
     if semver::Version::parse(&release.version)? <= semver::Version::parse(crate::RELEASE_VERSION)?
     {
@@ -504,10 +516,10 @@ pub fn stage(release: &Release) -> Result<Staged> {
             bail!("This release requires macOS {} or later", release.min_macos);
         }
     }
-    let scratch = tempfile::Builder::new()
-        .prefix("stage-")
-        .tempdir_in(root()?)?;
+    let scratch = stage_directory(&root()?)?;
     let directory = scratch.path().to_owned();
+    let lease = fs::File::open(&directory)?;
+    FileExt::lock_shared(&lease)?;
     // Authenticate again when given a release by an FFI/UI caller.
     let base = format!("{ORIGIN}/v{}", semver::Version::parse(&release.version)?);
     let name = manifest_name(platform());
@@ -551,6 +563,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         verify_file(&path, mac)?;
     }
     let staged = Staged {
+        _lease: Some(std::sync::Arc::new(lease)),
         directory,
         release: release.clone(),
         archive,
@@ -1162,8 +1175,11 @@ fn journal_metadata(path: &Path) -> Result<Journal> {
     Ok(journal)
 }
 fn read_journal(path: &Path) -> Result<Journal> {
+    read_journal_with_key(path, KEY)
+}
+fn read_journal_with_key(path: &Path, key: &str) -> Result<Journal> {
     let journal = journal_metadata(path)?;
-    journal.staged.verify_manifest(KEY)?;
+    journal.staged.verify_manifest(key)?;
     Ok(journal)
 }
 fn save_journal(path: &Path, journal: &mut Journal, phase: &str) -> Result<()> {
@@ -1266,6 +1282,13 @@ pub fn apply(path: &Path) -> Result<()> {
         journal = latest;
         journal.error = Some(format!("{error:#}"));
         save_journal(path, &mut journal, &phase)?;
+    }
+    if result.is_ok() {
+        // The detached apply process still owns install.lock. A maintenance
+        // failure cannot turn a verified upgrade into a rollback.
+        if let Err(error) = retention::sweep_after_apply(&upgrades, path, KEY) {
+            eprintln!("Could not retire obsolete upgrade stages: {error:#}");
+        }
     }
     result
 }
@@ -2083,6 +2106,7 @@ mod tests {
             Ok("1")
         );
         let staged = Staged {
+            _lease: None,
             directory: crate::state_dir().join("must-not-be-read"),
             archive: crate::state_dir().join("must-not-be-read.zip"),
             release: Release {
@@ -2178,6 +2202,7 @@ mod tests {
                 fs::write(path.join(format!("remote-{}.tar.gz", a.arch)), b"good")?;
             }
             Ok(Staged {
+                _lease: None,
                 directory: path.to_owned(),
                 release: release.clone(),
                 archive,
@@ -2330,6 +2355,7 @@ mod tests {
 }
 
 pub mod crash_recovery;
+pub mod retention;
 
 pub fn recover_cli(yes: bool, json: bool) -> Result<()> {
     let pending = crash_recovery::pending()?;
