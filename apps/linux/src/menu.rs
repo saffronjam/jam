@@ -2,12 +2,55 @@ use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::{cell::Cell, rc::Rc, time::Duration};
 
-fn dismiss_submenu_on_leave(
+fn configure_submenu_hover(
     menu: &gtk::PopoverMenu,
     opener: &gtk::Widget,
     keyboard: &Rc<Cell<bool>>,
 ) {
+    // GTK's motion controller opens the first submenu as soon as the pointer
+    // enters its row. Replace just that controller on submenu openers.
+    if let Some(native_hover) = opener
+        .observe_controllers()
+        .snapshot()
+        .into_iter()
+        .find_map(|controller| controller.downcast::<gtk::EventControllerMotion>().ok())
+    {
+        opener.remove_controller(&native_hover);
+    }
     let item_hover = gtk::EventControllerMotion::new();
+    let pending = Rc::new(Cell::new(None::<glib::SourceId>));
+    item_hover.connect_contains_pointer_notify(glib::clone!(
+        #[weak]
+        opener,
+        #[weak]
+        menu,
+        #[strong]
+        keyboard,
+        move |hover| {
+            if let Some(timer) = pending.take() {
+                timer.remove();
+            }
+            if hover.contains_pointer() && !menu.is_mapped() {
+                opener.grab_focus();
+                let timer = glib::timeout_add_local_once(
+                    Duration::from_millis(100),
+                    glib::clone!(
+                        #[strong]
+                        pending,
+                        #[strong]
+                        keyboard,
+                        move || {
+                            pending.take();
+                            if opener.is_mapped() && !menu.is_mapped() && !keyboard.get() {
+                                opener.activate();
+                            }
+                        }
+                    ),
+                );
+                pending.set(Some(timer));
+            }
+        }
+    ));
     let menu_hover = gtk::EventControllerMotion::new();
     for hover in [&item_hover, &menu_hover] {
         hover.connect_leave(glib::clone!(
@@ -57,7 +100,7 @@ fn configure_input(widget: &gtk::Widget, keyboard: &Rc<Cell<bool>>) {
         if let Some(opener) = menu.parent()
             && opener.accessible_role() == gtk::AccessibleRole::MenuItem
         {
-            dismiss_submenu_on_leave(menu, &opener, keyboard);
+            configure_submenu_hover(menu, &opener, keyboard);
         }
         menu.set_focusable(true);
         menu.connect_map(glib::clone!(

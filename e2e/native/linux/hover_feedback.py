@@ -63,9 +63,26 @@ def check_context_hover(desktop, showing, origin):
     listener.register("object:state-changed:focused")
     try:
         desktop.move_to(mx, my)
-        observe(lambda: desktop.click(0x111))
+        menu_frame = observe(lambda: desktop.click(0x111))
         first = item("Rename").get_extents(Atspi.CoordType.WINDOW)
         assert not focused, ("menu item focused during opening", focused)
+
+        tint = item("Tint").get_extents(Atspi.CoordType.WINDOW)
+        tint_y = my + tint.y - first.y + tint.height // 2 + 6
+        # Watch the space where the choices would appear, including frames
+        # after the pointer has already crossed onto the next row.
+        area = (mx + tint.width + 15, tint_y + 10, mx + tint.width + 95, tint_y + 50)
+        background = menu_frame.crop(area).tobytes()
+
+        def cross_tint():
+            desktop.move_to(mx + 45, tint_y)
+            time.sleep(.045)
+            desktop.move_to(mx + 45, tint_y + tint.height)
+
+        def choices_stay_closed(frame):
+            assert frame.crop(area).tobytes() == background, "Tint opened during a quick pass"
+
+        observe(cross_tint, choices_stay_closed)
 
         # Leave the pointer on the parent while each submenu opens, including
         # a submenu that was already visited and then closed.
@@ -73,6 +90,8 @@ def check_context_hover(desktop, showing, origin):
             row = item(parent).get_extents(Atspi.CoordType.WINDOW)
             y = my + row.y - first.y + row.height // 2 + 6
             frame = observe(lambda: desktop.move_to(mx + 45, y))
+            if parent == "Tint":
+                assert frame.crop(area).tobytes() != background, "Tint stayed closed during a hover"
             child = item(choice).get_extents(Atspi.CoordType.WINDOW)
             assert choice not in focused, ("submenu selected an unhovered item", choice, focused)
             # Compare the blank trailing ends of the first and second rows.
