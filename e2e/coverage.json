@@ -167,7 +167,8 @@
         "UPDATE-SETTINGS-004",
         "UPDATE-SETTINGS-005",
         "UPDATE-SETTINGS-006",
-        "UPDATE-SETTINGS-007"
+        "UPDATE-SETTINGS-007",
+        "UPDATE-SETTINGS-008"
       ],
       "assertions": [
         "An available managed update prepares a sheet from Settings and cancellation preserves the installation",
@@ -201,7 +202,8 @@
         "ACCOUNT-004",
         "ACCOUNT-005",
         "ACCOUNT-006",
-        "ACCOUNT-007"
+        "ACCOUNT-007",
+        "USAGE-009"
       ],
       "assertions": [
         "A configured account is visible without any active agent session",
@@ -258,7 +260,8 @@
         "FOCUS-001",
         "FOCUS-002",
         "RENAME-001",
-        "CREATE-015"
+        "CREATE-015",
+        "TAB-006"
       ],
       "assertions": [
         "Closing an exited workspace requires no confirmation and preserves its files",
@@ -329,7 +332,8 @@
         "LAYOUT-003",
         "LAYOUT-004",
         "LAYOUT-005",
-        "LAYOUT-006"
+        "LAYOUT-006",
+        "RECOVERY-009"
       ],
       "assertions": [
         "Split and new-tab previews become visible with the daemon suspended and each commits one new terminal after it resumes",
@@ -348,7 +352,8 @@
       "title": "Terminal geometry during layout transitions",
       "reviewed": true,
       "cases": [
-        "LAYOUT-003"
+        "LAYOUT-003",
+        "RECOVERY-009"
       ],
       "assertions": [
         "The surviving terminal has already narrowed before the daemon replies to a split, and retains its original process"
@@ -497,7 +502,9 @@
       "cases": [
         "PREVIEW-001",
         "TAB-005",
-        "LAYOUT-006"
+        "LAYOUT-006",
+        "TAB-006",
+        "TAB-007"
       ],
       "assertions": [
         "New tabs accept shell input without inline renaming, background closure preserves the active terminal",

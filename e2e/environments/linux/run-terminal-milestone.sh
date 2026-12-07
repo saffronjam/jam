@@ -12,7 +12,7 @@ fi
 native=()
 if (( $# == 0 )); then
   native+=(e2e/native_checks/test_linux_terminal.py)
-  set -- TERM-001 TERM-002 TERM-006 TERM-007 TERM-009 TERM-010 KEY-002 IME-001 IME-002 SCALE-001
+  set -- TERM-001 INPUT-001 TERM-006 TERM-007 TERM-009 TERM-010 KEY-001 IME-001 IME-002 SCALE-001
 fi
 if [[ " $* " == *" REMOTE-014 "* || " $* " == " --all " ]]; then
   native+=(e2e/native_checks/test_linux_machine.py)

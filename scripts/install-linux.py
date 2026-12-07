@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -86,7 +87,14 @@ def install(archive, manifest, signature, public_key):
                             or not (member.isdir() or member.isreg())):
                         raise ValueError(f"Unexpected archive member {member.name}")
                     seen.add(path)
-                    tar.extract(member, scratch, filter="data")
+                    target = scratch.joinpath(*path.parts)
+                    if member.isdir():
+                        target.mkdir(parents=True, exist_ok=True)
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with tar.extractfile(member) as source, target.open("xb") as output:
+                            shutil.copyfileobj(source, output)
+                        target.chmod(0o755 if member.mode & 0o100 else 0o644)
             prefix = scratch / "Jam"
             marker = json.loads((prefix / "share/jam/release.json").read_text())
             if marker != {"platform": "linux-desktop", "arch": "x86_64", "version": version}:
