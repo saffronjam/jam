@@ -52,7 +52,7 @@ def sign_linux(artifacts, trust, versions, daemon, rollback_version=None):
     for directory, version in releases:
         assets = []
         for platform, arch, name in (
-            ("linux-desktop", "x86_64", f"Jam-v{version}-linux-x86_64.tar.gz"),
+            ("linux-desktop", "x86_64", f"Jam-v{version}-linux-desktop-x86_64.tar.gz"),
             ("linux", "x86_64", f"jam-v{version}-linux-x86_64.tar.gz"),
             ("linux", "aarch64", f"jam-v{version}-linux-aarch64.tar.gz"),
         ):

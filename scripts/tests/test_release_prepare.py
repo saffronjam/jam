@@ -119,7 +119,7 @@ class ReleaseTests(unittest.TestCase):
     def linux_desktop(self, wrong_server=False):
         output = self.root / 'build/release'
         marker = {'platform': 'linux-desktop', 'version': '0.0.1', 'arch': 'x86_64'}
-        with tarfile.open(output / 'Jam-v0.0.1-linux-x86_64.tar.gz', 'w:gz') as archive:
+        with tarfile.open(output / 'Jam-v0.0.1-linux-desktop-x86_64.tar.gz', 'w:gz') as archive:
             files = {'release.json': json.dumps(marker).encode()}
             for arch in ('x86_64', 'aarch64'):
                 files[f'servers/{arch}.tar.gz'] = (self.root / f'build/remote/{arch}.tar.gz').read_bytes()
@@ -134,6 +134,8 @@ class ReleaseTests(unittest.TestCase):
         self.linux_desktop()
         self.prepare()
         output = self.root / 'build/release'
+        names = [path.name.casefold() for path in output.iterdir()]
+        self.assertEqual(len(names), len(set(names)), 'Release files must coexist on macOS')
         signed = output / 'manifest-linux-desktop.json'
         assets = json.loads(signed.read_text())['assets']
         self.assertCountEqual([a['platform'] for a in assets], ['linux-desktop', 'linux', 'linux'])

@@ -240,7 +240,14 @@ fn authenticate(bytes: &[u8], signature: &str, key: &str) -> Result<Release> {
     let mut names = std::collections::HashSet::new();
     for asset in &release.assets {
         let expected = match (asset.platform.as_str(), asset.arch.as_str()) {
-            ("linux-desktop", "x86_64") => format!("Jam-v{}-linux-x86_64.tar.gz", release.version),
+            ("linux-desktop", "x86_64") => {
+                let legacy = format!("Jam-v{}-linux-x86_64.tar.gz", release.version);
+                if asset.name == legacy {
+                    legacy
+                } else {
+                    format!("Jam-v{}-linux-desktop-x86_64.tar.gz", release.version)
+                }
+            }
             ("macos", "aarch64") => format!("Jam-v{}-macos-arm64.zip", release.version),
             ("linux", "x86_64" | "aarch64") => {
                 format!("jam-v{}-linux-{}.tar.gz", release.version, asset.arch)

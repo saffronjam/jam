@@ -67,7 +67,7 @@ prepare_linux_parity_fixtures() {
                 release="$root/releases/v$version"
                 if [[ "$variant" == rollback ]]; then release="$root/releases/rollback/v$version"; fi
                 mkdir -p "$release"
-                ln -f "$output/release/Jam-v$version-linux-x86_64.tar.gz" "$release/"
+                ln -f "$output/release/Jam-v$version-linux-desktop-x86_64.tar.gz" "$release/"
                 for arch in "${arches[@]}"; do
                     ln -f "$output/remote/$arch.tar.gz" "$release/jam-v$version-linux-$arch.tar.gz"
                 done

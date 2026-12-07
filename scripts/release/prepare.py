@@ -115,7 +115,7 @@ def prepare(version, key):
     if public != bytes.fromhex('302a300506032b6570032100') + trusted:
         raise ValueError('Release signing key does not match embedded updater trust key')
     sign(output, 'manifest', manifest, key)
-    desktop_name = f'Jam-v{version}-linux-x86_64.tar.gz'
+    desktop_name = f'Jam-v{version}-linux-desktop-x86_64.tar.gz'
     desktop = output / desktop_name
     if desktop.is_file():
         with tarfile.open(desktop, 'r:gz') as archive:

@@ -27,7 +27,7 @@ class SignedInstallTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.data = self.root / "data with spaces 10%"
         self.enterContext(patch.dict(os.environ, XDG_DATA_HOME=str(self.data)))
-        self.archive = self.root / "Jam-v1.2.3-linux-x86_64.tar.gz"
+        self.archive = self.root / "Jam-v1.2.3-linux-desktop-x86_64.tar.gz"
         self.manifest = self.root / "manifest-linux-desktop.json"
         self.signature = self.root / "manifest-linux-desktop.sig"
         self.key = self.root / "private.pem"

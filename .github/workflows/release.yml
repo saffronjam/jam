@@ -71,7 +71,7 @@ jobs:
       - name: Package and launch the Linux AppImage
         run: |
           sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 mesa-vulkan-drivers desktop-file-utils librsvg2-common
-          python3 scripts/release/appimage.py build/release/Jam-v*-linux-x86_64.tar.gz build/release/Jam-x86_64.AppImage
+          python3 scripts/release/appimage.py build/release/Jam-v*-linux-desktop-x86_64.tar.gz build/release/Jam-x86_64.AppImage
           dbus-run-session -- xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

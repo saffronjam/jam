@@ -139,7 +139,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
         subprocess.run(["python3", "scripts/release/notices.py"], check=True, cwd=root)
         shutil.copy2(root / "build/DEPENDENCIES.txt", resources / "DEPENDENCIES.txt")
         release_dir.mkdir(parents=True, exist_ok=True)
-        target = release_dir / f'Jam-v{marker["version"]}-linux-x86_64.tar.gz'
+        target = release_dir / f'Jam-v{marker["version"]}-linux-desktop-x86_64.tar.gz'
         with tarfile.open(target, "w:gz") as archive:
             for relative in ("bin/Jam", "bin/jam", "bin/jamd", "bin/SKILL.md", "share/jam/file-preview",
                              *(f"share/jam/servers/{arch}.{suffix}" for arch in architectures

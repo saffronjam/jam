@@ -288,7 +288,7 @@ def build(
             builds["archives"] = receipts
             (output / "remote/builds.json").write_text(json.dumps(builds) + "\n")
     unmanaged_mac = "releases/unmanaged/Jam-macos-arm64.zip"
-    baseline_linux = "releases/v0.0.4/Jam-v0.0.4-linux-x86_64.tar.gz"
+    baseline_linux = "releases/v0.0.4/Jam-v0.0.4-linux-desktop-x86_64.tar.gz"
     has_linux = releases is not None and (output / baseline_linux).is_file()
     has_unmanaged_mac = releases is not None and (output / unmanaged_mac).is_file()
     catalog = recipes(ssh_image, engine, vm, unmanaged=has_linux or has_unmanaged_mac,

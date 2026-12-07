@@ -31,9 +31,9 @@ def verified_asset(archive, manifest, signature, public_key, scratch):
     version = release["version"]
     if release["schema"] != 1 or not re.fullmatch(r"(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}", version):
         raise ValueError("Unsupported release manifest")
-    name = f"Jam-v{version}-linux-x86_64.tar.gz"
+    names = {f"Jam-v{version}-linux-desktop-x86_64.tar.gz", f"Jam-v{version}-linux-x86_64.tar.gz"}
     assets = [a for a in release["assets"] if a["platform"] == "linux-desktop" and a["arch"] == "x86_64"]
-    if len(assets) != 1 or assets[0]["name"] != name or archive.name != name:
+    if len(assets) != 1 or archive.name not in names or assets[0]["name"] != archive.name:
         raise ValueError("The signed manifest does not identify this Linux desktop archive")
     size = assets[0]["size"]
     if not isinstance(size, int) or not 0 < size <= 2 * 1024**3:
