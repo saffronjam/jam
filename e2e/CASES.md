@@ -445,13 +445,14 @@ Fixture: `isolated local installation`.
 4. `('chord', 'ctrl+shift+e')`
 5. `('key', 'ESCAPE')`
 6. `('tab_split_directions', 'Tab 2', ['right'])`
-7. `('chord', 'ctrl+shift+o')`
-8. `('key', 'ESCAPE')`
-9. `('tab_split_directions', 'Tab 2', ['right', 'down'])`
-10. `('count', 'panes', 4)`
-11. `('chord', 'ctrl+shift+n')`
-12. `('key', 'ESCAPE')`
-13. `('count', 'workspaces', 2)`
+7. `('enabled', 'Split down', 'button', {'index': 1})`
+8. `('chord', 'ctrl+shift+o')`
+9. `('key', 'ESCAPE')`
+10. `('tab_split_directions', 'Tab 2', ['right', 'down'])`
+11. `('count', 'panes', 4)`
+12. `('chord', 'ctrl+shift+n')`
+13. `('key', 'ESCAPE')`
+14. `('count', 'workspaces', 2)`
 
 ## KEY-007: Both custom chords open tabs and explicit unbinding survives restart
 

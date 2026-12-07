@@ -352,8 +352,11 @@ done
     elif op == "disabled":
         assert not ui.element(*args).is_enabled(), f"{args[0]} must be disabled"
     elif op == "enabled":
-        name, role, *deadline = args
-        ui.element(name, role, enabled=True, timeout=deadline[0] if deadline else 20)
+        name, role, *rest = args
+        options = rest[0] if rest else {}
+        if isinstance(options, (int, float)):
+            options = {"timeout": options}
+        ui.element(name, role, enabled=True, **options)
     elif op == "count":
         jam.count(*args)
     elif op == "tab_split_directions":
