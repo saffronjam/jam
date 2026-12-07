@@ -25,7 +25,7 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-tab.raised { background: @jam_selection; color: white; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
-.jam-desktop button.jam-sidebar-add image { color: var(--window-fg-color); opacity: .68; }
+.jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
 .jam-desktop .jam-usage-card { padding: 5px 10px; }
 .jam-desktop button.jam-sidebar-action:hover,
 .jam-desktop button.jam-settings-action:hover,
@@ -161,7 +161,7 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-status-transition { opacity: 0; transition: opacity 200ms ease-out; }
 .jam-status-transition.open { opacity: 1; }
 .jam-status-card, .jam-copy-toast {
-  color: var(--window-fg-color);
+  color: @window_fg_color;
   background-color: @jam_bg;
   border: 1px solid alpha(currentColor, .12);
   box-shadow: 0 4px 12px alpha(black, .18);

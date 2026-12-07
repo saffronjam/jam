@@ -105,6 +105,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
             staged = Path(stage) / name
             shutil.copy2(target / "release" / name, staged)
             os.replace(staged, bindir / name)
+    shutil.copyfile(root / "skills/jam/SKILL.md", bindir / "SKILL.md")
     info = json.loads(subprocess.check_output([bindir / "jamd", "--build-info"], text=True))
     resources = prefix / "share/jam"
     resources.mkdir(parents=True, exist_ok=True)
@@ -140,7 +141,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
         release_dir.mkdir(parents=True, exist_ok=True)
         target = release_dir / f'Jam-v{marker["version"]}-linux-x86_64.tar.gz'
         with tarfile.open(target, "w:gz") as archive:
-            for relative in ("bin/Jam", "bin/jam", "bin/jamd", "share/jam/file-preview",
+            for relative in ("bin/Jam", "bin/jam", "bin/jamd", "bin/SKILL.md", "share/jam/file-preview",
                              *(f"share/jam/servers/{arch}.{suffix}" for arch in architectures
                                for suffix in ("tar.gz", "json")),
                              "share/icons/hicolor/scalable/actions", "share/jam/machine-icons",

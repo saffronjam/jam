@@ -11,6 +11,8 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
+#[cfg(target_os = "linux")]
+pub mod appimage;
 mod desktop;
 #[cfg(target_os = "linux")]
 use desktop::{exchange, relaunch};
@@ -318,6 +320,18 @@ pub fn check() -> Result<Check> {
     }
     if !candidate.pre.is_empty() || !candidate.build.is_empty() {
         bail!("Not a stable release");
+    }
+    #[cfg(target_os = "linux")]
+    if appimage::current().is_some()
+        || (desktop::app_process()
+            && appimage::asset(&metadata).is_some()
+            && managed_installation().is_err())
+    {
+        return Ok(Check {
+            current,
+            available: true,
+            release: Some(appimage::available(&metadata, version)?),
+        });
     }
     let base = format!("{ORIGIN}/v{candidate}");
     let name = manifest_name(platform());
@@ -1846,6 +1860,23 @@ pub fn cli(check_only: bool, yes: bool, json: bool) -> Result<()> {
             );
         } else {
             println!("{} is up to date", result.current);
+        }
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    if appimage::current().is_some() {
+        let release = result.release.context("Missing release")?;
+        appimage::Update::download(&release)?.apply(false)?;
+        if json {
+            println!(
+                "{}",
+                serde_json::json!({"version": release.version, "updated": true})
+            );
+        } else {
+            println!(
+                "Updated Jam to {}. Reopen the AppImage to use it.",
+                release.version
+            );
         }
         return Ok(());
     }

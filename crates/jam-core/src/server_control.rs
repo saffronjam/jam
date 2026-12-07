@@ -131,6 +131,8 @@ pub(super) fn start_local(
         .custom_flags(libc::O_NOFOLLOW)
         .open(local_state.join("jamd.log"))?;
     let mut command = Command::new(daemon);
+    #[cfg(target_os = "linux")]
+    crate::upgrade::appimage::clean_environment(&mut command);
     command
         .env("JAM_SOCKET", local_socket)
         .env("JAM_STATE_DIR", local_state)

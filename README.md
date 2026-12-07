@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/jam-logo.svg" width="112" alt="Jam"></p>
 <h1 align="center">Jam</h1>
-<p align="center">A native macOS terminal for working with AI agents across projects and machines.</p>
+<p align="center">A native macOS and Linux terminal for working with AI agents across projects and machines.</p>
 
 ![Jam with split terminals, a coordinator, and a worktree](docs/images/hero.png)
 
@@ -8,7 +8,7 @@
 
 Jam keeps terminals, Git worktrees, and agent conversations together. Work locally or connect to another Mac or a Linux machine over SSH. Give a workspace coordinator a task, follow its workers, and keep the terminals within reach.
 
-- Native macOS interface with GPU-rendered terminals, tabs, and split panes.
+- Native SwiftUI and GTK interfaces with GPU-rendered terminals, tabs, and split panes.
 - Workspaces and worktrees with Git summaries and individual activity indicators.
 - Claude and Codex integrations, usage reporting, and workspace or worktree coordinators.
 - Durable task assignments and agent inboxes, with saved conversation recovery.
@@ -16,17 +16,24 @@ Jam keeps terminals, Git worktrees, and agent conversations together. Work local
 
 ## Install
 
-Initial releases target **Apple Silicon Macs with macOS 14 or later**. Mac remotes have the same requirements. Linux remotes support x86_64 and aarch64 with glibc 2.36+, Python 3, tar, and systemd user services. Both use SSH.
+**macOS (Apple Silicon, macOS 14+)**. Download the Mac ZIP from [GitHub Releases](https://github.com/saffronjam/jam/releases/latest), unzip it, and move `Jam.app` to `~/Applications`. Builds are ad-hoc signed. On first launch, macOS may ask you to approve Jam in **System Settings → Privacy & Security**. To install the CLI, run `~/Applications/Jam.app/Contents/Resources/bin/jam install-cli` and add `~/.local/bin` to your PATH.
 
-Download the app from [GitHub Releases](https://github.com/saffronjam/jam/releases), unzip it, and place `Jam.app` in `~/Applications`. Initial builds are ad-hoc signed, not Apple-notarized. macOS may require explicitly approving the downloaded app in **System Settings → Privacy & Security**.
+**Linux (x86-64, Wayland)**. Starting with the first release after v0.0.16, download **Jam-x86_64.AppImage** from the release. Save it in a writable folder, mark it executable, and open it. For example, from the download folder:
 
-Install the CLI with `~/Applications/Jam.app/Contents/Resources/bin/jam install-cli`, then ensure `~/.local/bin` is on your PATH.
+```sh
+chmod +x Jam-x86_64.AppImage
+./Jam-x86_64.AppImage
+```
+
+The AppImage includes GTK, Jam's CLI, and its server. It targets Ubuntu 24.04 or newer and distributions with glibc 2.39 or later. Run `./Jam-x86_64.AppImage --cli --help` for terminal commands. On systems without FUSE, use `APPIMAGE_EXTRACT_AND_RUN=1 ./Jam-x86_64.AppImage`.
+
+Linux **remote servers** support x86-64 and ARM64 with glibc 2.36+, Python 3, tar, and systemd user services. Jam carries their installers and connects over SSH.
 
 ## Upgrades
 
-When an update is found, select **Upgrade available** in the top toolbar. Use **Jam → Check for Updates…** to check manually, or turn automatic checks off in **Settings → General**.
+Choose **Upgrade available** in the toolbar, or check manually in **Settings → General**. On Linux, Jam verifies the signed AppImage and replaces the file you launched, including if you renamed it. Restarting the desktop reconnects to running terminals. A server update is a separate action in **Machines**.
 
-Run `jam upgrade` to check, download, and apply the latest stable release. Jam asks before interrupting active sessions. `jam update` is an alias; `jam upgrade --check --json` is available for scripts. See [upgrade behavior](docs/upgrading.md).
+On macOS, you can also use **Jam → Check for Updates…** or run `jam upgrade`. On Linux, `./Jam-x86_64.AppImage --cli upgrade` updates the file for the next launch. [Upgrade behavior](docs/upgrading.md)
 
 ## Agents
 
@@ -69,11 +76,11 @@ just bundle        # Package the app with its remote servers
 
 Developer binaries and caches stay inside the checkout. Release builds must include both Linux server archives and all dependency notices.
 
-### Linux desktop preview
+### Linux development
 
 The native x86-64 client uses GTK 4 and libadwaita on Wayland. It opens local and SSH workspaces, tabs, split panes and Git worktrees. It reads the same `config.toml` as the macOS client. Ctrl+Shift+P opens the command palette. Ctrl+Shift+E and Ctrl+Shift+O split the terminal. Settings → Keyboard changes the bindings.
 
-Run `just dev` to build the Linux client and open the current directory. With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, `just dev` can also build with rootless Podman and launch the result on the host. The installed client needs the GTK and libadwaita runtimes and a Vulkan driver. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
+Run `just dev` to build the Linux client and open the current directory. With GTK 4.14+ and libadwaita 1.5+ development packages installed, Jam builds with the local Rust and C/C++ toolchain and libclang. On Fedora Atomic, `just dev` can also build with rootless Podman and launch the result on the host. Source builds use the host GTK and libadwaita runtimes. Jam uses a Vulkan driver for terminal rendering. Formatted previews use WebKitGTK 6.0. Video playback uses GTK's GStreamer media backend and the installed codecs.
 
 ```sh
 python3 scripts/bootstrap.py

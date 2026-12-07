@@ -10,6 +10,39 @@ use std::{
     time::Duration,
 };
 
+enum Prepared {
+    Installation(Staged, Plan),
+    Image(upgrade::appimage::Update),
+}
+
+impl Prepared {
+    fn download(release: &Release) -> Result<Self> {
+        if upgrade::appimage::current().is_some() {
+            return Ok(Self::Image(upgrade::appimage::Update::download(release)?));
+        }
+        let staged = upgrade::stage_for_app(release)?;
+        let plan = upgrade::plan(&staged)?;
+        Ok(Self::Installation(staged, plan))
+    }
+
+    fn apply(self) -> Result<Option<PathBuf>> {
+        match self {
+            Self::Image(update) => {
+                update.apply(true)?;
+                Ok(None)
+            }
+            Self::Installation(stage, approved) => {
+                let current = upgrade::plan(&stage)?;
+                anyhow::ensure!(
+                    serde_json::to_value(&approved)? == serde_json::to_value(current)?,
+                    "Sessions changed after confirmation. Review the upgrade again."
+                );
+                Ok(Some(upgrade::launch(&stage, &approved)?))
+            }
+        }
+    }
+}
+
 struct Settings {
     feedback: glib::WeakRef<gtk::Stack>,
     release_row: glib::WeakRef<gtk::Box>,
@@ -90,7 +123,8 @@ impl Updates {
             view,
             chip,
             options,
-            managed: upgrade::managed_installation().is_ok(),
+            managed: upgrade::appimage::current().is_some()
+                || upgrade::managed_installation().is_ok(),
             automatic: Cell::new(true),
             checking: Default::default(),
             check_generation: Default::default(),
@@ -403,6 +437,7 @@ impl Updates {
         let d = adw::Dialog::builder()
             .title(title)
             .content_width(500)
+            .follows_content_size(true)
             .build();
         let view = adw::ToolbarView::new();
         let header = adw::HeaderBar::new();
@@ -466,7 +501,7 @@ impl Updates {
         confirm.set_sensitive(false);
         let error = details();
         body.append(&error);
-        let prepared = Rc::new(RefCell::new(None::<(Staged, Plan)>));
+        let prepared = Rc::new(RefCell::new(None::<Prepared>));
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to=u)]
             self,
@@ -481,33 +516,35 @@ impl Updates {
             #[strong]
             prepared,
             async move {
-                let result = gio::spawn_blocking(move || -> Result<_> {
-                    let staged = upgrade::stage_for_app(&release)?;
-                    let plan = upgrade::plan(&staged)?;
-                    Ok((staged, plan))
-                })
-                .await;
+                let version = release.version.clone();
+                let result = gio::spawn_blocking(move || Prepared::download(&release)).await;
                 if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
                     return;
                 }
                 match result {
-                    Ok(Ok((staged, plan))) => {
-                        dialog.set_title(&format!("Jam {}", staged.release.version));
-                        for t in &plan.targets {
-                            let n = t.panes.len();
-                            body.append(&text(&format!(
-                                "{} · {n} running terminal{}",
-                                t.name,
-                                if n == 1 { "" } else { "s" }
-                            )));
+                    Ok(Ok(update)) => {
+                        dialog.set_title(&format!("Jam {version}"));
+                        if let Prepared::Installation(_, plan) = &update {
+                            for t in &plan.targets {
+                                let n = t.panes.len();
+                                body.append(&text(&format!(
+                                    "{} · {n} running terminal{}",
+                                    t.name,
+                                    if n == 1 { "" } else { "s" }
+                                )));
+                            }
+                            if !plan.offline.is_empty() {
+                                body.append(&text(&format!(
+                                    "Offline machines require separate confirmation: {}",
+                                    plan.offline.join(", ")
+                                )));
+                            }
+                        } else {
+                            body.append(&text(
+                                "Restart Jam to use the update. Running terminals stay open.",
+                            ));
                         }
-                        if !plan.offline.is_empty() {
-                            body.append(&text(&format!(
-                                "Offline machines require separate confirmation: {}",
-                                plan.offline.join(", ")
-                            )));
-                        }
-                        prepared.replace(Some((staged, plan)));
+                        prepared.replace(Some(update));
                         confirm.set_sensitive(true);
                     }
                     Ok(Err(e)) if e.is::<jam_core::server_control::OwnershipConflict>() => {
@@ -532,7 +569,7 @@ impl Updates {
             #[weak]
             error,
             move |b| {
-                let Some((stage, approved)) = prepared.take() else {
+                let Some(update) = prepared.take() else {
                     return;
                 };
                 b.set_sensitive(false);
@@ -545,20 +582,16 @@ impl Updates {
                     #[weak]
                     error,
                     async move {
-                        let launched = gio::spawn_blocking(move || -> Result<_> {
-                            let current = upgrade::plan(&stage)?;
-                            anyhow::ensure!(
-                                serde_json::to_value(&approved)? == serde_json::to_value(current)?,
-                                "Sessions changed after confirmation. Review the upgrade again."
-                            );
-                            upgrade::launch(&stage, &approved)
-                        })
-                        .await;
+                        let launched = gio::spawn_blocking(move || update.apply()).await;
                         dialog.set_can_close(true);
                         match launched {
-                            Ok(Ok(path)) => {
+                            Ok(Ok(journal)) => {
                                 dialog.close();
-                                u.launched(&path);
+                                if let Some(path) = journal {
+                                    u.launched(&path);
+                                } else if let Some(app) = gio::Application::default() {
+                                    app.quit();
+                                }
                             }
                             Ok(Err(e)) => {
                                 dialog.set_title(&e.to_string());

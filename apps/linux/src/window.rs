@@ -117,6 +117,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Jam")
+        .width_request(800)
+        .height_request(520)
         .default_width(960)
         .default_height(620)
         .build();

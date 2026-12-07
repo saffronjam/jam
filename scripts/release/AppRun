@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+export APPDIR="$appdir"
+
+# A detached daemon and the CLI it runs must outlive the FUSE mount.
+data=${XDG_DATA_HOME:-"$HOME/.local/share"}
+case "$data" in /*) ;; *) data="$HOME/.local/share" ;; esac
+servers="$data/jam/appimage-servers"
+server="$servers/$(cat "$appdir/server-id")"
+if [ ! -d "$server" ]; then
+    mkdir -p -- "$servers"
+    tmp=$(mktemp -d "$servers/.stage-XXXXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+    mkdir -p "$tmp/bin" "$tmp/share"
+    cp "$appdir/usr/bin/jam" "$appdir/usr/bin/jamd" "$appdir/usr/bin/SKILL.md" "$tmp/bin/"
+    cp -R "$appdir/usr/share/jam" "$tmp/share/"
+    # Another window can finish the same immutable payload first.
+    mv -T -- "$tmp" "$server" || test -d "$server"
+    rm -rf -- "$tmp"
+    trap - EXIT
+fi
+export JAM_DAEMON="$server/bin/jamd"
+if [ -n "${APPIMAGE:-}" ]; then
+    JAM_APPIMAGE_ID=$(stat -Lc '%d:%i' -- "$APPIMAGE")
+    export JAM_APPIMAGE_ID
+fi
+if [ "${1:-}" = --cli ]; then
+    shift
+    exec "$appdir/usr/bin/jam" "$@"
+fi
+export JAM_HOST_PIXBUF_MODULE_FILE="${GDK_PIXBUF_MODULE_FILE:-}"
+export GDK_PIXBUF_MODULE_FILE="$appdir/usr/share/jam/pixbuf-loaders.cache"
+export JAM_HOST_DATA_DIRS="${XDG_DATA_DIRS:-}"
+export XDG_DATA_DIRS="$appdir/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$appdir/usr/bin/Jam" "$@"

@@ -68,10 +68,15 @@ jobs:
         uses: ./.github/actions/build-linux-desktop
         with:
           release: 'true'
+      - name: Package and launch the Linux AppImage
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool dbus-x11 mesa-vulkan-drivers desktop-file-utils librsvg2-common
+          python3 scripts/release/appimage.py build/release/Jam-v*-linux-x86_64.tar.gz build/release/Jam-x86_64.AppImage
+          dbus-run-session -- xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-desktop-release
-          path: build/release/Jam-v*-linux-x86_64.tar.gz
+          path: build/release/Jam-x86_64.AppImage
           if-no-files-found: error
   compile-macos:
     runs-on: macos-26
@@ -176,6 +181,7 @@ jobs:
         with:
           name: linux-desktop-release
           path: build/release
+      - run: sudo apt-get install -y --no-install-recommends squashfs-tools
       - name: Validate annotated tag and sign release
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -183,10 +189,15 @@ jobs:
         run: |
           test "$(git cat-file -t "$RELEASE_TAG")" = tag
           test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
-          test -s "build/release/Jam-${RELEASE_TAG}-linux-x86_64.tar.gz"
+          test -s build/release/Jam-x86_64.AppImage
           python3 scripts/release/prepare.py "$RELEASE_TAG"
           git for-each-ref --format='%(contents:body)' "refs/tags/$RELEASE_TAG" > build/release-notes.md
           test -s build/release-notes.md
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          printf '**Download Jam** · [macOS (Apple Silicon)](%s/Jam-%s-macos-arm64.zip) · [Linux (x86-64)](%s/Jam-x86_64.AppImage)\n\n' \
+            "$base" "$RELEASE_TAG" "$base" > build/download-links.md
+          cat build/release-notes.md >> build/download-links.md
+          mv build/download-links.md build/release-notes.md
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}

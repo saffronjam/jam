@@ -6,22 +6,16 @@ The app bundle, CLI, and local daemon are distributed together. The app also car
 
 ### Linux desktop
 
-The managed x86-64 installation lives under `$XDG_DATA_HOME/jam/desktop`,
-which defaults to `~/.local/share/jam/desktop`. Its launcher and icon live in
-the same XDG data directory. For a release containing Linux desktop assets,
-download the desktop archive, `manifest-linux-desktop.json` and
-`manifest-linux-desktop.sig` into one directory. Run the installer from a
-trusted Jam source checkout, replacing X.Y.Z with the release version.
+For releases after v0.0.16, download `Jam-x86_64.AppImage`, mark it executable, and open it. Keep the image in a directory you can write to. The AppImage includes its own CLI.
 
 ```sh
-python3 scripts/install-linux.py ~/Downloads/Jam-vX.Y.Z-linux-x86_64.tar.gz
-"${XDG_DATA_HOME:-$HOME/.local/share}/jam/desktop/bin/jam" upgrade --check
+./Jam-x86_64.AppImage --cli upgrade --check
+./Jam-x86_64.AppImage --cli upgrade
 ```
 
-The installer verifies the manifest with the release public key and installs
-under your own account. Open **Settings → General** for update controls.
-An installation compiled with `scripts/package-linux.py --prefix` is a
-development build. Rebuild that prefix to update it.
+**Settings → General → Check for Updates…** and the toolbar upgrade button use the same release. Jam downloads the candidate alongside the current AppImage, checks its size and SHA-256 digest, and verifies its embedded Ed25519 signature with Jam's release key. Confirming the desktop upgrade swaps the file in place and reopens Jam. Updating from the CLI takes effect the next time you open it.
+
+The local server and its CLI run from a persistent directory under `$XDG_DATA_HOME/jam/appimage-servers` (by default `~/.local/share/jam/appimage-servers`). Closing the desktop or replacing the AppImage keeps that server and its terminals running. Use **Machines** when you want to update the server itself. Development builds launched with `just dev` update by rebuilding the checkout.
 
 ### macOS
 
@@ -54,7 +48,7 @@ If an upgrade was interrupted, Jam offers recovery with fresh confirmation. Reco
 
 ## What restarts
 
-Jam downloads and verifies the signed release and required artifacts before asking to interrupt work. Confirmation identifies affected sessions and machines. The application and affected daemons restart; layouts, working directories, and resumable agent conversations are restored. Cancelled and intentionally paused work stays paused. Ordinary running shell commands can end during a daemon restart.
+The managed macOS and server upgrade transactions download and verify all required artifacts before asking to interrupt work. Confirmation identifies affected sessions and machines. The application and affected daemons restart; layouts, working directories, and resumable agent conversations are restored. Cancelled and intentionally paused work stays paused. Ordinary running shell commands can end during a daemon restart.
 
 If sessions change after confirmation, Jam refuses stale approval. Installation failures retain diagnostics and restore the previous local installation when safe. Remote failures are tracked separately because several machines cannot be updated as one atomic transaction. Offline machines stay pending and require fresh confirmation when they return.
 
