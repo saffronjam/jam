@@ -4073,6 +4073,8 @@ extension TerminalSwitchTests {
     try captureDialog(owner, name: "worktree-new-branch")
     let control = segmented(owner.contentView!)!
     assert(control.segmentCount == 2 && control.selectedSegment == 0)
+    let formWidth = owner.contentView!.bounds.width - 2 * 24
+    assert(abs(control.bounds.width - formWidth) <= 4, "Branch picker should span the form")
     control.selectedSegment = 1
     control.sendAction(control.action, to: control.target)
     try wait("existing branch mode offers a local branch") {

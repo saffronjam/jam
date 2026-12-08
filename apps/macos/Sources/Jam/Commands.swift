@@ -467,6 +467,7 @@ private struct GitBranchChoice: Decodable {
 struct WorktreeForm: View {
   @EnvironmentObject var store: Store
   @Environment(\.dismiss) var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var mode = WorktreeBranchMode.new
   @State private var branch = ""
   @State private var existing = ""
@@ -507,7 +508,8 @@ struct WorktreeForm: View {
         Picker("Branch", selection: $mode) {
           Text("New branch").tag(WorktreeBranchMode.new)
           Text("Existing branch").tag(WorktreeBranchMode.existing)
-        }.pickerStyle(.segmented).labelsHidden().fixedSize()
+        }.pickerStyle(.segmented).labelsHidden()
+          .frame(maxWidth: .infinity)
           .tint(Color(nsColor: store.theme.segmentFill))
       }
       if mode == .new {
@@ -563,6 +565,7 @@ struct WorktreeForm: View {
           .tint(Color(nsColor: store.theme.selectionFill)).disabled(!canCreate)
       }
     }.padding(24).frame(width: 480)
+      .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: mode)
       .task(id: store.current?.id) {
         branches = []
         existing = ""
