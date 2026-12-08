@@ -253,22 +253,80 @@ pub fn is_clean(path: &Path) -> Result<bool> {
     Ok(git(path, &["status", "--porcelain", "--untracked-files=all"])?.is_empty())
 }
 pub fn remove(path: &Path, force: bool) -> Result<()> {
-    let path = std::fs::canonicalize(path)?;
-    let repo = inspect(&path)?;
+    remove_checkout(path, force, None)
+}
+
+pub(crate) fn remove_checkout(
+    path: &Path,
+    force: bool,
+    expected_repository: Option<&str>,
+) -> Result<()> {
+    let keep_folder = || {
+        anyhow::anyhow!(
+            "Cannot verify {} as the original Git checkout. Use Close Workspace to keep the files on disk.",
+            path.display()
+        )
+    };
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let Some(common_dir) = expected_repository else {
+                return Err(e.into());
+            };
+            let common = Path::new(common_dir);
+            if !common.try_exists()? {
+                return Ok(());
+            }
+            let repo = inspect(common)?;
+            if repo.common_dir != common_dir {
+                return Err(keep_folder());
+            }
+            if let Some(c) = repo.checkouts.iter().find(|c| Path::new(&c.path) == path) {
+                // Remove only this missing registration. Git still protects locked worktrees.
+                if c.main || c.locked {
+                    bail!("Primary or locked checkout cannot be deleted")
+                }
+                git(
+                    Path::new(&repo.main_path),
+                    &["worktree", "remove", "--", &c.path],
+                )?;
+            }
+            return Ok(());
+        }
+        Err(e) => bail!("Cannot inspect {}: {e}", path.display()),
+    };
+    if !metadata.is_dir() {
+        return Err(keep_folder());
+    }
+    match std::fs::symlink_metadata(path.join(".git")) {
+        Ok(marker) if marker.is_file() || marker.is_dir() => {}
+        Ok(_) => return Err(keep_folder()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(keep_folder()),
+        Err(e) => bail!("Cannot inspect {}: {e}", path.join(".git").display()),
+    }
+    let repo = inspect(path).map_err(|e| anyhow::anyhow!("{} ({e})", keep_folder()))?;
+    if expected_repository.is_some_and(|expected| expected != repo.common_dir) {
+        return Err(keep_folder());
+    }
+    let canonical = std::fs::canonicalize(path)?;
+    if expected_repository.is_some() && canonical != path {
+        return Err(keep_folder());
+    }
     let c = repo
         .checkouts
         .iter()
-        .find(|c| Path::new(&c.path) == path)
-        .context("Not a registered checkout")?;
+        .find(|c| Path::new(&c.path) == canonical)
+        .ok_or_else(keep_folder)?;
     if c.main {
         bail!("The primary checkout cannot be deleted")
     }
     if c.locked {
         bail!("Unlock this worktree in Git before deleting it")
     }
-    if !force && !git(&path, &["status", "--porcelain", "--untracked-files=all"])?.is_empty() {
+    if !force && !is_clean(path)? {
         bail!("Checkout has local changes. Explicit force confirmation is required")
     }
+    check_removal_permissions(&canonical)?;
     let mut args = vec!["worktree", "remove"];
     if force {
         args.push("--force")
@@ -276,6 +334,41 @@ pub fn remove(path: &Path, force: bool) -> Result<()> {
     args.push("--");
     args.push(c.path.as_str());
     git(Path::new(&repo.main_path), &args)?;
+    Ok(())
+}
+
+// Git may unregister a worktree even when recursive deletion fails halfway through.
+fn check_removal_permissions(root: &Path) -> Result<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+
+    fn writable(path: &Path) -> Result<()> {
+        let c_path = CString::new(path.as_os_str().as_bytes())?;
+        if unsafe { libc::access(c_path.as_ptr(), libc::W_OK | libc::X_OK) } != 0 {
+            bail!(
+                "Cannot remove checkout files in {}: {}",
+                path.display(),
+                std::io::Error::last_os_error()
+            )
+        }
+        Ok(())
+    }
+
+    writable(root.parent().context("Checkout parent missing")?)?;
+    let mut pending = vec![root.to_owned()];
+    while let Some(dir) = pending.pop() {
+        let mut entries = std::fs::read_dir(&dir)
+            .with_context(|| format!("Cannot read checkout directory {}", dir.display()))?
+            .peekable();
+        if entries.peek().is_some() {
+            writable(&dir)?;
+        }
+        for entry in entries {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
     Ok(())
 }
 
@@ -377,7 +470,8 @@ mod tests {
             ],
         )
         .unwrap();
-        assert!(inspect(p).unwrap().create_disabled_reason.is_none());
+        let repo = inspect(p).unwrap();
+        assert!(repo.create_disabled_reason.is_none());
         std::fs::write(p.join("untracked.txt"), "one\ntwo").unwrap();
         std::fs::write(p.join("binary.dat"), b"ignore\0binary").unwrap();
         assert_eq!(
@@ -456,5 +550,18 @@ mod tests {
                 .trim(),
             "feature/test"
         );
+        let target = target.canonicalize().unwrap();
+        assert!(remove_checkout(&target, true, Some("different repository")).is_err());
+        let alias = p.join("alias");
+        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        assert!(remove_checkout(&alias, true, Some(&repo.common_dir)).is_err());
+        assert!(target.join(".git").exists());
+
+        git(p, &["worktree", "lock", target.to_str().unwrap()]).unwrap();
+        std::fs::remove_dir_all(&target).unwrap();
+        assert!(remove_checkout(&target, true, Some(&repo.common_dir)).is_err());
+        git(p, &["worktree", "unlock", target.to_str().unwrap()]).unwrap();
+        remove_checkout(&target, false, Some(&repo.common_dir)).unwrap();
+        assert_eq!(inspect(p).unwrap().checkouts.len(), 1);
     }
 }

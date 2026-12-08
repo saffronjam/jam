@@ -1310,6 +1310,102 @@ fn worktree_operations_are_async_and_close_preserves_checkout() {
 }
 
 #[test]
+fn failed_checkout_deletion_keeps_the_shell_and_protects_leftovers() {
+    let d = Daemon::start();
+    let repo = d.dir.path().join("repo");
+    let path = d.dir.path().join("checkout");
+    std::fs::create_dir(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    git(&["init", "-b", "main"]);
+    git(&[
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "init",
+    ]);
+    git(&["worktree", "add", "-b", "feature", path.to_str().unwrap()]);
+    let operation = |request| {
+        let Message::Operation { id, .. } = d.request(request) else {
+            panic!("expected operation")
+        };
+        let mut result = None;
+        d.until(|| {
+            if let Message::Operation {
+                done: true,
+                workspace,
+                error,
+                ..
+            } = d.request(Request::Operation { id: id.clone() })
+            {
+                result = Some((workspace, error));
+            }
+            result.is_some()
+        });
+        result.unwrap()
+    };
+    let (workspace, error) = operation(Request::WorktreeOpen {
+        path: path.to_str().unwrap().into(),
+        workspace: None,
+    });
+    assert!(error.is_none(), "{error:?}");
+    let workspace = workspace.unwrap();
+    let pane = d
+        .state()
+        .panes
+        .into_iter()
+        .find(|p| p.workspace == workspace)
+        .unwrap()
+        .id;
+    let pid = d.pid(&pane);
+    let remove = || {
+        operation(Request::WorktreeRemove {
+            workspace: workspace.clone(),
+            force: true,
+        })
+        .1
+    };
+    let cache = path.join("build-cache");
+    std::fs::create_dir(&cache).unwrap();
+    std::fs::write(cache.join("artifact"), "build").unwrap();
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o555)).unwrap();
+    if std::fs::File::create(cache.join("permission-probe")).is_err() {
+        let error = remove().unwrap();
+        assert!(error.contains("build-cache"), "{error}");
+        assert!(path.join(".git").is_file());
+        assert_eq!(d.pid(&pane), pid);
+    }
+    std::fs::set_permissions(&cache, std::fs::Permissions::from_mode(0o755)).unwrap();
+    git(&["worktree", "remove", "--force", path.to_str().unwrap()]);
+    std::fs::create_dir(&path).unwrap();
+    let unrelated = path.join("user-file");
+    std::fs::write(&unrelated, "keep").unwrap();
+    assert!(remove().unwrap().contains("Close Workspace"));
+    assert_eq!(std::fs::read_to_string(&unrelated).unwrap(), "keep");
+    assert_eq!(d.pid(&pane), pid);
+    std::fs::remove_file(unrelated).unwrap();
+    std::fs::remove_dir(&path).unwrap();
+    assert_eq!(remove(), None);
+    assert!(!d.state().workspaces.iter().any(|w| w.id == workspace));
+    git(&["rev-parse", "--verify", "refs/heads/feature"]);
+}
+
+#[test]
 fn failed_restart_keeps_pane_stopped_and_retry_preserves_id() {
     let d = Daemon::start();
     let directory = d.dir.path().join("restart-test");
