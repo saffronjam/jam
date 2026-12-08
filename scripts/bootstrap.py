@@ -53,7 +53,9 @@ if not (directory / 'zig').exists():
             raise RuntimeError('Unexpected archive member')
         if not target.resolve().is_relative_to(cache.resolve()):
             raise RuntimeError('Archive path escapes cache')
-    archive.extractall(cache)
+        # A rootless container can restore archive owners as subordinate host UIDs.
+        member.uid, member.gid = os.getuid(), os.getgid()
+    archive.extractall(cache, numeric_owner=True)
 link = cache / 'zig'
 if link.is_symlink():
     if link.resolve() != directory:

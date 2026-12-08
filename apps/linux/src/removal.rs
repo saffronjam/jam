@@ -126,10 +126,29 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
         })
         .map(|w| w.id.clone())
         .collect();
-    if ids.is_empty() || ids.iter().any(|id| desktop.removing.borrow().contains(id)) {
+    if ids.is_empty()
+        || ids
+            .iter()
+            .any(|id| desktop.removing.borrow().contains_key(id))
+    {
         return;
     }
-    desktop.removing.borrow_mut().extend(ids.iter().cloned());
+    let label = match action {
+        Removal::Close { .. } => "Closing workspace",
+        Removal::Delete { .. } => "Deleting checkout",
+    };
+    for id in &ids {
+        let spinner = gtk::Spinner::builder()
+            .accessible_role(gtk::AccessibleRole::ProgressBar)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .width_request(24)
+            .height_request(24)
+            .visible(false)
+            .build();
+        spinner.update_property(&[gtk::accessible::Property::Label(label)]);
+        desktop.removing.borrow_mut().insert(id.clone(), spinner);
+    }
     desktop.select(Selection::Keep);
     let id = id.to_owned();
     let weak = Rc::downgrade(desktop);
@@ -151,11 +170,11 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
             Either::Left((result, _)) => result,
             Either::Right(((), operation)) => {
                 if let Some(desktop) = weak.upgrade() {
-                    let label = match action {
-                        Removal::Close { .. } => "Closing workspace",
-                        Removal::Delete { .. } => "Deleting checkout",
-                    };
                     for id in &ids {
+                        if let Some(spinner) = desktop.removing.borrow().get(id) {
+                            spinner.set_visible(true);
+                            spinner.start();
+                        }
                         desktop.sidebar.show_operation(id, Some(label));
                     }
                 }
@@ -165,7 +184,10 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
         let Some(desktop) = weak.upgrade() else {
             return;
         };
-        desktop.removing.borrow_mut().retain(|w| !ids.contains(w));
+        desktop
+            .removing
+            .borrow_mut()
+            .retain(|w, _| !ids.contains(w));
         match result {
             Ok(Ok(state)) => {
                 desktop.merge(jam_client::endpoint::of(&id), state);

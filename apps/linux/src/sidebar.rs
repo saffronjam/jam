@@ -239,7 +239,7 @@ impl Sidebar {
                         .workspaces
                         .iter()
                         .find(|w| crate::coordinator::pane(w) == Some(&id))
-                        && !desktop.removing.borrow().contains(&owner.id)
+                        && !desktop.removing.borrow().contains_key(&owner.id)
                     {
                         let pane = state.panes.iter().find(|pane| pane.id == id);
                         let resume = crate::coordinator::resume_action(&desktop, pane);
@@ -263,7 +263,7 @@ impl Sidebar {
                     }
                     return;
                 };
-                if desktop.removing.borrow().contains(&id) {
+                if desktop.removing.borrow().contains_key(&id) {
                     return;
                 }
                 let mut items = Vec::new();

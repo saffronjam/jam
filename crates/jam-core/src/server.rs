@@ -3538,71 +3538,42 @@ pub fn serve() -> Result<()> {
                                     if !crate::config::host_settings().allow_workspace_deletion {
                                         bail!("Deleting checkout files is disabled in Settings")
                                     }
-                                    let path = shared
-                                        .lock()
-                                        .unwrap()
-                                        .state
-                                        .workspaces
-                                        .iter()
-                                        .find(|w| w.id == workspace)
-                                        .context("Workspace missing")?
-                                        .path
-                                        .clone();
-                                    if shared
-                                        .lock()
-                                        .unwrap()
-                                        .state
-                                        .workspaces
-                                        .iter()
-                                        .any(|w| w.parent.as_ref() == Some(&workspace))
-                                    {
-                                        bail!(
-                                            "Close this workspace's open worktrees before deleting its checkout"
-                                        );
-                                    }
-                                    if shared
-                                        .lock()
-                                        .unwrap()
-                                        .state
-                                        .workspaces
-                                        .iter()
-                                        .any(|w| w.id != workspace && w.path == path)
-                                    {
-                                        bail!(
-                                            "Checkout is open in another workspace. Close those sessions before deleting it"
-                                        );
-                                    }
-                                    // Preflight before stopping sessions; Git repeats safety checks at removal.
-                                    let repo =
-                                        crate::worktree::inspect(std::path::Path::new(&path))?;
-                                    let c = repo
-                                        .checkouts
-                                        .iter()
-                                        .find(|c| c.path == path)
-                                        .context("Checkout missing")?;
-                                    if c.main || c.locked {
-                                        bail!("Primary or locked checkout cannot be deleted")
-                                    }
-                                    if !force
-                                        && !crate::worktree::is_clean(std::path::Path::new(&path))?
-                                    {
-                                        bail!(
-                                            "Checkout has local changes. Force confirmation is required"
-                                        )
-                                    }
-                                    let state = shared.lock().unwrap();
-                                    let panes: Vec<_> = state
-                                        .state
-                                        .panes
-                                        .iter()
-                                        .filter(|p| p.workspace == workspace)
-                                        .map(|p| p.id.clone())
-                                        .collect();
-                                    for pane in panes {
-                                        stop_pane(&state, &pane)?;
-                                    }
-                                    drop(state);
-                                    crate::worktree::remove(std::path::Path::new(&path), force)?;
+                                    let (path, repository) = {
+                                        let state = shared.lock().unwrap();
+                                        let w = state
+                                            .state
+                                            .workspaces
+                                            .iter()
+                                            .find(|w| w.id == workspace)
+                                            .context("Workspace missing")?;
+                                        if w.main_path.as_ref() == Some(&w.path) {
+                                            bail!("The primary checkout cannot be deleted")
+                                        }
+                                        if state
+                                            .state
+                                            .workspaces
+                                            .iter()
+                                            .any(|other| other.parent.as_ref() == Some(&workspace))
+                                        {
+                                            bail!(
+                                                "Close this workspace's open worktrees before deleting its checkout"
+                                            );
+                                        }
+                                        if state.state.workspaces.iter().any(|other| {
+                                            other.id != workspace && other.path == w.path
+                                        }) {
+                                            bail!(
+                                                "Checkout is open in another workspace. Close those sessions before deleting it"
+                                            );
+                                        }
+                                        (w.path.clone(), w.repository.clone())
+                                    };
+                                    crate::worktree::remove_checkout(
+                                        std::path::Path::new(&path),
+                                        force,
+                                        repository.as_deref(),
+                                    )?;
+                                    // WorkspaceClose stops the panes after deletion succeeds.
                                     let mut state = shared.lock().unwrap();
                                     request(
                                         &mut state,

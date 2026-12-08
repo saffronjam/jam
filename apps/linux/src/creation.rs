@@ -896,7 +896,7 @@ pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, childr
             && w.id != source.id
             && source.parent.as_ref() != Some(&w.id)
             && jam_client::endpoint::of(&w.id) == jam_client::endpoint::of(&source.id)
-            && !desktop.removing.borrow().contains(&w.id)
+            && !desktop.removing.borrow().contains_key(&w.id)
     }) {
         let row = adw::ActionRow::builder()
             .title(glib::markup_escape_text(&w.name))

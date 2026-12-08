@@ -49,7 +49,7 @@ pub(super) struct Desktop {
     inactive: RefCell<HashMap<String, InactivePane>>,
     restarts: RefCell<HashMap<String, RestartAttempt>>,
     restart_sequence: Cell<u64>,
-    pub(super) removing: RefCell<std::collections::HashSet<String>>,
+    pub(super) removing: RefCell<HashMap<String, gtk::Spinner>>,
     pub(super) pending_coordinators: RefCell<std::collections::HashSet<String>>,
     starting: Cell<bool>,
     split_preview: RefCell<Option<SplitPreview>>,
@@ -986,7 +986,7 @@ impl Desktop {
         }
     }
     fn confirm_coordinator_close(self: &Rc<Self>, owner: &Workspace, pane: &str) {
-        if self.removing.borrow().contains(&owner.id) {
+        if self.removing.borrow().contains_key(&owner.id) {
             return;
         }
         let pane = pane.to_owned();
@@ -1009,7 +1009,7 @@ impl Desktop {
                             .workspaces
                             .iter()
                             .any(|w| w.id == owner && crate::coordinator::pane(w) == Some(&pane))
-                        && !desktop.removing.borrow().contains(&owner)
+                        && !desktop.removing.borrow().contains_key(&owner)
                     {
                         if desktop.tab.borrow().as_str() == pane {
                             desktop.select(Selection::Workspace(owner.clone()));
@@ -1037,7 +1037,12 @@ impl Desktop {
             self.confirm_coordinator_close(owner, id);
             return;
         }
-        if self.starting.get() || self.removing.borrow().contains(&*self.workspace.borrow()) {
+        if self.starting.get()
+            || self
+                .removing
+                .borrow()
+                .contains_key(&*self.workspace.borrow())
+        {
             return;
         }
         let pane = id.to_owned();
@@ -1229,7 +1234,7 @@ impl Desktop {
         let Some(w) = layout.workspaces.iter().find(|w| &w.id == &*current) else {
             return false;
         };
-        if self.starting.get() || self.removing.borrow().contains(&w.id) {
+        if self.starting.get() || self.removing.borrow().contains_key(&w.id) {
             return false;
         }
         let machine = jam_client::endpoint::of(&w.id);
@@ -1421,14 +1426,10 @@ impl Desktop {
             .sync(&layout, selected_row, &self.creations.rows());
         self.usage.select(jam_client::endpoint::of(&w.id));
         self.workspace.replace(w.id.clone());
-        if self.removing.borrow().contains(&w.id) {
+        if let Some(spinner) = self.removing.borrow().get(&w.id) {
             self.rendered.take();
             self.update_strip(None);
-            let page = adw::StatusPage::builder()
-                .title("Closing workspace")
-                .description(&w.name)
-                .build();
-            self.view.set_content(Some(&page));
+            self.view.set_content(Some(spinner));
             return;
         }
         let current_tab = self.tab.borrow().clone();
