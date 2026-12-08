@@ -1,0 +1,3 @@
+title = "Move worktree"
+actions = ["move-worktree"]
+sheet = true

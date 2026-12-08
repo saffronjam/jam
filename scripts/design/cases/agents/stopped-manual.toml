@@ -1,0 +1,3 @@
+title = "Stopped manual"
+actions = ["stopped manual"]
+note = "v0.0.17 prints a resume command. The intended behavior is an automatic resume attempt followed by a shell if it fails."

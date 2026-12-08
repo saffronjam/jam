@@ -1,0 +1,4 @@
+title = "Jam update / staging"
+actions = ["upgrade staging"]
+sheet = true
+motion = "The in-progress spinner rotates."

@@ -1,0 +1,3 @@
+title = "Command palette"
+actions = ["palette"]
+sheet = true

@@ -1,0 +1,4 @@
+title = "Confirm a free usage reset"
+actions = ["usage claude","reset-confirm"]
+popover = true
+position = "bottom"

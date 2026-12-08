@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.5 system-ui; }
+    body { max-width: 92rem; margin: 3vw auto; padding: 1rem; }
+    header { margin-bottom: 2rem; }
+    input { font: inherit; padding: .45rem; width: min(28rem, 90%); }
+    main {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+      gap: 2rem;
+    }
+    article { min-width: 0; }
+    article:target { outline: 2px solid Highlight; outline-offset: 6px; }
+    img { width: 100%; height: auto; display: block; background: #19191b; }
+    h1, h2 { line-height: 1.15; }
+    h2 { font-size: 1.15rem; margin: .75rem 0 .25rem; }
+    p, small { margin: .25rem 0; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{title}}</h1>
+    <label>Find a reference<br>
+      <input type="search" placeholder="Search cases, actions or design notes">
+    </label>
+  </header>
+  <main>
+    {{cases}}
+  </main>
+  <script>
+    const search = document.querySelector('input');
+    const cards = document.querySelectorAll('article');
+    search.addEventListener('input', () => {
+      const query = search.value.toLowerCase();
+      for (const card of cards) {
+        card.hidden = !card.textContent.toLowerCase().includes(query);
+      }
+    });
+  </script>
+</body>
+</html>

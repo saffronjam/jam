@@ -1,0 +1,3 @@
+title = "Worker and reviewer / done"
+actions = ["agents done"]
+motion = "Active agent indicators rotate in the sidebar, tab and pane headers."

@@ -1,0 +1,3 @@
+title = "Filter available commands"
+actions = ["palette split"]
+sheet = true

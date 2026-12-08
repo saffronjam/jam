@@ -1,0 +1,4 @@
+title = "File preview / loading"
+actions = ["layout single","preview loading"]
+sheet = false
+motion = "The in-progress spinner rotates."

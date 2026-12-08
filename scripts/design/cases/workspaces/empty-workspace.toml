@@ -1,0 +1,2 @@
+title = "Workspace without tabs"
+actions = ["layout no-terminals"]

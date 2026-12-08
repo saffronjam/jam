@@ -1,0 +1,3 @@
+title = "Open worktree"
+actions = ["open-worktree"]
+sheet = true

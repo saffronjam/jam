@@ -1,0 +1,3 @@
+title = "File preview / video"
+actions = ["layout single","preview video"]
+sheet = false

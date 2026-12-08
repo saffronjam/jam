@@ -1,0 +1,4 @@
+title = "Usage details / claude"
+actions = ["usage claude"]
+popover = true
+position = "bottom"

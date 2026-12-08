@@ -1,0 +1,3 @@
+title = "Delete checkout"
+actions = ["confirm delete"]
+sheet = true

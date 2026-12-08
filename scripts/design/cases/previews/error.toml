@@ -1,0 +1,3 @@
+title = "File preview / error"
+actions = ["layout single","preview error"]
+sheet = false

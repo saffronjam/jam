@@ -1,0 +1,3 @@
+title = "Split Git comparison"
+actions = ["layout single","preview diff"]
+sheet = true

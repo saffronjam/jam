@@ -1,0 +1,4 @@
+title = "Hidden preview links"
+actions = ["links 8","popover links"]
+popover = true
+position = "top"

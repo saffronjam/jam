@@ -1,0 +1,3 @@
+title = "Remote folder picker"
+actions = ["open-folder"]
+sheet = true

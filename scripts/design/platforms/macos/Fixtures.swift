@@ -1,0 +1,327 @@
+import AppKit
+import SwiftUI
+
+// Only the fixture host links this boundary. It has no daemon, provider or SSH implementation.
+@_cdecl("design_reply")
+func designReply(_ service: UnsafePointer<CChar>, _ request: UnsafePointer<CChar>)
+  -> UnsafeMutablePointer<CChar>?
+{
+  let name = String(cString: service)
+  let request = String(cString: request)
+  let object = (try? JSONSerialization.jsonObject(with: Data(request.utf8))) as? [String: Any]
+  let key = object?.keys.first ?? request
+  let replies = OfflineReplies.all
+  let value: Any =
+    replies[name + "." + key] ?? replies[name] ?? ["error": "Unavailable in the offline fixture"]
+  guard let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+  return strdup(String(decoding: data, as: UTF8.self))
+}
+private enum OfflineReplies {
+  static let all: [String: Any] = {
+    let path = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
+    let data = try! Data(contentsOf: path.appendingPathComponent("services.json"))
+    return try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+  }()
+}
+
+@MainActor enum DesignFixtures {
+  static func apply(_ action: String, store s: Store, window: NSWindow) async throws {
+    let parts = action.split(separator: " ", maxSplits: 1).map(String.init)
+    let arg = parts.count == 2 ? parts[1] : ""
+    let first = "preview-a"
+    let remote = s.remotes.first?.id ?? ""
+    switch parts.first {
+    case "popover", "reset-confirm", "warning-details": break  // Initial state of the tagged view.
+    case "creation":
+      var item = WorkspaceCreation(
+        endpoint: "", previous: s.selected, action: .new, name: "Atlas", path: "~/Projects/atlas")
+      if arg == "error" {
+        item.failure = "Could not open the checkout."
+        item.canResubmit = true
+      }
+      s.workspaceCreations[item.id] = item
+      s.select(item.id)
+    case "pane-drag":
+      s.canMovePanes = true
+      func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(
+          with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+          pressure: 1)!
+      }
+      let drag = s.paneDragController
+      drag.begin(pane: first, event: mouse(.leftMouseDown, 380, 690), window: window)
+      _ = drag.handle(mouse(.leftMouseDragged, 850, 390))
+      guard drag.started, drag.ghost?.superview != nil else {
+        throw DesignError("Pane drag did not start")
+      }
+    case "tab-drag":
+      s.draggingTab = "main"
+      s.tabDragIndex = 2
+    case "menu":
+      try await Task.sleep(for: .milliseconds(300))
+      try DesignCapture.menu(arg, store: s, window: window)
+    case "submenu":
+      guard let menu = JamContextMenu.active else { throw DesignError("No parent menu") }
+      try menu.designSubmenu(arg)
+    case "tint": s.localWorkspaceTints["jam"] = arg
+    case "coordinator-available":
+      s.workspaces[0].coordinator = nil
+      s.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
+      s.availableAgents[""] = ["claude", "codex"]
+    case "settings":
+      s.config = .defaults
+      s.showSettings = true
+    case "integrations": s.showAgentIntegrations = true
+    case "palette": s.showPalette = true
+    case "find":
+      s.showFind = true
+      s.finder.query = arg
+      s.finder.count = arg.isEmpty || arg == "unmatched" ? 0 : 3
+      s.finder.ordinal = s.finder.count == 0 ? 0 : 1
+    case "layout":
+      switch arg {
+      case "empty":
+        s.workspaces = []
+        s.panes = [:]
+        s.remotes = []
+        s.agentUsage = [:]
+      case "no-terminals": s.select("notes")
+      case "single": s.workspaces[0].tabs[0].root = .leaf(first)
+      case "stack":
+        s.workspaces[0].tabs[0].root = .split(true, 0.5, .leaf(first), .leaf("preview-b"))
+      case "mixed":
+        s.panes["preview-c"] = Pane(
+          id: "preview-c", title: "Tests", cwd: "jam", status: "idle", exited: false)
+        s.workspaces[0].tabs[0].root = .split(
+          false, 0.55, .leaf(first), .split(true, 0.5, .leaf("preview-b"), .leaf("preview-c")))
+      default: throw DesignError("Unknown layout \(arg)")
+      }
+    case "tabs":
+      for n in 1...(Int(arg) ?? 2) {
+        s.workspaces[0].tabs.append(Tab(id: "tab-\(n)", name: "Terminal \(n)", root: .leaf(first)))
+      }
+    case "rename-tab": s.editingTab = "main"
+    case "rename-workspace":
+      guard let outline = DesignCapture.view(WorkspaceOutline.self, in: window.contentView),
+        let co = outline.coordinator,
+        let item = co.items.values.first(where: { $0.workspace?.id == "jam" && !$0.isCoordinator })
+      else { throw DesignError("Workspace row unavailable") }
+      co.beginRename(item, outline: outline)
+    case "coordinator": s.select("jam", surface: .coordinator)
+    case "recovery":
+      s.coordinatorRecovery = CoordinatorRecovery(
+        id: "jam", pane: "preview-coordinator", endpoint: "", provider: "claude")
+    case "git":
+      s.gitSummaries["jam"] = GitSummary(
+        added: 142, removed: 28,
+        review: ReviewRequest(
+          provider: "github",
+          number: 42, url: "https://github.com/example/atlas/pull/42", title: "Terminal navigation",
+          draft: true))
+    case "ssh":
+      let trust = arg == "trust"
+      _ = askSSH(
+        prompt: trust
+          ? "Trust the ED25519 host key for build.example.invalid?"
+          : "Password for demo@build.example.invalid:",
+        confirmingHost: trust, theme: s.theme)
+    case "agents":
+      s.panes[first]?.agentProvider = "codex"
+      s.panes[first]?.agentRole = "worker"
+      s.panes[first]?.status = arg
+      s.panes["preview-b"]?.agentProvider = "claude"
+      s.panes["preview-b"]?.agentRole = "reviewer"
+    case "progress":
+      s.panes[first]?.progress = [
+        ["label": "Inspect", "percent": 100], ["label": "Implement", "percent": 65],
+        ["label": "Verify", "percent": 0],
+      ].compactMap(PaneProgressStep.init(record:))
+    case "stopped":
+      let id = "fixture-stopped"
+      var pane = Pane(
+        id: id, title: "Terminal", cwd: "~/Projects/jam", status: "stopped", exited: true)
+      if arg != "shell" {
+        pane.agentProvider = "codex"
+        pane.agentRole = "worker"
+        pane.agentResume =
+          arg == "manual" ? .manual("codex resume fixture-session") : .managed("fixture-session")
+      }
+      s.panes[id] = pane
+      s.workspaces[0].tabs[0].root = .leaf(id)
+      s.focus = id
+    case "links":
+      s.panes[first]?.links = (0..<(Int(arg) ?? 1)).compactMap { i in
+        HostedLink([
+          "id": "link-\(i)", "name": i == 0 ? "Preview" : "Report \(i)",
+          "url": "https://example.invalid/preview/\(i)", "close": "agent",
+        ])
+      }
+    case "rename-link":
+      guard let link = s.panes[first]?.links.first else { throw DesignError("Missing hosted link") }
+      s.renamingPreviewLink = PreviewLinkRename(pane: first, link: link)
+    case "worktree": s.showWorktree = true
+    case "open-worktree":
+      s.worktreePicker = WorktreePickerContext(
+        workspace: "jam", name: "jam", path: "~/Projects/jam", endpoint: "")
+    case "open-folder": s.directoryLocation = WorkspaceDirectoryLocation(endpoint: remote)
+    case "move-worktree":
+      guard let w = s.workspaces.first(where: { $0.id == "worktree" }) else {
+        throw DesignError("Missing worktree")
+      }
+      s.regrouping = WorktreeMove(w, workspaces: s.workspaces)
+    case "confirm":
+      let target: WorkspaceRemovalConfirmation.Target
+      switch arg {
+      case "close": target = .workspace(.close(group: true))
+      case "delete", "force": target = .workspace(.delete(force: arg == "force"))
+      case "coordinator": target = .coordinator(pane: "preview-coordinator")
+      default: throw DesignError("Unknown confirmation \(arg)")
+      }
+      s.presentRemovalConfirmation(s.workspaces[0], target: target)
+    case "inspect-machine":
+      s.editingRemote = s.remotes.first
+      s.inspectingRemote = true
+      s.showRemote = true
+    case "remote":
+      if arg == "add" || arg == "edit" {
+        s.editingRemote = arg == "edit" ? s.remotes.first : nil
+        s.showRemote = true
+      } else {
+        s.loadedRemotes.remove(remote)
+        s.remoteMessages[remote] = arg == "offline" ? "Connection timed out" : "Connecting…"
+        s.selectedMachine = remote
+        s.selected = ""
+        if arg == "connecting" { s.remoteConnecting.insert(remote) }
+      }
+    case "server":
+      let kinds: [String: ServerAction.Kind] = [
+        "update": .update, "restart": .restart, "takeover": .takeover, "inspect": .inspect,
+      ]
+      guard let kind = kinds[arg] else { throw DesignError("Unknown server action \(arg)") }
+      s.serverStatuses[""] = ServerStatus(
+        running: true, compatible: kind != .takeover, build: "v0.0.17",
+        availableBuild: "v0.0.18", updateAvailable: true, terminals: 2, error: nil,
+        state: kind == .takeover ? "takeover_required" : nil, canTakeover: true,
+        managementAvailable: true)
+      s.serverAction = ServerAction(endpoint: "", name: "This Mac", kind: kind)
+    case "usage": try usage(arg, s)
+    case "preview": try preview(arg, s)
+    case "upgrade": try upgrade(arg, s)
+    case "warning":
+      s.error =
+        "SSH setup check: ssh: connect to host build-server port 22:\nOperation timed out\nConnection closed."
+    case "toast": s.quickToast = QuickToastMessage(text: "Copied URL")
+    default: throw DesignError("Unknown scene action \(action)")
+    }
+  }
+
+  static func usage(_ mode: String, _ s: Store) throws {
+    let provider = mode == "codex" ? "codex" : "claude"
+    let report = AgentUsageReport(
+      provider: provider, profileKey: "studio", accountKey: "studio",
+      accountLabel: "studio@example.invalid", activeSessions: 2,
+      windows: [
+        .init(key: "five_hour", label: "5h", percent: 64, resetsAt: 1_893_456_000),
+        .init(key: "weekly", label: "7d", percent: 32, resetsAt: 1_893_715_200),
+      ],
+      extra: .init(label: "Extra usage", unit: "EUR", used: 12, limit: 50, balance: nil),
+      checking: false, checkedAt: nil, lastSuccessAt: nil,
+      error: mode == "keychain" ? "Keychain access is required" : nil)
+    s.agentUsage[""] = mode == "stale" ? [] : [report]
+    s.usageSelection = UsageSelection(report: report, endpoint: "", machine: "This Mac")
+  }
+
+  static func preview(_ mode: String, _ s: Store) throws {
+    let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
+    let file =
+      [
+        "markdown": "Guide.md", "raw": "Guide.md", "image": "signal.png",
+        "actual-size": "signal.png", "video": "sample.mp4", "unsupported": "sample.bin",
+      ][mode] ?? "settings.swift"
+    let data =
+      mode == "unsupported"
+      ? Data([0, 1, 2, 3]) : try Data(contentsOf: directory.appendingPathComponent(file))
+    let reader = PreviewReader(pane: "preview-a") { request in
+      if let spec = request["FilePreview"] as? [String: Any],
+        let read = spec["read"] as? [String: Any]
+      {
+        if let chunk = read["Chunk"] as? [String: Any], let start = chunk["offset"] as? Int,
+          let length = chunk["length"] as? Int, start >= 0, start <= data.count, length >= 0
+        {
+          return [
+            "data": data.subdata(in: start..<min(data.count, start + length)).base64EncodedString()
+          ]
+        }
+        if read["GitBase"] != nil {
+          return ["data": Data("let refreshSeconds = 10\n".utf8).base64EncodedString()]
+        }
+        if read["GitStatus"] != nil {
+          return mode == "diff" ? ["git": ["kind": "modified", "blob": "fixture"]] : [:]
+        }
+      }
+      throw PreviewFailure("File unavailable in this fixture.")
+    }
+    let model = FilePreview(
+      reader: reader, location: PreviewLocation(path: "~/Projects/jam/" + file))
+    let info = PreviewInfo(path: model.location.path, size: data.count, version: "fixture")
+    model.info = info
+    switch mode {
+    case "loading": model.busy = true
+    case "error": model.error = "The file is no longer available."
+    case "unsupported":
+      do {
+        _ = try reader.load(model.location, file: info)
+        throw DesignError("Expected unsupported binary")
+      } catch let failure as PreviewFailure {
+        model.error = failure.localizedDescription
+      }
+    case "image", "actual-size", "video", "text", "raw", "markdown", "diff", "expanded":
+      model.content = try reader.load(model.location, file: info)
+      model.drawerActualSize = mode == "actual-size"
+      model.markdownMode = mode == "markdown" ? .formatted : .raw
+    default: throw DesignError("Unknown preview mode \(mode)")
+    }
+    if mode == "diff" {
+      model.gitChange = .modified("fixture")
+      model.openShowingChanges = true
+    }
+    s.filePreviews["main"] = model
+    if mode == "expanded" || mode == "diff" { s.expandedPreview = model }
+  }
+
+  static func upgrade(_ mode: String, _ s: Store) throws {
+    let u = s.appUpgrade
+    let release = AppRelease(
+      schema: 1, version: "0.0.18", protocol: "1", minMacOS: "14", assets: [])
+    u.managed = true
+    switch mode {
+    case "available": u.available = release
+    case "notice": u.notice = "Jam is up to date."
+    case "error": u.error = "Could not verify the downloaded update."
+    case "staging", "applying":
+      u.phase = mode == "staging" ? .staging : .applying
+      u.showSheet = true
+    case "consent":
+      u.staged = AppUpgradeStage(
+        staged: .init(directory: "/fixture", release: release, archive: "Jam.zip"),
+        plan: .init(
+          installation: "/fixture/Jam.app", localRunning: true,
+          targets: [
+            .init(
+              endpoint: "", name: "This Mac", panes: ["shell"], sessions: [:], incarnation: "demo",
+              build: "demo", version: "0.0.17")
+          ],
+          offline: ["Build server"], appPIDs: []))
+      u.phase = .ready
+      u.showSheet = true
+    case "interrupted", "recover":
+      let rec = AppUpgradeRecovery(
+        journal: "fixture", version: "0.0.18", phase: "complete_with_pending",
+        error: "Build server is offline.")
+      u.pendingRecoveries = [rec]
+      if mode == "recover" { u.recovery = rec }
+    default: throw DesignError("Unknown upgrade state \(mode)")
+    }
+  }
+}

@@ -1,0 +1,4 @@
+title = "Tint with Default selected"
+actions = ["menu jam","submenu Tint"]
+panels = 2
+note = "The hollow Default swatch is missing in v0.0.17."

@@ -1,0 +1,3 @@
+title = "Overflowing tab strip"
+actions = ["tabs 12"]
+width = 800

@@ -1,0 +1,2830 @@
+{
+  "platform": "macos",
+  "release": {
+    "tag": "v0.0.17",
+    "commit": "e0dda28fa742472270ea5d341e8438e64e77e628"
+  },
+  "scale": 2,
+  "cases": [
+    {
+      "source": "fixture",
+      "actions": [
+        "agents blocked"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / blocked",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.blocked",
+      "image": "agents/blocked.png",
+      "sha256": "24b6c37d934977e3e80a662ac93df4e05627114afdc36235c083c3413f326500",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Close coordinator confirmation",
+      "id": "agents.close",
+      "image": "agents/close.png",
+      "sha256": "70ccb0dec4d13ca14a3176bb90274435893fdb0972ff6b2eb7e2ebb58c1891d9",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordinator workspace",
+      "id": "agents.coordinator",
+      "image": "agents/coordinator.png",
+      "sha256": "ecb7f7ee374c81438e74ae070341687dd630d67c4a570e948cbb7357c2f5d195",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents done"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / done",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.done",
+      "image": "agents/done.png",
+      "sha256": "31848cf6ed0730c4b73eb5fd6f0259326716b67ca71ca8d253ccb325cd3da56f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker error",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.error",
+      "image": "agents/error.png",
+      "sha256": "20d65a2ba2794c5e9b4d0a7c4010835b820825fe47e06c42e9fc81d0b17a0a30",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents idle"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / idle",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.idle",
+      "image": "agents/idle.png",
+      "sha256": "ae588580acd079c98ab86148d32f329c9e89be5ed9378ec071560842e802a433",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "integrations"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Provider skill and hook status",
+      "id": "agents.integration-manager",
+      "image": "agents/integration-manager.png",
+      "sha256": "38ed74f19292c276cf5e5701c1ff8084875aaae170ff136c3ce93db80fabe3cf",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "agents working",
+        "progress"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Agent task progress",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.progress",
+      "image": "agents/progress.png",
+      "sha256": "f4347aab20dff8f1f3aa2535a6e0a8f873c85ce634eeedd387c2d272a4bfca47",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "agents working",
+        "progress",
+        "popover progress"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "top",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Progress breakdown",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.progress-details",
+      "image": "agents/progress-details.png",
+      "sha256": "bd9a8a504e41c52499327c0a860a69ef6774f615215dc75aae89cf5c7d76fe92",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "recovery"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordinator recovery",
+      "id": "agents.recovery",
+      "image": "agents/recovery.png",
+      "sha256": "3c16dbd79c54dd2f6e4eee1294eb0f03b17d6d37cef297d927672ddaaa73ca19",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped managed"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stopped managed",
+      "id": "agents.stopped-managed",
+      "image": "agents/stopped-managed.png",
+      "sha256": "d7a68e377c7b388da2a7a025e5974beed01cca3d6ea420a17aa8b54f17372d17",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped manual"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "v0.0.17 prints a resume command. The intended behavior is an automatic resume attempt followed by a shell if it fails.",
+      "title": "Stopped manual",
+      "id": "agents.stopped-manual",
+      "image": "agents/stopped-manual.png",
+      "sha256": "edf339990134a9400a6d3d6831f29ef5b19c9d62db61ef1b05ee1efc51eadf8f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped shell"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stopped shell",
+      "id": "agents.stopped-shell",
+      "image": "agents/stopped-shell.png",
+      "sha256": "38c103cd42cc36e79355da06eb9c6732663200e91d27417fbaba7914b9dcebb6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents working"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / working",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.working",
+      "image": "agents/working.png",
+      "sha256": "0d44a3529bc415ae86e98e975ce426e84c70f45be1b0096fc45c9f18f13bc135",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "afterglow",
+      "scheme": "dark",
+      "note": "",
+      "title": "afterglow / dark",
+      "id": "appearance.afterglow-dark",
+      "image": "appearance/afterglow-dark.png",
+      "sha256": "c79df913a4d90c3b4cc6c35d38973c3d37401234712e7970b8178f447a5ed067",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "afterglow",
+      "scheme": "light",
+      "note": "",
+      "title": "afterglow / light",
+      "id": "appearance.afterglow-light",
+      "image": "appearance/afterglow-light.png",
+      "sha256": "5ea218f2018f97078cdf8ea4d8cd211e761bae3f0bf735a4735f59dc599b5d74",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "midnight / dark",
+      "id": "appearance.midnight-dark",
+      "image": "appearance/midnight-dark.png",
+      "sha256": "3b020c0f8dec524416582b2770e9a437b04a3e6573f9c185c47beefa7768ea2d",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "light",
+      "note": "",
+      "title": "midnight / light",
+      "id": "appearance.midnight-light",
+      "image": "appearance/midnight-light.png",
+      "sha256": "e43ede021fcddcf73bda2ef6bce9bf434fa7bf753cd37b1ba1953be0208bcf68",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 800,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Window at 800 points",
+      "id": "appearance.narrow",
+      "image": "appearance/narrow.png",
+      "sha256": "0f837066c137e96c74048ac66ed129056820e5a0ad291c01b0d39b8f6f1d292e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "night-owl",
+      "scheme": "dark",
+      "note": "",
+      "title": "night-owl / dark",
+      "id": "appearance.night-owl-dark",
+      "image": "appearance/night-owl-dark.png",
+      "sha256": "0517e50a332585b881e1712a7e27df22bd00771915dedf07ed597efb0b09a319",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "night-owl",
+      "scheme": "light",
+      "note": "",
+      "title": "night-owl / light",
+      "id": "appearance.night-owl-light",
+      "image": "appearance/night-owl-light.png",
+      "sha256": "72c490115ced75462bc89a45ed907cc30b19563418f95f2297920a18f6428b02",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "warm",
+      "scheme": "dark",
+      "note": "",
+      "title": "warm / dark",
+      "id": "appearance.warm-dark",
+      "image": "appearance/warm-dark.png",
+      "sha256": "f220f759a8043131a0151acb7ffbfab4f5fe62ab2ea216eb3eb2e9d323490ab7",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "warm",
+      "scheme": "light",
+      "note": "",
+      "title": "warm / light",
+      "id": "appearance.warm-light",
+      "image": "appearance/warm-light.png",
+      "sha256": "ad5c1b6247548ba0ff85446a6442cf7257c8c05067207323bd867b81acd1653f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1400,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Window at 1400 points",
+      "id": "appearance.wide",
+      "image": "appearance/wide.png",
+      "sha256": "b502cea627ddd44f9b317111826a37816d3aa73de23cb47e3554eaa45461e1b8",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 8"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "More links than fit in the pane",
+      "id": "chips.overflow",
+      "image": "chips/overflow.png",
+      "sha256": "965da66b06776cddab28cf3a9764067890d68ad8246fb95747c0d5eb4d159c8c",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 8",
+        "popover links"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "top",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Hidden preview links",
+      "id": "chips.overflow-list",
+      "image": "chips/overflow-list.png",
+      "sha256": "23859aaa0c8f370d277b829285d417f162b56115def9b280a1cfbf0420e5b50f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1",
+        "rename-link"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename hosted link",
+      "id": "chips.rename",
+      "image": "chips/rename.png",
+      "sha256": "5595d337225f92b4d80ab19f4480c056632d238439b483c9c8f0f6ea462a2c69",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Hosted preview",
+      "id": "chips.single",
+      "image": "chips/single.png",
+      "sha256": "2a92e74361d05177d41683e91b7548e7a33d1dcbfbb2f98e4a49813ff6aff853",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "toast"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Copy confirmation",
+      "id": "feedback.toast",
+      "image": "feedback/toast.png",
+      "sha256": "346d849b02b850ba0cf9a12c18e41ae2a79daa203512642ca39faa8105614afd",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "warning"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Connection warning",
+      "id": "feedback.warning",
+      "image": "feedback/warning.png",
+      "sha256": "23692bf9324c51067ba6d3aa8a4486e125e15c671c6613f95b5c56fd4fdd5c5a",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "warning",
+        "warning-details"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Connection warning with details",
+      "motion": "The warning details view settles its native text selection and scrollbar.",
+      "id": "feedback.warning-details",
+      "image": "feedback/warning-details.png",
+      "sha256": "1ee15056d3831dd7fd6b11a2b117082bba27f3258442715b86400cd97a3eaa38",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote add"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / add",
+      "id": "machines.add",
+      "image": "machines/add.png",
+      "sha256": "5e4cc2ea1494c1db508049e563228ac782ddf78ceb3c7bec0aca8f0e4713b0ce",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote connecting"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / connecting",
+      "motion": "The in-progress spinner rotates.",
+      "id": "machines.connecting",
+      "image": "machines/connecting.png",
+      "sha256": "4635c2d6d7a86742e6efa1412c754a5238f64f16bae6fa00dcbe6e65aa82e0d8",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote edit"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / edit",
+      "id": "machines.edit",
+      "image": "machines/edit.png",
+      "sha256": "d5b9b42dfdfb3838a4eb6911a45a1073f543e6021c824c4653040520d8394c02",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote offline"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / offline",
+      "id": "machines.offline",
+      "image": "machines/offline.png",
+      "sha256": "4edbc39cad4bdf8a94cae08a8b4e7f018d2b8916f3a40b483fb6ff6adefe336f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server inspect"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / inspect",
+      "id": "machines.server-inspect",
+      "image": "machines/server-inspect.png",
+      "sha256": "e421e5053e6d7f6c3d71ba3577dda8e690deeac0a887673a57249b4ed022f14f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server restart"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / restart",
+      "id": "machines.server-restart",
+      "image": "machines/server-restart.png",
+      "sha256": "1bf3ba2d8cb48309d5a20924f3295472ae8f316496d5705a31154abdac491a10",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server takeover"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / takeover",
+      "id": "machines.server-takeover",
+      "image": "machines/server-takeover.png",
+      "sha256": "ce9707d388b61d9694cb1acbeda27b9a2d8efadff33057f3de1a4552d8109cc8",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server update"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / update",
+      "id": "machines.server-update",
+      "image": "machines/server-update.png",
+      "sha256": "c965e4ef63f397e9925cbed33ec5cda44b7b3ff520c4d80a4feab7b942870c2b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "inspect-machine"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "SSH machine inspection",
+      "id": "machines.ssh-inspection",
+      "image": "machines/ssh-inspection.png",
+      "sha256": "d479f34e7198db438f7cc102a6763cf512684974ad7de97e8f091113227826b4",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "ssh password"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "SSH password prompt",
+      "id": "machines.ssh-password",
+      "image": "machines/ssh-password.png",
+      "sha256": "c6c0845d743081a1a2c237e4de6652ac72a8bf93ccd1a656a3554a21b6bb0b5a",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "ssh trust"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Trust an SSH host key",
+      "id": "machines.ssh-trust",
+      "image": "machines/ssh-trust.png",
+      "sha256": "b3bcfe1d992203ec3396c791c9a37546e753c192f374042bb3e2ec1248d8b137",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "coordinator-available",
+        "menu jam",
+        "submenu Add Coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Choose a coordinator provider",
+      "id": "menus.add-coordinator",
+      "image": "menus/add-coordinator.png",
+      "sha256": "6ac57869450563f2ac283465931b470b321333f3b7a645c3f6f9fd971ce03ba4",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1",
+        "menu link"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Preview chip menu",
+      "id": "menus.chip",
+      "image": "menus/chip.png",
+      "sha256": "7392463375c2e8be3ee1e4f88a8f8ad18c7c0cc485697766d2b1909a5eb577ab",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for coordinator",
+      "id": "menus.coordinator",
+      "image": "menus/coordinator.png",
+      "sha256": "7c092db0427b82a34e428536e9eba41cb0d3d1daa0e4984584e59bf01e906bec",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu background"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for background",
+      "id": "menus.empty-sidebar",
+      "image": "menus/empty-sidebar.png",
+      "sha256": "08acad7af6debf9f450b3fd88d71bb1aaa22f6968ca2a80baf0ea2ee387985c1",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu machine"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for machine",
+      "id": "menus.machine",
+      "image": "menus/machine.png",
+      "sha256": "d583583a0885d9bfba1a7912105d24fda543be82b2998e83444078d1eda9a0e0",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 2",
+        "menu tab"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for tab",
+      "id": "menus.tab",
+      "image": "menus/tab.png",
+      "sha256": "e87fdf4e35034458ce06160e6a3fc98c3898e3ee1e4fac6cb04a49f5aeb6eb95",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu jam",
+        "submenu Tint"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "The hollow Default swatch is missing in v0.0.17.",
+      "title": "Tint with Default selected",
+      "id": "menus.tint-default",
+      "image": "menus/tint-default.png",
+      "sha256": "6c1bfb8a84f738ea002ce54241e28cbd19f182c5d7eef323b65f597529b5f210",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tint #EAA45D",
+        "menu jam",
+        "submenu Tint"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "v0.0.17 shifts only the checked row. The intended layout reserves a checkmark column for every row and gives Default a hollow circle.",
+      "title": "Tint with Orange selected",
+      "id": "menus.tint-selected",
+      "image": "menus/tint-selected.png",
+      "sha256": "9697e2c7f719b2890ec1289be1f05ce7b07fa60b7e1b093ceab6a0185b8a21fa",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu jam"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for jam",
+      "id": "menus.workspace",
+      "image": "menus/workspace.png",
+      "sha256": "7cc73739e0910dec27845863e2d3e74dfd9e069589e90164fb051a5d8d35d348",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for worktree",
+      "id": "menus.worktree",
+      "image": "menus/worktree.png",
+      "sha256": "11abc85ce458cb169e5668f1ce675bec17c80945bf153f5ef12b4dbbd73acd44",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview diff"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Split Git comparison",
+      "id": "previews.diff",
+      "image": "previews/diff.png",
+      "sha256": "c2d5d42656337c20eb3abe5fc22784e6205e71383e18581a764512bd143237c6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / error",
+      "id": "previews.error",
+      "image": "previews/error.png",
+      "sha256": "253f87db824312f4fb2e220d3bb55a3201e582c6e7bcb1a343d741461b377bab",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview expanded"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Expanded source",
+      "id": "previews.expanded",
+      "image": "previews/expanded.png",
+      "sha256": "3165e374c1def133665ef8385c3a83a6c1933fb5e8a4dcb0cfbdfbd4ab36047e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview image"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / image",
+      "id": "previews.image",
+      "image": "previews/image.png",
+      "sha256": "497903927fa5722ed82125afd836318725daff54582b0d1d1712f250558575ac",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview actual-size"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Image at actual size",
+      "id": "previews.image-actual-size",
+      "image": "previews/image-actual-size.png",
+      "sha256": "a30453af58b9bc19cc603aa30b5385e33e9c54b5870ae22b5a8d932967837e6e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview loading"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / loading",
+      "motion": "The in-progress spinner rotates.",
+      "id": "previews.loading",
+      "image": "previews/loading.png",
+      "sha256": "bb8e4dd04bb5c95296a8a0c6466b2d5ef7625d746c6cf8f79d124c8864fad782",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview markdown"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Formatted Markdown",
+      "id": "previews.markdown",
+      "image": "previews/markdown.png",
+      "sha256": "4465d1c3043f009505537036b71b305a80e1366303faf8940d7233a3c509c51d",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview raw"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Raw Markdown",
+      "id": "previews.raw",
+      "image": "previews/raw.png",
+      "sha256": "6032a4fccb6b297930fec359eb4a4da36b6a5b63701489cbd93a79f02fb46563",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview text"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Source file",
+      "id": "previews.text",
+      "image": "previews/text.png",
+      "sha256": "bd39ef94543f676903c59c8a23cbd11d04389931f95554e18f0d1c485912c2b0",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview unsupported"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Unsupported attachment",
+      "id": "previews.unsupported",
+      "image": "previews/unsupported.png",
+      "sha256": "90691382b63f16345eb867923e747a68d4025bb5d35d2d0546f001fc6bacddb8",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview video"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / video",
+      "id": "previews.video",
+      "image": "previews/video.png",
+      "sha256": "4a559b6441731a4f92e6d75309b82296df0bbebbb71c1d8ed0c64588f3a9bcc2",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Agents"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Agents",
+      "id": "settings.agents",
+      "image": "settings/agents.png",
+      "sha256": "bf4b547400ed533ebee13eac182cad37d7d81311395aaa21e45eb8319c147730",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Appearance"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Appearance",
+      "id": "settings.appearance",
+      "image": "settings/appearance.png",
+      "sha256": "15696c1abd729e53bc7a88b58317dc83700e1225b24ba40dd25529e48bd394ad",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Coordination"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordination",
+      "id": "settings.coordination",
+      "image": "settings/coordination.png",
+      "sha256": "41185a72330504161dfb9976c82c365d0588c2a2611df9c33b730f18c39be00f",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings General"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "General",
+      "id": "settings.general",
+      "image": "settings/general.png",
+      "sha256": "920891bb6a1c8439a9c06b39a883f69fd29e8aa973cec53c24da3ef9e6469b64",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Integrations"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Integrations",
+      "id": "settings.integrations",
+      "image": "settings/integrations.png",
+      "sha256": "06869a9d00d7565e2f52928510d4cebcaf5779c47b2af37f5c10fa02664c862d",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Keyboard"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Keyboard",
+      "id": "settings.keyboard",
+      "image": "settings/keyboard.png",
+      "sha256": "9adfd28c343e7a49249b783071d4432f3d821b095ced83432d42c126bc231b9e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Tasks and Agents"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tasks and Agents",
+      "id": "settings.tasks-and-agents",
+      "image": "settings/tasks-and-agents.png",
+      "sha256": "86571666407296604dec3a42dbf34bbfee3f4564b36a11065f01a664c6ef98dd",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "native",
+      "actions": [
+        "layout stacked"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stacked native terminals",
+      "id": "terminals.stacked",
+      "image": "terminals/stacked.png",
+      "sha256": "429d894a31abede815a80d6e9d643e2ebdb76f2675ac6a348401404e21aedccc",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "native",
+      "actions": [
+        "layout single"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Native terminal, ANSI colors and Unicode shade blocks",
+      "id": "terminals.unicode",
+      "image": "terminals/unicode.png",
+      "sha256": "09dfd1acf4f1adaa3b7fba01316f539f188a0b3f229d8a73cf41120b281cc346",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade applying"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / applying",
+      "motion": "The in-progress spinner rotates.",
+      "id": "upgrades.applying",
+      "image": "upgrades/applying.png",
+      "sha256": "f3704d0849d6262668b6a3313854f2d0076630a223b39247cd37142a18bf81b2",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade available"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / available",
+      "id": "upgrades.available",
+      "image": "upgrades/available.png",
+      "sha256": "9d9c3c88b9dce9b14da3af28f167f542cf2bbbe7bf8426889c7cf5e3a68a504b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade consent"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / consent",
+      "id": "upgrades.consent",
+      "image": "upgrades/consent.png",
+      "sha256": "d92e1c64b11cf9f5e39261a82548113b0e23344ed8689b4c1524d7281bc8cf37",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / error",
+      "id": "upgrades.error",
+      "image": "upgrades/error.png",
+      "sha256": "911683d3595a4092b37c09e002014970a36ec1bfeebb541e88a53277ee9ede1a",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade interrupted"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / interrupted",
+      "id": "upgrades.interrupted",
+      "image": "upgrades/interrupted.png",
+      "sha256": "ec13e464443a07b0b126e9129d70b56cb5870ef9d0fadf098f5fbd46443ab014",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade notice"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / notice",
+      "id": "upgrades.notice",
+      "image": "upgrades/notice.png",
+      "sha256": "8fdb45fb6caca26ac4a7819ac3b3871d616cabbc38ffe4faea64b48e837679c3",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade recover"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / recover",
+      "id": "upgrades.recover",
+      "image": "upgrades/recover.png",
+      "sha256": "8ad40b2e9332ff8d021cee15c4aa9ab78c2c37fff2ad3bca319e205d006cd8ec",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade staging"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / staging",
+      "motion": "The in-progress spinner rotates.",
+      "id": "upgrades.staging",
+      "image": "upgrades/staging.png",
+      "sha256": "6568816167488958b101e535f9a78f3930aed798d8b9e0f9451f7f94aea8183e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage claude"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / claude",
+      "id": "usage.claude",
+      "image": "usage/claude.png",
+      "sha256": "4c93e342251dbf5a5097e04d40ed14d2d614601804e9096a2a9aaac72db70eab",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage codex"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / codex",
+      "id": "usage.codex",
+      "image": "usage/codex.png",
+      "sha256": "0eca1559483a9c977f2d15e74a5aecbf6b8a520c293eef9efa45516043f45fe2",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage keychain"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / keychain",
+      "id": "usage.keychain",
+      "image": "usage/keychain.png",
+      "sha256": "b3cf7782cedd51d0bc10c854f85c1f2e7da8a1504308c40d232cb48922e591c7",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage claude",
+        "reset-confirm"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Confirm a free usage reset",
+      "id": "usage.reset-confirm",
+      "image": "usage/reset-confirm.png",
+      "sha256": "ef3ae6c161b592cf863db37943a6ceb843f432638b158b350190b4bca936bb00",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage stale"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / stale",
+      "id": "usage.stale",
+      "image": "usage/stale.png",
+      "sha256": "e634dd15d52bea01d12ae390664d43e21ff30064229b2e1b8cec3a55d73ca9b1",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm close"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Close workspace group",
+      "id": "workspaces.close-group",
+      "image": "workspaces/close-group.png",
+      "sha256": "52b4da7e099151cf5d5d465be231a6e7b750d169722ddce2fdf114ea9e2abfa6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "creation pending"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace creation in progress",
+      "motion": "The in-progress spinner rotates.",
+      "id": "workspaces.creating",
+      "image": "workspaces/creating.png",
+      "sha256": "2c8e54c43ef9f491e4cdf141967509ba8175e8c69c1822e5826cd0faafbdb018",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "creation error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Retry workspace creation",
+      "id": "workspaces.creation-error",
+      "image": "workspaces/creation-error.png",
+      "sha256": "da0694972f4c4bd13fc847730e8a07db9e7f1344cbdd45f1a46a936770477cd7",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm delete"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Delete checkout",
+      "id": "workspaces.delete-checkout",
+      "image": "workspaces/delete-checkout.png",
+      "sha256": "4d00bfaad776202eb53542eedf43a5ee2c8f32bb752d588f4138932475533511",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "pane-drag"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Lifted pane and drop target",
+      "id": "workspaces.drag-pane",
+      "image": "workspaces/drag-pane.png",
+      "sha256": "1caf3ffa1fa8915b75f1899c1b049d2b251fd5104b4d506196f4db1df160544e",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 4",
+        "tab-drag"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tab insertion position",
+      "id": "workspaces.drag-tab",
+      "image": "workspaces/drag-tab.png",
+      "sha256": "861a3455ca8da88fbd81c8a43fa9faf31f26013c6a7499fcefb08d33d400c5de",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout empty"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "First launch",
+      "id": "workspaces.empty",
+      "image": "workspaces/empty.png",
+      "sha256": "2b78f2d03cffa7a13b633ddf77f4394fff997f9ae04482c407d56a41f6c3e9eb",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout no-terminals"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace without tabs",
+      "id": "workspaces.empty-workspace",
+      "image": "workspaces/empty-workspace.png",
+      "sha256": "55fed856cf28faabe54edbd2e456192cbf975de1d9617eef3a1dc1576779a586",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find build"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace Find",
+      "id": "workspaces.find",
+      "image": "workspaces/find.png",
+      "sha256": "8aa4cdbf11ff3b88dfce43e0698b095f229f1451217dfccf10aea9069095539b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Open Find field",
+      "id": "workspaces.find-empty",
+      "image": "workspaces/find-empty.png",
+      "sha256": "468ff6ac140dd4d7db2544b24b47dfb636fa52f779cd95eae61d6a455f02ff49",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find unmatched"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Find without matches",
+      "id": "workspaces.find-no-results",
+      "image": "workspaces/find-no-results.png",
+      "sha256": "1cd9540c8f270fb6cae3b0ad05207000d4f18ff2fd555a08d9e79a143ea06f6a",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm force"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Force delete with local changes",
+      "id": "workspaces.force-delete",
+      "image": "workspaces/force-delete.png",
+      "sha256": "22671e4196c7a2eac8f5d74686e6abfc39cbe2e8887176d6f637e2f79a9aebfa",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "git"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Git change counts and pull request",
+      "id": "workspaces.git-review",
+      "image": "workspaces/git-review.png",
+      "sha256": "cffc35f07f0324b95350a2d3b5eb845f02ab0d69283a9698fade0741a38bfbc9",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout mixed"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Nested split layout",
+      "id": "workspaces.mixed-splits",
+      "image": "workspaces/mixed-splits.png",
+      "sha256": "3687efd7b990ef8a690b66dfcdb802540a6170e25fd466af4524972a369fbe8b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "open-folder"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote folder picker",
+      "id": "workspaces.open-folder",
+      "image": "workspaces/open-folder.png",
+      "sha256": "2d9cf4c75eed992388f4e6857bdb98be9468b59cb6400f3991fe2499ff6281b6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "shipped",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace sidebar and split terminals",
+      "id": "workspaces.overview",
+      "image": "workspaces/overview.png",
+      "sha256": "e62fa888b128fcb62b2cb8e967a8262520bdecb0dea613a71165fbea27c79d6a",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "palette"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Command palette",
+      "id": "workspaces.palette",
+      "image": "workspaces/palette.png",
+      "sha256": "aa5f2ab7f9b3c75a244dbe95005af8605fd54d5114ac03b07b59ac3e8242e094",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "palette split"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Filter available commands",
+      "id": "workspaces.palette-filtered",
+      "image": "workspaces/palette-filtered.png",
+      "sha256": "f7ca3f0c1db6a6d57525b3cd9b25ed6d177470c07054e0ebe63f6b475e16b697",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 2",
+        "rename-tab"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename a tab",
+      "id": "workspaces.rename-tab",
+      "image": "workspaces/rename-tab.png",
+      "sha256": "bd56280b39d08999fb8402446161b45ac5228522eaf13b57f208a03768ed53a9",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "rename-workspace"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename a workspace",
+      "id": "workspaces.rename-workspace",
+      "image": "workspaces/rename-workspace.png",
+      "sha256": "7c5c98929981f44225085f687f65e18b3d835b2a7aba1e2dacc5df63bb188d46",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Focused terminal",
+      "id": "workspaces.single",
+      "image": "workspaces/single.png",
+      "sha256": "bb8cc094294e87c3390cbb59e60f2f568d4e97798790e812498f0e3e0a0bcbc1",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout stack"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Top and bottom panes",
+      "id": "workspaces.stacked",
+      "image": "workspaces/stacked.png",
+      "sha256": "20fca7db6712b3f54412eb055af76fa63000f83343bee8427cd9b497f6be4fe8",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 12"
+      ],
+      "width": 800,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Overflowing tab strip",
+      "id": "workspaces.tab-overflow",
+      "image": "workspaces/tab-overflow.png",
+      "sha256": "081ae3a1debf796f19d7bfe33176e26b83a144825372ca8b756119a32ec50762",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 3"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Multiple tabs",
+      "id": "workspaces.tabs",
+      "image": "workspaces/tabs.png",
+      "sha256": "c52da070cc23691926b09538fa960c0f11527da5130c8baab0e8368431a70fd6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "New worktree",
+      "id": "workspaces.worktree-create",
+      "image": "workspaces/worktree-create.png",
+      "sha256": "6f7c3ad9d82d294ddbdbbd98523ed56c7fa2da965697dc13806bbe54cd9bba54",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "move-worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Move worktree",
+      "id": "workspaces.worktree-move",
+      "image": "workspaces/worktree-move.png",
+      "sha256": "533475920923d817116681746ebd2f20d1a9ed36b5bc898d3660939dff3e635b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "open-worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Open worktree",
+      "id": "workspaces.worktree-open",
+      "image": "workspaces/worktree-open.png",
+      "sha256": "5b0c0c760739e938e15ed1359a9dbed996c15fa43063593b13e32b511df4d882",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    }
+  ]
+}

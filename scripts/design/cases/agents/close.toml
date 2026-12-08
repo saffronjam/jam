@@ -1,0 +1,3 @@
+title = "Close coordinator confirmation"
+actions = ["confirm coordinator"]
+sheet = true
