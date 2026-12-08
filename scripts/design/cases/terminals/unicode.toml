@@ -1,0 +1,3 @@
+title = "Native terminal, ANSI colors and Unicode shade blocks"
+actions = ["layout single"]
+source = "native"

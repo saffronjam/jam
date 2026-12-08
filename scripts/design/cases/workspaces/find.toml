@@ -1,0 +1,3 @@
+title = "Workspace Find"
+actions = ["find build"]
+sheet = false

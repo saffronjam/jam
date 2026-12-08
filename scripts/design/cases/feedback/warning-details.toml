@@ -1,0 +1,3 @@
+title = "Connection warning with details"
+actions = ["warning","warning-details"]
+motion = "The warning details view settles its native text selection and scrollbar."

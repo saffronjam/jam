@@ -1,0 +1,3 @@
+title = "Force delete with local changes"
+actions = ["confirm force"]
+sheet = true

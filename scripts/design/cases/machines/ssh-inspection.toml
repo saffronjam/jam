@@ -1,0 +1,3 @@
+title = "SSH machine inspection"
+actions = ["inspect-machine"]
+sheet = true

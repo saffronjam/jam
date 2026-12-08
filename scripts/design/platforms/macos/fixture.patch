@@ -1,0 +1,155 @@
+--- a/AppSettings.swift
++++ b/AppSettings.swift
+@@ -29,30 +29,8 @@
+   }
+   init(initialConfig: JamConfig? = nil) {
+     config = initialConfig ?? .defaults
+-    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+-      do {
+-        let snapshot = try JSONDecoder().decode(Snapshot.self, from: configReply("snapshot"))
+-        let executable =
+-          ProcessInfo.processInfo.environment["PATH", default: ""].components(separatedBy: ":") + [
+-            NSHomeDirectory() + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
+-          ]
+-        let installed = Set(
+-          ["claude", "codex"].filter { name in
+-            executable.contains { FileManager.default.isExecutableFile(atPath: $0 + "/" + name) }
+-          })
+-        DispatchQueue.main.async {
+-          guard let self else { return }
+-          self.config = snapshot.config
+-          self.path = snapshot.path
+-          self.revision = snapshot.revision
+-          self.installed = installed
+-          self.loaded = true
+-          self.timer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+-            self?.check()
+-          }
+-        }
+-      } catch { DispatchQueue.main.async { self?.error = error.localizedDescription } }
+-    }
++    loaded = true
++    installed = ["claude", "codex"]
+   }
+   deinit { timer?.invalidate() }
+   func check() {
+--- a/Commands.swift
++++ b/Commands.swift
+@@ -348,7 +348,7 @@
+ struct CommandPalette: View {
+   @EnvironmentObject var store: Store
+   @Environment(\.dismiss) var dismiss
+-  @State private var query = ""
++  @State private var query = DesignCapture.value("palette") ?? ""
+   @State private var selected = 0
+   @FocusState private var searching: Bool
+   struct Entry: Identifiable {
+--- a/Jam.swift
++++ b/Jam.swift
+@@ -1181,14 +1181,15 @@
+   }
+ }
+ @main struct JamApp: App {
++  @Environment(\.openWindow) var openDesignWindow
+   init() {
+     handleSSHAskpass()
+-    PreviewCapture.installIfRequested()
++    DesignCapture.openMainWindow()
+   }
+   @StateObject var store = Store()
+   var body: some Scene {
+     Window("Jam", id: "main") {
+-      ContentView().environmentObject(store).onAppear { PreviewCapture.installIfRequested() }
++      ContentView().environmentObject(store).onAppear { DesignCapture.start(store) }
+         .onReceive(
+           NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+         ) { _ in InteractionTiming.event("App became active") }
+@@ -1203,7 +1204,7 @@
+         }
+         .frame(minWidth: 800, minHeight: 520)
+         .jamSheet(isPresented: $store.showSettings) {
+-          AppSettingsView(store: store, close: { store.showSettings = false })
++          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })
+             .frame(width: 860, height: 600)
+         }
+         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
+@@ -1233,6 +1234,7 @@
+       .unifiedCompact(showsTitle: false)
+     ).commands {
+       CommandGroup(after: .appSettings) {
++        Button("Open Design Scene") { openDesignWindow(id: "main") }
+         Button("Check for Updates…") { store.appUpgrade.check() }
+         Button("Settings…") { store.execute("settings") }.keyboardShortcut(",", modifiers: .command)
+         Button("Agent Integrations…") { store.execute("agent_integrations") }
+--- a/JamContextMenu.swift
++++ b/JamContextMenu.swift
+@@ -368,3 +368,15 @@
+     view.theme = theme
+   }
+ }
++
++extension JamContextMenu {
++  var designPanels: [NSWindow] { levels.map { $0.panel } }
++
++  func designSubmenu(_ title: String) throws {
++    guard let level = levels.last,
++      let index = level.items.firstIndex(where: { $0.title == title && $0.hasSubmenu }),
++      level.enabled(index) else { throw DesignError("Unavailable submenu \(title)") }
++    level.selected = index
++    submenu(level, index: index)
++  }
++}
+--- a/PaneLinks.swift
++++ b/PaneLinks.swift
+@@ -69,7 +69,7 @@
+   @ObservedObject var store: Store
+   let pane: Pane
+   let width: CGFloat
+-  @State private var showOverflow = false
++  @State private var showOverflow = DesignCapture.scene.actions.contains("popover links")
+   @Environment(\.jamTheme) private var theme
+   private func chipWidth(_ link: HostedLink) -> CGFloat {
+     let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+--- a/PaneProgress.swift
++++ b/PaneProgress.swift
+@@ -21,7 +21,7 @@
+ struct PaneProgress: View {
+   let steps: [PaneProgressStep]
+   @Environment(\.jamTheme) private var theme
+-  @State private var showsSteps = false
++  @State private var showsSteps = DesignCapture.scene.actions.contains("popover progress")
+
+   static let minimumPaneWidth: CGFloat = 360
+   var average: Double {
+--- a/SSHAuthentication.swift
++++ b/SSHAuthentication.swift
+@@ -74,6 +74,7 @@
+   window.center()
+   app.activate(ignoringOtherApps: true)
+   window.makeKeyAndOrderFront(nil)
++  if let parent = MainActor.assumeIsolated({ DesignCapture.owner }) { parent.addChildWindow(window, ordered: .above); return nil }
+   let result = app.runModal(for: window)
+   window.orderOut(nil)
+   return result == .OK ? answer : nil
+--- a/UsageDetails.swift
++++ b/UsageDetails.swift
+@@ -24,7 +24,7 @@
+   private var credits: ResetCredits? { cache.snapshot(for: cacheKey)?.credits }
+   private var resetError: String? { cache.errors[cacheKey] }
+   private var redeeming: Bool { cache.redeeming.contains(cacheKey) }
+-  @State private var confirmation: ResetCredits.Credit?
++  @State private var confirmation: ResetCredits.Credit? = DesignCapture.scene.actions.contains("reset-confirm") ? .init(creditId: "fixture", title: "Free limit reset", expiresAt: nil) : nil
+   @State private var refreshingCredits = false
+   private var applyingReset: Bool { redeeming || refreshingCredits }
+   @State private var feedback: String?
+--- a/WarningToast.swift
++++ b/WarningToast.swift
+@@ -149,7 +149,7 @@
+   let retry: (() -> Void)?
+   let dismiss: () -> Void
+   var duration: Duration = ToastDismissal.defaultDuration
+-  @State private var expanded = false
++  @State private var expanded = DesignCapture.scene.actions.contains("warning-details")
+   @FocusState private var focusedAction: Action?
+
+   var body: some View {

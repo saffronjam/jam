@@ -1,0 +1,2 @@
+title = "Trust an SSH host key"
+actions = ["ssh trust"]

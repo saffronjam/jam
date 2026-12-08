@@ -1,0 +1,3 @@
+title = "Server / restart"
+actions = ["server restart"]
+sheet = true

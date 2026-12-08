@@ -20,6 +20,7 @@ On Linux, this reuses available server bundles. Use `just dev --build-remote-bun
 | `just preview` | Open the macOS UI preview |
 | `just test mac-ui` | Run foreground macOS window and input checks |
 | `just linux-ui-test` | Run Linux desktop tests in a private KWin session |
+| `just design list` | Browse the [design references](design/README.md) and available screenshot cases |
 | `just linux-ui-parity` | Run the full Linux suite with SSH and signed update fixtures |
 | `just remote-build` | Build both Linux server architectures |
 | `just bundle` | Package the app with its remote servers |

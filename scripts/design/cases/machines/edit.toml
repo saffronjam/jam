@@ -1,0 +1,3 @@
+title = "Remote machine / edit"
+actions = ["remote edit"]
+sheet = true

@@ -1,0 +1,4 @@
+title = "Usage details / keychain"
+actions = ["usage keychain"]
+popover = true
+position = "bottom"

@@ -1,0 +1,3 @@
+title = "Formatted Markdown"
+actions = ["layout single","preview markdown"]
+sheet = false

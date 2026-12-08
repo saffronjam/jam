@@ -1,0 +1,3 @@
+title = "Jam update / recover"
+actions = ["upgrade recover"]
+sheet = true

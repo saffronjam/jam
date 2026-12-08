@@ -1,0 +1,4 @@
+title = "Usage details / codex"
+actions = ["usage codex"]
+popover = true
+position = "bottom"

@@ -1,0 +1,3 @@
+title = "Remote machine / offline"
+actions = ["remote offline"]
+sheet = false

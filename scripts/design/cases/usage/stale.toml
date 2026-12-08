@@ -1,0 +1,4 @@
+title = "Usage details / stale"
+actions = ["usage stale"]
+popover = true
+position = "bottom"

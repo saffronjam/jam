@@ -1,0 +1,4 @@
+title = "Remote machine / connecting"
+actions = ["remote connecting"]
+sheet = false
+motion = "The in-progress spinner rotates."

@@ -1,0 +1,3 @@
+title = "Server / inspect"
+actions = ["server inspect"]
+sheet = true

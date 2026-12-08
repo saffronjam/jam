@@ -1,0 +1,5 @@
+title = "Progress breakdown"
+actions = ["layout single","agents working","progress","popover progress"]
+popover = true
+position = "top"
+motion = "Active agent indicators rotate in the sidebar, tab and pane headers."

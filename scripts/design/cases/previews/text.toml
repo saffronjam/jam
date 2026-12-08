@@ -1,0 +1,3 @@
+title = "Source file"
+actions = ["layout single","preview text"]
+sheet = false

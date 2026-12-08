@@ -1,0 +1,4 @@
+title = "Tint with Orange selected"
+actions = ["tint #EAA45D","menu jam","submenu Tint"]
+panels = 2
+note = "v0.0.17 shifts only the checked row. The intended layout reserves a checkmark column for every row and gives Default a hollow circle."

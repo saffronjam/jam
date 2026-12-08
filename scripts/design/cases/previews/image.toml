@@ -1,0 +1,3 @@
+title = "File preview / image"
+actions = ["layout single","preview image"]
+sheet = false

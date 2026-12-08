@@ -1,0 +1,154 @@
+{
+  "agent_integrations": [
+    {
+      "agent": "claude",
+      "detected": true,
+      "skill": "current",
+      "hook": "current",
+      "skill_path": "~/.claude/skills/jam",
+      "hook_path": "~/.claude/settings.json"
+    },
+    {
+      "agent": "codex",
+      "detected": true,
+      "skill": "missing",
+      "hook": "missing",
+      "skill_path": "~/.codex/skills/jam",
+      "hook_path": "~/.codex/settings.json"
+    }
+  ],
+  "request.Coordination": {
+    "Coordination": {
+      "agents": [
+        {
+          "id": "studio",
+          "root": "jam",
+          "role": "coordinator",
+          "provider": "claude",
+          "status": "working"
+        },
+        {
+          "id": "review",
+          "root": "jam",
+          "role": "worker",
+          "provider": "codex",
+          "status": "idle"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "qt",
+          "root": "jam",
+          "objective": "Review the terminal layout",
+          "state": "in_progress"
+        }
+      ],
+      "messages": [
+        {
+          "id": "qm",
+          "to": "review",
+          "from": "studio",
+          "state": "queued",
+          "body": "Review the updated terminal layout."
+        }
+      ]
+    }
+  },
+  "request.Worktrees": {
+    "Worktrees": {
+      "checkouts": [
+        {
+          "path": "~/Projects/jam",
+          "branch": "main",
+          "main": true,
+          "locked": false
+        },
+        {
+          "path": "~/Worktrees/jam/terminal-search",
+          "branch": "terminal-search",
+          "main": false,
+          "locked": false
+        },
+        {
+          "path": "~/Worktrees/jam/quick-open",
+          "branch": "quick-open",
+          "main": false,
+          "locked": false
+        }
+      ]
+    }
+  },
+  "request.Directory": {
+    "Directory": {
+      "path": "/home/demo/Projects",
+      "directories": [
+        "atlas",
+        "documentation",
+        "jam"
+      ]
+    }
+  },
+  "request.Capabilities": {
+    "Capabilities": [
+      "coordination_models",
+      "usage_resets"
+    ]
+  },
+  "reset": {
+    "UsageResetCredits": {
+      "available": 1,
+      "credits": [
+        {
+          "credit_id": "fixture",
+          "title": "Free limit reset"
+        }
+      ]
+    }
+  },
+  "request.UsageResetCredits": {
+    "UsageResetCredits": {
+      "available": 1,
+      "credits": [
+        {
+          "credit_id": "fixture",
+          "title": "Free limit reset"
+        }
+      ]
+    }
+  },
+  "remote": {
+    "distro": "ubuntu",
+    "system": "Linux",
+    "arch": "x86_64",
+    "client_version": "0.0.17",
+    "installed_version": "0.0.16",
+    "available_version": "0.0.17",
+    "running": true,
+    "installed": true,
+    "terminals": 2,
+    "workspaces": 1,
+    "actions": [
+      "upgrade"
+    ],
+    "info": {
+      "release_version": "0.0.16",
+      "build": "fixture"
+    }
+  },
+  "request.AgentModels": {
+    "AgentModels": {
+      "provider": "claude",
+      "models": [
+        {
+          "model": "demo",
+          "name": "Demo model",
+          "efforts": [
+            "medium",
+            "high"
+          ]
+        }
+      ],
+      "default_model": "demo"
+    }
+  }
+}
