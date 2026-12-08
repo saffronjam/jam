@@ -303,6 +303,38 @@ struct WorktreeListFixture: View {
       assert(JamContextMenu.active == nil)
     }
     let store = Store()
+    let tintID = "menu-test"
+    var referenceLabels: Data?
+    for (value, title) in [(nil, "Default"), ("#EAA45D", "Orange"), ("#674FA0", "Custom…")]
+      as [(String?, String)]
+    {
+      store.localWorkspaceTints[tintID] = value
+      let choices = store.tintEntry(for: .sidebar(tintID)).submenu!
+      assert(choices.items.filter { $0.state == .on }.map(\.title) == [title])
+      let ring = NSBitmapImageRep(
+        data: choices.item(withTitle: "Default")!.image!.tiffRepresentation!)!
+      let y = ring.pixelsHigh / 2
+      assert(ring.colorAt(x: ring.pixelsWide / 2, y: y)!.alphaComponent < 0.1)
+      assert((0..<ring.pixelsWide).contains { ring.colorAt(x: $0, y: y)!.alphaComponent > 0.5 })
+      JamContextMenu.show(choices, event: event, view: owner.contentView!, theme: .midnight)
+      let panel = owner.childWindows!.last!
+      let content = panel.contentView!
+      content.layoutSubtreeIfNeeded()
+      // Compare just the labels. Moving a tick or changing a swatch must leave
+      // every label, including the Custom action below the separator, in place.
+      let labels = content.bounds.divided(atDistance: 52, from: .minXEdge).remainder
+      let bitmap = content.bitmapImageRepForCachingDisplay(in: labels)!
+      content.cacheDisplay(in: labels, to: bitmap)
+      let pixels = bitmap.representation(using: .png, properties: [:])!
+      if let referenceLabels {
+        assert(pixels == referenceLabels, "Tint labels shifted for " + title)
+      } else {
+        referenceLabels = pixels
+      }
+      try captureDialog(panel, name: "tint-" + title)
+      JamContextMenu.active?.dismiss()
+    }
+    store.localWorkspaceTints.removeValue(forKey: tintID)
     let endpoint = "context-test"
     store.remotes = [RemoteMachine(id: endpoint, name: "Remote", destination: "remote")]
     store.remoteMessages[endpoint] = "Connected"

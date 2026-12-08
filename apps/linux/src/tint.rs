@@ -130,6 +130,48 @@ pub struct Menu {
     pub group: gio::SimpleActionGroup,
     pub swatch: Option<gio::BytesIcon>,
 }
+
+fn tint_item(title: &str, target: &str, fill: Option<&str>) -> gio::MenuItem {
+    let circle = match fill {
+        Some(color) => format!(r#"r="6" fill="{color}""#),
+        None => r##"r="5.25" fill="none" stroke="#888888" stroke-width="1.5""##.to_owned(),
+    };
+    let swatch = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" {circle}/></svg>"#
+    );
+    let item = gio::MenuItem::new(Some(title), None);
+    item.set_icon(&gio::BytesIcon::new(&glib::Bytes::from_owned(
+        swatch.into_bytes(),
+    )));
+    item.set_action_and_target_value(Some("tint.select"), Some(&target.to_variant()));
+    item
+}
+
+fn choices(color: Option<&str>, mixed: bool) -> (gio::Menu, gio::SimpleAction) {
+    let model = gio::Menu::new();
+    let chosen = color.map_or(if mixed { "mixed" } else { "default" }, |hex| {
+        PRESETS
+            .iter()
+            .find(|(_, value)| value.eq_ignore_ascii_case(hex))
+            .map_or("custom", |(_, value)| *value)
+    });
+    let select = gio::SimpleAction::new_stateful(
+        "select",
+        Some(glib::VariantTy::STRING),
+        &chosen.to_variant(),
+    );
+    model.append_item(&tint_item("Default", "default", None));
+    for &(title, hex) in PRESETS {
+        model.append_item(&tint_item(title, hex, Some(hex)));
+    }
+    let custom_section = gio::Menu::new();
+    // Reserve the swatch column even when Custom has no color of its own.
+    let fill = color.filter(|_| chosen == "custom").unwrap_or("none");
+    custom_section.append_item(&tint_item("Custom…", "custom", Some(fill)));
+    model.append_section(None, &custom_section);
+    (model, select)
+}
+
 pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) -> Menu {
     build_menu(desktop, id, shared, tab, None)
 }
@@ -145,7 +187,6 @@ fn build_menu(
     tab: bool,
     batch: Option<crate::sidebar::Batch>,
 ) -> Menu {
-    let model = gio::Menu::new();
     let group = gio::SimpleActionGroup::new();
     let enabled = desktop
         .sidebar
@@ -175,21 +216,7 @@ fn build_menu(
         desktop.tints.value(id, shared)
     };
     let current_swatch = color.as_deref().map(swatch);
-    let chosen = color
-        .clone()
-        .unwrap_or_else(|| {
-            if mixed {
-                "mixed".into()
-            } else {
-                "default".into()
-            }
-        })
-        .to_ascii_uppercase();
-    let select = gio::SimpleAction::new_stateful(
-        "select",
-        Some(glib::VariantTy::STRING),
-        &chosen.to_variant(),
-    );
+    let (model, select) = choices(color.as_deref(), mixed);
     select.set_enabled(enabled);
     let id = id.to_owned();
     let apply = Rc::new(glib::clone!(
@@ -261,29 +288,16 @@ fn build_menu(
         }
     ));
     select.connect_activate(glib::clone!(
-        #[strong]
-        apply,
-        move |_, param| {
-            if let Some(value) = param.and_then(|v| v.str()) {
-                apply(if value == "DEFAULT" { "default" } else { value }.into());
-            }
-        }
-    ));
-    group.add_action(&select);
-    for &(title, value) in std::iter::once(&("Default", "DEFAULT")).chain(PRESETS) {
-        let item = gio::MenuItem::new(Some(title), None);
-        if valid(value) {
-            item.set_icon(&swatch(value));
-        }
-        item.set_action_and_target_value(Some("tint.select"), Some(&value.to_variant()));
-        model.append_item(&item);
-    }
-    let custom = gio::SimpleAction::new("custom", None);
-    custom.set_enabled(enabled);
-    custom.connect_activate(glib::clone!(
         #[weak]
         desktop,
-        move |_, _| {
+        move |_, param| {
+            let Some(value) = param.and_then(|v| v.str()) else {
+                return;
+            };
+            if value != "custom" {
+                apply(value.to_owned());
+                return;
+            }
             let dialog = gtk::ColorDialog::builder()
                 .title("Custom Tint")
                 .with_alpha(false)
@@ -307,13 +321,70 @@ fn build_menu(
             );
         }
     ));
-    group.add_action(&custom);
-    let section = gio::Menu::new();
-    section.append(Some("Custom…"), Some("tint.custom"));
-    model.append_section(None, &section);
+    group.add_action(&select);
     Menu {
         model,
         group,
         swatch: current_swatch,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn collect(widget: &gtk::Widget, popover: &gtk::PopoverMenu, rows: &mut Vec<(f32, f32)>) {
+        if matches!(
+            widget.accessible_role(),
+            gtk::AccessibleRole::MenuItem | gtk::AccessibleRole::MenuItemRadio
+        ) {
+            let children = || std::iter::successors(widget.first_child(), |w| w.next_sibling());
+            let image = children()
+                .find(|w| w.is::<gtk::Image>() && w.is_mapped())
+                .unwrap();
+            let label = children()
+                .find(|w| w.is::<gtk::Label>() && w.is_mapped())
+                .unwrap();
+            rows.push((
+                image.compute_bounds(popover).unwrap().x(),
+                label.compute_bounds(popover).unwrap().x(),
+            ));
+        }
+        for child in std::iter::successors(widget.first_child(), |w| w.next_sibling()) {
+            collect(&child, popover, rows);
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a graphical GTK session"]
+    fn tint_swatches_and_labels_align_for_every_selection() {
+        gtk::init().unwrap();
+        for (color, mixed, expected) in [
+            (None, false, "default"),
+            (None, true, "mixed"),
+            (Some("#eaa45d"), false, "#EAA45D"),
+            (Some("#674FA0"), false, "custom"),
+        ] {
+            let (model, select) = choices(color, mixed);
+            assert_eq!(select.state().unwrap().str(), Some(expected));
+            let group = gio::SimpleActionGroup::new();
+            group.add_action(&select);
+            let popover = gtk::PopoverMenu::from_model_full(&model, gtk::PopoverMenuFlags::NESTED);
+            popover.insert_action_group("tint", Some(&group));
+            let button = gtk::MenuButton::builder().popover(&popover).build();
+            let window = gtk::Window::builder().child(&button).build();
+            window.present();
+            crate::menu::configure_menu_items(popover.upcast_ref());
+            button.popup();
+            let mut rows = Vec::new();
+            while glib::MainContext::default().iteration(false) {}
+            collect(popover.upcast_ref(), &popover, &mut rows);
+            assert_eq!(rows.len(), PRESETS.len() + 2);
+            assert!(
+                rows.iter().all(|row| row == &rows[0] && row.0 < row.1),
+                "{rows:?}"
+            );
+            window.close();
+        }
     }
 }

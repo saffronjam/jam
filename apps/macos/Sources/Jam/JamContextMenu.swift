@@ -50,6 +50,8 @@ final class JamContextMenu {
     func enabled(_ item: NSMenuItem) -> Bool {
       item.isEnabled && !item.isSeparatorItem && (item.action != nil || item.hasSubmenu)
     }
+    var hasImages: Bool { items.contains { $0.image != nil } }
+    var hasCheckmarks: Bool { items.contains { $0.state != .off } }
     var selectedItem: NSMenuItem? {
       selected.flatMap { items.indices.contains($0) ? items[$0] : nil }
     }
@@ -150,6 +152,7 @@ final class JamContextMenu {
       (NSScreen.screens.first { $0.frame.contains(point) } ?? owner.screen ?? .main)?.visibleFrame
       ?? owner.frame
     let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+    let secondColumn: CGFloat = level.hasCheckmarks && level.hasImages ? 20 : 0
     let width = min(
       screen.width,
       max(
@@ -157,7 +160,10 @@ final class JamContextMenu {
         min(
           440,
           level.items.reduce(CGFloat.zero) { w, item in
-            max(w, ceil((item.title as NSString).size(withAttributes: [.font: font]).width) + 71)
+            max(
+              w,
+              ceil((item.title as NSString).size(withAttributes: [.font: font]).width) + 71
+                + secondColumn)
           })))
     let height = min(screen.height, level.items.reduce(CGFloat(12)) { $0 + level.height($1) })
     let x =
@@ -267,6 +273,8 @@ private struct MenuSurface: View {
   let hover: (Int) -> Void
   let choose: (Int) -> Void
   var body: some View {
+    let hasImages = level.hasImages
+    let reserveCheck = level.hasCheckmarks || !hasImages
     ScrollViewReader { reader in
       ScrollView {
         VStack(spacing: 0) {
@@ -278,17 +286,19 @@ private struct MenuSurface: View {
                 if let i = level.items.firstIndex(of: item) { choose(i) }
               } label: {
                 HStack(spacing: 6) {
-                  Group {
-                    if item.state != .off {
-                      Image(systemName: item.state == .mixed ? "minus" : "checkmark")
-                    } else if let image = item.image {
-                      Image(nsImage: image).resizable().scaledToFit()
-                    } else {
-                      Color.clear
+                  if reserveCheck {
+                    Color.clear.frame(width: 14, height: 14).overlay {
+                      if item.state != .off {
+                        Image(systemName: item.state == .mixed ? "minus" : "checkmark")
+                      }
                     }
-                  }.frame(width: 14, height: 14)
-                  if item.state != .off, let image = item.image {
-                    Image(nsImage: image).resizable().scaledToFit().frame(width: 12, height: 12)
+                  }
+                  if hasImages {
+                    Color.clear.frame(width: 14, height: 14).overlay {
+                      if let image = item.image {
+                        Image(nsImage: image).resizable().scaledToFit()
+                      }
+                    }
                   }
                   Text(item.title).lineLimit(1).truncationMode(.tail)
                   Spacer(minLength: 2)

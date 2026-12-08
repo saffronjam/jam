@@ -28,12 +28,21 @@ struct WorkspaceTint {
       format: "#%02X%02X%02X", Int((rgb.redComponent * 255).rounded()),
       Int((rgb.greenComponent * 255).rounded()), Int((rgb.blueComponent * 255).rounded()))
   }
-  static func swatch(_ color: NSColor) -> NSImage {
-    let image = NSImage(size: NSSize(width: 14, height: 14))
-    image.lockFocus()
-    color.setFill()
-    NSBezierPath(ovalIn: NSRect(x: 2, y: 2, width: 10, height: 10)).fill()
-    image.unlockFocus()
+  static func swatch(_ color: NSColor?) -> NSImage {
+    let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { _ in
+      let circle = NSRect(x: 2, y: 2, width: 10, height: 10)
+      if let color {
+        color.setFill()
+        NSBezierPath(ovalIn: circle).fill()
+      } else {
+        NSColor.labelColor.setStroke()
+        let ring = NSBezierPath(ovalIn: circle.insetBy(dx: 0.75, dy: 0.75))
+        ring.lineWidth = 1.5
+        ring.stroke()
+      }
+      return true
+    }
+    image.isTemplate = color == nil
     return image
   }
 }
@@ -87,17 +96,18 @@ extension Store {
           == true
     }
     let color = value.flatMap(WorkspaceTint.color)
-    entry.image = color.map(WorkspaceTint.swatch)
+    entry.image = WorkspaceTint.swatch(color)
     let menu = NSMenu(title: "Tint")
     menu.allowsContextMenuPlugIns = false
     menu.autoenablesItems = false
     entry.submenu = menu
     let reset = SidebarMenuItem(title: "Default") { self.setTint(nil, target: target) }
+    reset.image = WorkspaceTint.swatch(nil)
     reset.state = color == nil && !mixed ? .on : .off
     menu.addItem(reset)
     for preset in WorkspaceTint.presets {
       let item = SidebarMenuItem(title: preset.name) { self.setTint(preset.hex, target: target) }
-      item.image = WorkspaceTint.swatch(WorkspaceTint.color(preset.hex)!)
+      item.image = WorkspaceTint.swatch(WorkspaceTint.color(preset.hex))
       item.state = value?.uppercased() == preset.hex ? .on : .off
       menu.addItem(item)
     }
@@ -109,6 +119,7 @@ extension Store {
     custom.state =
       color != nil && !WorkspaceTint.presets.contains(where: { $0.hex == value?.uppercased() })
       ? .on : .off
+    if custom.state == .on { custom.image = WorkspaceTint.swatch(color) }
     menu.addItem(custom)
     return entry
   }
