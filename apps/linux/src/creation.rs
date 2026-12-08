@@ -628,6 +628,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     let modes = gtk::Box::builder()
         .orientation(Orientation::Horizontal)
         .homogeneous(true)
+        .overflow(gtk::Overflow::Hidden)
         .css_classes(["jam-worktree-modes"])
         .build();
     let new = gtk::ToggleButton::with_label("New branch");
@@ -644,7 +645,6 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     let base = field("Base revision");
     let local = field("Local branch");
     base.set_text("HEAD");
-    fields.append(&branch);
     let picker = |entry: &gtk::Entry, title: &str| {
         let row = gtk::Box::new(Orientation::Horizontal, 6);
         entry.set_hexpand(true);
@@ -655,12 +655,23 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
             .build();
         options.update_property(&[gtk::accessible::Property::Label(title)]);
         row.append(&options);
-        fields.append(&row);
         (row, options)
     };
     let (base_row, bases) = picker(&base, "Choose base branch");
     let (local_row, locals) = picker(&local, "Choose existing branch");
-    local_row.set_visible(false);
+    let new_fields = gtk::Box::new(Orientation::Vertical, fields.spacing());
+    new_fields.append(&branch);
+    new_fields.append(&base_row);
+    local_row.set_valign(gtk::Align::Start);
+    let mode_fields = gtk::Stack::builder()
+        .vhomogeneous(false)
+        .interpolate_size(true)
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(200)
+        .build();
+    mode_fields.add_named(&new_fields, Some("new"));
+    mode_fields.add_named(&local_row, Some("existing"));
+    fields.append(&mode_fields);
     let destination = field("Checkout path (optional)");
     fields.append(&destination);
     let status = gtk::Label::builder().wrap(true).xalign(0.).build();
@@ -730,17 +741,16 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     }
     existing.connect_toggled(glib::clone!(
         #[weak]
-        branch,
-        #[weak]
-        base_row,
-        #[weak]
-        local_row,
+        mode_fields,
         #[strong]
         validate,
         move |button| {
-            branch.set_visible(!button.is_active());
-            base_row.set_visible(!button.is_active());
-            local_row.set_visible(button.is_active());
+            let mode = if button.is_active() {
+                "existing"
+            } else {
+                "new"
+            };
+            mode_fields.set_visible_child_name(mode);
             validate();
         }
     ));
