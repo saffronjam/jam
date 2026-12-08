@@ -1160,6 +1160,71 @@ fn rejects_insecure_runtime_directory() {
 }
 
 #[test]
+fn cli_submit_pastes_text_and_encodes_enter_in_the_target_mode() {
+    let d = Daemon::start();
+    let pane = d.create().panes[0].id.clone();
+    let script = d.dir.path().join("input.py");
+    let received = d.dir.path().join("received");
+    std::fs::write(
+        &script,
+        r#"
+import os, sys, termios, tty
+previous = termios.tcgetattr(0)
+tty.setraw(0)
+mode = sys.argv[1]
+sequence = {
+    'raw': b'\x1b[?2004l',
+    'bracketed': b'\x1b[?2004h',
+    'kitty': b'\x1b[?2004h\x1b[>11u',
+}[mode]
+os.write(1, sequence + b'READY-' + mode.encode())
+data = bytearray()
+while not data.endswith(b'\x04'):
+    data.extend(os.read(0, 4096))
+termios.tcsetattr(0, termios.TCSANOW, previous)
+os.write(1, b'\x1b[?2004l')
+with open('received.tmp', 'wb') as output:
+    output.write(data[:-1])
+os.replace('received.tmp', 'received')
+"#,
+    )
+    .unwrap();
+    // Include a newline and Unicode so the payload is distinguishable from Enter.
+    let prompt = "First line of the prompt\nSecond line of the prompt — résumé";
+    let send = |text: &str, enter: bool| {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_jam"));
+        cli.env("JAM_SOCKET", &d.socket)
+            .args(["pane", "send", "--pane", &pane, "--text", text]);
+        if enter {
+            cli.arg("--enter");
+        }
+        let output = cli.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    for (name, start, end, key) in [
+        ("raw", "", "", "\r"),
+        ("bracketed", "\x1b[200~", "\x1b[201~", "\r"),
+        ("kitty", "\x1b[200~", "\x1b[201~", "\x1b[13u\x1b[13;1:3u"),
+    ] {
+        d.send(&pane, &format!("python3 input.py {name}\r"));
+        d.until(|| d.capture(&pane).contains(&format!("READY-{name}")));
+        send("draft", false);
+        send("", true);
+        send(prompt, true);
+        d.send(&pane, "\x04");
+        let expected = format!("draft{key}{start}{prompt}{end}{key}");
+        d.until(|| received.exists());
+        let actual = std::fs::read(&received).unwrap();
+        assert_eq!(String::from_utf8(actual).unwrap(), expected, "{name}");
+        std::fs::remove_file(&received).unwrap();
+    }
+}
+
+#[test]
 fn keys_paste_and_mouse_follow_application_modes() {
     let d = Daemon::start();
     let pane = d.create().panes[0].id.clone();

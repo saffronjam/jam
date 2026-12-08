@@ -694,6 +694,7 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                     Op::Request(req, res) => {
                         let req = *req;
                         let closing = matches!(req, Request::Close { .. });
+                        let submit = matches!(req, Request::Submit { .. });
                         let result = (|| -> Result<Message> {
                             match req {
                                 Request::Key {
@@ -703,28 +704,19 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                                     release,
                                     ..
                                 } => {
-                                    let mut event = libghostty_vt::key::Event::new()?;
-                                    event.set_action(if release {
-                                        libghostty_vt::key::Action::Release
-                                    } else {
-                                        libghostty_vt::key::Action::Press
-                                    });
-                                    event
-                                        .set_key(
-                                            libghostty_vt::key::Key::try_from(key as i32)
-                                                .map_err(|_| anyhow::anyhow!("invalid key"))?,
-                                        )
-                                        .set_mods(libghostty_vt::key::Mods::from_bits_truncate(
-                                            mods,
-                                        ));
-                                    if let Some(c) = text.chars().next() {
-                                        event.set_unshifted_codepoint(c);
-                                    }
-                                    event.set_utf8(Some(text.clone()));
-                                    let mut encoder = libghostty_vt::key::Encoder::new()?;
-                                    encoder.set_options_from_terminal(&vt);
-                                    let mut b = Vec::new();
-                                    encoder.encode_to_vec(&event, &mut b)?;
+                                    use libghostty_vt::key::{Action, Key, Mods};
+                                    let b = pty_input::encode_key(
+                                        &vt,
+                                        Key::try_from(key as i32)
+                                            .map_err(|_| anyhow::anyhow!("invalid key"))?,
+                                        Mods::from_bits_truncate(mods),
+                                        text.clone(),
+                                        if release {
+                                            Action::Release
+                                        } else {
+                                            Action::Press
+                                        },
+                                    )?;
                                     if !release
                                         && (b == [3]
                                             || b == [27]
@@ -805,20 +797,11 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                                     write(&b)?;
                                     Ok(Message::Ok)
                                 }
-                                Request::Paste { text, .. } => {
-                                    let bracketed = vt.mode(libghostty_vt::mode::Mode::new(
-                                        2004,
-                                        libghostty_vt::mode::Kind::Dec,
-                                    ))?;
-                                    let mut data = Vec::new();
-                                    if bracketed {
-                                        data.extend_from_slice(b"\x1b[200~");
+                                Request::Paste { text, .. } | Request::Submit { text, .. } => {
+                                    if exited {
+                                        bail!("pane exited")
                                     }
-                                    data.extend_from_slice(text.as_bytes());
-                                    if bracketed {
-                                        data.extend_from_slice(b"\x1b[201~");
-                                    }
-                                    write(&data)?;
+                                    write(&pty_input::paste(&vt, &text, submit)?)?;
                                     Ok(Message::Ok)
                                 }
                                 Request::Acknowledge { .. } => {
@@ -1570,6 +1553,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "workspace_containers".into(),
                 "worktree_branch_modes".into(),
                 "input_stream".into(),
+                "pane_submit".into(),
                 "layout_revision".into(),
                 "remote_files".into(),
                 "file_preview".into(),
@@ -2156,6 +2140,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
         | req @ Request::Mouse { .. }
         | req @ Request::Key { .. }
         | req @ Request::Paste { .. }
+        | req @ Request::Submit { .. }
         | req @ Request::Status { .. }
         | req @ Request::Resize { .. }
         | req @ Request::Send { .. }
@@ -2165,6 +2150,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 | Request::Mouse { pane, .. }
                 | Request::Key { pane, .. }
                 | Request::Paste { pane, .. }
+                | Request::Submit { pane, .. }
                 | Request::Status { pane, .. }
                 | Request::Resize { pane, .. }
                 | Request::Send { pane, .. }
@@ -2604,6 +2590,7 @@ fn input_pane(request: &Request) -> Option<&str> {
         Request::Key { pane, .. }
         | Request::Send { pane, .. }
         | Request::Paste { pane, .. }
+        | Request::Submit { pane, .. }
         | Request::Mouse { pane, .. }
         | Request::Capture { pane }
         | Request::PaneLinks { pane, .. }
@@ -2902,6 +2889,7 @@ pub fn serve() -> Result<()> {
                             Request::Key { .. }
                                 | Request::Send { .. }
                                 | Request::Paste { .. }
+                                | Request::Submit { .. }
                                 | Request::Mouse { .. }
                         ) {
                             bail!("Invalid input stream request");

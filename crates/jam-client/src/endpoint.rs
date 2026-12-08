@@ -21,6 +21,7 @@ pub fn call(endpoint: &str, request: Request) -> Result<Message> {
         Request::Key { .. }
         | Request::Send { .. }
         | Request::Paste { .. }
+        | Request::Submit { .. }
         | Request::Mouse { .. } => input::send(&socket, request)?,
         _ => call_at(&socket, request)?,
     };

@@ -402,6 +402,7 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
         Request::Key { pane, .. }
         | Request::Send { pane, .. }
         | Request::Paste { pane, .. }
+        | Request::Submit { pane, .. }
         | Request::Mouse { pane, .. }
         | Request::FocusPane { pane }
         | Request::Acknowledge { pane } => endpoint::of(pane).to_owned(),
@@ -413,6 +414,7 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
         Request::Key { .. }
         | Request::Send { .. }
         | Request::Paste { .. }
+        | Request::Submit { .. }
         | Request::Mouse { .. } => {
             endpoint::call(&host, request)?;
             return Ok(None);

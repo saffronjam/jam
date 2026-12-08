@@ -500,6 +500,10 @@ pub enum Request {
         pane: String,
         text: String,
     },
+    Submit {
+        pane: String,
+        text: String,
+    },
     FilePreview {
         pane: String,
         path: String,
@@ -749,6 +753,7 @@ pub(crate) fn request_error(
         Request::Send { .. } => "Send".to_owned(),
         Request::Mouse { .. } => "Mouse".to_owned(),
         Request::Paste { .. } => "Paste".to_owned(),
+        Request::Submit { .. } => "Submit".to_owned(),
         _ => match serde_json::to_value(req).unwrap_or_default() {
             serde_json::Value::String(name) => name,
             serde_json::Value::Object(fields) => fields.keys().next().cloned().unwrap_or_default(),

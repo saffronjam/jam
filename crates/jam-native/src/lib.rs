@@ -146,6 +146,7 @@ pub unsafe extern "C" fn jam_request_endpoint(
             Request::Key { .. }
                 | Request::Send { .. }
                 | Request::Paste { .. }
+                | Request::Submit { .. }
                 | Request::Mouse { .. }
         ) {
             jam_core::input::send(&path, req)?

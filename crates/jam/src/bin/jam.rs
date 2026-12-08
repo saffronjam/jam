@@ -369,6 +369,7 @@ enum PaneCmd {
         #[arg(long,default_value="right",value_parser=["right","down"])]
         direction: String,
     },
+    /// Write text to a pane. With --enter, paste the text and press Enter.
     Send {
         #[arg(long)]
         pane: Option<String>,
@@ -1041,13 +1042,15 @@ fn main() -> Result<()> {
             vertical: direction == "down",
         },
         Command::Pane(PaneCmd::Send { pane, text, enter }) => {
-            let mut data = text.into_bytes();
+            let pane = target(pane)?;
             if enter {
-                data.push(b'\r')
+                let reply = input::submit_at(&endpoint, pane, text)?;
+                println!("{}", serde_json::to_string_pretty(&reply)?);
+                return Ok(());
             }
             Request::Send {
-                pane: target(pane)?,
-                data,
+                pane,
+                data: text.into_bytes(),
             }
         }
         Command::Pane(PaneCmd::Capture { pane }) => Request::Capture {
