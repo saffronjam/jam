@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -58,6 +59,24 @@ class GalleryTests(unittest.TestCase):
 
     def snapshot(self):
         return {p.relative_to(self.dest): p.read_bytes() for p in self.dest.rglob("*") if p.is_file()}
+
+    def test_get_returns_only_the_saved_image_path_from_any_directory(self):
+        run = subprocess.run(
+            [sys.executable, design.__file__, "get", "menus.chip", "--platform", "macos"],
+            cwd=self.root, capture_output=True, text=True, check=True,
+        )
+        image = design.DEST / "macos/menus/chip.png"
+        self.assertEqual(run.stdout, f"{image}\n")
+        self.assertTrue(image.is_file())
+
+    def test_get_reports_unsaved_and_missing_images(self):
+        self.batch(keys=["menus.tab"])
+        with patch.object(design, "DEST", self.dest):
+            with self.assertRaisesRegex(ValueError, "No saved screenshot for menus.tint"):
+                design.saved_image("demo", "menus.tint")
+            (self.dest / "demo/menus/tab.png").unlink()
+            with self.assertRaisesRegex(ValueError, "Missing screenshot for menus.tab"):
+                design.saved_image("demo", "menus.tab")
 
     def test_scoped_replacement_and_index(self):
         self.batch()

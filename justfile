@@ -149,7 +149,7 @@ e2e-harness:
     uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/harness --allow-subset
     cd e2e && uv run --locked python -m jam_e2e.catalog --check
 
-[doc('List, capture or check design references')]
+[doc('List, get, capture or check design references')]
 [group('check')]
 [positional-arguments]
 design *args:

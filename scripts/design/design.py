@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate Jam's reference gallery or compare selected native windows offline."""
+"""List, get, capture or check Jam's design references offline."""
 import argparse
 import ctypes
 import fcntl
@@ -68,6 +68,20 @@ def selected(cases, case_ids, groups):
     if missing:
         raise ValueError("Unknown design case or group: " + ", ".join(sorted(missing)))
     return [c for k, c in cases.items() if not (case_ids or groups) or k in case_ids or k.split(".")[0] in groups]
+
+
+def saved_image(platform, case_id):
+    tree = DEST / platform
+    manifest = tree / "manifest.json"
+    if not manifest.is_file():
+        raise ValueError(f"No saved screenshot gallery for {platform}")
+    for case in json.loads(manifest.read_text())["cases"]:
+        if case["id"] == case_id:
+            path = tree / case["image"]
+            if not path.is_file():
+                raise ValueError(f"Missing screenshot for {case_id}: {path}")
+            return path
+    raise ValueError(f"No saved screenshot for {case_id} on {platform}. Run 'just design list' to find case IDs.")
 
 
 def adapter_for(platform):
@@ -165,11 +179,20 @@ def batch(dest, platform, choices, scoped, check, adapter):
 def main():
     platforms = sorted(p.parent.name for p in (HERE / "platforms").glob("*/adapter.py"))
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["list", "capture", "check"], default="list", nargs="?")
+    parser.add_argument("command", choices=["list", "get", "capture", "check"], default="list", nargs="?")
+    parser.add_argument("case_id", nargs="?", metavar="GROUP.NAME", help="case to look up with get")
     parser.add_argument("--platform", choices=platforms, default="macos")
     parser.add_argument("--case", action="append", default=[], metavar="GROUP.NAME")
     parser.add_argument("--group", action="append", default=[])
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
+    if args.command == "get":
+        ids = ([args.case_id] if args.case_id else []) + args.case
+        if len(ids) != 1 or args.group:
+            parser.error("get requires exactly one case, e.g. just design get menus.chip --platform macos")
+        print(saved_image(args.platform, ids[0]))
+        return
+    if args.case_id:
+        parser.error(f"{args.command} takes case IDs via --case {args.case_id}")
     choices = selected(catalog(HERE / "cases"), args.case, args.group)
     if args.command == "list":
         for case in choices:

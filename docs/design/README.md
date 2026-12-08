@@ -4,6 +4,14 @@ Open [the macOS gallery](macos/index.html) in a browser to search by case, actio
 
 The first reference uses Jam v0.0.17. Each case records its source, dimensions, appearance, actions, image checksum, macOS build and SDK. Notes point out known release defects and describe the intended behavior. Previous generations are available in Git.
 
+## Get a saved screenshot
+
+```sh
+just design get menus.chip --platform macos
+```
+
+The command prints the absolute path to the saved PNG on one line. An agent can pass it directly to its image viewer on Linux or macOS. Lookup works offline and requires only the checkout, Python and just. Use `just design list --group menus` to discover case IDs.
+
 ## Capture and compare
 
 ```sh
