@@ -348,8 +348,6 @@
       }
     },
     {
-      "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
-      "driver_revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -366,7 +364,7 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "d85ed7ea1988829e79aa772e1a8f53fe7f027c791afe3f629a0ad0d1697a9bcb",
+      "sha256": "2245320e85c04f5e06d8b4df08223e21a360e7dde9728880da6f3fd0b26cc063",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -379,7 +377,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the theme accent on the enabled stopped-session action."
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -415,8 +414,6 @@
       }
     },
     {
-      "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
-      "driver_revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -433,7 +430,7 @@
       "title": "Stopped shell",
       "id": "agents.stopped-shell",
       "image": "agents/stopped-shell.png",
-      "sha256": "6d4d3808b5a1cb20347e9e65f62a81a2f852c655758bfc5d755d6373e6ce625d",
+      "sha256": "06aa6c7075db9b13ef4aecf205a30124be2bca7d917b93e1dabe14d70af6542e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -446,7 +443,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the theme accent on the enabled stopped-session action."
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1934,8 +1932,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1953,7 +1949,7 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "4383e2297170d285258b3fd93a9ded8ae5dc1e1b33678c619457e4f474f3dfd1",
+      "sha256": "4cc90537d94fa38e89c5e9177bc95f866cff4ad9fff438043087f42c9b1a412a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1966,11 +1962,10 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check equal-width Raw and Formatted controls beside the full filename."
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1988,7 +1983,7 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "c6affc1d4de2a6e5b59ecd3e4829df73db054f3c2445c50db3e4d110e3677de7",
+      "sha256": "72f0884995d98a0b5f2a0302b66efd98db55f8d838f8cca16f3b0efebf7619fd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2001,7 +1996,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check equal-width Raw and Formatted controls beside the full filename."
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
