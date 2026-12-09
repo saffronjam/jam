@@ -340,7 +340,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the stopped session name and the manual resume command."
+      "stale": "Verify the stopped session name and the manual resume command.\nCheck the session title and that a missing conversation ID leaves a usable manual resume command."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -368,7 +368,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the stopped session name and the manual resume command."
+      "stale": "Verify the stopped session name and the manual resume command.\nCheck that the header names the shell and Start Shell remains visible beside the explanation."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -674,7 +674,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck that the count and chevron fit alongside the pane actions."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -703,7 +703,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nOpen the disclosure and check that all four remaining report names fit."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -732,7 +732,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the invoking chip, the sheet size and the selected current name."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -760,7 +760,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the available width of the chip and its neighboring pane actions."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -899,7 +899,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify destination legibility and the machine inspection and connection state."
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the selected machine has a readable name with its progress indicator."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -927,7 +927,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify destination legibility and the machine inspection and connection state."
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the read-only SSH destination is legible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -955,7 +955,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the machine name, underlying failure, retry state and reconnect action."
+      "stale": "Verify the machine name, underlying failure, retry state and reconnect action.\nCheck the machine name, timeout cause, retry status and Reconnect action."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1091,7 +1091,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify destination legibility and the machine inspection and connection state."
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the supplied Ubuntu response decodes and displays its version and terminal count."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1146,7 +1146,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the supplied host fingerprint fits and Cancel remains the safe initial choice."
+      "stale": "Verify the supplied host fingerprint fits and Cancel remains the safe initial choice.\nCheck the full SSH fingerprint and the safe initial choice."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1176,7 +1176,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the menu against its actual sidebar Add control and the coordinator choices."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1205,7 +1205,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the link menu opens at the visible pane chip."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1233,7 +1233,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the coordinator menu’s anchor and target highlight."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1261,7 +1261,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the empty-sidebar menu offers New Workspace and Open Workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1289,7 +1289,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the menu sits beside the invoking machine in the footer."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1318,7 +1318,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that tab actions open at Development."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1347,7 +1347,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the parent tint indicator and the default choice’s checkmark column."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1377,7 +1377,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the current tint swatch and the checkmark against the chosen color."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1405,7 +1405,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target highlight and coordinator action availability."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1433,7 +1433,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target worktree and repository eligibility in the menu."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1462,7 +1462,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the visible comparison toggle and the alignment of the two diff columns."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1491,7 +1491,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that missing.swift, its path and Reload appear together."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1520,7 +1520,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the toolbar divider and the centered expanded preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1549,7 +1549,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the docked image and its 100% button."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1578,7 +1578,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the centered actual-size image and the Fit affordance."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1608,7 +1608,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that Close is available while file actions are subdued."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1637,7 +1637,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Formatted mode above the rendered document."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1666,7 +1666,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Raw mode above the literal Markdown."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1695,7 +1695,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename toolbar and that the Swift sample fits the docked drawer."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1724,7 +1724,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the permanent format explanation and absence of an ineffective retry."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1753,7 +1753,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format."
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the transport position, viewing surface and shared sample."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1916,7 +1916,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that editable fields display their effective Mac bindings."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2080,7 +2080,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals."
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck two local terminals, the offline machine and readiness of Upgrade and Restart."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2162,7 +2162,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals."
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck Open Release Notes when the release supplies a URL."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2245,7 +2245,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement, percentages and reset dates."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2273,7 +2273,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement and anchoring at the invoking row."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2301,7 +2301,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck the credential-access action and the distinction between cached and fresh data."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2330,7 +2330,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that the inline confirmation names the account and gives both choices balanced weight."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2358,7 +2358,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that cached values remain readable with reconnect guidance and no available reset."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2414,7 +2414,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the opening message names Atlas while the previous tab is cleared."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2442,7 +2442,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the checkout error, workspace name and Retry action."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2470,7 +2470,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the confirmation identifies the affected checkout path."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2498,7 +2498,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the source pane, drop side and dragged pane identity together."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2608,7 +2608,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2636,7 +2636,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the compact floating search, empty count and exposed pane actions."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2664,7 +2664,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the unmatched query, 0/0 count and subdued navigation."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2692,7 +2692,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the affected path, permanent-loss message and Cancel emphasis."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2720,7 +2720,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2748,7 +2748,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the Tests pane displays its own transcript."
+      "stale": "Verify the Tests pane displays its own transcript.\nCheck the saved split, Coordinator child and distinct Tests transcript."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2828,7 +2828,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck the command list and effective platform shortcuts."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2856,7 +2856,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that filtering for split leaves both split commands with their shortcuts."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2912,7 +2912,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the editor and focus ring leave the branch line visible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3075,7 +3075,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that Playground is selected as the sole valid move destination."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

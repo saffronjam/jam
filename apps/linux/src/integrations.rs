@@ -44,6 +44,9 @@ fn refresh(list: &gtk::Box, action: Action, agent: Option<Agent>) {
                 while let Some(child) = list.first_child() {
                     list.remove(&child);
                 }
+                list.append(&message(
+                    "The skill provides Jam commands. The hook reports agent activity.",
+                ));
                 for report in reports {
                     row(&list, report);
                 }
@@ -89,7 +92,7 @@ fn row(list: &gtk::Box, report: AgentReport) {
         })
         .build();
     group.set_description(Some(&format!(
-        "The skill provides Jam commands. The hook reports agent activity.\nSkill: {}\nHook: {}",
+        "Skill: {}\nHook: {}",
         report.skill_path.display(),
         report.hook_path.display()
     )));
