@@ -26,6 +26,9 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 28px; padding: 0 12px; }
 .jam-tab.flat { border: 1px solid alpha(currentColor, .17); }
 .jam-tab.raised { background: @jam_selection; color: white; }
+/* The moving tabs already show the drop position. Adwaita otherwise paints
+   an inset ring around the active drop target, including the whole strip. */
+.jam-tab-strip:drop(active), .jam-tab-reorder .jam-tab:drop(active) { box-shadow: none; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
 .jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
@@ -67,12 +70,20 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 
 window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop overlaysplitview > sidebar, .jam-desktop .navigation-sidebar,
-.jam-desktop dialog > contents, .jam-desktop popover > contents {
+.jam-desktop dialog > contents, .jam-desktop popover > contents, .jam-desktop popover > arrow,
+.jam-desktop .jam-file-preview, .jam-desktop .jam-file-preview textview,
+.jam-desktop .jam-file-preview textview > text {
   background-color: @jam_bg;
 }
 .jam-desktop entry, .jam-desktop textview, .jam-desktop .boxed-list {
   background-color: @jam_surface;
 }
+.jam-desktop popover > contents { border-radius: 18px; }
+.jam-desktop popover.jam-usage-popover > contents { border: 1px solid @jam_border; }
+.jam-desktop popover.jam-usage-popover > arrow { background: transparent; border-color: transparent; }
+.jam-desktop dialog floating-sheet > sheet { border-radius: 24px; }
+.jam-desktop dialog bottom-sheet > sheet { border-radius: 24px 24px 0 0; }
+.jam-preview-filename { font-size: 0.9em; }
 .jam-desktop .navigation-sidebar > row:selected,
 .jam-desktop list > row:selected,
 .jam-desktop button.suggested-action {

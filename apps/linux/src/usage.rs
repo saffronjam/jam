@@ -1,4 +1,5 @@
 mod meters;
+mod popover;
 
 use crate::sidebar::{section_label, transition};
 use adw::prelude::*;
@@ -372,10 +373,8 @@ fn timestamp(seconds: i64) -> Option<String> {
 fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<OpenDetails> {
     let anchor = &usage.content;
     let r = &source.report;
-    let dialog = gtk::Popover::builder()
-        .position(gtk::PositionType::Right)
-        .autohide(true)
-        .build();
+    let dialog = popover::UsagePopover::new().upcast::<gtk::Popover>();
+    dialog.add_css_class("jam-usage-popover");
     let rect = button.compute_bounds(anchor)?;
     dialog.set_parent(anchor);
     dialog.set_pointing_to(Some(&gtk::gdk::Rectangle::new(

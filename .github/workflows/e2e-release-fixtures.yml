@@ -171,7 +171,7 @@ jobs:
           JAM_FIXTURE_ORIGIN: https://localhost:49651
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev
           cargo fetch --locked
           python3 scripts/bootstrap.py
           export PATH="$JAM_BOOTSTRAP_CACHE/zig:$PATH"

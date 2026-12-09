@@ -1,4 +1,4 @@
-//! Load the optional GTK 4 WebKit runtime only when a formatted preview is used.
+//! Formatted previews using the optional GTK 4 WebKit runtime.
 use anyhow::{Context, Result, bail};
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -10,7 +10,10 @@ use std::{
     ffi::{CStr, CString, c_char, c_void},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::OnceLock,
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 type ViewType = unsafe extern "C" fn() -> glib::ffi::GType;
@@ -27,6 +30,23 @@ type Evaluate = unsafe extern "C" fn(
     *mut c_void,
 );
 type Ignore = unsafe extern "C" fn(*mut c_void);
+type CallAsync = unsafe extern "C" fn(
+    *mut c_void,
+    *const c_char,
+    isize,
+    *mut glib::ffi::GVariant,
+    *const c_char,
+    *const c_char,
+    *mut gio::ffi::GCancellable,
+    gio::ffi::GAsyncReadyCallback,
+    *mut c_void,
+);
+type FinishCall = unsafe extern "C" fn(
+    *mut c_void,
+    *mut gio::ffi::GAsyncResult,
+    *mut *mut glib::ffi::GError,
+) -> *mut glib::gobject_ffi::GObject;
+type Rendered = Rc<dyn Fn(Result<(), glib::Error>)>;
 type GetPointer = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
 type Uri = unsafe extern "C" fn(*mut c_void) -> *const c_char;
 type Register = unsafe extern "C" fn(
@@ -44,9 +64,13 @@ struct WebKit {
     session: NewSession,
     load: Load,
     evaluate: Evaluate,
+    call_async: CallAsync,
+    finish_call: FinishCall,
     ignore: Ignore,
     context: NewSession,
     register: Register,
+    sandbox_path: unsafe extern "C" fn(*mut c_void, *const c_char, glib::ffi::gboolean),
+    request_view: GetPointer,
     scheme_uri: Uri,
     finish: Finish,
     finish_error: unsafe extern "C" fn(*mut c_void, *mut glib::ffi::GError),
@@ -70,8 +94,14 @@ impl WebKit {
                         session: *lib.get(b"webkit_network_session_new_ephemeral\0")?,
                         load: *lib.get(b"webkit_web_view_load_uri\0")?,
                         evaluate: *lib.get(b"webkit_web_view_evaluate_javascript\0")?,
+                        call_async: *lib
+                            .get(b"webkit_web_view_call_async_javascript_function\0")?,
+                        finish_call: *lib
+                            .get(b"webkit_web_view_call_async_javascript_function_finish\0")?,
                         ignore: *lib.get(b"webkit_policy_decision_ignore\0")?,
                         context: *lib.get(b"webkit_web_context_new\0")?,
+                        sandbox_path: *lib.get(b"webkit_web_context_add_path_to_sandbox\0")?,
+                        request_view: *lib.get(b"webkit_uri_scheme_request_get_web_view\0")?,
                         register: *lib.get(b"webkit_web_context_register_uri_scheme\0")?,
                         scheme_uri: *lib.get(b"webkit_uri_scheme_request_get_uri\0")?,
                         finish: *lib.get(b"webkit_uri_scheme_request_finish\0")?,
@@ -88,6 +118,15 @@ impl WebKit {
             })
             .as_ref()
             .map_err(|e| anyhow::anyhow!("Formatted Markdown requires WebKitGTK 6.0: {e}"))
+    }
+}
+
+pub(super) fn initialize_on_main_thread() {
+    // WebKit and the source tokenizer share JavaScriptCore. Initialize WebKit's
+    // main run loop before the tokenizer can claim it on a worker thread.
+    debug_assert!(gtk::is_initialized_main_thread());
+    if let Ok(kit) = WebKit::get() {
+        drop(unsafe { from_glib_full::<_, glib::Object>((kit.session)()) });
     }
 }
 
@@ -135,13 +174,22 @@ fn fail(request: &glib::Object, message: &str) {
         unsafe { (kit.finish_error)(request.as_ptr().cast(), err.to_glib_none().0) };
     }
 }
-fn image_context(kit: &'static WebKit, path: &Path, pane: &str) -> Result<glib::Object> {
+fn image_context(
+    kit: &'static WebKit,
+    path: &Path,
+    pane: &str,
+    closed: Arc<AtomicBool>,
+) -> Result<glib::Object> {
     let directory = path
         .parent()
         .context("Missing document directory")?
         .to_owned();
     let pane = pane.to_owned();
     let context = unsafe { from_glib_full::<_, glib::Object>((kit.context)()) };
+    if let Some(appdir) = crate::bundled_prefix() {
+        let path = CString::new(appdir.as_os_str().as_encoded_bytes())?;
+        unsafe { (kit.sandbox_path)(context.as_ptr().cast(), path.as_ptr(), 1) };
+    }
     let (send, receive) = mpsc::channel::<glib::Object>(24);
     let queue = Box::into_raw(Box::new(RefCell::new(send)));
     unsafe {
@@ -160,23 +208,84 @@ fn image_context(kit: &'static WebKit, path: &Path, pane: &str) -> Result<glib::
                 .to_string_lossy()
                 .into_owned()
         });
+        let closed = closed.clone();
         let pane = pane.clone();
         let directory = directory.clone();
         async move {
-            let result = gio::spawn_blocking(move || {
-                let query = uri
+            let (sized, size) = futures_channel::oneshot::channel();
+            let url = uri.clone();
+            let view = unsafe {
+                from_glib_none::<_, Option<gtk::Widget>>(
+                    (kit.request_view)(request.as_ptr().cast()).cast(),
+                )
+            }
+            .map(|v| v.downgrade());
+            let sizing_view = view.clone();
+            glib::spawn_future_local(async move {
+                if let Ok((w, h)) = size.await
+                    && let Some(view) = sizing_view.and_then(|v| v.upgrade())
+                    && let Some(url) = url
+                {
+                    evaluate(
+                        kit,
+                        &view,
+                        &format!(
+                            "previewImageSize({}, {w}, {h})",
+                            serde_json::to_string(&url).unwrap()
+                        ),
+                    );
+                }
+            });
+            let original_url = uri.clone();
+            let result = gio::spawn_blocking(move || -> Result<_> {
+                let (variant, query) = uri
                     .as_deref()
-                    .and_then(|s| s.strip_prefix("jam-image://preview/?path="))
+                    .and_then(|s| s.strip_prefix("jam-image://preview/"))
+                    .and_then(|s| s.split_once("?path="))
                     .context("Invalid image URL")?;
+                let width = if variant.is_empty() {
+                    None
+                } else {
+                    Some(
+                        variant
+                            .strip_prefix("scaled/")
+                            .and_then(|w| w.parse::<i32>().ok())
+                            .filter(|w| (1..=4096).contains(w))
+                            .context("Invalid image width")?,
+                    )
+                };
                 let path = glib::Uri::unescape_string(&query.replace('+', " "), None)
                     .context("Invalid image path")?;
-                crate::preview::markdown_image(&pane, &directory, &path)
+                let resource =
+                    crate::markdown_image::load(&pane, &directory, &path, &closed, |size| {
+                        if width.is_none() {
+                            let _ = sized.send(size);
+                        }
+                    })?;
+                if let Some(width) = width {
+                    return Ok((resource.at_width(width).unwrap_or(resource), None));
+                }
+                let size = resource.responsive_size();
+                Ok((resource, size))
             })
             .await;
-            if let Ok(Ok((bytes, mime))) = result {
-                let len = bytes.len() as i64;
-                let stream = gio::MemoryInputStream::from_bytes(&glib::Bytes::from_owned(bytes));
-                let mime = CString::new(mime).expect("validated MIME type");
+            if let Ok(Ok((resource, size))) = result {
+                if let Some((w, _)) = size
+                    && let Some(view) = view.and_then(|v| v.upgrade())
+                    && let Some(url) = original_url
+                {
+                    evaluate(
+                        kit,
+                        &view,
+                        &format!(
+                            "previewImageSources({}, {w})",
+                            serde_json::to_string(&url).unwrap()
+                        ),
+                    );
+                }
+                let len = resource.bytes.len() as i64;
+                let stream = gio::MemoryInputStream::from_bytes(&resource.bytes);
+                let mime = CString::new(resource.mime).expect("validated MIME type");
                 unsafe {
                     (kit.finish)(
                         request.as_ptr().cast(),
@@ -193,18 +302,120 @@ fn image_context(kit: &'static WebKit, path: &Path, pane: &str) -> Result<glib::
     Ok(context)
 }
 
-pub fn view(source: &str, path: &Path, pane: &str) -> Result<gtk::Widget> {
-    page(
-        path,
-        pane,
-        "preview.html",
+pub struct Document {
+    pub view: gtk::Widget,
+    web: gtk::Widget,
+    ready: Rc<Cell<bool>>,
+    theme: Rc<Cell<crate::theme::Theme>>,
+    markdown: bool,
+    dark: Cell<bool>,
+    script: Rc<str>,
+    rendered: Rendered,
+    closed: Arc<AtomicBool>,
+}
+impl Drop for Document {
+    fn drop(&mut self) {
+        self.closed.store(true, Ordering::Relaxed);
+    }
+}
+
+fn evaluate(kit: &WebKit, web: &gtk::Widget, script: &str) {
+    // All document-supplied values are JSON encoded before entering a script.
+    let code = CString::new(script).expect("JSON script contains no NUL");
+    unsafe {
+        (kit.evaluate)(
+            web.as_ptr().cast(),
+            code.as_ptr(),
+            -1,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+}
+
+impl Document {
+    pub fn apply_theme(&self, theme: crate::theme::Theme) {
+        self.theme.set(theme);
+        if self.ready.get()
+            && let Ok(kit) = WebKit::get()
+        {
+            let dark = adw::StyleManager::default().is_dark();
+            let scheme_changed = self.dark.replace(dark) != dark;
+            evaluate(kit, &self.web, &appearance(&self.web, theme, self.markdown));
+            if scheme_changed && self.markdown {
+                render(kit, &self.web, &self.script, self.rendered.clone());
+            }
+        }
+    }
+}
+
+fn render(kit: &WebKit, web: &gtk::Widget, script: &str, rendered: Rendered) {
+    unsafe extern "C" fn complete(
+        web: *mut glib::gobject_ffi::GObject,
+        result: *mut gio::ffi::GAsyncResult,
+        data: *mut c_void,
+    ) {
+        let (finish, notify) = *unsafe { Box::from_raw(data.cast::<(FinishCall, Rendered)>()) };
+        let mut error = std::ptr::null_mut();
+        let value = unsafe { finish(web.cast(), result, &mut error) };
+        drop(unsafe { from_glib_full::<_, Option<glib::Object>>(value) });
+        notify(if error.is_null() {
+            Ok(())
+        } else {
+            Err(unsafe { from_glib_full(error) })
+        });
+    }
+    let js =
+        CString::new(format!("await {script}; return true;")).expect("JSON script contains no NUL");
+    unsafe {
+        (kit.call_async)(
+            web.as_ptr().cast(),
+            js.as_ptr(),
+            -1,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null_mut(),
+            Some(complete),
+            Box::into_raw(Box::new((kit.finish_call, rendered))).cast(),
+        );
+    }
+}
+
+fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, markdown: bool) -> String {
+    let dark = adw::StyleManager::default().is_dark();
+    let palette = theme.palette(dark);
+    #[allow(deprecated)]
+    let background = web
+        .style_context()
+        .lookup_color("jam_bg")
+        .map(|rgba| rgba.to_string())
+        .unwrap_or_else(|| format!("#{:06x}", palette.surface));
+    if markdown {
         format!(
-            "renderMarkdown({}, {}, {})",
-            serde_json::to_string(source)?,
-            adw::StyleManager::default().is_dark(),
-            serde_json::to_string(path)?
-        ),
-    )
+            "document.body.style.color='#{:06x}';document.body.style.backgroundColor='{background}';document.body.style.setProperty('--jam-link','#{:06x}');document.documentElement.style.colorScheme='{}';",
+            palette.foreground,
+            palette.accent,
+            if dark { "dark" } else { "light" }
+        )
+    } else {
+        format!(
+            "applyAppearance({dark},{},'{background}');",
+            serde_json::to_string(&theme.syntax(dark)).unwrap()
+        )
+    }
+}
+
+pub fn view(source: &str, path: &Path, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
+    let script = format!(
+        "renderMarkdown({},document.documentElement.style.colorScheme==='dark',{})",
+        serde_json::to_string(source)?,
+        serde_json::to_string(path)?
+    );
+    page(path, pane, "preview.html", script, theme)
 }
 
 pub fn comparison(
@@ -214,33 +425,31 @@ pub fn comparison(
     working: &str,
     line: u64,
     theme: crate::theme::Theme,
-) -> Result<gtk::Widget> {
-    let dark = adw::StyleManager::default().is_dark();
-    let palette = theme.palette(dark);
-    let background = if palette.background.starts_with('#') {
-        palette.background.into()
-    } else {
-        format!("#{:06x}", palette.surface)
-    };
-    let code = format!(
-        "applyAppearance({dark},{},{});renderDiff({},{},{},{line})",
-        serde_json::to_string(&theme.syntax(dark))?,
-        serde_json::to_string(&background)?,
+) -> Result<Document> {
+    let script = format!(
+        "renderDiff({},{},{},{line})",
         serde_json::to_string(original)?,
         serde_json::to_string(working)?,
         serde_json::to_string(crate::source::language(path))?
     );
-    page(path, pane, "diff.html", code)
+    page(path, pane, "diff.html", script, theme)
 }
 
-fn page(path: &Path, pane: &str, resource: &str, script: String) -> Result<gtk::Widget> {
+fn page(
+    path: &Path,
+    pane: &str,
+    resource: &str,
+    script: String,
+    theme: crate::theme::Theme,
+) -> Result<Document> {
     let kit = WebKit::get()?;
     let file = assets()?.join(resource);
     if !file.is_file() {
         bail!("The preview resources are missing.");
     }
     let url = CString::new(gio::File::for_path(file).uri().as_str())?;
-    let code = CString::new(script)?;
+    let markdown = resource == "preview.html";
+    let theme = Rc::new(Cell::new(theme));
     // Both pointers are created by the loaded WebKit runtime on GTK's main thread.
     let (ty, session) = unsafe {
         (
@@ -248,38 +457,84 @@ fn page(path: &Path, pane: &str, resource: &str, script: String) -> Result<gtk::
             from_glib_full::<_, glib::Object>((kit.session)()),
         )
     };
+    let closed = Arc::new(AtomicBool::new(false));
     let widget = glib::Object::builder_with_type(ty)
         .property("network-session", session)
-        .property("web-context", image_context(kit, path, pane)?)
+        .property(
+            "web-context",
+            image_context(kit, path, pane, closed.clone())?,
+        )
         .build()
         .downcast::<gtk::Widget>()
         .map_err(|_| anyhow::anyhow!("Invalid WebKitGTK widget"))?;
     let loaded = Rc::new(Cell::new(false));
     let flag = loaded.clone();
-    widget.connect_local("load-changed", false, move |args| {
-        if glib::EnumValue::from_value(&args[1]).is_some_and(|(_, v)| v.nick() == "finished")
-            && !flag.replace(true)
-        {
-            let view = args[0].get::<gtk::Widget>().unwrap();
-            // Evaluate only our function call. The document is a JSON string
-            // argument in the isolated, bundled page and has no script privileges.
-            unsafe {
-                (kit.evaluate)(
-                    view.as_ptr().cast(),
-                    code.as_ptr(),
-                    -1,
-                    std::ptr::null(),
-                    std::ptr::null(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                    std::ptr::null_mut(),
-                )
-            };
+    let colors = theme.clone();
+    let body = gtk::Stack::new();
+    let overlay = gtk::Overlay::builder().child(&widget).build();
+    let loading = gtk::Box::builder()
+        .css_classes(["jam-file-preview"])
+        .build();
+    loading.append(&crate::preview::loading_spinner());
+    overlay.add_overlay(&loading);
+    body.add_named(&overlay, Some("web"));
+    let error = gtk::ScrolledWindow::builder().vexpand(true).build();
+    body.add_named(&error, Some("error"));
+    let failed = glib::clone!(
+        #[weak]
+        body,
+        #[weak]
+        error,
+        move |message: &str| {
+            crate::preview::show_error(&error, message, None);
+            body.set_visible_child_name("error");
         }
+    );
+    widget.connect_local("load-failed", false, {
+        let failed = failed.clone();
+        move |args| {
+            if let Ok(error) = args[3].get::<glib::Error>() {
+                failed(error.message());
+            }
+            Some(true.to_value())
+        }
+    });
+    let rendered: Rendered = Rc::new({
+        let failed = failed.clone();
+        glib::clone!(
+            #[weak]
+            loading,
+            move |result: Result<(), glib::Error>| {
+                if let Err(error) = result {
+                    failed(error.message());
+                } else {
+                    loading.set_visible(false);
+                }
+            }
+        )
+    });
+    widget.connect_local("web-process-terminated", false, move |_| {
+        failed("The preview renderer stopped.");
         None
+    });
+    let script: Rc<str> = script.into();
+    widget.connect_local("load-changed", false, {
+        let script = script.clone();
+        let rendered = rendered.clone();
+        move |args| {
+            let finished =
+                glib::EnumValue::from_value(&args[1]).is_some_and(|(_, v)| v.nick() == "finished");
+            if finished && !flag.replace(true) {
+                let web = args[0].get::<gtk::Widget>().unwrap();
+                evaluate(kit, &web, &appearance(&web, colors.get(), markdown));
+                render(kit, &web, &script, rendered.clone());
+            }
+            None
+        }
     });
     let pane = pane.to_owned();
     let initial = url.clone();
+    let ready = loaded.clone();
     widget.connect_local("decide-policy", false, move |args| {
         let navigation = glib::EnumValue::from_value(&args[2])
             .is_some_and(|(_, v)| matches!(v.nick(), "navigation-action" | "new-window-action"));
@@ -321,6 +576,26 @@ fn page(path: &Path, pane: &str, resource: &str, script: String) -> Result<gtk::
         }
         Some(block.to_value())
     });
-    unsafe { (kit.load)(widget.as_ptr().cast(), url.as_ptr()) };
-    Ok(widget)
+    // GTK 4.14 embeds WebKit's accessibility socket only if its parent has
+    // been realized when the child connects. Enabling keyboard focus after
+    // mapping registers that parent without moving focus out of the terminal.
+    widget.set_focusable(false);
+    let started = Cell::new(false);
+    widget.connect_map(move |web| {
+        if !started.replace(true) {
+            web.set_focusable(true);
+            unsafe { (kit.load)(web.as_ptr().cast(), url.as_ptr()) };
+        }
+    });
+    Ok(Document {
+        view: body.upcast(),
+        web: widget,
+        ready,
+        theme,
+        markdown,
+        script,
+        rendered,
+        dark: Cell::new(adw::StyleManager::default().is_dark()),
+        closed,
+    })
 }

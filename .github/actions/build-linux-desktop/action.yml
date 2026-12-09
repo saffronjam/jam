@@ -24,7 +24,7 @@ runs:
         CARGO_BUILD_JOBS: 2
       run: |
         sudo apt-get update -qq
-        sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev
+        sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev
         cd "$SOURCE"
         export JAM_BOOTSTRAP_CACHE="$GITHUB_WORKSPACE/.cache"
         python3 scripts/bootstrap.py
