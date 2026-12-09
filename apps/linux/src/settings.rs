@@ -734,7 +734,7 @@ pub fn open(
         .margin_end(8)
         .margin_top(16)
         .margin_bottom(8)
-        .width_request(166)
+        .width_request(174)
         .build();
     body.append(&nav);
     body.append(&gtk::Separator::new(Orientation::Vertical));
