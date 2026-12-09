@@ -84,7 +84,7 @@ struct PreviewReader {
       return .image(try PreviewImage(data, allowedTypes: Self.imageTypes))
     }
     guard !sample.contains(0), !sample.contains(where: { $0 < 8 || (14...26).contains($0) }) else {
-      throw PreviewFailure("This binary file has no preview.")
+      return .unsupported
     }
     var target: Int?
     let start: Int
@@ -178,6 +178,7 @@ struct PreviewPage {
   let id = UUID()
 }
 enum PreviewContent {
+  case unsupported
   case image(PreviewImage)
   case text(PreviewPage)
   case movie(PreviewMovie)

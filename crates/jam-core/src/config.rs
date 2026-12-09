@@ -22,7 +22,7 @@ impl AgentModels {
         (!value.is_empty()).then_some(value)
     }
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub worktrees_directory: String,

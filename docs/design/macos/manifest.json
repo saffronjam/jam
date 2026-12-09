@@ -7,6 +7,8 @@
   "scale": 2,
   "cases": [
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -33,6 +35,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -58,6 +62,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -83,6 +89,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -109,6 +117,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -135,6 +145,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -161,6 +173,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -186,6 +200,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -214,6 +230,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -243,6 +261,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -268,6 +288,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -293,6 +315,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -315,9 +339,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the stopped session name and the manual resume command."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -340,9 +367,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the stopped session name and the manual resume command."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -369,6 +399,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -392,6 +424,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -415,6 +449,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -438,6 +474,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -461,6 +499,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -484,6 +524,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -507,6 +549,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -530,6 +574,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -553,6 +599,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -576,6 +624,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -599,6 +649,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -621,9 +673,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -647,9 +702,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -673,9 +731,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -698,9 +759,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "toast"
@@ -726,6 +790,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning"
@@ -751,6 +817,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning",
@@ -778,6 +846,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -803,6 +873,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -826,9 +898,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -851,9 +926,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -879,6 +957,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -904,6 +984,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -929,6 +1011,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -954,6 +1038,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server update"
@@ -979,6 +1065,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1001,9 +1089,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1029,6 +1120,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1051,9 +1144,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the supplied host fingerprint fits and Cancel remains the safe initial choice."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1078,9 +1174,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1104,9 +1203,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1129,9 +1231,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1154,9 +1259,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1179,9 +1287,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1205,9 +1316,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1231,9 +1345,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1258,9 +1375,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1283,9 +1403,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1308,9 +1431,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1334,9 +1460,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1360,9 +1489,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1386,9 +1518,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1412,9 +1547,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1438,9 +1576,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1465,9 +1606,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1491,9 +1635,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1517,9 +1664,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1543,9 +1693,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1569,9 +1722,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1595,9 +1751,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -1623,6 +1782,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -1648,6 +1809,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -1673,6 +1836,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -1698,6 +1863,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -1723,6 +1890,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -1748,6 +1917,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -1773,6 +1944,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -1798,6 +1971,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout single"
@@ -1823,6 +1998,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -1849,6 +2026,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -1874,6 +2053,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -1899,6 +2080,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -1924,6 +2107,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -1949,6 +2134,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -1974,6 +2161,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -1999,6 +2188,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2025,6 +2216,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2047,9 +2240,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2072,9 +2268,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2097,9 +2296,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2123,9 +2325,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2148,9 +2353,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2176,6 +2384,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2199,9 +2409,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2224,9 +2437,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2249,9 +2465,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2274,9 +2493,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2303,6 +2525,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -2328,6 +2552,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -2353,6 +2579,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find build"
@@ -2375,9 +2603,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find"
@@ -2400,9 +2631,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -2425,9 +2659,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -2450,9 +2687,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "git"
@@ -2475,9 +2715,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -2500,9 +2743,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the Tests pane displays its own transcript."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -2528,6 +2774,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "shipped",
       "actions": [],
       "width": 1200,
@@ -2551,6 +2799,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette"
@@ -2576,6 +2826,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -2601,6 +2853,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -2627,6 +2881,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -2649,9 +2905,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -2677,6 +2936,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -2702,6 +2963,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -2727,6 +2990,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -2752,6 +3017,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -2777,6 +3044,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -2799,9 +3068,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-worktree"

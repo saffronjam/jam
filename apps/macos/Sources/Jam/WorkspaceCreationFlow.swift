@@ -255,6 +255,7 @@ struct WorkspaceCreationView: View {
   var body: some View {
     if let failure = creation.failure {
       VStack(spacing: 12) {
+        Text("Could not open \(creation.name)").font(.headline)
         ErrorNotice(message: failure)
         HStack {
           Button("Dismiss") { store.dismissCreation(creation) }
@@ -263,7 +264,7 @@ struct WorkspaceCreationView: View {
         }
       }.frame(maxWidth: 320)
     } else {
-      ProgressView().accessibilityLabel("Opening workspace")
+      ProgressView(creation.action.opensExisting ? "Opening \(creation.name)…" : "Creating \(creation.name)…")
     }
   }
 }

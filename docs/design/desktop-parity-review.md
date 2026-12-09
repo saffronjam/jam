@@ -1,5 +1,7 @@
 # Jam desktop design decisions
 
+The findings below describe the originals archived at `5a54ee60f2790e5679c65bb2e479623bc2647852`. To inspect an original, open the linked image at that Git revision. The gallery paths in this checkout show the latest published captures. Pending replacements and their reasons appear in each platform’s gallery.
+
 All **112 pairs** were inspected visually, one pair at a time, comparing Linux `4783778` with macOS `v0.0.17` (`e0dda28`). Each row links to both originals and gives a winner and a concrete decision. **89 rows favor macOS and 23 favor Linux.** The count uses the first platform named in the decision. It includes the requested macOS tie-break for stylistic choices, and many decisions retain a detail from each platform. The screenshots establish what was visible, including the apparent state of controls. Click behavior, animation and timing require a running app.
 
 [Settings (7)](#settings) · [Workspaces (27)](#workspaces) · [Agents (14)](#agents) · [Appearance (10)](#appearance) · [Chips (4)](#chips) · [Feedback (3)](#feedback) · [Machines (11)](#machines) · [Menus (10)](#menus) · [Previews (11)](#previews) · [Terminals (2)](#terminals) · [Upgrades (8)](#upgrades) · [Usage (5)](#usage)

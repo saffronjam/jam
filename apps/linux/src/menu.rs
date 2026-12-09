@@ -295,7 +295,11 @@ pub fn popup_with_providers(
         if section_index == 0
             && let Some(tint) = &tint
         {
-            section.append_submenu(Some("Tint"), &tint.model);
+            let item = gio::MenuItem::new_submenu(Some("Tint"), &tint.model);
+            if let Some(icon) = &tint.swatch {
+                item.set_icon(icon);
+            }
+            section.insert_item(section.n_items().min(2), &item);
         }
         model.append_section(None, &section);
     }

@@ -1414,9 +1414,8 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else if store.isLoadingSelectedRemote {
-        ProgressView()
+        ProgressView("Connecting to \(store.remotes.first(where: { $0.id == store.currentEndpoint })?.name ?? store.currentEndpoint)…")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .accessibilityLabel("Loading workspace")
           .transition(.opacity)
       } else {
         VStack(spacing: 0) {
@@ -1449,13 +1448,8 @@ struct ContentView: View {
                       Button("New Terminal") { store.request(["NewPane": ["tab": t.id]]) }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                       .background(EmptyPaneDropSurface(tab: t.id))
-                  } else if let root = t.root.removing(store.liftedPane) {
-                    // Structural animations belong to edits within a tab, never navigation.
-                    PaneTree(node: root, tab: t.id).id(t.id)
                   } else {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.025))
-                      .overlay(Text("Drop pane here").foregroundStyle(.secondary))
-                      .background(EmptyPaneDropSurface(tab: t.id))
+                    PaneTree(node: t.root, tab: t.id).id(t.id)
                   }
                 }.frame(width: canvas.width, height: canvas.height).padding(5).clipped()
               }
@@ -1835,7 +1829,8 @@ struct PaneCard: View {
           .background(Color(nsColor: store.theme.terminalBackground))
       } else if id.hasPrefix("preview") {
         Text(
-          id == "preview-a"
+          id == "preview-c" ? "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok."
+            : id == "preview-a"
             ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
             : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
         ).font(.system(size: 12, design: .monospaced)).foregroundStyle(.primary)

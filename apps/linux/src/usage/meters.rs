@@ -130,6 +130,7 @@ impl Row {
         column.append(&detail);
         let pct = text("—");
         pct.add_css_class("caption");
+        pct.add_css_class("jam-percentage");
         pct.set_valign(gtk::Align::Start);
         pct.set_xalign(1.);
         pct.set_width_chars(4);

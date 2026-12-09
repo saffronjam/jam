@@ -100,7 +100,8 @@ fn show_error(details: &gtk::Expander, error: &str) {
 
 impl Updates {
     pub fn new() -> Rc<Self> {
-        let view = gtk::Box::new(Orientation::Horizontal, 2);
+        let view = gtk::Box::new(Orientation::Horizontal, 0);
+        view.add_css_class("jam-upgrade-chip");
         let chip = gtk::Button::with_label("Upgrade available");
         let options = gtk::MenuButton::builder()
             .icon_name("pan-down-symbolic")
@@ -455,6 +456,9 @@ impl Updates {
         let buttons = gtk::Box::new(Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::End);
         let cancel = gtk::Button::with_label("Cancel");
+        d.bind_property("can-close", &cancel, "sensitive")
+            .sync_create()
+            .build();
         let confirm = gtk::Button::with_label(action);
         confirm.add_css_class("suggested-action");
         buttons.append(&cancel);
@@ -496,6 +500,11 @@ impl Updates {
             return;
         };
         confirm.set_sensitive(false);
+        let spinner = gtk::Spinner::builder()
+            .spinning(true)
+            .halign(gtk::Align::Center)
+            .build();
+        body.append(&spinner);
         let error = details();
         body.append(&error);
         let prepared = Rc::new(RefCell::new(None::<Prepared>));
@@ -506,6 +515,8 @@ impl Updates {
             dialog,
             #[weak]
             body,
+            #[weak]
+            spinner,
             #[weak]
             error,
             #[weak]
@@ -518,10 +529,12 @@ impl Updates {
                 if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
                     return;
                 }
+                spinner.set_visible(false);
                 match result {
                     Ok(Ok(update)) => {
                         dialog.set_title(&format!("Jam {version}"));
                         if let Prepared::Installation(_, plan) = &update {
+                            body.append(&text("Jam will restart. Running shell jobs may stop. Workspace layouts and saved agent conversations will be preserved."));
                             for t in &plan.targets {
                                 let n = t.panes.len();
                                 body.append(&text(&format!(
@@ -551,8 +564,13 @@ impl Updates {
                         }
                     }
                     Ok(Err(e)) => {
-                        dialog.set_title("Could not prepare the upgrade");
-                        show_error(&error, &format!("{e:#}"));
+                        if let Some(desktop) = u.desktop.borrow().upgrade() {
+                            dialog.close();
+                            desktop.error(&format!("Could not prepare the upgrade: {e:#}"));
+                        } else {
+                            dialog.set_title("Could not prepare the upgrade");
+                            show_error(&error, &format!("{e:#}"));
+                        }
                     }
                     Err(_) => dialog.set_title("Update preparation stopped"),
                 }
@@ -565,12 +583,20 @@ impl Updates {
             dialog,
             #[weak]
             error,
+            #[weak]
+            body,
+            #[weak]
+            spinner,
             move |b| {
                 let Some(update) = prepared.take() else {
                     return;
                 };
                 b.set_sensitive(false);
                 dialog.set_can_close(false);
+                dialog.set_title("Installing the update and restarting Jam…");
+                for child in std::iter::successors(body.first_child(), |c| c.next_sibling()) {
+                    child.set_visible(child == *spinner.upcast_ref::<gtk::Widget>());
+                }
                 glib::spawn_future_local(glib::clone!(
                     #[weak]
                     u,
@@ -578,9 +604,12 @@ impl Updates {
                     dialog,
                     #[weak]
                     error,
+                    #[weak]
+                    spinner,
                     async move {
                         let launched = gio::spawn_blocking(move || update.apply()).await;
                         dialog.set_can_close(true);
+                        spinner.set_visible(false);
                         match launched {
                             Ok(Ok(journal)) => {
                                 dialog.close();
@@ -611,7 +640,7 @@ impl Updates {
             return;
         };
         body.append(&text(&format!(
-            "Recover the interrupted upgrade to Jam {} on this machine.",
+            "Verify and repair the interrupted upgrade to Jam {} on this machine. Jam may relaunch. Responding servers keep running, and saved workspaces and conversations are preserved.",
             pending.version
         )));
         confirm.connect_clicked(glib::clone!(

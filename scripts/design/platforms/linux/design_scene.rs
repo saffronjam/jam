@@ -22,7 +22,6 @@ fn design_start(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
         let d = &desktop;
         let scene = design_data();
         let mode = scene["id"].as_str().unwrap();
-        let native = mode.starts_with("terminals.");
         let state: State = serde_json::from_value(scene["layout"].clone()).unwrap();
         d.merge("", state);
         if !scene["remote_layout"].is_null() {
@@ -38,7 +37,14 @@ fn design_start(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
         d.select(Selection::Workspace(
             scene["selected"].as_str().unwrap().into(),
         ));
-        if !native && mode != "workspaces.empty" {
+        if !mode.starts_with("terminals.") && !mode.starts_with("workspaces.find") {
+            // Demo transcripts follow the inset of the reference demo renderer.
+            // Live VT search and native terminal references keep their actual cell inset.
+            let css = gtk::CssProvider::new();
+            css.load_from_string(".jam-pane-body { padding: 14px; }");
+            gtk::style_context_add_provider_for_display(&gtk::prelude::WidgetExt::display(&window), &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+        }
+        if mode != "workspaces.empty" {
             let report = serde_json::from_value(scene["report"].clone()).unwrap();
             d.usage.configure(vec!["claude".into(), "codex".into()]);
             d.usage.update("", "Local", Some(vec![report]));

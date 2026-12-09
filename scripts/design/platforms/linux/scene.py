@@ -43,8 +43,8 @@ def prepare_project(case):
     shutil.copyfile(FIXTURES / "settings.swift", PROJECT / "settings.swift")
 
 
-def split(a, b, vertical=False):
-    return {"Split": {"vertical": vertical, "ratio": 0.5, "a": a, "b": b}}
+def split(a, b, vertical=False, ratio=0.54):
+    return {"Split": {"vertical": vertical, "ratio": 0.5 if vertical else ratio, "a": a, "b": b}}
 
 
 def workspace(identity, name, path, **fields):
@@ -73,7 +73,7 @@ def prepare_scene(case):
     records = {p["id"]: p for p in layout["panes"]}
     primary, secondary, third = (records[k] for k in panes)
     for record, title in zip((primary, secondary, third), ("Shell" if native else "zsh", "Shell" if native else "Build", "Tests")):
-        record.update(title=title, cwd=str(PROJECT), status="idle")
+        record.update(title=title, cwd=str(HOME_DIR / "Projects/Atlas" if native else PROJECT), status="idle")
     coord = panes[2]
     leaf, right, bottom = ({"Leaf": k} for k in panes)
     layout_mode = actions.get("layout")
@@ -83,7 +83,7 @@ def prepare_scene(case):
     elif layout_mode in ("stack", "stacked"):
         tree = split(leaf, right, True)
     elif layout_mode == "mixed":
-        tree = split(leaf, split(right, bottom, True))
+        tree = split(leaf, split(right, bottom, True), ratio=0.55)
     root.update(name="Atlas" if native else "jam", auto_name=False, active_pane=first,
                 branch="main", repository=str(PROJECT / ".git"), main_path=str(PROJECT))
     root["tabs"] = [dict(id="main", name="Terminal" if native else "Development", root=tree)]
@@ -94,7 +94,7 @@ def prepare_scene(case):
         third.update(agent_provider="claude", agent_role="coordinator", title="Coordinator")
     if "agents" in actions:
         primary.update(agent_provider="codex", agent_role="worker", status=actions["agents"])
-        secondary.update(agent_provider="claude", agent_role="reviewer")
+        secondary.update(agent_provider="claude", agent_role="reviewer", status="working")
     if "progress" in actions:
         primary["progress"] = [dict(label=k, percent=v) for k, v in (("Inspect", 100), ("Implement", 65), ("Verify", 0))]
     if "stopped" in actions:
@@ -129,6 +129,11 @@ def prepare_scene(case):
     if layout_mode == "no-terminals":
         selected = "notes"
     services = json.loads((FIXTURES / "services.json").read_text())
+    for kind in ("agents", "tasks"):
+        for record in services["request.Coordination"]["Coordination"][kind]:
+            record["root"] = ws
+    for checkout in services["request.Worktrees"]["Worktrees"]["checkouts"]:
+        checkout["path"] = checkout["path"].replace("~/", str(HOME_DIR) + "/")
     for integration in services["agent_integrations"]:
         integration["changed"] = False
     replies = {k.removeprefix("request."): v for k, v in services.items() if k.startswith("request.")}
@@ -142,7 +147,7 @@ def prepare_scene(case):
     usage = actions.get("usage")
     report = dict(provider="codex" if usage == "codex" else "claude", profile_key="studio", account_key="studio",
                   account_label="studio@example.invalid" if usage else "Demo account", active_sessions=2,
-                  checking=False, error="Keychain access is required" if usage == "keychain" else None,
+                  checking=False, error="Login required" if usage == "keychain" else None,
                   windows=[dict(key=k, label=label, percent=v, resets_at=date if usage else None)
                            for k, label, v, date in (("five_hour", "5h", 64 if usage else 31, 1893456000),
                                                       ("weekly", "7d", 32 if usage else 18, 1893715200))])

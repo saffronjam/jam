@@ -13,7 +13,8 @@ def terminal_snapshot(app, cli, home, env, actions):
     state_dir = Path(env["JAM_STATE_DIR"])
     socket = Path(env["JAM_SOCKET"])
     assert state_dir.parent == home and socket.parent == home and not socket.exists()
-    repo = home / "Atlas"
+    find = next((a.partition(" ")[2] for a in actions if a.split()[0] == "find"), None)
+    repo = home / ("Atlas" if find is None else "jam")
     repo.mkdir()
     shell = home / "design-shell"
     shell.write_text("""#!/bin/sh
@@ -27,6 +28,10 @@ printf '            └───┘\\n\\n'
 printf '  Ready.\\n'
 exec /bin/cat >/dev/null
 """)
+    if find is not None:
+        # Use the same two independent PTY transcripts as the Linux driver.
+        shell.write_bytes((Path(__file__).resolve().parents[1] / "linux/terminal.sh").read_bytes())
+        env["JAM_DESIGN_FIND_QUERY"] = find
     shell.chmod(0o700)
     env.update(SHELL=str(shell), JAM_DAEMON=str(app / "Contents/MacOS/jamd"), XDG_RUNTIME_DIR=str(home),
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", ZDOTDIR=str(home))
@@ -46,21 +51,28 @@ exec /bin/cat >/dev/null
             if time.monotonic() > until or daemon.poll() is not None:
                 raise ValueError("Private Jam daemon failed to start")
             time.sleep(.05)
-        state = jam("workspace", "create", str(repo), "--name", "Atlas")["State"]
+        state = jam("workspace", "create", str(repo), "--name", repo.name)["State"]
         root = state["workspaces"][0]
-        if actions == ["layout stacked"]:
+        if actions == ["layout stacked"] or find is not None:
             pane = root["tabs"][0]["root"]["Leaf"]
-            state = jam("pane", "split", "--pane", pane, "--direction", "down")["State"]
+            state = jam("pane", "split", "--pane", pane, "--direction", "down" if find is None else "right")["State"]
         elif actions != ["layout single"]:
             raise ValueError(f"Unknown native scene {actions}")
+        if find is not None:
+            split = state["workspaces"][0]["tabs"][0]["root"]["Split"]
+            split["ratio"] = 0.54
+            left = split["a"]["Leaf"]
+            for pane in state["panes"]:
+                jam("pane", "send", "--pane", pane["id"], "--text", "shell" if pane["id"] == left else "build", "--enter")
         for pane in state["panes"]:
+            marker = "Ready." if find is None else ("git status" if pane["id"] == left else "cargo build")
             until = time.monotonic() + 10
-            while "Ready." not in jam("pane", "capture", "--pane", pane["id"]).get("Capture", ""):
+            while marker not in jam("pane", "capture", "--pane", pane["id"]).get("Capture", ""):
                 if time.monotonic() > until:
                     raise ValueError("Fixture terminal never displayed its ready line")
                 time.sleep(.05)
-            pane.update(title="Shell", cwd="~/Projects/Atlas")
-        state["workspaces"][0]["tabs"][0]["name"] = "Terminal"
+            pane.update(title="Shell" if find is None else ("zsh" if pane["id"] == left else "Build"), cwd=f"~/Projects/{repo.name}")
+        state["workspaces"][0]["tabs"][0]["name"] = "Terminal" if find is None else "Development"
         snapshot = state_dir / "scene.json"
         snapshot.write_text(json.dumps({"State": state, "selected_workspace": root["id"]}))
         yield ["--capture-state", str(snapshot)]

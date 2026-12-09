@@ -19,6 +19,7 @@ final class WorkspaceFinder: ObservableObject {
   private var counts: [Int] = []
   private var chosen: (String, Int)?
   private var observedRevisions: [Int] = []
+  var hasSettledResults: Bool { pending == nil && settled }
   private var settled = false
 
   init(store: Store) { self.store = store }
@@ -71,6 +72,7 @@ final class WorkspaceFinder: ObservableObject {
   func update() {
     pending?.cancel()
     for view in views { _ = view.find(["action": "cancel"]) }
+    settled = false
     count = 0
     ordinal = 0
     chosen = nil

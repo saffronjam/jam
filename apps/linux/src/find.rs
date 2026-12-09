@@ -10,6 +10,7 @@ pub struct FindBar {
     pub bar: gtk::Box,
     entry: gtk::Entry,
     count: gtk::Label,
+    navigation: gtk::Box,
     panes: RefCell<Vec<TerminalPane>>,
     generation: Cell<u64>,
     ordinal: Cell<usize>,
@@ -25,20 +26,28 @@ impl FindBar {
         let bar = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
             .spacing(6)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .css_classes(["jam-find-bar"])
             .margin_start(8)
             .margin_end(8)
             .margin_top(4)
             .margin_bottom(4)
             .visible(false)
             .build();
+        bar.append(&gtk::Image::from_icon_name("system-search-symbolic"));
         let entry = gtk::Entry::builder()
-            .placeholder_text("Find in tab history")
+            .placeholder_text("Find in all panes…")
+            .width_chars(17)
             .hexpand(true)
             .build();
         entry.update_property(&[gtk::accessible::Property::Label("Find in tab history")]);
-        let count = gtk::Label::new(Some("0/0"));
+        let count = gtk::Label::new(None);
         bar.append(&entry);
         bar.append(&count);
+        let navigation = gtk::Box::new(Orientation::Horizontal, 2);
+        navigation.set_sensitive(false);
+        bar.append(&navigation);
         for (icon, label, action) in [
             ("go-up-symbolic", "Find Previous", "win.find_previous"),
             ("go-down-symbolic", "Find Next", "win.find_next"),
@@ -50,12 +59,17 @@ impl FindBar {
                 .action_name(action)
                 .build();
             btn.add_css_class("flat");
-            bar.append(&btn);
+            if action == "win.close-find" {
+                bar.append(&btn);
+            } else {
+                navigation.append(&btn);
+            }
         }
         let find = Rc::new(Self {
             bar,
             entry,
             count,
+            navigation,
             panes: Default::default(),
             generation: Cell::new(0),
             ordinal: Cell::new(0),
@@ -147,8 +161,9 @@ impl FindBar {
         self.ordinal.set(0);
         self.counts.borrow_mut().clear();
         self.schedule();
+        self.navigation.set_sensitive(false);
         self.count.set_label(if self.entry.text().is_empty() {
-            "0/0"
+            ""
         } else {
             "…"
         });
@@ -215,6 +230,7 @@ impl FindBar {
     fn choose(&self, index: usize) {
         let counts = self.counts.borrow();
         let total: usize = counts.iter().sum();
+        self.navigation.set_sensitive(total > 0);
         if total == 0 {
             self.count.set_label("0/0");
             return;

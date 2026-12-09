@@ -92,6 +92,13 @@ fn discard_inactive_strips(stack: &gtk::Stack) {
     }
 }
 
+fn drawer_divider(width: i32) -> i32 {
+    width
+        - ((f64::from(width) * 0.36).round() as i32)
+            .clamp(150, 560)
+            .min((width - 150).max(0))
+}
+
 fn animate_drawer(split: &gtk::Paned, opening: bool, generation: &Rc<Cell<u64>>) {
     let generation = Rc::clone(generation);
     let token = generation.get().wrapping_add(1);
@@ -102,7 +109,7 @@ fn animate_drawer(split: &gtk::Paned, opening: bool, generation: &Rc<Cell<u64>>)
     let width = split.width();
     let from = if opening { width } else { split.position() };
     let to = if opening {
-        (f64::from(width) * 0.56).round() as i32
+        drawer_divider(width)
     } else {
         width
     };
@@ -157,7 +164,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         }
     });
     let find = crate::find::FindBar::new();
-    view.add_top_bar(&find.bar);
+
     let config_error = adw::Banner::new("Could not load settings");
     view.add_top_bar(&config_error);
     let sidebar = crate::sidebar::Sidebar::new();
@@ -180,6 +187,12 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let detail_size = gtk::DrawingArea::new();
     detail_size.set_can_target(false);
     detail.add_overlay(&detail_size);
+    detail.add_overlay(&find.bar);
+    view.connect_top_bar_height_notify(glib::clone!(
+        #[weak]
+        find,
+        move |view| find.bar.set_margin_top(view.top_bar_height() + 40)
+    ));
     let columns = adw::OverlaySplitView::builder()
         .min_sidebar_width(196.)
         .max_sidebar_width(f64::from(preferred.get()))
@@ -260,6 +273,16 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         .bidirectional()
         .sync_create()
         .build();
+    columns
+        .bind_property("show-sidebar", &toggle, "visible")
+        .invert_boolean()
+        .sync_create()
+        .build();
+    columns
+        .bind_property("show-sidebar", &sidebar.toggle, "active")
+        .bidirectional()
+        .sync_create()
+        .build();
     header.pack_start(&toggle);
     header.pack_start(&tabs);
     // Collapse to an overlay on small windows; keep the terminal reachable.
@@ -271,7 +294,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&columns));
     overlay.add_overlay(&size);
-    let notifications = crate::notifications::Notifications::install(&window, &overlay, &size);
+    let notifications =
+        crate::notifications::Notifications::install(&window, &detail, &detail_size);
     window.set_content(Some(&overlay));
     let (session, mut events) = Session::open(directory.clone(), daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
@@ -1410,7 +1434,11 @@ impl Desktop {
                 });
             } else if self.sidebar.known_endpoint(&endpoint) {
                 self.empty_state(
-                    "No workspaces",
+                    if self.sidebar.connected(&endpoint) {
+                        "No workspaces"
+                    } else {
+                        &endpoint
+                    },
                     self.sidebar.connection_message(&endpoint).as_deref(),
                     "New Workspace",
                     self.sidebar.connected(&endpoint),
@@ -1688,7 +1716,7 @@ impl Desktop {
         ));
     }
 
-    fn update_strip(self: &Rc<Self>, workspace: Option<&Workspace>) {
+    pub(super) fn update_strip(self: &Rc<Self>, workspace: Option<&Workspace>) {
         let tabs = workspace.map_or(&[][..], |w| w.tabs.as_slice());
         let mut buttons = self.tab_buttons.borrow_mut();
         let next_workspace = workspace.map_or("", |w| w.id.as_str());
@@ -2073,7 +2101,7 @@ impl Desktop {
         split.set_shrink_start_child(false);
         if let Some(drawer) = self.drawers.borrow().get(&tab.id) {
             drawer.attach(&split);
-            split.set_position((self.view.width() as f32 * 0.56) as i32);
+            split.set_position(drawer_divider(self.view.width()));
         }
         self.view.set_content(Some(&split));
         if let Some(id) = focus {

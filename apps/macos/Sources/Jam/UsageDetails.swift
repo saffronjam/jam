@@ -128,8 +128,8 @@ struct UsageDetails: View {
       if stale {
         Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
           .secondary)
-      }
-      if credits?.available != 0 || resetError != nil || applyingReset || feedback != nil {
+        Text("Reconnect to check availability.").font(.caption).foregroundStyle(.secondary)
+      } else if credits?.available != 0 || resetError != nil || applyingReset || feedback != nil {
         Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
         resetSection
       }
@@ -219,7 +219,7 @@ struct UsageDetails: View {
   }
 
   @MainActor private func loadCredits(force: Bool = false) async {
-    guard selection.report.accountKey != nil else { return }
+    guard !stale, selection.report.accountKey != nil else { return }
     await cache.refresh(cacheKey, force: force) {
       let reply = await request("UsageResetCredits")
       guard let reading = reply["UsageResetCredits"] else {
@@ -237,7 +237,7 @@ struct UsageDetails: View {
   }
 
   @MainActor private func redeem(_ credit: ResetCredits.Credit) async {
-    guard let account = selection.report.accountKey, cache.beginRedemption(cacheKey) else { return }
+    guard !stale, let account = selection.report.accountKey, cache.beginRedemption(cacheKey) else { return }
     feedback = nil
     // Keep the same attempt across popover dismissal or restart if the reply is lost.
     let attemptKey = "usageReset.\(account).\(credit.id.map { "id." + $0 } ?? "next")"

@@ -212,8 +212,10 @@ struct RemoteForm: View {
         }
       } else {
         TextField("Name", text: $name)
-        TextField("SSH destination, e.g. dev@dev-server", text: $destination).disabled(renaming)
-        if !renaming {
+        if renaming {
+          Text(destination).textSelection(.enabled).accessibilityLabel("SSH destination")
+        } else {
+          TextField("SSH destination, e.g. dev@dev-server", text: $destination)
           Text("Uses your SSH configuration and agent.").font(.caption).foregroundStyle(.secondary)
         }
       }

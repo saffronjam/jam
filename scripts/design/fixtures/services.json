@@ -117,6 +117,7 @@
     }
   },
   "remote": {
+    "platform": "linux",
     "distro": "ubuntu",
     "system": "Linux",
     "arch": "x86_64",

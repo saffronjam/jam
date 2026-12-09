@@ -7,6 +7,8 @@
   "scale": 2,
   "cases": [
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -35,9 +37,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -65,9 +70,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -95,9 +103,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -126,9 +137,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -157,9 +171,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -188,9 +205,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -218,9 +238,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -251,9 +274,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -285,9 +311,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -315,9 +344,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -345,9 +377,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -375,9 +410,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -405,9 +443,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -436,9 +477,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -464,9 +508,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -492,9 +539,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -520,9 +570,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -548,9 +601,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -576,9 +632,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -604,9 +663,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -632,9 +694,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -660,9 +725,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -688,9 +756,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -716,9 +787,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -746,9 +820,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -777,9 +854,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -808,9 +888,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -838,9 +921,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "toast"
@@ -868,9 +954,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning"
@@ -898,9 +987,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning",
@@ -930,9 +1022,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -960,9 +1055,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -991,9 +1089,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1021,9 +1122,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1051,9 +1155,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1081,9 +1188,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1111,9 +1221,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1141,9 +1254,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1171,9 +1287,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1201,9 +1320,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1231,9 +1353,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1261,9 +1386,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1293,9 +1421,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1324,9 +1455,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1354,9 +1488,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1384,9 +1521,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1414,9 +1554,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1445,9 +1588,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1476,9 +1622,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1508,9 +1657,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1538,9 +1690,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1568,9 +1723,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1599,9 +1757,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1630,9 +1791,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1661,9 +1825,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1692,9 +1859,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1723,9 +1893,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1755,9 +1928,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1786,9 +1962,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1817,9 +1996,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1848,9 +2030,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1879,9 +2064,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1910,9 +2098,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -1940,9 +2131,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -1970,9 +2164,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2000,9 +2197,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2030,9 +2230,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2060,9 +2263,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2090,9 +2296,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -2120,9 +2329,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2150,9 +2362,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout single"
@@ -2180,9 +2395,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2211,9 +2429,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2241,9 +2462,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2271,9 +2495,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2301,9 +2528,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2331,9 +2561,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2361,9 +2594,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2391,9 +2627,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2422,9 +2661,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2452,9 +2694,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2482,9 +2727,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2512,9 +2760,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2543,9 +2794,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2573,9 +2827,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2603,9 +2860,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2634,9 +2894,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2664,9 +2927,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2694,9 +2960,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2724,9 +2993,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2755,9 +3027,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -2785,9 +3060,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -2815,9 +3093,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find build"
@@ -2845,9 +3126,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find"
@@ -2875,9 +3159,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -2905,9 +3192,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -2935,9 +3225,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "git"
@@ -2965,9 +3258,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -2995,9 +3291,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3025,9 +3324,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -3053,9 +3355,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3083,9 +3388,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3113,9 +3421,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3144,9 +3455,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -3174,9 +3488,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -3204,9 +3521,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -3234,9 +3554,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3264,9 +3587,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3294,9 +3620,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3324,9 +3653,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3354,9 +3686,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     },
     {
+      "revision": "478377812f2973598017685a64470e4dec844e4e",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3384,7 +3719,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
     }
   ]
 }

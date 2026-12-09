@@ -277,7 +277,7 @@ final class PaneDragController {
     }
     visit(content)
     let size = NSSize(
-      width: min(400, max(180, rect.width * 0.7)), height: min(260, max(110, rect.height * 0.7)))
+      width: min(240, max(120, rect.width * 0.4)), height: min(150, max(75, rect.height * 0.4)))
     let ghost = FloatingPanePreview(frame: NSRect(origin: .zero, size: size))
     ghost.title = store.panes[source]?.title ?? "Terminal"
     ghost.text = store.terminalViews.existing(source)?.screenText ?? ""

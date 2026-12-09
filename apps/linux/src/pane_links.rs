@@ -31,7 +31,9 @@ impl Links {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let scroller = gtk::ScrolledWindow::builder()
             .child(&list)
-            .min_content_width(140)
+            .min_content_width(180)
+            .max_content_width(320)
+            .propagate_natural_width(true)
             .max_content_height(240)
             .propagate_natural_height(true)
             .hscrollbar_policy(gtk::PolicyType::Never)
@@ -127,6 +129,10 @@ impl Links {
         for link in &links[count..] {
             let button = self.button(&link.id);
             style(&button, link);
+            if let Some(label) = button.child().and_downcast::<gtk::Label>() {
+                label.set_max_width_chars(32);
+                label.set_xalign(0.);
+            }
             self.list.append(&button);
         }
         let hidden = links.len() - count;
@@ -273,6 +279,7 @@ fn change(desktop: &Desktop, pane: &str, action: LinkAction) {
 }
 fn rename(desktop: &Rc<Desktop>, pane: &str, link: &PaneLink) {
     let (dialog, fields, accept) = crate::creation::form("Rename preview link", "Cancel", "Rename");
+    dialog.set_content_width(330);
     let entry = crate::creation::field("Name");
     entry.set_text(&link.name);
     fields.append(&entry);

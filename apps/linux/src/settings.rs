@@ -11,10 +11,10 @@ use std::{
 type Draft = Rc<RefCell<Config>>;
 
 const SHORTCUTS: &[(&str, &str)] = &[
-    ("palette", "Command Palette"),
     ("find", "Find in Tab History"),
     ("find_next", "Find Next"),
     ("find_previous", "Find Previous"),
+    ("palette", "Command Palette"),
     ("new_tab", "New Tab"),
     ("split_right", "Split Right"),
     ("split_down", "Split Down"),
@@ -44,12 +44,12 @@ fn page(container: &gtk::Stack, name: &str) -> gtk::Box {
         .margin_start(22)
         .margin_top(24)
         .margin_bottom(20)
-        .css_classes(["title-3"])
+        .css_classes(["title-4"])
         .build();
     outer.append(&heading);
     let body = gtk::Box::builder()
         .orientation(Orientation::Vertical)
-        .spacing(24)
+        .spacing(14)
         .margin_start(22)
         .margin_end(22)
         .margin_bottom(20)
@@ -140,9 +140,10 @@ fn segment(
     initial: &str,
     change: impl Fn(&str) + 'static,
 ) {
-    let row = adw::ActionRow::builder().title(label).build();
+    let row = adw::ActionRow::new();
     let buttons = gtk::Box::new(Orientation::Horizontal, 0);
     buttons.add_css_class("linked");
+    buttons.update_property(&[gtk::accessible::Property::Label(label)]);
     buttons.set_valign(gtk::Align::Center);
     let change = Rc::new(change);
     let mut first = None;
@@ -161,7 +162,7 @@ fn segment(
         });
         buttons.append(&button);
     }
-    row.add_suffix(&buttons);
+    row.add_prefix(&buttons);
     group.add(&row);
 }
 
@@ -326,7 +327,9 @@ fn general(
                 "feature/login",
                 &glib::home_dir(),
             );
-            save.set_sensitive(path.is_ok() && !conflict.get());
+            if path.is_err() || conflict.get() {
+                save.set_sensitive(false);
+            }
             match path {
                 Ok(p) => {
                     preview.remove_css_class("error");
@@ -347,7 +350,14 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
     for (id, title) in [("claude", "Claude"), ("codex", "Codex")] {
         let draft = draft.clone();
         let initial = draft.borrow().enabled_agents.iter().any(|p| p == id);
-        let row = toggle(group, title, initial, move |on| {
+        let row = adw::ActionRow::builder().title(title).build();
+        let switch = gtk::Switch::builder()
+            .active(initial)
+            .valign(gtk::Align::Center)
+            .build();
+        switch.update_property(&[gtk::accessible::Property::Label(title)]);
+        switch.connect_active_notify(move |switch| {
+            let on = switch.is_active();
             let mut draft = draft.borrow_mut();
             draft.enabled_agents.retain(|p| p != id);
             if on {
@@ -361,11 +371,18 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
         }
         let detected = glib::find_program_in_path(id).is_some()
             || glib::find_program_in_path(glib::home_dir().join(".local/bin").join(id)).is_some();
-        row.set_subtitle(if detected {
+        let status = gtk::Label::new(Some(if detected {
             "Detected"
         } else {
             "Not found on this machine"
-        });
+        }));
+        status.set_wrap(true);
+        status.set_xalign(1.);
+        status.add_css_class("dim-label");
+        row.add_suffix(&status);
+        row.add_suffix(&switch);
+        row.set_activatable_widget(Some(&switch));
+        group.add(&row);
     }
 }
 
@@ -438,18 +455,10 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
 fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
     let team = island(body, "Team");
     let group = &team;
-    let initial = draft.borrow().resume_interrupted_work;
-    toggle(
-        group,
-        "Automatically resume interrupted work",
-        initial,
-        glib::clone!(
-            #[strong]
-            draft,
-            move |on| draft.borrow_mut().resume_interrupted_work = on
-        ),
-    );
-    let row = adw::ActionRow::builder().title("Maximum workers").build();
+    let row = adw::ActionRow::builder()
+        .title("Maximum workers")
+        .subtitle("Per coordinator, including workers and reviewers")
+        .build();
     let spin = gtk::SpinButton::with_range(1., 64., 1.);
     spin.update_property(&[gtk::accessible::Property::Label("Maximum workers")]);
     spin.set_value(draft.borrow().max_agents_per_coordinator as f64);
@@ -464,6 +473,17 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
     row.add_suffix(&spin);
     group.add(&row);
 
+    let initial = draft.borrow().resume_interrupted_work;
+    toggle(
+        group,
+        "Automatically resume interrupted work",
+        initial,
+        glib::clone!(
+            #[strong]
+            draft,
+            move |on| draft.borrow_mut().resume_interrupted_work = on
+        ),
+    );
     let model_group = island(body, "Models");
     let group = &model_group;
     let models = gtk::Stack::new();
@@ -516,6 +536,7 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
                 }
             });
             entry.set_hexpand(false);
+            entry.set_placeholder_text(Some("Provider default"));
             entry.set_width_chars(23);
             entry_sizes.add_widget(&entry);
             let pick = gtk::MenuButton::builder()
@@ -598,12 +619,14 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
                             };
                             append("Jam default", "");
                             if let Some(c) = &catalog {
-                                entry.set_placeholder_text(c.default_model.as_deref());
+                                entry.set_placeholder_text(Some(
+                                    c.default_model.as_deref().unwrap_or("Provider default"),
+                                ));
                                 for m in &c.models {
                                     append(&m.name, &m.id);
                                 }
                             } else {
-                                entry.set_placeholder_text(None);
+                                entry.set_placeholder_text(Some("Provider default"));
                             }
                             pick.insert_action_group("model", Some(&actions));
                             pick.set_menu_model(Some(&menu));
@@ -703,12 +726,14 @@ pub fn open(
     saved: impl Fn(Config, crate::theme::Theme) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
-    let draft = Rc::new(RefCell::new(cfg));
+    let draft = Rc::new(RefCell::new(cfg.clone()));
     let theme = Rc::new(Cell::new(saved_theme()));
+    let original_theme = theme.get();
     let dialog = adw::Dialog::builder()
+        .css_classes(["jam-settings"])
         .title("Settings")
         .content_width(860)
-        .content_height(660)
+        .content_height(600)
         .build();
     let shell = adw::ToolbarView::new();
     let cancel = gtk::Button::with_label("Cancel");
@@ -732,12 +757,13 @@ pub fn open(
         .spacing(2)
         .margin_start(8)
         .margin_end(8)
-        .margin_top(16)
+        .margin_top(8)
         .margin_bottom(8)
-        .width_request(174)
+        .css_classes(["jam-settings-nav"])
+        .width_request(164)
         .build();
     body.append(&nav);
-    body.append(&gtk::Separator::new(Orientation::Vertical));
+
     let pages = gtk::Stack::builder().hexpand(true).vexpand(true).build();
     let detail = gtk::Box::new(Orientation::Vertical, 0);
     detail.set_hexpand(true);
@@ -787,7 +813,15 @@ pub fn open(
             "General" => general(&content, &draft, desktop, &save, &conflict),
             "Agents" => agents(&island(&content, "Enabled integrations"), &draft),
             "Coordination" => coordination(&content, &draft, desktop),
-            "Tasks and Agents" => crate::tasks::install(&island(&content, ""), workspace),
+            "Tasks and Agents" => {
+                let state = desktop.layout.borrow();
+                let title = state
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == workspace)
+                    .map_or("All workspaces", |w| w.name.as_str());
+                crate::tasks::install(&island(&content, title), workspace)
+            }
             "Integrations" => {
                 crate::preview_integrations::install(&island(&content, "File previews"))
             }
@@ -946,7 +980,7 @@ pub fn open(
                     ));
                     row.add_suffix(&record);
                     row.add_suffix(&reset);
-                    gtk::prelude::EditableExt::set_alignment(&entry, 1.);
+                    gtk::prelude::EditableExt::set_alignment(&entry, 0.);
                 }
             }
             _ => unreachable!(),
@@ -1009,6 +1043,9 @@ pub fn open(
         }
     ));
     let expected = revision.clone();
+    let observed = draft.clone();
+    let observed_theme = theme.clone();
+    save.set_sensitive(false);
     save.connect_clicked(glib::clone!(
         #[weak]
         error,
@@ -1065,6 +1102,16 @@ pub fn open(
                     save.set_sensitive(false);
                     return glib::ControlFlow::Break;
                 }
+                let current = observed.borrow();
+                let dirty = *current != cfg || observed_theme.get() != original_theme;
+                let valid = jam_core::worktree_template::render(
+                    &current.worktrees_directory,
+                    "jam",
+                    "feature/login",
+                    &glib::home_dir(),
+                )
+                .is_ok();
+                save.set_sensitive(dirty && valid);
                 glib::ControlFlow::Continue
             }
         ),

@@ -104,7 +104,7 @@ struct PaneLinkChips: View {
     case .link(let link): return chipWidth(link)
     case .overflow(let count):
       let font = NSFont.systemFont(ofSize: 10, weight: .medium)
-      return ceil(("+\(count)" as NSString).size(withAttributes: [.font: font]).width) + 10
+      return ceil(("+\(count)" as NSString).size(withAttributes: [.font: font]).width) + 22
     }
   }
 
@@ -151,7 +151,12 @@ struct PaneLinkChips: View {
   }
 
   private func overflowButton(_ total: Int, from count: Int) -> some View {
-    Button("+\(total)") { showOverflow.toggle() }
+    Button { showOverflow.toggle() } label: {
+      HStack(spacing: 2) {
+        Text("+\(total)")
+        Image(systemName: "chevron.down").font(.system(size: 8))
+      }
+    }
       .font(.system(size: 10, weight: .medium))
       .accessibilityLabel("More preview links")
       .popover(isPresented: $showOverflow) {

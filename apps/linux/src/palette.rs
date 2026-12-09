@@ -4,6 +4,7 @@ use gtk::{Orientation, glib};
 use std::{cell::RefCell, rc::Rc};
 
 pub const COMMANDS: &[(&str, &str)] = &[
+    ("find", "Find in Tab History"),
     ("new_tab", "New Tab"),
     ("split_right", "Split Right"),
     ("split_down", "Split Down"),
@@ -16,7 +17,6 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("close_workspace", "Close Workspace"),
     ("agent_integrations", "Agent Integrations"),
     ("settings", "Settings"),
-    ("find", "Find in Tab History"),
     ("find_next", "Find Next"),
     ("find_previous", "Find Previous"),
 ];
@@ -24,8 +24,8 @@ pub const COMMANDS: &[(&str, &str)] = &[
 pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::gio::SimpleAction {
     let pop = adw::Dialog::builder()
         .title("Command Palette")
-        .content_width(450)
-        .content_height(358)
+        .content_width(540)
+        .content_height(410)
         .build();
     let content = gtk::Box::new(Orientation::Vertical, 8);
     content.add_css_class("jam-palette-body");
@@ -47,7 +47,7 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
     list.set_placeholder(Some(&empty));
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
-        .max_content_height(320)
+        .max_content_height(356)
         .propagate_natural_height(true)
         .child(&list)
         .build();
@@ -108,7 +108,10 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
                         },
                     ))
             {
-                let haystack = format!("{title} {detail}").to_lowercase();
+                let haystack = match &choice {
+                    Choice::Command(_) => title.to_lowercase(),
+                    Choice::Destination(_) => format!("{title} {detail}").to_lowercase(),
+                };
                 if !query.split_whitespace().all(|word| {
                     let mut letters = haystack.chars();
                     word.chars().all(|letter| letters.any(|c| c == letter))

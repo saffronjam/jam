@@ -163,6 +163,7 @@ pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
         .hscrollbar_policy(gtk::PolicyType::Never)
         .child(&clamp)
         .build();
+    page.add_css_class("jam-stopped-page");
     if pane.agent_role.is_none() {
         description.set_label(
             pane.launch_error

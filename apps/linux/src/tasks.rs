@@ -9,6 +9,7 @@ pub fn install(group: &adw::PreferencesGroup, workspace: &str) {
     let archived = gtk::CheckButton::with_label("Include archived");
     let refresh = gtk::Button::with_label("Refresh");
     let header = gtk::Box::new(Orientation::Horizontal, 8);
+    header.set_halign(gtk::Align::End);
     header.append(&archived);
     header.append(&refresh);
     let list = gtk::Box::new(Orientation::Vertical, 8);
@@ -183,6 +184,10 @@ impl Tasks {
                     self.list.append(&text(value));
                 }
             }
+        }
+        if self.list.first_child().is_none() {
+            self.list
+                .append(&text("No agents, messages, or tasks in this workspace."));
         }
     }
     fn act(self: &Rc<Self>, action: &'static str, id: String) {

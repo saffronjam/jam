@@ -18,21 +18,27 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
         return;
     };
     let group = workspace.parent.is_none();
-    let live = state
+    let affected = state
         .workspaces
         .iter()
         .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
-        .any(|w| {
-            let mut ids = Vec::new();
-            for tab in &w.tabs {
-                tab.root.ids(&mut ids);
-            }
-            if let Some(pane) = w.coordinator.as_ref().and_then(|c| c["pane"].as_str()) {
-                ids.push(pane.into());
-            }
-            ids.iter()
-                .any(|id| !state.panes.iter().any(|p| &p.id == id && p.exited))
-        });
+        .collect::<Vec<_>>();
+    let names = affected
+        .iter()
+        .map(|w| w.name.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let live = affected.iter().any(|w| {
+        let mut ids = Vec::new();
+        for tab in &w.tabs {
+            tab.root.ids(&mut ids);
+        }
+        if let Some(pane) = w.coordinator.as_ref().and_then(|c| c["pane"].as_str()) {
+            ids.push(pane.into());
+        }
+        ids.iter()
+            .any(|id| !state.panes.iter().any(|p| &p.id == id && p.exited))
+    });
     drop(state);
     let action = Removal::Close { group };
     if live {
@@ -46,7 +52,9 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
             id,
             action,
             title,
-            "Running terminals will stop. Checkout files and branches will be preserved.",
+            &format!(
+                "{names}\n\nRunning terminals will stop. Checkout files and branches will be preserved."
+            ),
             "Close",
         );
     } else {
@@ -71,7 +79,7 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
         w.path
     );
     let (title, button) = if force {
-        body.push_str("\nUncommitted and untracked files will be permanently lost.");
+        body.push_str("\n\nUncommitted and untracked files will be permanently lost.");
         ("Force delete checkout?", "Force Delete")
     } else {
         ("Delete checkout?", "Delete")

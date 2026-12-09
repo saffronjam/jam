@@ -100,8 +100,8 @@ impl Theme {
                     "#f0f3fa", 0xf8faff, 0x202737, 0x285db1, 0x285db1, "#c9d3e6", "#6888bd",
                 ),
                 (Self::Warm, true) => (
-                    "@window_bg_color",
-                    0x272422,
+                    "#28282a",
+                    0x222224,
                     0xece6df,
                     0xff9b45,
                     0x78421e,
@@ -109,8 +109,8 @@ impl Theme {
                     "alpha(#ff9b45, .55)",
                 ),
                 (Self::Warm, false) => (
-                    "@window_bg_color",
-                    0xf3eee9,
+                    "#f6f6f6",
+                    0xd8d8d8,
                     0x302b27,
                     0xa94f0a,
                     0x934d20,

@@ -88,8 +88,8 @@ fn row(list: &gtk::Box, report: AgentReport) {
             "Not detected"
         })
         .build();
-    entry.set_tooltip_text(Some(&format!(
-        "{}\n{}",
+    group.set_description(Some(&format!(
+        "The skill provides Jam commands. The hook reports agent activity.\nSkill: {}\nHook: {}",
         report.skill_path.display(),
         report.hook_path.display()
     )));
@@ -131,7 +131,7 @@ fn row(list: &gtk::Box, report: AgentReport) {
     }
     group.add(&entry);
     if report.skill == "foreign" {
-        group.set_description(Some("Your existing skill will be preserved."));
+        group.add(&message("Your existing skill will be preserved."));
     }
     list.append(&group);
 }

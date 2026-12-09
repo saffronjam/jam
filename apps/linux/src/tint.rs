@@ -116,9 +116,17 @@ fn valid(color: &str) -> bool {
         && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
+fn swatch(value: &str) -> gio::BytesIcon {
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="{value}"/></svg>"#
+    );
+    gio::BytesIcon::new(&glib::Bytes::from_owned(svg.into_bytes()))
+}
+
 pub struct Menu {
     pub model: gio::Menu,
     pub group: gio::SimpleActionGroup,
+    pub swatch: Option<gio::BytesIcon>,
 }
 pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) -> Menu {
     let model = gio::Menu::new();
@@ -132,6 +140,7 @@ pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) ->
     } else {
         desktop.tints.value(id, shared)
     };
+    let current_swatch = color.as_deref().map(swatch);
     let chosen = color
         .clone()
         .unwrap_or_else(|| "default".into())
@@ -207,12 +216,7 @@ pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) ->
     for &(title, value) in std::iter::once(&("Default", "DEFAULT")).chain(PRESETS) {
         let item = gio::MenuItem::new(Some(title), None);
         if valid(value) {
-            let swatch = format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="{value}"/></svg>"#
-            );
-            item.set_icon(&gio::BytesIcon::new(&glib::Bytes::from_owned(
-                swatch.into_bytes(),
-            )));
+            item.set_icon(&swatch(value));
         }
         item.set_action_and_target_value(Some("tint.select"), Some(&value.to_variant()));
         model.append_item(&item);
@@ -250,5 +254,9 @@ pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) ->
     let section = gio::Menu::new();
     section.append(Some("Custom…"), Some("tint.custom"));
     model.append_section(None, &section);
-    Menu { model, group }
+    Menu {
+        model,
+        group,
+        swatch: current_swatch,
+    }
 }

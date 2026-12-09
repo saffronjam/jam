@@ -246,9 +246,9 @@ impl Machine {
                 Some("takeover_required") => "The server belongs to another Jam installation.",
                 _ => "The server uses an unsupported version.",
             };
-            dialog.set_body(&format!("{reason} Running terminals will stop. Saved workspaces and layouts will be preserved."));
+            dialog.set_body(&format!("{reason} Running terminals will stop. This installation will replace the server. Saved workspaces and layouts will be preserved. Previous commands will not be replayed."));
         } else {
-            dialog.set_body(&format!("{count} running terminal{}. Restarting stops its sessions and preserves the workspace layout.", if count == 1 { "" } else { "s" }));
+            dialog.set_body(&format!("{count} running terminal{}. Restarting stops its sessions and preserves the workspace layout. Previous commands will not be replayed.", if count == 1 { "" } else { "s" }));
         }
         if kind == Action::Update && count > 0 {
             dialog.add_response("schedule", "Update When Sessions End");

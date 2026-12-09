@@ -182,35 +182,55 @@ struct DesignScene: Decodable {
 
   static func menu(_ target: String, store: Store, window: NSWindow) throws {
     guard let outline = view(WorkspaceOutline.self, in: window.contentView),
-      let coordinator = outline.coordinator,
-      let event = NSEvent.mouseEvent(
-        with: .rightMouseDown,
-        location: CGPoint(x: 125, y: window.frame.height - 155), modifierFlags: [], timestamp: 0,
-        windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+      let coordinator = outline.coordinator
     else { throw DesignError("Workspace sidebar is unavailable") }
-    let menu: NSMenu
-    switch target {
-    case "background": menu = coordinator.menu(nil)
-    case "machine": menu = store.machineMenu("")
-    case "link":
-      guard let pane = store.panes["preview-a"], let link = pane.links.first else {
-        throw DesignError("No link chip")
+
+    func click(in view: NSView, rect: NSRect) throws -> NSEvent {
+      let point = view.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+      guard !rect.isEmpty, let event = NSEvent.mouseEvent(
+        with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+      else { throw DesignError("Missing visible menu target: \(target)") }
+      return event
+    }
+    func matchingAnchor(_ root: NSView?) -> (NSView, NSMenu)? {
+      guard let root, !root.isHiddenOrHasHiddenAncestor else { return nil }
+      if let anchor = root as? ContextMenuAnchor.Anchor,
+        !anchor.visibleRect.isEmpty, let menu = anchor.items?(),
+        target == "link" ? menu.item(withTitle: "Copy URL") != nil
+          : menu.item(withTitle: "Restart Server…") != nil && menu.item(withTitle: "Edit Remote…") == nil
+      { return (anchor, menu) }
+      for child in root.subviews {
+        if let match = matchingAnchor(child) { return match }
       }
-      menu = PaneLinkChips(store: store, pane: pane, width: 400).menu(link)
+      return nil
+    }
+    let menu: NSMenu
+    let event: NSEvent
+    switch target {
+    case "background":
+      let rect = outline.visibleRect
+      let last = outline.numberOfRows == 0 ? rect.minY : outline.rect(ofRow: outline.numberOfRows - 1).maxY
+      event = try click(in: outline, rect: NSRect(x: rect.midX, y: max(last + 4, rect.minY), width: 1, height: 1))
+      menu = coordinator.menu(nil)
+    case "machine", "link":
+      guard let (anchor, items) = matchingAnchor(window.contentView) else {
+        throw DesignError("Missing context menu anchor: \(target)")
+      }
+      event = try click(in: anchor, rect: anchor.bounds.intersection(anchor.visibleRect))
+      menu = items
     case "tab":
-      guard
-        let tab = window.toolbar?.visibleItems?.compactMap({ view(TabDragView.self, in: $0.view) })
-          .first,
-        let result = tab.menu(for: event)
-      else { throw DesignError("Missing tab menu") }
-      menu = result
+      guard let tab = window.toolbar?.visibleItems?.compactMap({ view(TabDragView.self, in: $0.view) }).first
+      else { throw DesignError("Missing tab") }
+      event = try click(in: tab, rect: tab.bounds)
+      guard let items = tab.menu(for: event) else { throw DesignError("Missing tab menu") }
+      menu = items
     default:
-      guard
-        let item = coordinator.items.values.first(where: {
-          target == "coordinator"
-            ? $0.isCoordinator : $0.workspace?.id == target && !$0.isCoordinator
-        })
-      else { throw DesignError("Missing sidebar row \(target)") }
+      guard let item = coordinator.items.values.first(where: {
+        target == "coordinator" ? $0.isCoordinator : $0.workspace?.id == target && !$0.isCoordinator
+      }), outline.row(forItem: item) >= 0 else { throw DesignError("Missing sidebar row \(target)") }
+      let row = outline.row(forItem: item)
+      event = try click(in: outline, rect: outline.rect(ofRow: row))
       menu = coordinator.menu(item)
     }
     JamContextMenu.show(menu, event: event, view: outline, theme: store.theme)

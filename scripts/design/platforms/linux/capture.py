@@ -183,6 +183,7 @@ def operate(ui, case):
         elif verb == "upgrade" and arg == "applying":
             ui.element("Upgrade and Restart", sensitive=True)
             ui.click("Upgrade and Restart")
+            ui.element("Installing the update and restarting Jam…")
         elif verb == "preview" and arg in ("expanded", "diff", "actual-size", "raw"):
             name = {"expanded": "Expand preview", "diff": "Show Git changes", "actual-size": "100%", "raw": "Raw"}[arg]
             ui.element(name, sensitive=True)
@@ -207,7 +208,7 @@ def operate(ui, case):
             env = dict(os.environ, SSH_ASKPASS_REQUIRE="force", SSH_ASKPASS="/opt/jam/bin/Jam")
             if arg == "trust":
                 env["SSH_ASKPASS_PROMPT"] = "confirm"
-            subprocess.Popen(["/opt/jam/bin/Jam", "Trust the ED25519 host key for build.example.invalid?" if arg == "trust"
+            subprocess.Popen(["/opt/jam/bin/Jam", "Trust the ED25519 host key for build.example.invalid?\nSHA256:AEhbRR3GSj/UD0l4A1kN5OOju9pztlbHXG2Wk74FadE" if arg == "trust"
                               else "Password for demo@build.example.invalid:"], env=env, stdout=subprocess.DEVNULL)
             ui.element("Trust Host" if arg == "trust" else "Continue")
             ui.focus("SSH Authentication", (case["width"] * SCALE, case["height"] * SCALE))
@@ -216,6 +217,7 @@ def operate(ui, case):
 def verify_state(ui, case):
     key = case["id"]
     witnesses = {
+        "upgrades.error": "Dismiss warning", "settings.tasks-and-agents": "Instructions",
         "agents.progress-details": "Implement", "chips.overflow-list": "Report 7", "chips.rename": "Rename preview link",
         "feedback.warning-details": "Less", "menus.chip": "Remove Chip", "menus.add-coordinator": "Codex",
         "menus.coordinator": "Close Coordinator", "menus.empty-sidebar": "New Workspace",
