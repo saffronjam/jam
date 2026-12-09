@@ -158,6 +158,7 @@ impl FindBar {
         }
     }
     fn restart(&self) {
+        self.cancel_search();
         self.ordinal.set(0);
         self.counts.borrow_mut().clear();
         self.schedule();
@@ -198,15 +199,19 @@ impl FindBar {
             .panes
             .borrow()
             .iter()
-            .filter_map(|p| p.with_mirror(|m| m.search.status()))
+            .map(|p| p.with_mirror(|m| m.search.status()))
             .collect();
-        if states.iter().any(|s| s.id != id || s.busy) {
+        if states.iter().flatten().any(|s| s.id != id || s.busy) {
             return;
         }
         if !self.settled.replace(true) {
-            self.counts
-                .replace(states.iter().map(|s| s.count).collect());
-            if let Some(error) = states.iter().find_map(|s| s.error.as_ref()) {
+            self.counts.replace(
+                states
+                    .iter()
+                    .map(|s| s.as_ref().map_or(0, |s| s.count))
+                    .collect(),
+            );
+            if let Some(error) = states.iter().flatten().find_map(|s| s.error.as_ref()) {
                 self.count.set_label(error);
             } else {
                 let total: usize = self.counts.borrow().iter().sum();
@@ -216,6 +221,7 @@ impl FindBar {
         if self.started.get().elapsed() >= Duration::from_millis(750)
             && states
                 .iter()
+                .flatten()
                 .any(|s| s.stale || s.revision != s.snapshot_revision || s.error.is_some())
         {
             self.schedule();
@@ -237,13 +243,17 @@ impl FindBar {
         }
         self.ordinal.set(index);
         self.count.set_label(&format!("{}/{total}", index + 1));
-        let mut left = index;
+        let mut remaining = Some(index);
         for (pane, &n) in self.panes.borrow().iter().zip(counts.iter()) {
-            if left < n {
-                pane.with_mirror(|m| m.find_select(self.generation.get(), left));
-                break;
+            if let Some(local) = remaining
+                && local < n
+            {
+                pane.with_mirror(|m| m.find_select(self.generation.get(), local));
+                remaining = None;
+            } else {
+                pane.with_mirror(|m| m.clear_selection());
+                remaining = remaining.map(|i| i - n);
             }
-            left -= n;
         }
     }
 }

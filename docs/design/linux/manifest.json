@@ -7,8 +7,8 @@
   "scale": 2,
   "cases": [
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -26,23 +26,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.blocked",
       "image": "agents/blocked.png",
-      "sha256": "98cc2347f1bcc1e1ad41d15b8971b0d1e3e716cf8b620df273c9120a3586da8a",
+      "sha256": "8a9f81df0b6e414451004a6a23cfe52cf1d6aae02e134a9c685fe5e3e7c55eb3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -59,23 +59,23 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "64c6b3a546313ce6ccc9a1c89c3d7b8699b4005a96a3b4b0a21f4188310aa814",
+      "sha256": "1821b5a9aa122269675aa602af23e95ed95039c6b99e96040823848f66884c07",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -92,23 +92,23 @@
       "title": "Coordinator workspace",
       "id": "agents.coordinator",
       "image": "agents/coordinator.png",
-      "sha256": "b064ccb882d7e874ec0b9551bc8a073fe44bce7fdf8d5eba4f5efbede668e60e",
+      "sha256": "9a4d7110fd088786be973711019313a247734404b80c8fd30d286070820049e2",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -126,23 +126,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.done",
       "image": "agents/done.png",
-      "sha256": "163837c3a656a7f262d44e61b4c83d66de336eeeb3ea01547caced3adadbb509",
+      "sha256": "516e54c9c90589165ae7ac2208de38a62062f80ce0c92c4fcc81bf8eab808115",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -160,23 +160,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.error",
       "image": "agents/error.png",
-      "sha256": "ee2a6cf7bb036e34c8661f9187285f1775c0932c6597f7e020b8c76636623381",
+      "sha256": "264f492882efd6f666e75f8899b1ca372d9ed51734b3ac7ba25e8302c93b295b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -194,23 +194,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.idle",
       "image": "agents/idle.png",
-      "sha256": "be19c6659fcb4181e186c4b940f1106a2c049d52ddae4df8b5a5551ea7a42246",
+      "sha256": "2d6c722a47e08ecd8290f6bd67d967b0f6782193a3c03d7a24892648b147c102",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -227,23 +227,24 @@
       "title": "Provider skill and hook status",
       "id": "agents.integration-manager",
       "image": "agents/integration-manager.png",
-      "sha256": "e4537a393169bd240e6829cd1f4a75b6c46a349cb8448c43058de63adf1a755e",
+      "sha256": "08ea2aa95ad853fbf3fffc015f310c6dd413cf7569c6c52461f2723df60f881c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check that explanatory copy is legible when the panel opens."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -263,23 +264,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress",
       "image": "agents/progress.png",
-      "sha256": "d5b8dc8ffde27f46c813256e301ba1d7423b75bd79cfa5cd50ab4818094b8343",
+      "sha256": "38a6b4600e81cd391e70a640c2ec2696d1c3dbde849d25f43be9763e1dd4c549",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -300,23 +301,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-details",
       "image": "agents/progress-details.png",
-      "sha256": "4092627cb6929dc510b22b75f3cabce9910c3ac81099c002d107421bd210205a",
+      "sha256": "18c2927fd9065c975220824228ce559c14d52469bc2a736287f853e359b577c5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -333,23 +334,23 @@
       "title": "Coordinator recovery",
       "id": "agents.recovery",
       "image": "agents/recovery.png",
-      "sha256": "56571184c485213fbc6102e7b763b551e9a41d00447b4dd4668e7d457ad7f181",
+      "sha256": "71c48ca828f0c10fdf6856212f18f1f1ed0e97c31bb0d77ec361759e69989cc7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -366,23 +367,24 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "cb7a83e38803ac2fdce00d8ec5d7dd2817da24783e938c5e7b85571861e0eb15",
+      "sha256": "25f36e08d5882fedd3c645f6f9e307d85924ec9f8a6df879b5d200b847293b8e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the stopped surface is visually distinct from the running terminal."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -399,23 +401,24 @@
       "title": "Stopped manual",
       "id": "agents.stopped-manual",
       "image": "agents/stopped-manual.png",
-      "sha256": "ab9e08011e98ebf745bc40dd65817940fe42d74a46d691f0c095bae4a4457c60",
+      "sha256": "1d64966357cbfd8e0dd4182624cbb15daa2983129101a187d3fd991d9b6aeef2",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the stopped surface is visually distinct from the running terminal."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -432,23 +435,24 @@
       "title": "Stopped shell",
       "id": "agents.stopped-shell",
       "image": "agents/stopped-shell.png",
-      "sha256": "bab2456dc68602d11016d974d7f25e1d4dc8adc1af06147b95f6f1e4a3602760",
+      "sha256": "a48add248f547fb7a3cc22a0a8920e4a5d9c54ab8a3835d5b31e6b83d274c833",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the stopped surface is visually distinct from the running terminal."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -466,23 +470,23 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.working",
       "image": "agents/working.png",
-      "sha256": "6b97b5c03711ca99b068c73431f73a3178138ced0c2de46c2f029212c0ae7c7e",
+      "sha256": "dd817f584e204ea8b449c17d901c0e6496ea842adbb000c431e0fb7788ae929a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -497,23 +501,23 @@
       "title": "afterglow / dark",
       "id": "appearance.afterglow-dark",
       "image": "appearance/afterglow-dark.png",
-      "sha256": "9044236104c44c022fd19927286a5f2a9efc99d73e088cf4119a9af95c013d1b",
+      "sha256": "b622deaadf5a4cb5d705ebef2f39d3d07b3c385b67d2ea903c6ee9ef1df370b3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -528,23 +532,23 @@
       "title": "afterglow / light",
       "id": "appearance.afterglow-light",
       "image": "appearance/afterglow-light.png",
-      "sha256": "482946c8c44d18c96b83cba2dae2d71debaa04ea0a143b0336dc19a86e7554c7",
+      "sha256": "32a2f76bbedfaf68421220f49cccfb0579f17fb87a0e9aae42a8922c79d70ca2",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -559,23 +563,23 @@
       "title": "midnight / dark",
       "id": "appearance.midnight-dark",
       "image": "appearance/midnight-dark.png",
-      "sha256": "72e9a11691ef2c30df6ad32c89556dd8eff4cf22db600fe31d84e34c06004de8",
+      "sha256": "11d517bad8d55f191028bb802cd91cb50b44de85ecc867e70862163791746abc",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -590,23 +594,23 @@
       "title": "midnight / light",
       "id": "appearance.midnight-light",
       "image": "appearance/midnight-light.png",
-      "sha256": "a0bab7005d0cbbd9517ae8e764743b75222ae26874f4094abe2a14e3a1fdbeb6",
+      "sha256": "75341334404e430b3866c312103fa8cf83213a922fd94919ed86ebbcce1d7a7e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -621,23 +625,23 @@
       "title": "Window at 800 points",
       "id": "appearance.narrow",
       "image": "appearance/narrow.png",
-      "sha256": "22fbf6699308b9022555cf04fc43991947b4eee1cbc0101c808f26a74df5722d",
+      "sha256": "02ef19e680797d5ec4312eb209d96275c8d00b8c6cad9cc1bc279022a4d4a52c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -652,23 +656,23 @@
       "title": "night-owl / dark",
       "id": "appearance.night-owl-dark",
       "image": "appearance/night-owl-dark.png",
-      "sha256": "9cd9f816a3bae3f3ac66fd6cc89df9b579e30d7280d8595f6beb1fb98b707f9d",
+      "sha256": "fe88b6a1c4a32811d1ad982bfc41f4ac0a38cbcff80f5fbe36bc7a78ed315d96",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -683,23 +687,23 @@
       "title": "night-owl / light",
       "id": "appearance.night-owl-light",
       "image": "appearance/night-owl-light.png",
-      "sha256": "81484607a37c2443286428cac6719d3d66d45d23aeb807e13793a038cd0c1c3d",
+      "sha256": "9f22df90b8c07eacf3ff31fe4c775cda9eb8001f2cdfb1d889e4e21ad8909e25",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -714,23 +718,24 @@
       "title": "warm / dark",
       "id": "appearance.warm-dark",
       "image": "appearance/warm-dark.png",
-      "sha256": "0797462a4f8ad62b789e34891978d2213f3fbdb4db334a93ee0cf3c062527870",
+      "sha256": "f311692fc5f7bff524c6e4d5ad825d1fcac5cf0702197153d79c9b54e7208722",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check neutral Warm header and terminal surfaces against the reference."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -745,23 +750,24 @@
       "title": "warm / light",
       "id": "appearance.warm-light",
       "image": "appearance/warm-light.png",
-      "sha256": "f8a0befc717b8003d778d2ede2d83fc07886c1a4caf16d6ba762276f1cc20e33",
+      "sha256": "ff5160cdfa6357a335b83d4879279a43b3aef8a773fe21b5cb32cfac41b84bce",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check neutral Warm header and terminal surfaces against the reference."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -776,23 +782,23 @@
       "title": "Window at 1400 points",
       "id": "appearance.wide",
       "image": "appearance/wide.png",
-      "sha256": "d3eda0e822aaf5eab74b22d2c1ee7f7e831a686651480ccbd24d45959e9e275f",
+      "sha256": "1bdd6028ee73c487ddaf98b4a740d0a4e14d9b41370e6bed46953a5c4dd8de07",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -809,23 +815,23 @@
       "title": "More links than fit in the pane",
       "id": "chips.overflow",
       "image": "chips/overflow.png",
-      "sha256": "d0a22a448b0bcc687d945a9abefd5f3b761b779142f79f484a21483404d557f6",
+      "sha256": "92d9d099a8b5f258c8d685e8cbc58069d232bec9d278f9bc92c11dbe31642c89",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -843,23 +849,23 @@
       "title": "Hidden preview links",
       "id": "chips.overflow-list",
       "image": "chips/overflow-list.png",
-      "sha256": "67eb8ebe0765a4936828724ce5020d7cd064257bfec932bffb6368a948fd474a",
+      "sha256": "ec36bd885a4ac44d139cba7916634e2836c2b27f6893e4569226c15c865fe7b9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -877,23 +883,23 @@
       "title": "Rename hosted link",
       "id": "chips.rename",
       "image": "chips/rename.png",
-      "sha256": "20a138e6166a73128a84062d0beaa177628a2b296bdc1b4dc6b313f2d476d2d5",
+      "sha256": "e0ec553ee18e56f8309257e78418271093f60dbcc9f4768fff4d2a1b4aa966fe",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -910,23 +916,23 @@
       "title": "Hosted preview",
       "id": "chips.single",
       "image": "chips/single.png",
-      "sha256": "f6786607a49106a8ff8d83608e0ae1951857908c25ecc871012dcd02b1ff2829",
+      "sha256": "ee7e6cad8fe7579400fabacae0fc18d948edfcdd7d8f0de6afdfa4d65ed30148",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "toast"
@@ -943,23 +949,23 @@
       "title": "Copy confirmation",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "3d9c870842219925fcc14d814b9159f8e6b8df8fcc65b4909bbbfa7d85bef7fa",
+      "sha256": "c29944985217ad3ce0a38f866096ee3878f7eb8c367e1a0d445a0ca7fc8b1be5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "warning"
@@ -976,23 +982,23 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "db42bf532af6d0553bc0eee5d5571c0a68a05c2c9bdfb1c8e925b3cf7e55fe88",
+      "sha256": "c4f613784e3323996cedc0ccdcff2a1c66f33caa13af4fb39ebda127e75e4fa4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1011,23 +1017,23 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "bab35888b4945cff875d7bc60eef608cb5c20095119a4871389cbf8e61164842",
+      "sha256": "bb99235af192f4ed6612f6a158993d77efb7512f6a4a2d5a050e9da1b302a188",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1044,23 +1050,23 @@
       "title": "Remote machine / add",
       "id": "machines.add",
       "image": "machines/add.png",
-      "sha256": "ccb75094a2112329952474a486971fa10ea70149eececdea6b345fca05861000",
+      "sha256": "a45d3bad24b050bdd6ef9c3a2c178c9c69fb8bb4b23c4eac72c6753cc4a785d1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1078,23 +1084,23 @@
       "motion": "The in-progress spinner rotates.",
       "id": "machines.connecting",
       "image": "machines/connecting.png",
-      "sha256": "119ef47ded907fd0a626ca7d9d11e7fa368e237d2e71a64e01dfb28684bac80b",
+      "sha256": "99e74f14d72488d79db706ba43c9d9aa18735e0f7bb859fff2033fa3bca9f73a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1111,23 +1117,23 @@
       "title": "Remote machine / edit",
       "id": "machines.edit",
       "image": "machines/edit.png",
-      "sha256": "be04dceeda053805ae6f5b13fae35e75e7fc00134092b00b7a505679e190cf4d",
+      "sha256": "618f7a6cc2401bc798da82d910b476b0fbc2a18ff4778e142306759e4fed919d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1144,23 +1150,23 @@
       "title": "Remote machine / offline",
       "id": "machines.offline",
       "image": "machines/offline.png",
-      "sha256": "ff56a8ac8556b5834be64762c9d63524130cfec85131f91c8fb47943e5d8eea0",
+      "sha256": "c19cde4599def37f4de1112a4f8955e11fa07b314e592cf1f73bc48f68091221",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1177,23 +1183,23 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "53f39c86140bacf7aa88b05828e00cb08aeca012e2ad404199eaf19c0e2217e1",
+      "sha256": "b83b7aab0e858e8824b65cd5c42348218c0f375e5409a59dfd342c871ae03186",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1210,23 +1216,23 @@
       "title": "Server / restart",
       "id": "machines.server-restart",
       "image": "machines/server-restart.png",
-      "sha256": "bd578515e8e5d2ddb9779532c071682989fe798ee7e3c34b9b7c28b0e45ed86c",
+      "sha256": "279dde1456117ad0f25828212db61c9cccdd8827c9da147c8a2460a4fa122a55",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1243,23 +1249,23 @@
       "title": "Server / takeover",
       "id": "machines.server-takeover",
       "image": "machines/server-takeover.png",
-      "sha256": "156723c429db38646be509b6e5ed289b901b9b59597f78d4b4a521dbdb05b670",
+      "sha256": "cd6f9198fdcaaf381452e5bfd2fad3b2474f26b11e1b0a98173a9c9784bd4a51",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1276,23 +1282,23 @@
       "title": "Server / update",
       "id": "machines.server-update",
       "image": "machines/server-update.png",
-      "sha256": "2f02c5a4248deb9ffedc5a800a4f92b970dcb323d600e5a1dab1218914d8177b",
+      "sha256": "fd5835d36e1c4517e7623f3a5a04345a37b797ae0716cd0eaad8333231a1775a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1309,23 +1315,23 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "b3b2200cf0e3df367f1bff28aa83dd4114c778ecbfeba7c941e66b4b8e04eff3",
+      "sha256": "c32c2f33d485381b51158e4db9c3a0239bba51feca4867cd6bf44e3082f1e047",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1342,23 +1348,23 @@
       "title": "SSH password prompt",
       "id": "machines.ssh-password",
       "image": "machines/ssh-password.png",
-      "sha256": "dfb37418e35849999f7509d1b4b5c639523e8fdc3b263f01a6cdb4db57ed4fd4",
+      "sha256": "248e63351c42047453982a07a9d18e8491db8b94568dd41c0257b84d50c9dcb0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1375,23 +1381,23 @@
       "title": "Trust an SSH host key",
       "id": "machines.ssh-trust",
       "image": "machines/ssh-trust.png",
-      "sha256": "3126fe152ab7ece341804f4576cc704bd1a23df4758515ad78e83a9b37419ddb",
+      "sha256": "758f98d0088db1a45575dc5bcaad6f918fc6f2c2cb58e5c0df7b9dc02169bc2e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1410,23 +1416,23 @@
       "title": "Choose a coordinator provider",
       "id": "menus.add-coordinator",
       "image": "menus/add-coordinator.png",
-      "sha256": "135461b606d2ec145fc3081489aa33643a4492710b9fe9afa97dd2904069c078",
+      "sha256": "b4a4af02c402f6678bef773c127deca96b5bd0f43ec9f44ca4b761f9713471c7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1444,23 +1450,23 @@
       "title": "Preview chip menu",
       "id": "menus.chip",
       "image": "menus/chip.png",
-      "sha256": "70283c10fca49abeff457775dad4f6fb2fd6126c79b3e163e2d6d50b921a1f5a",
+      "sha256": "2c22678b2ed25cf7fc09d200732e71fe4328887af558e8ccbcd7387f8064d979",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1477,23 +1483,23 @@
       "title": "Context menu for coordinator",
       "id": "menus.coordinator",
       "image": "menus/coordinator.png",
-      "sha256": "f9e9f58c30289424cd0319804c9ec6e8d958188c507958016b6934e881b43087",
+      "sha256": "5334cfa4c2024f07ed5be895e71aa9ea27931a881de6daf4f1d09dc2e8894a26",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1510,23 +1516,23 @@
       "title": "Workspace group context menu",
       "id": "menus.empty-sidebar",
       "image": "menus/empty-sidebar.png",
-      "sha256": "d06e5d658f38cd613b49432217f923d2737cace80c50c5fa17f54a0e74f9a25a",
+      "sha256": "e2d355fe2f5a39348c655732616361c5fcb790206cfc828d6998e49288ece258",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1543,23 +1549,23 @@
       "title": "Context menu for machine",
       "id": "menus.machine",
       "image": "menus/machine.png",
-      "sha256": "d174d6670f5d5b49b603bf9c34834252d030b2836c213c9a34ba41c109663672",
+      "sha256": "8b409389ebd3887abe5be54b1fb760a27eafdc3ca1020c954567e03e64cc9b9d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1577,23 +1583,23 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "532a100997310a1bc14326d5a475881cfada06a2d2f6cc3e61f29e4395307376",
+      "sha256": "51148563154b1816a37059cfdafee710560a6df7a954b655fa8fff0d4436a9f0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1611,23 +1617,23 @@
       "title": "Tint with Default selected",
       "id": "menus.tint-default",
       "image": "menus/tint-default.png",
-      "sha256": "35484cba003e4494794c9a359aaca963b95225094d388742c4716651ea6e1168",
+      "sha256": "89f46ad979b86a847b6b593548c4263c29827e2652f0a07541b5b7f70d824712",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1646,23 +1652,23 @@
       "title": "Tint with Orange selected",
       "id": "menus.tint-selected",
       "image": "menus/tint-selected.png",
-      "sha256": "1ef7705971e6411b45aeea55f7b9717583ab701d287a130ff0e6c0b6b61aeffd",
+      "sha256": "33c5b3b58e1d501379ddb8e3e6db938c7f93e214bb23c8cedd45d560faad8a38",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1679,23 +1685,23 @@
       "title": "Context menu for jam",
       "id": "menus.workspace",
       "image": "menus/workspace.png",
-      "sha256": "be03a195c04edddd7293bd7fa192384f4f84f630d32fe0ced44c0a9b40f421a7",
+      "sha256": "dc246a9f2be0c244b38a61938d8f5a84d896c4a5e8b3ff8efbaf9d884812544c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1712,23 +1718,23 @@
       "title": "Context menu for worktree",
       "id": "menus.worktree",
       "image": "menus/worktree.png",
-      "sha256": "1cec8ccf38b15006f07bef5eb22b93f854c304e602e31a1c5b816e9cf1e3dd90",
+      "sha256": "4baaa194edabedd6e31cbe01206cea647ff42396f30c91d9d00eafca1728ed22",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1746,23 +1752,23 @@
       "title": "Split Git comparison",
       "id": "previews.diff",
       "image": "previews/diff.png",
-      "sha256": "c1c361668d7c84feca1eb38e2133f22d7694892f49ac47a06c0ec7466d338243",
+      "sha256": "e3d9a8a15623bd342d38cc1afa3809d232b4551aa73a85e2f8bb5bdba6a3cd4b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1780,23 +1786,23 @@
       "title": "File preview / error",
       "id": "previews.error",
       "image": "previews/error.png",
-      "sha256": "bdb5b9397b0647148b6263efc4712de9d24cc1d3dcf0b5586adcd5928ce73221",
+      "sha256": "3f63a0ff70c39c8044bd378707dd796bc3ef202bb24ec46130bdfd02753d6d63",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1814,23 +1820,23 @@
       "title": "Expanded source",
       "id": "previews.expanded",
       "image": "previews/expanded.png",
-      "sha256": "deee8db91fd96bb724f6f77d24e91c5368b3f0b6835d86ef4dc542be954f8e35",
+      "sha256": "ca74e233cda6d49c7c97061e9c39c0b125e69a85c471bc9433e1a6f783904f14",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1848,23 +1854,23 @@
       "title": "File preview / image",
       "id": "previews.image",
       "image": "previews/image.png",
-      "sha256": "0bc927c3aac9a24d7a871239899c6b929bc4d653000e42f13b0d6c861ce8d2ed",
+      "sha256": "bf1b251d78ad634ff0ff12ac40a8b8dab2249703599618297b47ff2a8c7ec28c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1882,23 +1888,23 @@
       "title": "Image at actual size",
       "id": "previews.image-actual-size",
       "image": "previews/image-actual-size.png",
-      "sha256": "50a5764e9832bebd9bc28d37263c2cf9f5ccd7c118ce7d3ebe4e2ed983b076d3",
+      "sha256": "9f4ac0db2faf69cafdab6588feb9a0cc0f0ae2b46357b05745eb0ddc99e56743",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1917,23 +1923,23 @@
       "motion": "The in-progress spinner rotates.",
       "id": "previews.loading",
       "image": "previews/loading.png",
-      "sha256": "346f2c026d889e44339efb1b5f4f4bfb34b80a9a23fd55eb144ebc72033667bf",
+      "sha256": "bbc42c362c2a31c29e3dd6c0b9521c96fc68afdfe46873f857271d6df630d57d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1951,23 +1957,23 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "ebbb6c243015050d7e7c99401a86b0c2ab6563ae01f7408ecdd9700420b4e5be",
+      "sha256": "4383e2297170d285258b3fd93a9ded8ae5dc1e1b33678c619457e4f474f3dfd1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1985,23 +1991,23 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "902f873b86bca8b1618689416a62643e240f8b2004b674d58bf808654fa5e9cc",
+      "sha256": "c6affc1d4de2a6e5b59ecd3e4829df73db054f3c2445c50db3e4d110e3677de7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2019,23 +2025,23 @@
       "title": "Source file",
       "id": "previews.text",
       "image": "previews/text.png",
-      "sha256": "37e7e8edb4788b970427c4fbb5f2a994ebc8e6d3607f2e6197138798e6ea3542",
+      "sha256": "d7718d6a982eb9b12a2b7b5766063b597d483260fb96d0a34f23229c9042f159",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2053,23 +2059,23 @@
       "title": "Unsupported attachment",
       "id": "previews.unsupported",
       "image": "previews/unsupported.png",
-      "sha256": "fa5eec19e8fd490717fbb9c8ec1730a3e8a901bba8258e392ee2b5de327bc811",
+      "sha256": "66fbbe0f413de80d13a473002702ff0cc117d421a75b255f6ab68b2aa9554084",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2087,23 +2093,23 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "587819e8a8bd35a0b7d2c3fe561826d72bfe34647a82a84933774fef14c29fdf",
+      "sha256": "b60aead29134f460d305d6f6df1f7ccaa3f06a04213b70674ed8a7bd1ecfe396",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2120,23 +2126,23 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "978097a13e4e9debba2b874cafde93536e02a5ad4e56824ac1498e4da7ba17f8",
+      "sha256": "e39222bb65c071758483427a41a4610889833f55f141c65194c50ccecbec48a3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2153,23 +2159,23 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "fa7c960c304a3b86cee17feb5d257a5440a1c273a5619cfb934a0b06b0dac304",
+      "sha256": "55fc7ed33786e412865c371d2ef2d4f0928f10e8736e7637b2b6135276788671",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2186,23 +2192,23 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "8a8176aaf5180d89cb2970e7e80e7596347dc36b4ab224c4acb0831ffbc9984b",
+      "sha256": "66e6b55e796db2d1b38f1e00607adb38c6aa58834f2f97d3f8689c77ea132f8b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2219,23 +2225,23 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "d2f3f365accd2e8445cbc4b8ca552ee5692eaf96fe063ab294b0594272ee791d",
+      "sha256": "51f1943b45bbc2233587196e9e3cfd1655601f4fd40f69d19422db90e6518a23",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2252,23 +2258,23 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "acb79e401df03c9d5651660ff3b8d66fbe5c7c400355706dea7662687738dbff",
+      "sha256": "58b275e8fde766d6526ddc16c4aea240898941183b81e237d4e6479b67c83237",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2285,23 +2291,23 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "f7c9584f818ec9b9041db4d6b0f2b44c82a1eb30b0bdc551f66a72bfd5183c89",
+      "sha256": "691863ba2b33b0144b1e835092fb3ab7987532613e82028877af545da12b4e4a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels.\nVerify the default Ctrl+Shift+G binding, the empty-field placeholder and the composited dialog."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "562e336c3d626fbf248dc47606a245d656112a76",
+      "driver_revision": "562e336c3d626fbf248dc47606a245d656112a76",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -2318,23 +2324,23 @@
       "title": "Tasks and Agents",
       "id": "settings.tasks-and-agents",
       "image": "settings/tasks-and-agents.png",
-      "sha256": "e07c57f2ca5b084d1853b85295fa98778edb119870b5363557fe10d252c61af1",
+      "sha256": "389f4abc7169fd005636847fb82a9532ab65b8381e1949b6a453cd40125e4272",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2351,23 +2357,23 @@
       "title": "Stacked native terminals",
       "id": "terminals.stacked",
       "image": "terminals/stacked.png",
-      "sha256": "cfec35528e60351c00e8430925ee4e870c887a4f92cc4532e612015637914b15",
+      "sha256": "319d2e987d82c04d920acaf30a38220e3b8f42ab02bebb91f78d731f437c9b7f",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "native",
       "actions": [
         "layout single"
@@ -2384,23 +2390,23 @@
       "title": "Native terminal, ANSI colors and Unicode shade blocks",
       "id": "terminals.unicode",
       "image": "terminals/unicode.png",
-      "sha256": "acfa7c3b8d85f3c3c14eaad9cb4ba6398a8454f364637cf227e7f933727f116f",
+      "sha256": "d3eea2a98e90186bed691bccd26b20fb836b4a0baf32cf6ad35a03fee9a9cc76",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2418,23 +2424,23 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "c71e8d301ba8f9f3bbe810e86daf573d518a1a44c834ea31fba4063ad1fb563a",
+      "sha256": "d0bf48402eb464ce6c0696376fdc95ee2c3b5e568639d9a9119bd24803c4dd3c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2451,23 +2457,23 @@
       "title": "Jam update / available",
       "id": "upgrades.available",
       "image": "upgrades/available.png",
-      "sha256": "4642ff7f9d46b149c5422fa7227e8fa8a0d651bb134df37d55a5275095c1d89f",
+      "sha256": "d4f235b112341e7faf6eafcf65fb5b2b0fdaedc7c2d58772658df4e8d9a3b185",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2484,23 +2490,23 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "57b79955bb46d69b9d1ba03125fcbd95f19979fffa054b7f02ab26b72600253d",
+      "sha256": "f3ccd9baac0cd63e29e1ac6aeac4b22de2f7251196b3d0d11a1e84da5f18a2a6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2517,23 +2523,23 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "b91e6e8c5b20a7f197358ef12b3cb5601d7f16654c0bc56d70b85bc71e6fe314",
+      "sha256": "a3f6bb9a7018787a2edd5f1819854bf279fd3f52fa68c116c48b2dfc3f7c5d82",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2550,23 +2556,23 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "2f473dd78a645d22bfb3fa171afd82544eb6ac8c6cc704417625c44ad3eb5ada",
+      "sha256": "4e5ec63d229ba476fd94c6a430600d00416afe9ba0b845ce4951e12310fd6272",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2583,23 +2589,23 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "bca930f65732cdacf5cbd552aff9c6ba8f9334084c3cdfcab5393baab5f3fdda",
+      "sha256": "9888c387e4e818c1c1988a06f5020c7772414e4c2cfd982dd23f6121dc5c6943",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2616,23 +2622,23 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "140efd31c9c57a8232597a817e9281a204330788fc3b1db303db74910cba2717",
+      "sha256": "4cde6e4841c6dccbf56f81909258fa4e8c200f2eeb695aed9b49eee155f8ccc9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2650,23 +2656,23 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "359d2c396ab3c99d0bb15210e504611b2f18e369e13377d245927d8759c9e67a",
+      "sha256": "fc0d42ef45b491a6640a9303f52f6859e58f208c024062ccdd3fcab7ebdb65f4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2683,23 +2689,23 @@
       "title": "Usage details / claude",
       "id": "usage.claude",
       "image": "usage/claude.png",
-      "sha256": "0b9481ea0e344bbb1f445ff73db04632f693248f243174f5414ebd846b2ae423",
+      "sha256": "66c427e9f4bdac5eee8e4a6eb6fffa0bab42c541a3b5f0a56e5c2215473d7a22",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2716,23 +2722,23 @@
       "title": "Usage details / codex",
       "id": "usage.codex",
       "image": "usage/codex.png",
-      "sha256": "71fc7f68fe0a075d8860ae7cb1c249c658b469d744603529e11277c34b6b4625",
+      "sha256": "3e42b1fbee14908c139255b90beffd88ea68c3b4c4e6514b49f1588a7b18b076",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2749,23 +2755,23 @@
       "title": "Usage details / keychain",
       "id": "usage.keychain",
       "image": "usage/keychain.png",
-      "sha256": "808056b7b94866781d76bbe76282a2a8de2cb83e77bb6e4e6e06fa53a9919dc0",
+      "sha256": "3de6afe88b014455f967cfd9b2391798d91035e89aaa2242b4c43cbfbf3d01d8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2783,23 +2789,23 @@
       "title": "Confirm a free usage reset",
       "id": "usage.reset-confirm",
       "image": "usage/reset-confirm.png",
-      "sha256": "6134d8e432e58e8da4e19ee6714c338098a13e7fef536f3365bcd35a789f04df",
+      "sha256": "fe92652a78894780f66b8ba97e8cdcf0b6cd70182e04bb461f53c68c92dfff18",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2816,23 +2822,23 @@
       "title": "Usage details / stale",
       "id": "usage.stale",
       "image": "usage/stale.png",
-      "sha256": "967d75147202b3a9afdfaf9f52ff0eab1d1e969b2c7d16deb89f46b9b21c8e81",
+      "sha256": "0829fd2ba19917e7465c48aac2f7d819c4b6517f552082dc0a33e0c9c924bc55",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2849,23 +2855,23 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "4cc3d1518c581636cfeadd3209c8528b547f17ced77dc94c04af4debaacd9c2d",
+      "sha256": "fafa2cb8d799c8872feb997520028cc899993179f28f9d5a54ae180403160df4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2883,23 +2889,23 @@
       "motion": "The in-progress spinner rotates.",
       "id": "workspaces.creating",
       "image": "workspaces/creating.png",
-      "sha256": "458aa439333ea0a812df8a805a4e72028181a5da167d1ed036ff3f4df4732fb8",
+      "sha256": "9525e68c9603157a2855e516aee1a996c31768d6e7e40630efb9f0693881a816",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2916,23 +2922,23 @@
       "title": "Retry workspace creation",
       "id": "workspaces.creation-error",
       "image": "workspaces/creation-error.png",
-      "sha256": "92363247f3d419678b2bd858a21df24f435513659d23cb7b6801abb06bb160b4",
+      "sha256": "7adb9bd7b987fed3434c1e99a094c6c702db8e9dcf8021ad6d1071765dd31dbf",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2949,23 +2955,23 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "7319f233a2ae6173a6f96d0234517376ca1447e4cf222cba6896f98914189308",
+      "sha256": "0edc645714d57b24ba071ad1de8b16d303cefe2574cc6dde988c920209b4e1bc",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2982,23 +2988,23 @@
       "title": "Lifted pane and drop target",
       "id": "workspaces.drag-pane",
       "image": "workspaces/drag-pane.png",
-      "sha256": "90e8d416e948b7456846eb106acae7be868415424f6284c68c0f55987744fc44",
+      "sha256": "b208b385f257d4f133da68344e6617e97948bc4f52ff8db2326c2580142b03c3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3016,23 +3022,23 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "6c8abfcdac6d4d0c7ec4c76c2d0ab09d89c08225162a56d2e2793592e6e39710",
+      "sha256": "bd9b9d4f32f70fe975b64869a5086bff7e394d7d77e814528778f190e4214260",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -3049,23 +3055,23 @@
       "title": "First launch",
       "id": "workspaces.empty",
       "image": "workspaces/empty.png",
-      "sha256": "4be8f18f9493d5d9da0561dd68e47eb374a49635d8802f6d2e7ccb17538b8ddd",
+      "sha256": "519aa788fcf77581183d7e519a392044c8defde0dcf698dbf5c27a32e41e6b4e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -3082,23 +3088,23 @@
       "title": "Workspace without tabs",
       "id": "workspaces.empty-workspace",
       "image": "workspaces/empty-workspace.png",
-      "sha256": "8c88e4f206998631b346344bdfa733757bdfe6fbd31d6b3d5c9c7c9c61fc894c",
+      "sha256": "34507bd7feb88a06b5588cdaca175da3ef8d46a87c6382a7040c01e774d5cc64",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "find build"
@@ -3115,23 +3121,24 @@
       "title": "Workspace Find",
       "id": "workspaces.find",
       "image": "workspaces/find.png",
-      "sha256": "9fabd3758776cb4e16b4ce699fb90f7e12438e67db281236b0b7662c488e5f84",
+      "sha256": "7e3f337c80496920b65cdbdbd573e77bfec47c682a8e662b5fdec82ad0ca89fd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the active hit as the query moves across panes or becomes empty."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "find"
@@ -3148,23 +3155,24 @@
       "title": "Open Find field",
       "id": "workspaces.find-empty",
       "image": "workspaces/find-empty.png",
-      "sha256": "390094fc612f30086c822fe0f935fa86c0da6bfd8c32a9539d515b122acd44c9",
+      "sha256": "e1f1c37ecdbe956fa625af601b60fc52114329fe01d3a26a64d4473887022cd6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the active hit as the query moves across panes or becomes empty."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -3181,23 +3189,24 @@
       "title": "Find without matches",
       "id": "workspaces.find-no-results",
       "image": "workspaces/find-no-results.png",
-      "sha256": "5da4ca1385663658a9e1add8d6cdd4b06e0b0442c1e02bb86e55bc839f7b945c",
+      "sha256": "464468e076c479b3c0bcd9f54e8bd3077b57454da75707e8db8232fcb8ee6243",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      "stale": "Check the active hit as the query moves across panes or becomes empty."
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3214,23 +3223,23 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "0fa1f9d255c34f099ef2ab8b903849cda36e5eba06e805b443d0751a3fb17fe8",
+      "sha256": "2f1b4dcc3cadfdb861d615a4713ede86922d68ae0671db681f560296a5741b81",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "git"
@@ -3247,23 +3256,23 @@
       "title": "Git change counts and pull request",
       "id": "workspaces.git-review",
       "image": "workspaces/git-review.png",
-      "sha256": "ab81c888e6a4f4c507f5ed7423bf26f835364251527cecfe915dba24e18289f3",
+      "sha256": "2bf2e091a238b534ea160a2a823db087599f8aa5c4fd360f2ae9984aab086022",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3280,23 +3289,23 @@
       "title": "Nested split layout",
       "id": "workspaces.mixed-splits",
       "image": "workspaces/mixed-splits.png",
-      "sha256": "73add4190c6659a25801eb96b353188515ac5e3d81ca69319522b011fe1eb118",
+      "sha256": "af60613a4ff2e05814c67c0f355a667800e1e4f8db4377eaac2eeed54be863d8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3313,23 +3322,23 @@
       "title": "Remote folder picker",
       "id": "workspaces.open-folder",
       "image": "workspaces/open-folder.png",
-      "sha256": "acaf7056de7342059fdd49301a748a7ca6e6c079af3bc807be511f7f8720e117",
+      "sha256": "a3eb63dcdc21ed4f60b6e38d4cb0b222423453a3a45344c0fbe6aadb683449f3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -3344,23 +3353,23 @@
       "title": "Workspace sidebar and split terminals",
       "id": "workspaces.overview",
       "image": "workspaces/overview.png",
-      "sha256": "72e9a11691ef2c30df6ad32c89556dd8eff4cf22db600fe31d84e34c06004de8",
+      "sha256": "11d517bad8d55f191028bb802cd91cb50b44de85ecc867e70862163791746abc",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3377,23 +3386,23 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "52bdf37568ea124744ec1c1ee68b456b4d92820fe880c4e0ee22e36e65bf23c1",
+      "sha256": "563b13df26f8ce03cdbd2b77ddc676e018a3d08c11baf6ec18fe4ccb124d374a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
-      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3410,23 +3419,23 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "a120bb7361f1085719bb95d55afdee51d04dee572fb0d4a7f5d989a985ac2b3c",
+      "sha256": "f08ba29fde4c4bd89f2d0a01352237d432ddf356b0c0c0bc00ccc6cec4c54191",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3444,23 +3453,23 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "1729690e840958d5d2e06a8627cb30d92d628c859ee42e266cc2e01663fe7d0b",
+      "sha256": "79a271401cfaef3304cfec307248b62d95541123bda9cc26fa6f5b84e2d5a68c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -3477,23 +3486,23 @@
       "title": "Rename a workspace",
       "id": "workspaces.rename-workspace",
       "image": "workspaces/rename-workspace.png",
-      "sha256": "80ccfeb2b5606235ca99469974eca25a07103ec96ec99b2441d32e65188567c1",
+      "sha256": "a4687d73703c6e4331c43cc423a962d3f360eb66ae985919691abd2b5333334d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -3510,23 +3519,23 @@
       "title": "Focused terminal",
       "id": "workspaces.single",
       "image": "workspaces/single.png",
-      "sha256": "7eac9bcfc031c81f8220bc15f03eff377b60c658168d7c07aaa1b01e24efeee3",
+      "sha256": "1a4221ac4ee26be23094034c2dcdaed5eac8319711c4890e55a3f881dea1b2e9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -3543,23 +3552,23 @@
       "title": "Top and bottom panes",
       "id": "workspaces.stacked",
       "image": "workspaces/stacked.png",
-      "sha256": "323fc6e57a8ea013d8c3d9338fe246957225b957e23d57d291568b43f08b61c8",
+      "sha256": "6e226583cb7e84471a2645b4745353e4b238deaa6e1ac533e7af337a6fc83145",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3576,23 +3585,23 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "337c3fd52b9136fa9efb152dc7ef0f0580d200703c603da699efe565bebbdb48",
+      "sha256": "222fbae37d1fe73a0cfaf6cc72f1b253487c2ce488c4ec0ec8d6e2a93d217565",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3609,23 +3618,23 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "33efbd0738acc9395487a57b01930f562771882817f564e8d671cbc54c2e7562",
+      "sha256": "2296c94858b8c1402c6ff7603ac4be391282e9e6bf121b0bd06fd2b0f859564a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3642,23 +3651,23 @@
       "title": "New worktree",
       "id": "workspaces.worktree-create",
       "image": "workspaces/worktree-create.png",
-      "sha256": "96ab6f6faf5c335bbb9fea7ab62aefea397aad788e6bb9cb9484f26c87f3fe65",
+      "sha256": "d7b8a86205f6059fbd5497a7d82cfc2ce7748e95b9c592ac179023c4dc1ea7d1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3675,23 +3684,23 @@
       "title": "Move worktree",
       "id": "workspaces.worktree-move",
       "image": "workspaces/worktree-move.png",
-      "sha256": "f534e07fa755036eb9dc7d038862dd41ead7757547863f67c78c2111a3d910c4",
+      "sha256": "ef900e0fbda344bb2dae60f5148f382286fe4d9fd52bf704d5716dc839448dbe",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3708,19 +3717,19 @@
       "title": "Open worktree",
       "id": "workspaces.worktree-open",
       "image": "workspaces/worktree-open.png",
-      "sha256": "f0fc74f525fb9fb1e62f274497f94b0580b5c29f2c6a7aa11ec8e891eafaa7d5",
+      "sha256": "e17ef4bbb57ff0a93e78084b15931c17c8917d5ef68bce8ed46d92479a00b0d5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
-        "display": "Xvfb",
+        "display": "Xvfb with xcompmgr",
         "packages": [
           "gtk4-4.18.6-1.fc42.x86_64",
           "libadwaita-1.7.12-1.fc42.x86_64",
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
-          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
+      }
     }
   ]
 }

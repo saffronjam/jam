@@ -2608,7 +2608,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build.\nNavigate to a match in another pane and verify that the previous highlight clears."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

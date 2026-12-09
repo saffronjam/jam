@@ -152,6 +152,9 @@ final class WorkspaceFinder: ObservableObject {
     var remaining = index
     for (i, n) in counts.enumerated() {
       if remaining < n {
+        if let (previous, _) = chosen, previous != views[i].pane {
+          _ = views.first { $0.pane == previous }?.action("clear_selection")
+        }
         chosen = (views[i].pane, remaining)
         ordinal = index + 1
         store?.focus = views[i].pane

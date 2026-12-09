@@ -44,9 +44,10 @@ fn refresh(list: &gtk::Box, action: Action, agent: Option<Agent>) {
                 while let Some(child) = list.first_child() {
                     list.remove(&child);
                 }
-                list.append(&message(
-                    "The skill provides Jam commands. The hook reports agent activity.",
-                ));
+                let explanation =
+                    message("The skill provides Jam commands. The hook reports agent activity.");
+                explanation.set_selectable(false);
+                list.append(&explanation);
                 for report in reports {
                     row(&list, report);
                 }
