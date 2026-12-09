@@ -17,13 +17,14 @@ struct Drag {
     slots: Vec<gtk::Widget>,
     centers: Vec<f64>,
     grab_offset: f64,
+    hotspot: (i32, i32),
     origin: usize,
     index: Cell<usize>,
     css: gtk::CssProvider,
 }
 
 impl Drag {
-    fn new(desktop: &Rc<Desktop>, button: &gtk::Button, tab: &str, x: f64) -> Option<Self> {
+    fn new(desktop: &Rc<Desktop>, button: &gtk::Button, tab: &str, x: f64, y: f64) -> Option<Self> {
         let slot = button.ancestor(gtk::Revealer::static_type())?;
         let row = slot.parent()?.downcast::<gtk::Box>().ok()?;
         let slots: Vec<_> =
@@ -83,6 +84,7 @@ impl Drag {
             slots,
             centers,
             grab_offset,
+            hotspot: (x.round() as i32, y.round() as i32),
             origin,
             index: Cell::new(origin),
             css,
@@ -170,10 +172,8 @@ pub fn source(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &str) {
         active,
         #[upgrade_or]
         None,
-        move |source, x, y| {
-            let drag = DraggedTab(Rc::new(Drag::new(&desktop, &button, &tab, x)?));
-            let icon = gtk::WidgetPaintable::new(Some(&button)).current_image();
-            source.set_icon(Some(&icon), x.round() as i32, y.round() as i32);
+        move |_, x, y| {
+            let drag = DraggedTab(Rc::new(Drag::new(&desktop, &button, &tab, x, y)?));
             let value = drag.to_value();
             active.replace(Some(drag));
             Some(gdk::ContentProvider::for_value(&value))
@@ -182,8 +182,22 @@ pub fn source(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &str) {
     source.connect_drag_begin(glib::clone!(
         #[strong]
         active,
-        move |_, _| {
+        #[weak]
+        button,
+        move |_, drag| {
             if let Some(DraggedTab(d)) = &*active.borrow() {
+                // Snapshot the label and icons. A snapshot of the whole button
+                // also carries its keyboard focus ring into the drag surface.
+                let content = gtk::WidgetPaintable::new(button.child().as_ref()).current_image();
+                let copy = gtk::Button::builder()
+                    .css_classes(button.css_classes())
+                    .focusable(false)
+                    .child(&gtk::Picture::for_paintable(&content))
+                    .build();
+                let icon = gtk::DragIcon::for_drag(drag);
+                icon.add_css_class("jam-desktop");
+                icon.set_child(Some(&copy));
+                drag.set_hotspot(d.hotspot.0, d.hotspot.1);
                 d.slots[d.origin].set_opacity(0.);
             }
         }

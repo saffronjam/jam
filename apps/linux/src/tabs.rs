@@ -13,6 +13,7 @@ pub(super) struct Strip {
 impl Strip {
     pub fn new() -> Self {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        row.add_css_class("jam-tab-strip");
         row.set_margin_start(6);
         row.set_margin_end(6);
         crate::tab_drag::strip(&row);

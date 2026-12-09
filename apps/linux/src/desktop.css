@@ -26,6 +26,9 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 28px; padding: 0 12px; }
 .jam-tab.flat { border: 1px solid alpha(currentColor, .17); }
 .jam-tab.raised { background: @jam_selection; color: white; }
+/* The moving tabs already show the drop position. Adwaita otherwise paints
+   an inset ring around the active drop target, including the whole strip. */
+.jam-tab-strip:drop(active), .jam-tab-reorder .jam-tab:drop(active) { box-shadow: none; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
 .jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
