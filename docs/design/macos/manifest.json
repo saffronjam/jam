@@ -2119,7 +2119,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck two local terminals, the offline machine and readiness of Upgrade and Restart.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck two local terminals, the offline machine and readiness of Upgrade and Restart.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the Jam product name and release version together in the consent heading."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

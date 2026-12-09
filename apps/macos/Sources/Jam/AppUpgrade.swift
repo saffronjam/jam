@@ -638,7 +638,7 @@ struct AppUpgradeSheet: View {
       } else if controller.phase == .launching || controller.phase == .applying {
         UpgradeProgress(message: "Installing the update and restarting Jam…")
       } else if let stage = controller.staged {
-        Text(stage.staged.release.version).font(.title3.weight(.semibold))
+        Text("Jam \(stage.staged.release.version)").font(.title3.weight(.semibold))
         Text(
           "Jam and the following servers will restart. Running shell jobs may end. Workspace layouts and saved agent conversations are preserved."
         )
