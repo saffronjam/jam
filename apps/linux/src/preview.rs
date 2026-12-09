@@ -1,7 +1,7 @@
 use crate::window::Desktop;
 use adw::prelude::*;
 use anyhow::{Context, Result, bail, ensure};
-use gtk::{Orientation, gdk, gio, glib};
+use gtk::{Orientation, gio, glib};
 use jam_client::{endpoint, links::Location};
 use jam_core::{
     Message, Request,
@@ -9,7 +9,6 @@ use jam_core::{
 };
 use std::{
     cell::{Cell, RefCell},
-    io::Write,
     path::{Path, PathBuf},
     rc::{Rc, Weak},
     sync::{
@@ -19,10 +18,10 @@ use std::{
 };
 
 pub(super) const PAGE: u64 = 64 * 1024;
-const CHUNK: u64 = 512 * 1024;
+pub(super) const CHUNK: u64 = 512 * 1024;
 const MARKDOWN_LIMIT: u64 = 2 * 1024 * 1024;
 
-fn read(pane: &str, path: &str, op: PreviewRead) -> Result<PreviewFile> {
+pub(super) fn read(pane: &str, path: &str, op: PreviewRead) -> Result<PreviewFile> {
     match endpoint::call(
         endpoint::of(pane),
         Request::FilePreview {
@@ -54,75 +53,24 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
     Ok(bytes)
 }
 
-pub(super) fn markdown_image(
-    pane: &str,
-    directory: &Path,
-    relative: &str,
-) -> Result<(Vec<u8>, String)> {
-    let relative = Path::new(relative);
-    ensure!(
-        relative.is_relative() && !relative.as_os_str().is_empty(),
-        "Expected a relative image path"
-    );
-    let candidate = directory.join(relative);
-    let info = read(
-        pane,
-        candidate.to_str().context("Invalid image path")?,
-        PreviewRead::Inspect,
-    )?;
-    // Inspect returns the canonical path on the pane's machine, including resolved symlinks.
-    ensure!(
-        info.path.starts_with(directory) && (1..=8 * 1024 * 1024).contains(&info.size),
-        "Image unavailable"
-    );
-    let sample = chunk(pane, &info, 0, info.size.min(8192))?;
-    let (kind, _) = gio::content_type_guess(None::<&Path>, sample.as_slice());
-    let mime = gio::content_type_get_mime_type(&kind).context("Unknown image format")?;
-    ensure!(
-        matches!(
-            mime.as_str(),
-            "image/png"
-                | "image/jpeg"
-                | "image/gif"
-                | "image/webp"
-                | "image/tiff"
-                | "image/bmp"
-                | "image/heif"
-                | "image/heic"
-                | "image/avif"
-        ),
-        "Unsupported image format"
-    );
-    let mut bytes = sample;
-    while (bytes.len() as u64) < info.size {
-        let offset = bytes.len() as u64;
-        bytes.extend(chunk(pane, &info, offset, CHUNK.min(info.size - offset))?);
-    }
-    Ok((bytes, mime.into()))
-}
-
+#[derive(Clone)]
 enum Content {
     Text {
-        source: String,
+        source: Arc<str>,
         path: PathBuf,
         markdown: bool,
         offset: u64,
         info: PreviewFile,
-        target: Option<(usize, u64)>,
+        target: Option<i32>,
     },
-    Image(Vec<u8>),
-    Movie(PathBuf, Option<tempfile::NamedTempFile>),
+    Image(crate::preview_image::Image),
+    Movie(PreviewFile),
 }
 
-fn fetch(
-    pane: &str,
-    location: &Location,
-    page: Option<u64>,
-    cancel: &AtomicBool,
-) -> Result<(PathBuf, Content)> {
+fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBuf, Content)> {
     let machine = endpoint::of(pane);
-    let git = match endpoint::call(machine, Request::Capabilities) {
-        Ok(Message::Capabilities(caps)) if caps.iter().any(|c| c == "file_preview") => {
+    let git = match endpoint::call(machine, Request::Capabilities)? {
+        Message::Capabilities(caps) if caps.iter().any(|c| c == "file_preview") => {
             caps.iter().any(|c| c == "file_preview_git")
         }
         _ => bail!("Update this machine’s Jam server to preview files."),
@@ -136,28 +84,11 @@ fn fetch(
         .unwrap_or("")
         .to_lowercase();
     if matches!(ext.as_str(), "mov" | "mp4") {
-        if machine.is_empty() {
-            return Ok((f.path.clone(), Content::Movie(f.path, None)));
-        }
-        let mut file = tempfile::Builder::new()
-            .suffix(&format!(".{ext}"))
-            .tempfile()?;
-        let mut at = 0;
-        while at < f.size {
-            ensure!(!cancel.load(Ordering::Relaxed), "Preview closed");
-            let bytes = chunk(pane, &f, at, CHUNK.min(f.size - at))?;
-            file.write_all(&bytes)?;
-            at += bytes.len() as u64;
-        }
-        file.flush()?;
-        return Ok((f.path, Content::Movie(file.path().into(), Some(file))));
+        return Ok((f.path.clone(), Content::Movie(f)));
     }
     let sample = chunk(pane, &f, 0, f.size.min(8192))?;
-    let image = matches!(
-        ext.as_str(),
-        "png" | "jpeg" | "jpg" | "gif" | "webp" | "avif" | "tif" | "tiff" | "bmp" | "heif" | "heic"
-    ) || sample.starts_with(b"\x89PNG\r\n\x1a\n")
-        || sample.starts_with(&[255, 216, 255]);
+    let mime = crate::preview_image::raster_mime(&sample, &f.path);
+    let image = mime.is_some();
     if image {
         ensure!(
             f.size <= 32 * 1024 * 1024,
@@ -171,10 +102,7 @@ fn fetch(
     }
     let markdown = matches!(ext.as_str(), "md" | "markdown");
     let complete = image || (markdown && f.size <= MARKDOWN_LIMIT);
-    let target = if page.is_none()
-        && !image
-        && let Some(line) = location.line
-    {
+    let target = if !image && let Some(line) = location.line {
         read(
             pane,
             path,
@@ -187,11 +115,18 @@ fn fetch(
     } else {
         None
     };
+    let filename = f.path.file_name().unwrap_or_default().to_string_lossy();
+    let tail = location.line.is_none()
+        && (ext == "log"
+            || filename
+                .rsplit_once(".log.")
+                .is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())));
     let offset = if complete {
         0
+    } else if tail {
+        f.size.saturating_sub(PAGE)
     } else {
-        page.unwrap_or_else(|| target.unwrap_or(0).saturating_sub(PAGE / 4))
-            .min(f.size)
+        target.unwrap_or(0).min(f.size).saturating_sub(PAGE / 4)
     };
     let length = if complete {
         f.size
@@ -205,8 +140,11 @@ fn fetch(
         let n = bytes.len() as u64;
         bytes.extend(chunk(pane, &f, offset + n, CHUNK.min(length - n))?);
     }
-    if image {
-        return Ok((f.path, Content::Image(bytes)));
+    if let Some(mime) = mime {
+        return Ok((
+            f.path,
+            Content::Image(crate::preview_image::Image::decode(bytes, mime)?),
+        ));
     }
     if git {
         f.git = read(
@@ -220,19 +158,28 @@ fn fetch(
         .and_then(|v| v.git);
     }
     let (offset, source) = crate::source::decode(offset, &bytes, f.size)?;
-    let selection = target
-        .and_then(|position| bytes.get(..usize::try_from(position.checked_sub(offset)?).ok()?))
-        .map(|prefix| {
-            let line = String::from_utf8_lossy(prefix)
+    let selection = if tail {
+        Some(source.chars().count() as i32)
+    } else {
+        target.and_then(|pos| {
+            let at = usize::try_from(pos.checked_sub(offset)?).ok()?;
+            let start = source.get(..at)?.chars().count();
+            let column = location.column.unwrap_or(1).saturating_sub(1) as usize;
+            let mut used = 0;
+            let advance = source[at..]
                 .chars()
-                .filter(|c| *c == '\n')
+                .take_while(|c| {
+                    used += c.len_utf16();
+                    *c != '\n' && used <= column
+                })
                 .count();
-            (line, location.column.unwrap_or(1).saturating_sub(1))
-        });
+            Some((start + advance) as i32)
+        })
+    };
     Ok((
         f.path.clone(),
         Content::Text {
-            source,
+            source: source.into(),
             path: f.path.clone(),
             markdown,
             offset,
@@ -246,12 +193,13 @@ pub struct Drawer {
     pub view: gtk::Box,
     desktop: Weak<Desktop>,
     tab: String,
-    pane: String,
+    pub(super) pane: String,
     location: Location,
     body: gtk::Box,
     expand: gtk::Button,
     header: gtk::Box,
-    is_movie: Cell<bool>,
+    image: RefCell<Option<crate::preview_image::Canvas>>,
+    movie: RefCell<Option<crate::movie_stream::Registration>>,
     mode: Rc<RefCell<String>>,
     initial_changes: Cell<bool>,
     owner_dialog: glib::WeakRef<adw::Dialog>,
@@ -259,19 +207,30 @@ pub struct Drawer {
     resolved: RefCell<Option<String>>,
     expanded: RefCell<Option<adw::Dialog>>,
     dialog_parent: RefCell<glib::WeakRef<gtk::Paned>>,
-    media: RefCell<Option<tempfile::NamedTempFile>>,
+    content: RefCell<Option<Rc<Content>>>,
+    source: RefCell<Option<Rc<crate::source::Window>>>,
+    child: RefCell<Weak<Drawer>>,
+    web: RefCell<Vec<crate::markdown::Document>>,
+    refresh_after_edit: Cell<bool>,
+    expand_on_load: Cell<bool>,
     cancel: RefCell<Arc<AtomicBool>>,
 }
 
 impl Drawer {
     pub fn new(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
+        let drawer = Self::surface(desktop, tab, pane, location);
+        drawer.load(false);
+        drawer
+    }
+    fn surface(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
         let view = gtk::Box::new(Orientation::Vertical, 4);
         view.set_size_request(190, -1);
-        view.add_css_class("view");
+        view.add_css_class("jam-file-preview");
         let header = gtk::Box::new(Orientation::Horizontal, 4);
         header.set_margin_start(8);
         header.set_margin_end(6);
         let title = gtk::Label::builder()
+            .css_classes(["jam-preview-filename"])
             .label(
                 Path::new(&location.path)
                     .file_name()
@@ -298,6 +257,7 @@ impl Drawer {
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
         view.append(&body);
+        expand.set_sensitive(false);
         let drawer = Rc::new(Self {
             view,
             desktop: Rc::downgrade(desktop),
@@ -307,7 +267,8 @@ impl Drawer {
             body,
             expand: expand.clone(),
             header,
-            is_movie: Default::default(),
+            image: Default::default(),
+            movie: Default::default(),
             mode: Default::default(),
             initial_changes: Default::default(),
             owner_dialog: Default::default(),
@@ -315,7 +276,12 @@ impl Drawer {
             resolved: Default::default(),
             expanded: Default::default(),
             dialog_parent: Default::default(),
-            media: Default::default(),
+            content: Default::default(),
+            source: Default::default(),
+            child: Default::default(),
+            web: Default::default(),
+            refresh_after_edit: Default::default(),
+            expand_on_load: Default::default(),
             cancel: Default::default(),
         });
         close.connect_clicked(glib::clone!(
@@ -345,6 +311,13 @@ impl Drawer {
                 if let (Some(d), Some(path)) =
                     (drawer.desktop.upgrade(), drawer.resolved.borrow().clone())
                 {
+                    if let Some(parent) = d.drawer_for(&drawer.tab) {
+                        parent.refresh_after_edit.set(true);
+                        let dialog = parent.expanded.borrow().clone();
+                        if let Some(dialog) = dialog {
+                            dialog.close();
+                        }
+                    }
                     d.request(Request::EditPreviewFile {
                         pane: drawer.pane.clone(),
                         path,
@@ -352,37 +325,70 @@ impl Drawer {
                 }
             }
         ));
-        drawer.load(None);
+        drawer.view.connect_map(glib::clone!(
+            #[weak]
+            drawer,
+            move |_| {
+                if drawer.refresh_after_edit.replace(false) {
+                    drawer.load(true);
+                }
+            }
+        ));
         drawer
     }
     pub fn attach(&self, split: &gtk::Paned) {
         self.dialog_parent.replace(split.downgrade());
-        if !self.is_movie.get() || self.expanded.borrow().is_none() {
+        if self.movie.borrow().is_none() || self.expanded.borrow().is_none() {
             if let Some(parent) = self.view.parent().and_downcast::<gtk::Paned>() {
                 parent.set_end_child(None::<&gtk::Widget>);
             }
             split.set_end_child(Some(&self.view));
         }
     }
+    pub fn is_expanded(&self) -> bool {
+        self.expanded.borrow().is_some()
+    }
+    pub(super) fn resize_expanded(&self, width: i32, height: i32) {
+        if let Some(dialog) = self.expanded.borrow().as_ref() {
+            dialog.set_content_width((width * 9 / 10).max(300));
+            dialog.set_content_height((height * 9 / 10).max(220));
+        }
+    }
+    pub fn follow_expanded(&self) {
+        self.expand_on_load.set(true);
+    }
+    pub fn dismiss_expanded(&self) {
+        let dialog = self.expanded.borrow().clone();
+        if let Some(d) = dialog {
+            d.close();
+        }
+    }
+    pub fn apply_theme(&self, theme: crate::theme::Theme) {
+        if let Some(source) = self.source.borrow().as_ref() {
+            source.apply_theme(theme);
+        }
+        for document in self.web.borrow().iter() {
+            document.apply_theme(theme);
+        }
+        if let Some(child) = self.child.borrow().upgrade() {
+            child.apply_theme(theme);
+        }
+    }
     fn expand(self: &Rc<Self>, changes: bool) {
         let Some(desktop) = self.desktop.upgrade() else {
             return;
         };
-        if self.is_movie.get()
+        if self.movie.borrow().is_some()
             && let Some(split) = self.dialog_parent.borrow().upgrade()
         {
             split.set_end_child(None::<&gtk::Widget>);
         }
-        let dialog = adw::Dialog::builder()
-            .title("File preview")
-            .content_width(800)
-            .content_height(550)
-            .build();
-        let expanded = if self.is_movie.get() {
+        let dialog = adw::Dialog::builder().title("File preview").build();
+        let expanded = if self.movie.borrow().is_some() {
             self.expand.set_visible(false);
             None
         } else {
-            let child = Self::new(
+            let child = Self::surface(
                 &desktop,
                 self.tab.clone(),
                 self.pane.clone(),
@@ -392,6 +398,16 @@ impl Drawer {
             child.expand.set_visible(false);
             child.mode.replace(self.mode.borrow().clone());
             child.initial_changes.set(changes);
+            let Some(content) = self.content.borrow().clone() else {
+                return;
+            };
+            child.content.replace(Some(content.clone()));
+            child.resolved.replace(self.resolved.borrow().clone());
+            let snapshot = self.source.borrow().as_ref().and_then(|s| s.snapshot());
+            if let Err(e) = child.show((*content).clone(), snapshot) {
+                child.body.append(&error_page(&e.to_string()));
+            }
+            self.child.replace(Rc::downgrade(&child));
             Some(child)
         };
         dialog.set_child(Some(
@@ -403,6 +419,9 @@ impl Drawer {
             move |dialog| {
                 dialog.set_child(None::<&gtk::Widget>);
                 d.expanded.take();
+                if let Some(image) = d.image.borrow().as_ref() {
+                    image.set_covered(false);
+                }
                 if expanded.is_some() {
                     return;
                 }
@@ -412,23 +431,31 @@ impl Drawer {
                 }
             }
         ));
+        if let Some(image) = self.image.borrow().as_ref() {
+            image.set_covered(true);
+        }
         self.expanded.replace(Some(dialog.clone()));
+        self.resize_expanded(desktop.view.width(), desktop.view.height());
         dialog.present(Some(&desktop.view));
     }
     fn compare(self: &Rc<Self>, pages: &gtk::Stack, info: &PreviewFile) {
         use jam_core::file_preview::Change;
-        let container = gtk::Box::new(Orientation::Vertical, 4);
-        pages.add_named(&container, Some("changes"));
-        let Some(change) = info.git.clone() else {
+        let Some(Change::Modified { blob }) = info.git.clone() else {
             return;
         };
-        let loading = gtk::Spinner::new();
-        loading.start();
+        let container = gtk::Box::new(Orientation::Vertical, 4);
+        pages.add_named(&container, Some("changes"));
+        let loading = loading_spinner();
         container.append(&loading);
         let info = info.clone();
         let pane = self.pane.clone();
+        let complete = match self.content.borrow().as_deref() {
+            Some(Content::Text {
+                source, offset: 0, ..
+            }) if source.len() as u64 == info.size => Some(source.clone()),
+            _ => None,
+        };
         let cancel = self.cancel.borrow().clone();
-        let new = change == Change::New;
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to=d)]
             self,
@@ -440,23 +467,21 @@ impl Drawer {
                         info.size <= 16 * 1024 * 1024,
                         "Split comparisons support files up to 16 MiB per side."
                     );
-                    let original = match change {
-                        Change::Modified { blob } => {
-                            let base = read(
-                                &read_pane,
-                                info.path.to_str().context("Invalid file path")?,
-                                PreviewRead::GitBase {
-                                    version: info.version.clone(),
-                                    blob,
-                                },
-                            )?;
-                            String::from_utf8(glib::base64_decode(
-                                base.data.as_deref().context("Missing committed file")?,
-                            ))
-                            .context("The committed version is not UTF-8 text.")?
-                        }
-                        Change::New => String::new(),
-                    };
+                    let base = read(
+                        &read_pane,
+                        info.path.to_str().context("Invalid file path")?,
+                        PreviewRead::GitBase {
+                            version: info.version.clone(),
+                            blob,
+                        },
+                    )?;
+                    let original = String::from_utf8(glib::base64_decode(
+                        base.data.as_deref().context("Missing committed file")?,
+                    ))
+                    .context("The committed version is not UTF-8 text.")?;
+                    if let Some(working) = complete {
+                        return Ok((original, working));
+                    }
                     let mut bytes = Vec::new();
                     while (bytes.len() as u64) < info.size {
                         ensure!(!cancel.load(Ordering::Relaxed), "Preview closed");
@@ -469,7 +494,9 @@ impl Drawer {
                     }
                     Ok((
                         original,
-                        String::from_utf8(bytes).context("The working file is not UTF-8 text.")?,
+                        String::from_utf8(bytes)
+                            .context("The working file is not UTF-8 text.")?
+                            .into(),
                     ))
                 })
                 .await;
@@ -478,32 +505,22 @@ impl Drawer {
                     .map_err(|_| anyhow::anyhow!("Comparison stopped"))
                     .and_then(|r| r)
                     .and_then(|(original, working)| {
-                        if new {
-                            container.append(&crate::usage::text("New file"));
-                            let text = gtk::TextView::builder()
-                                .editable(false)
-                                .monospace(true)
-                                .build();
-                            text.add_css_class("jam-new-file");
-                            text.buffer().set_text(&working);
-                            Ok(gtk::ScrolledWindow::builder()
-                                .child(&text)
-                                .vexpand(true)
-                                .build()
-                                .upcast())
-                        } else {
-                            crate::markdown::comparison(
-                                &path,
-                                &pane,
-                                &original,
-                                &working,
-                                d.location.line.unwrap_or(0),
-                                d.desktop
-                                    .upgrade()
-                                    .map(|d| d.current_theme())
-                                    .unwrap_or_default(),
-                            )
-                        }
+                        crate::markdown::comparison(
+                            &path,
+                            &pane,
+                            &original,
+                            &working,
+                            d.location.line.unwrap_or(0),
+                            d.desktop
+                                .upgrade()
+                                .map(|d| d.current_theme())
+                                .unwrap_or_default(),
+                        )
+                        .map(|document| {
+                            let widget = document.view.clone();
+                            d.web.borrow_mut().push(document);
+                            widget
+                        })
                     });
                 match doc {
                     Ok(widget) => {
@@ -520,18 +537,46 @@ impl Drawer {
             self.body.remove(&c);
         }
     }
-    fn load(self: &Rc<Self>, page: Option<u64>) {
+    fn load(self: &Rc<Self>, if_changed: bool) {
+        let old = if if_changed {
+            self.content.borrow().clone()
+        } else {
+            None
+        };
+        let version = old.as_deref().and_then(|content| match content {
+            Content::Text { info, .. } => Some((info.path.clone(), info.version.clone())),
+            _ => None,
+        });
         self.cancel.borrow().store(true, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancel.replace(cancel.clone());
         let pane = self.pane.clone();
         let location = self.location.clone();
-        self.clear();
-        self.body.append(&crate::usage::text("Loading preview…"));
+        if !if_changed {
+            self.clear();
+            self.body.append(&loading_spinner());
+        }
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let token = cancel.clone();
-            let result = gio::spawn_blocking(move || fetch(&pane, &location, page, &token)).await;
+            let result = gio::spawn_blocking(move || {
+                if let Some((path, version)) = version
+                    && read(
+                        &pane,
+                        path.to_str().context("Invalid file path")?,
+                        PreviewRead::Inspect,
+                    )?
+                    .version
+                        == version
+                {
+                    return Ok(None);
+                }
+                fetch(&pane, &location, &token).map(Some)
+            })
+            .await;
+            if matches!(result, Ok(Ok(None))) {
+                return;
+            }
             if cancel.load(Ordering::Relaxed) {
                 return;
             }
@@ -539,26 +584,63 @@ impl Drawer {
                 return;
             };
             d.clear();
+            while let Some(control) = d.edit.prev_sibling().filter(|w| w.prev_sibling().is_some()) {
+                d.header.remove(&control);
+            }
+            d.image.take();
+            d.movie.take();
+            d.source.take();
+            d.web.borrow_mut().clear();
+            d.content.take();
+            d.expand.set_sensitive(false);
+            d.edit.set_sensitive(false);
             if let Err(e) = result
                 .map_err(|_| anyhow::anyhow!("File reader stopped"))
                 .and_then(|r| r)
-                .and_then(|(path, content)| {
+                .and_then(|loaded| {
+                    let Some((path, content)) = loaded else {
+                        return Ok(());
+                    };
                     d.resolved.replace(path.to_str().map(str::to_owned));
                     d.edit.set_sensitive(d.resolved.borrow().is_some());
-                    d.show(content)
+                    d.content.replace(Some(Rc::new(content.clone())));
+                    d.show(content, None)?;
+                    d.expand.set_sensitive(true);
+                    if d.expand_on_load.replace(false) {
+                        d.expand(false);
+                    }
+                    Ok(())
                 })
             {
-                d.body.append(&error_page(&e.to_string()));
+                let scroll = gtk::ScrolledWindow::builder().vexpand(true).build();
+                show_error(&scroll, &e.to_string(), Some(d.reload_button()));
+                d.body.append(&scroll);
             }
         });
     }
-    fn show(self: &Rc<Self>, content: Content) -> Result<()> {
+    pub(super) fn reload_button(self: &Rc<Self>) -> gtk::Button {
+        let retry = gtk::Button::with_label("Reload");
+        retry.connect_clicked(glib::clone!(
+            #[weak(rename_to=d)]
+            self,
+            move |_| d.load(false)
+        ));
+        retry
+    }
+    fn show(
+        self: &Rc<Self>,
+        content: Content,
+        snapshot: Option<crate::source::Snapshot>,
+    ) -> Result<()> {
         match content {
-            Content::Movie(path, temp) => {
+            Content::Movie(info) => {
                 self.edit.set_visible(false);
-                self.is_movie.set(true);
-                self.media.replace(temp);
-                let stream = gtk::MediaFile::for_filename(path);
+                let (stream, registration) = crate::movie_stream::open(
+                    self.pane.clone(),
+                    info,
+                    self.cancel.borrow().clone(),
+                )?;
+                self.movie.replace(Some(registration));
                 let picture = gtk::Picture::for_paintable(&stream);
                 picture.set_vexpand(true);
                 picture.set_content_fit(gtk::ContentFit::Contain);
@@ -584,8 +666,42 @@ impl Drawer {
                         }
                     }
                 ));
-                self.body.append(&picture);
-                self.body.append(&gtk::MediaControls::new(Some(&stream)));
+                picture.connect_unmap(glib::clone!(
+                    #[weak]
+                    stream,
+                    #[weak]
+                    picture,
+                    move |_| {
+                        glib::idle_add_local_once(glib::clone!(
+                            #[weak]
+                            stream,
+                            #[weak]
+                            picture,
+                            move || {
+                                if !picture.is_mapped() {
+                                    stream.pause();
+                                }
+                            }
+                        ));
+                    }
+                ));
+                let movie = gtk::Overlay::builder()
+                    .child(&picture)
+                    .vexpand(true)
+                    .build();
+                let spinner = loading_spinner();
+                movie.add_overlay(&spinner);
+                stream
+                    .bind_property("prepared", &spinner, "visible")
+                    .invert_boolean()
+                    .sync_create()
+                    .build();
+                self.body.append(&movie);
+                let controls = gtk::MediaControls::new(Some(&stream));
+                controls.set_margin_start(8);
+                controls.set_margin_end(8);
+                controls.set_margin_bottom(12);
+                self.body.append(&controls);
                 let show_error = glib::clone!(
                     #[weak(rename_to = drawer)]
                     self,
@@ -599,41 +715,12 @@ impl Drawer {
                 stream.connect_error_notify(show_error.clone());
                 show_error(&stream);
             }
-            Content::Image(bytes) => {
+            Content::Image(image) => {
                 self.edit.set_visible(false);
-                let texture = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes))?;
-                let picture = gtk::Picture::for_paintable(&texture);
-                picture.set_content_fit(gtk::ContentFit::Contain);
-                let scroll = gtk::ScrolledWindow::builder()
-                    .child(&picture)
-                    .hexpand(true)
-                    .vexpand(true)
-                    .build();
+                let (scroll, canvas) =
+                    image.canvas(&self.header, &self.header.first_child().unwrap());
+                self.image.replace(Some(canvas));
                 self.body.append(&scroll);
-                let row = gtk::Box::new(Orientation::Horizontal, 4);
-                let fit = gtk::Button::with_label("Fit");
-                let actual = gtk::Button::with_label("100%");
-                fit.connect_clicked(glib::clone!(
-                    #[weak]
-                    picture,
-                    move |_| {
-                        picture.set_halign(gtk::Align::Fill);
-                        picture.set_valign(gtk::Align::Fill);
-                        picture.set_size_request(-1, -1);
-                    }
-                ));
-                actual.connect_clicked(glib::clone!(
-                    #[weak]
-                    picture,
-                    move |_| {
-                        picture.set_halign(gtk::Align::Center);
-                        picture.set_valign(gtk::Align::Center);
-                        picture.set_size_request(texture.width(), texture.height());
-                    }
-                ));
-                row.append(&fit);
-                row.append(&actual);
-                self.body.append(&row);
             }
             Content::Text {
                 source,
@@ -658,54 +745,79 @@ impl Drawer {
                     .vexpand(true)
                     .build();
                 let pages = gtk::Stack::builder().vexpand(true).hexpand(true).build();
-                pages.add_named(&scroll, Some("raw"));
+                let raw = gtk::Overlay::builder().child(&scroll).build();
+                pages.add_named(&raw, Some("raw"));
                 let theme = self
                     .desktop
                     .upgrade()
                     .map(|d| d.current_theme())
                     .unwrap_or_default();
-                crate::source::attach(&view, &scroll, &self.pane, &info, offset, &source, theme);
+                self.edit.set_visible(true);
+                self.edit.set_sensitive(true);
+                let has_snapshot = snapshot.is_some();
+                let source_view =
+                    crate::source::attach(&view, self, &info, offset, &source, theme, snapshot);
+                raw.add_overlay(&source_view.loading);
+                self.source.replace(Some(source_view));
+
+                let changes = Rc::new(Cell::new(false));
+                let modified = matches!(
+                    info.git,
+                    Some(jam_core::file_preview::Change::Modified { .. })
+                );
                 if formatted {
-                    match crate::markdown::view(&source, &path, &self.pane) {
+                    match crate::markdown::view(&source, &path, &self.pane, theme) {
                         Ok(document) => {
-                            pages.add_named(&document, Some("formatted"));
-                            let picker = gtk::Box::new(Orientation::Horizontal, 0);
-                            picker.add_css_class("linked");
-                            picker.set_accessible_role(gtk::AccessibleRole::TabList);
-                            let mut group = None;
-                            for (name, key) in [("Raw", "raw"), ("Formatted", "formatted")] {
-                                let button = gtk::ToggleButton::builder()
-                                    .label(name)
-                                    .accessible_role(gtk::AccessibleRole::Tab)
-                                    .build();
-                                button.set_group(group.as_ref());
-                                if group.is_none() {
-                                    group = Some(button.clone());
-                                }
-                                let mode = self.mode.clone();
-                                button.connect_toggled(glib::clone!(
-                                    #[weak]
-                                    pages,
-                                    move |b| {
-                                        if b.is_active() {
-                                            mode.replace(key.into());
-                                            pages.set_visible_child_name(key);
-                                        }
-                                    }
-                                ));
-                                let chosen = self.mode.borrow().clone();
-                                button.set_active(if chosen.is_empty() {
-                                    (key == "raw") == self.location.line.is_some()
-                                } else {
-                                    key == chosen
-                                });
-                                picker.append(&button);
-                            }
-                            self.header
-                                .insert_child_after(&picker, self.header.first_child().as_ref());
+                            pages.add_named(&document.view, Some("formatted"));
+                            self.web.borrow_mut().push(document);
                         }
-                        Err(e) => self.body.append(&crate::usage::text(&e.to_string())),
+                        Err(e) => {
+                            pages.add_named(&error_page(&e.to_string()), Some("formatted"));
+                        }
                     }
+                    let picker = gtk::Box::new(Orientation::Horizontal, 0);
+                    picker.add_css_class("linked");
+                    picker.set_accessible_role(gtk::AccessibleRole::TabList);
+                    picker.update_property(&[gtk::accessible::Property::Label("Markdown view")]);
+                    let mut group = None;
+                    for (name, key) in [("Raw", "raw"), ("Formatted", "formatted")] {
+                        let button = gtk::ToggleButton::builder()
+                            .label(name)
+                            .accessible_role(gtk::AccessibleRole::Tab)
+                            .build();
+                        button.set_group(group.as_ref());
+                        if group.is_none() {
+                            group = Some(button.clone());
+                        }
+                        let mode = self.mode.clone();
+                        button.connect_toggled(glib::clone!(
+                            #[weak]
+                            pages,
+                            #[strong]
+                            changes,
+                            move |b| {
+                                if b.is_active() {
+                                    mode.replace(key.into());
+                                    pages.set_visible_child_name(
+                                        if key == "raw" && modified && changes.get() {
+                                            "changes"
+                                        } else {
+                                            key
+                                        },
+                                    );
+                                }
+                            }
+                        ));
+                        let chosen = self.mode.borrow().clone();
+                        button.set_active(if chosen.is_empty() {
+                            (key == "raw") == self.location.line.is_some()
+                        } else {
+                            key == chosen
+                        });
+                        picker.append(&button);
+                    }
+                    self.header
+                        .insert_child_after(&picker, self.header.first_child().as_ref());
                 } else if markdown {
                     self.body.append(&crate::usage::text(
                         "Markdown over 2 MiB opens in Raw view.",
@@ -713,26 +825,36 @@ impl Drawer {
                 }
                 self.body.append(&pages);
                 if info.git.is_some() {
+                    let new = info.git == Some(jam_core::file_preview::Change::New);
+                    let new_label = crate::usage::text("New file");
+                    new_label.set_visible(false);
+                    if new {
+                        self.body
+                            .insert_child_after(&new_label, None::<&gtk::Widget>);
+                    }
                     let toggle = icon("view-dual-symbolic", "Show Git changes");
                     self.header
                         .insert_child_after(&toggle, self.edit.prev_sibling().as_ref());
                     let update = glib::clone!(
                         #[weak]
                         toggle,
+                        #[strong]
+                        changes,
                         move |pages: &gtk::Stack| {
-                            toggle.set_visible(
-                                pages.visible_child_name().as_deref() != Some("formatted"),
-                            );
-                            let name = if pages.visible_child_name().as_deref() == Some("changes") {
+                            let raw = pages.visible_child_name().as_deref() != Some("formatted");
+                            toggle.set_visible(raw);
+                            new_label.set_visible(new && raw && changes.get());
+                            let label = if changes.get() {
                                 "Show file"
                             } else {
                                 "Show Git changes"
                             };
-                            toggle.update_property(&[gtk::accessible::Property::Label(name)]);
+                            toggle.update_property(&[gtk::accessible::Property::Label(label)]);
+                            toggle.set_tooltip_text(Some(label));
                         }
                     );
                     update(&pages);
-                    pages.connect_visible_child_name_notify(update);
+                    pages.connect_visible_child_name_notify(update.clone());
                     toggle.connect_clicked(glib::clone!(
                         #[weak(rename_to=d)]
                         self,
@@ -743,26 +865,33 @@ impl Drawer {
                                 d.expand(true);
                                 return;
                             }
-                            if pages.visible_child_name().as_deref() == Some("changes") {
-                                pages.set_visible_child_name("raw");
-                                return;
-                            }
-                            if pages.child_by_name("changes").is_none() {
+                            let show = !changes.get();
+                            changes.set(show);
+                            if modified && show && pages.child_by_name("changes").is_none() {
                                 d.compare(&pages, &info);
                             }
-                            pages.set_visible_child_name("changes");
+                            pages.set_visible_child_name(if modified && show {
+                                "changes"
+                            } else {
+                                "raw"
+                            });
+                            update(&pages);
                         }
                     ));
                     if self.initial_changes.replace(false) {
                         toggle.emit_clicked();
                     }
                 }
-                if let Some((line, col)) = target
-                    && let Some(mut it) = view.buffer().iter_at_line(line as i32)
-                {
-                    it.forward_chars(col.min(it.chars_in_line().saturating_sub(1) as u64) as i32);
-                    view.buffer().place_cursor(&it);
-                    view.scroll_to_iter(&mut it, 0.1, true, 0., 0.25);
+                if !has_snapshot && let Some(anchor) = target {
+                    let mark = view.buffer().create_mark(
+                        None,
+                        &view.buffer().iter_at_offset(anchor),
+                        true,
+                    );
+                    view.buffer()
+                        .place_cursor(&view.buffer().iter_at_mark(&mark));
+                    view.scroll_to_mark(&mark, 0.1, true, 0., 0.25);
+                    view.buffer().delete_mark(&mark);
                 }
             }
         }
@@ -785,13 +914,28 @@ fn icon(name: &str, label: &str) -> gtk::Button {
     b
 }
 
+pub(super) fn loading_spinner() -> gtk::Spinner {
+    let spinner = gtk::Spinner::builder()
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .hexpand(true)
+        .vexpand(true)
+        .can_target(false)
+        .width_request(24)
+        .height_request(24)
+        .spinning(true)
+        .build();
+    spinner.update_property(&[gtk::accessible::Property::Label("Loading preview")]);
+    spinner
+}
+
 fn error_page(message: &str) -> gtk::ScrolledWindow {
     let scroll = gtk::ScrolledWindow::builder().vexpand(true).build();
-    show_error(&scroll, message);
+    show_error(&scroll, message, None);
     scroll
 }
 
-pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str) {
+pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Option<gtk::Button>) {
     // The daemon sends a text diagnostic. Canonicalization can also fail for
     // other reasons, so only shorten the known missing-file diagnostic.
     let (heading, detail) = message
@@ -834,6 +978,10 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str) {
         .css_classes(["dim-label"])
         .build();
     content.append(&detail);
+    if let Some(retry) = retry {
+        retry.set_halign(gtk::Align::Center);
+        content.append(&retry);
+    }
     let clamp = adw::Clamp::builder()
         .maximum_size(520)
         .child(&content)

@@ -72,9 +72,23 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends \
             adwaita-icon-theme gsettings-desktop-schemas desktop-file-utils librsvg2-common \
-            xvfb xauth xdotool dbus-x11 mesa-vulkan-drivers
+            libwebkitgtk-6.0-4 libgtk-4-media-gstreamer gstreamer1.0-plugins-good gstreamer1.0-libav \
+            heif-gdk-pixbuf webp-pixbuf-loader libheif-plugin-libde265 libheif-plugin-aomdec shared-mime-info \
+            xvfb xauth xdotool dbus-x11 mesa-vulkan-drivers python3-gi gir1.2-atspi-2.0 at-spi2-core python3-pil
           python3 scripts/release/appimage.py build/release/Jam-v*-linux-desktop-x86_64.tar.gz build/release/Jam-x86_64.AppImage
           dbus-run-session -- xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage
+      - name: Open previews offline without host WebKit or GStreamer
+        run: |
+          docker build -t jam-preview-test - <<'DOCKERFILE'
+          FROM ubuntu:24.04
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends \
+              git dbus-x11 xvfb xauth xdotool at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pil \
+              bubblewrap xdg-dbus-proxy libegl1 libgles2 libgl1-mesa-dri mesa-vulkan-drivers
+          USER ubuntu
+          DOCKERFILE
+          docker run --rm --network none --shm-size=1g -v "$PWD:/work:ro" -w /work \
+            -e XDG_RUNTIME_DIR=/tmp/runtime jam-preview-test sh -ec \
+            'mkdir -m 700 "$XDG_RUNTIME_DIR" && dbus-run-session -- xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-desktop-release

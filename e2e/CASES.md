@@ -3733,7 +3733,16 @@ Behaviors: `file-previews`.
 2. `('visible', 'Remote-only preview content')`
 3. `('absent', 'Local-only preview content')`
 4. `('click', 'Close preview', 'button')`
-5. `('remote_workspace_preserved',)`
+5. `('open_file_preview', 'markdown', True)`
+6. `('visible', 'Remote heading')`
+7. `('preview_pixels', 'magenta')`
+8. `('click', 'Close preview', 'button')`
+9. `('open_file_preview', 'movie', True)`
+10. `('preview_pixels', 'magenta', True)`
+11. `('preview_playback', True)`
+12. `('preview_pixels', 'cyan')`
+13. `('click', 'Close preview', 'button')`
+14. `('remote_workspace_preserved',)`
 
 ## PREVIEW-009: Integrations checks each supported local file format and can refresh its results
 

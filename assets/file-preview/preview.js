@@ -66,12 +66,36 @@ function previewImageSize(url, width, height) {
   }
 }
 
+// WebKitGTK supplies filtered versions of still rasters. Let the browser
+// choose one for the image's layout width and the current display density.
+function previewImageSources(url, width) {
+  const variants = [];
+  const source = new URL(url);
+  for (const pixels of [96, 160, 240, 320, 400, 512, 640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096]) {
+    if (pixels >= width) break;
+    source.pathname = "/scaled/" + pixels;
+    variants.push(source.href + " " + pixels + "w");
+  }
+  if (!variants.length) return;
+  variants.push(url + " " + width + "w");
+  for (const img of document.querySelectorAll(".image-slot img")) {
+    if (img.src !== url || img.srcset) continue;
+    const apply = () => {
+      img.sizes = "auto, (max-width: 80ch) 92vw, 80ch";
+      img.srcset = variants.join(", ");
+    };
+    if (img.parentElement.classList.contains("ready")) apply();
+    else img.addEventListener("preview-ready", apply, { once: true });
+  }
+}
+
 function showImages(main) {
   for (const img of main.querySelectorAll(".image-slot img")) {
     const reveal = async () => {
       try { await img.decode(); } catch { if (!img.naturalWidth) return; }
       sizeImage(img, img.naturalWidth, img.naturalHeight);
       img.parentElement.classList.add("ready");
+      img.dispatchEvent(new Event("preview-ready"));
     };
     const failed = () => img.parentElement.replaceWith(document.createTextNode(img.alt));
     if (img.complete) { if (img.naturalWidth) reveal(); else failed(); }

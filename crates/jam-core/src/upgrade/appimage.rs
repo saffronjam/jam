@@ -149,17 +149,30 @@ pub(crate) fn clean_environment(command: &mut Command) {
     if current().is_none() {
         return;
     }
-    for (host, key) in [
-        ("JAM_HOST_DATA_DIRS", "XDG_DATA_DIRS"),
-        ("JAM_HOST_PIXBUF_MODULE_FILE", "GDK_PIXBUF_MODULE_FILE"),
+    if let Ok(cwd) = std::env::current_dir()
+        && Some(cwd) == std::env::var_os("APPDIR").map(|dir| PathBuf::from(dir).join("usr"))
+    {
+        command.current_dir("/");
+    }
+    for key in [
+        "GDK_PIXBUF_MODULE_FILE",
+        "XDG_DATA_DIRS",
+        "GTK_PATH",
+        "GST_PLUGIN_PATH_1_0",
+        "GST_PLUGIN_SYSTEM_PATH_1_0",
+        "GST_PLUGIN_SCANNER_1_0",
+        "LIBHEIF_PLUGIN_PATH",
+        "WEBKIT_INJECTED_BUNDLE_PATH",
+        "GST_REGISTRY_1_0",
     ] {
-        if let Some(value) = std::env::var_os(host) {
+        let saved = format!("JAM_HOST_{key}");
+        if let Some(value) = std::env::var_os(&saved) {
             if value.is_empty() {
                 command.env_remove(key);
             } else {
                 command.env(key, value);
             }
-            command.env_remove(host);
+            command.env_remove(saved);
         }
     }
     for key in ["APPDIR", "APPIMAGE", "JAM_APPIMAGE_ID", "JAM_DAEMON"] {

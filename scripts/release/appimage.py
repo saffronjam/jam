@@ -10,6 +10,8 @@ import tarfile
 import tempfile
 import urllib.request
 
+from preview_runtime import stage as stage_preview_runtime
+
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = {
     "linuxdeploy": ("linuxdeploy/linuxdeploy", "1-alpha-20251107-1", "linuxdeploy-x86_64.AppImage",
@@ -73,10 +75,11 @@ def build(archive, output):
         cache = subprocess.check_output([pixbuf_setting("gdk_pixbuf_query_loaders"), *loaders], text=True)
         (prefix / "share/jam/pixbuf-loaders.cache").write_text(cache.replace(f'"{modules}/', '"'))
         loader_args = [arg for loader in loaders for arg in ("--library", loader)]
+        runtime_args = stage_preview_runtime(prefix)
         env = dict(os.environ, ARCH="x86_64", NO_STRIP="1")
         subprocess.run([tool("linuxdeploy"), "--appimage-extract-and-run", "--appdir", appdir,
                         "-d", desktop, "-i", prefix / "share/icons/hicolor/scalable/apps/dev.saffronjam.Jam.svg",
-                        *loader_args, "--custom-apprun", ROOT / "scripts/release/AppRun"], env=env, check=True)
+                        *runtime_args, *loader_args, "--custom-apprun", ROOT / "scripts/release/AppRun"], env=env, check=True)
         for binary in binaries.iterdir():
             binary.rename(prefix / "bin" / binary.name)
         schemas = prefix / "share/glib-2.0/schemas"
@@ -89,7 +92,9 @@ def build(archive, output):
         # linuxdeploy collects the library notices. Include the artwork, schemas,
         # and runtime that we add separately on the Ubuntu release builder.
         docs = prefix / "share/doc"
-        for package in ("adwaita-icon-theme", "gsettings-desktop-schemas"):
+        for package in ("adwaita-icon-theme", "gsettings-desktop-schemas", "shared-mime-info", "libwebkitgtk-6.0-4",
+                        "libgtk-4-media-gstreamer", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good",
+                        "gstreamer1.0-libav", "libheif-plugin-libde265", "libheif-plugin-aomdec"):
             (docs / package).mkdir(exist_ok=True, parents=True)
             shutil.copyfile(Path("/usr/share/doc") / package / "copyright", docs / package / "copyright")
         shutil.copyfile(ROOT / "assets/third-party/AppImage-runtime-LICENSE.txt", docs / "AppImage-runtime-LICENSE.txt")

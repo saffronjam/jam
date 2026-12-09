@@ -73,8 +73,11 @@ fn worker() -> &'static mpsc::Sender<Job> {
     static WORKER: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
     WORKER.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Job>();
+        crate::markdown::initialize_on_main_thread();
         std::thread::spawn(move || {
-            let engine = Engine::new().ok();
+            let engine = Engine::new()
+                .inspect_err(|error| eprintln!("Jam preview tokenizer: {error}"))
+                .ok();
             for (lang, source, reply) in rx {
                 if !reply.is_canceled() {
                     let _ = reply.send(
@@ -116,6 +119,16 @@ impl Highlight {
             pending: Default::default(),
         })
     }
+    pub fn apply_theme(&self, theme: Theme) {
+        for (tag, color) in self
+            .tags
+            .iter()
+            .zip(theme.syntax(adw::StyleManager::default().is_dark()))
+        {
+            tag.set_foreground(Some(&color));
+        }
+    }
+
     pub fn reset(&self) {
         self.covered.set((0, 0));
         if let Some(h) = self.pending.take() {
@@ -124,15 +137,15 @@ impl Highlight {
     }
     pub fn update(&self, view: &gtk::TextView) {
         let rect = view.visible_rect();
-        let Some(top) = view.iter_at_location(rect.x(), rect.y()) else {
+        if rect.width() <= 0 || rect.height() <= 0 {
             return;
-        };
+        }
         let buf = view.buffer();
         let total = buf.char_count();
-        let bottom = view
-            .iter_at_location(rect.x() + rect.width(), rect.y() + rect.height())
-            .map_or(total, |it| it.offset());
-        let start = top.offset();
+        let bottom =
+            crate::source::nearest(view, rect.x() + rect.width(), rect.y() + rect.height())
+                .offset();
+        let start = crate::source::nearest(view, rect.x(), rect.y()).offset();
         let (lo, hi) = self.covered.get();
         if start >= lo && bottom <= hi {
             return;

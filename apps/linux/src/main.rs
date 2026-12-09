@@ -9,14 +9,17 @@ mod find;
 mod integrations;
 mod machines;
 mod markdown;
+mod markdown_image;
 mod menu;
 mod motion;
+mod movie_stream;
 mod notifications;
 mod palette;
 mod pane_card;
 mod pane_links;
 mod pointer;
 mod preview;
+mod preview_image;
 mod preview_integrations;
 mod progress;
 mod removal;
@@ -42,6 +45,14 @@ use adw::prelude::*;
 use anyhow::{Context, Result, bail};
 use gtk::gio;
 use std::path::PathBuf;
+
+fn bundled_prefix() -> Option<PathBuf> {
+    let prefix = PathBuf::from(std::env::var_os("APPDIR")?).join("usr");
+    std::env::current_exe()
+        .ok()?
+        .starts_with(prefix.join("bin"))
+        .then_some(prefix)
+}
 
 fn launch_directory() -> Result<Option<PathBuf>> {
     let mut args = std::env::args_os().skip(1);
@@ -83,6 +94,10 @@ fn main() -> Result<()> {
         std::process::exit(if accepted { 0 } else { 1 });
     }
     let directory = launch_directory()?;
+    // The packaged WebKit resolves its release helpers relative to this prefix.
+    if let Some(prefix) = bundled_prefix() {
+        std::env::set_current_dir(prefix)?;
+    }
     let daemon = match std::env::var_os("JAM_DAEMON") {
         Some(path) => PathBuf::from(path),
         None => std::env::current_exe()?.with_file_name("jamd"),

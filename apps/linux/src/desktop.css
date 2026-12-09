@@ -70,7 +70,9 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 
 window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop overlaysplitview > sidebar, .jam-desktop .navigation-sidebar,
-.jam-desktop dialog > contents, .jam-desktop popover > contents, .jam-desktop popover > arrow {
+.jam-desktop dialog > contents, .jam-desktop popover > contents, .jam-desktop popover > arrow,
+.jam-desktop .jam-file-preview, .jam-desktop .jam-file-preview textview,
+.jam-desktop .jam-file-preview textview > text {
   background-color: @jam_bg;
 }
 .jam-desktop entry, .jam-desktop textview, .jam-desktop .boxed-list {
@@ -81,6 +83,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop popover.jam-usage-popover > arrow { background: transparent; border-color: transparent; }
 .jam-desktop dialog floating-sheet > sheet { border-radius: 24px; }
 .jam-desktop dialog bottom-sheet > sheet { border-radius: 24px 24px 0 0; }
+.jam-preview-filename { font-size: 0.9em; }
 .jam-desktop .navigation-sidebar > row:selected,
 .jam-desktop list > row:selected,
 .jam-desktop button.suggested-action {

@@ -11,7 +11,7 @@ path = "src/main.rs"
 required-features = ["desktop"]
 
 [features]
-desktop = ["dep:adw", "dep:gtk", "dep:futures-channel", "dep:futures-util", "dep:libloading", "dep:tempfile"]
+desktop = ["dep:adw", "dep:gtk", "dep:futures-channel", "dep:futures-util", "dep:libloading", "dep:tempfile", "dep:gst-base"]
 
 [dependencies]
 jam-client = { path = "../../crates/jam-client" }
@@ -21,6 +21,7 @@ serde_json.workspace = true
 libghostty-vt.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+gst-base = { package = "gstreamer-base", version = "0.25", optional = true }
 libloading = { version = "0.8", optional = true }
 tempfile = { version = "3", optional = true }
 gtk = { package = "gtk4", version = "=0.11.5", features = ["v4_14"], optional = true }

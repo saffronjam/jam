@@ -1,5 +1,6 @@
 """Drive terminal file links and observe the drawer through the native desktop."""
 
+import base64
 import io
 import json
 import shlex
@@ -23,10 +24,23 @@ def open_file(jam, recipe, remote=False):
         "quoted": '"sample notes.txt"', "git_modified": "sample.rs", "git_new": "sample.rs",
     }[recipe]
     if remote:
-        assert recipe == "text"
-        # A same-named local file makes wrong-host resolution observable.
-        (profile.repo / filename).write_text("Local-only preview content\n")
-        peer_command(profile, "cd project && printf 'Remote-only preview content\\n' > notes.txt")
+        if recipe == "text":
+            # A same-named local file makes wrong-host resolution observable.
+            (profile.repo / filename).write_text("Local-only preview content\n")
+            peer_command(profile, "cd project && printf 'Remote-only preview content\n' > notes.txt")
+        elif recipe == "markdown":
+            image = io.BytesIO()
+            Image.new("RGB", (180, 100), "#fb00fb").save(image, format="PNG")
+            data = base64.b64encode(image.getvalue()).decode()
+            doc = '# Remote heading\n\n<p align="center"><img src="assets/image.png" width="180"></p>'
+            peer_command(profile, "cd project && mkdir -p assets && printf %s " + shlex.quote(doc)
+                         + " > notes.md && printf %s " + data + " | base64 -d > assets/image.png")
+        elif recipe == "movie":
+            clip = Path(__file__).parents[1] / "fixtures/media/progress.mp4"
+            data = base64.b64encode(clip.read_bytes()).decode()
+            peer_command(profile, "cd project && printf %s " + data + " | base64 -d > clip.mp4")
+        else:
+            raise ValueError(f"Unknown remote preview recipe {recipe}")
     elif recipe in {"text", "quoted"}:
         (profile.repo / filename.strip('"')).write_text("Private drawer content\n")
     elif recipe in {"markdown", "line"}:

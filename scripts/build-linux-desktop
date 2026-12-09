@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if pkg-config --exists 'gtk4 >= 4.14' 'libadwaita-1 >= 1.5' 2>/dev/null; then
+if pkg-config --exists 'gtk4 >= 4.14' 'libadwaita-1 >= 1.5' gstreamer-base-1.0 2>/dev/null; then
     exec python3 scripts/package-linux.py --prefix build/linux
 fi
 
@@ -12,10 +12,11 @@ if [[ -z ${CONTAINERS_STORAGE_CONF:-} && -f .cache/linux-ui-storage.conf ]]; the
 fi
 image=localhost/jam-linux-desktop-sdk
 cargo_volume=jam-linux-dev-cargo
-if podman image exists localhost/jam-e2e-terminal-build; then
+if podman image exists localhost/jam-e2e-terminal-build &&
+    podman run --rm --entrypoint pkg-config localhost/jam-e2e-terminal-build --exists gstreamer-base-1.0; then
     image=localhost/jam-e2e-terminal-build
     cargo_volume=jam-linux-ui-cargo
-elif ! podman image exists "$image"; then
+else
     podman build --jobs=1 -t "$image" -f scripts/LinuxDesktop.Dockerfile scripts
 fi
 # Every checkout is mounted at /work. Keep Cargo's build outputs with that

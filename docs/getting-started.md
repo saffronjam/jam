@@ -21,14 +21,24 @@ chmod +x Jam-x86_64.AppImage
 ./Jam-x86_64.AppImage
 ```
 
+The AppImage includes GTK, the offline Markdown and syntax renderers, image and movie decoders, Jam's CLI, and its server.
+
 For CLI commands, run `./Jam-x86_64.AppImage --cli --help`. On systems without FUSE, launch with `APPIMAGE_EXTRACT_AND_RUN=1 ./Jam-x86_64.AppImage`.
 
 ## Open a workspace
 
-Choose **Open Workspace…** and select your project folder. Use **New Worktree** to work on a new or existing Git branch. Control-click a file path in terminal output to preview it beside the terminal.
+Choose **Open Workspace…** and select your project folder. Use **New Worktree** to work on a new or existing Git branch.
 
 To work with Claude Code or Codex, install and sign in to the agent on the machine where it will run. Enable it in **Settings → Agents**. To delegate tasks across worktrees, right-click a workspace and add a [coordinator](coordinators.md).
 
 To work over SSH, choose **Add Machine** in the sidebar and enter your SSH destination. See [remote workspaces](remote-workspaces.md) for server requirements and connection options.
 
 Check for updates in **Settings → General**. See [upgrading Jam](upgrading.md) for CLI commands and what happens to running sessions.
+
+## File previews
+
+Control-click a file path in terminal output to preview it beside the terminal. The expand button opens a larger view. Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables, Mermaid diagrams, supported inline HTML, and images from the document’s directory. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
+
+In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
+
+Images open fitted to the drawer. Choose **100%** to inspect individual pixels. Animated GIFs play while visible. MP4 and MOV files use native playback controls and keep their playback position when expanded. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.

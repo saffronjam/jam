@@ -55,24 +55,25 @@ pub fn install(group: &adw::PreferencesGroup) {
                 if generation.get() != current {
                     return;
                 }
-                let capabilities = match result {
-                    Ok(Ok(Message::Capabilities(v))) => v,
-                    _ => Vec::new(),
+                let machine_error = match result {
+                    Ok(Ok(Message::Capabilities(caps)))
+                        if caps.iter().any(|s| s == "file_preview") =>
+                    {
+                        None
+                    }
+                    Ok(Ok(Message::Capabilities(_))) => Some("Update the Jam server"),
+                    _ => Some("Machine unavailable"),
                 };
-                let supported = capabilities.iter().any(|s| s == "file_preview");
                 let (md, mermaid) = crate::markdown::availability();
                 let image = gtk::gdk_pixbuf::Pixbuf::formats()
                     .iter()
                     .any(|f| f.name().as_deref() == Some("png"));
-                let media = gtk::MediaFile::new()
-                    .type_()
-                    .name()
-                    .contains("GstMediaFile");
+                let media = crate::movie_stream::available();
                 for (label, available) in
                     labels.iter().zip([true, image, md, mermaid, media, media])
                 {
-                    label.set_label(if !supported {
-                        "Update the Jam server"
+                    label.set_label(if let Some(error) = machine_error {
+                        error
                     } else if available {
                         "Available"
                     } else {

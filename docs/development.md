@@ -3,7 +3,7 @@
 Install Python 3.11 or later, Rust through rustup, and [just](https://github.com/casey/just). The repository pins Rust and downloads a checksum-verified Zig toolchain.
 
 - **macOS** requires Xcode 26.5 or Command Line Tools with macOS SDK 26.5. Local builds and CI use the same [SDK pin](../scripts/macos-toolchain.json).
-- **Linux** requires an x86-64 Wayland desktop. For a native build, install GTK 4.14+ and libadwaita 1.5+ development packages, a C/C++ toolchain, and libclang. On Fedora Atomic, `just dev` can build with rootless Podman and launch on the host. Terminal rendering uses Vulkan, formatted previews use WebKitGTK 6.0, and video playback uses GTK’s GStreamer backend.
+- **Linux** requires an x86-64 Wayland desktop. For a native build, install GTK 4.14+, libadwaita 1.5+, and GStreamer base development packages, a C/C++ toolchain, and libclang. On Fedora Atomic, `just dev` can build with rootless Podman and launch on the host. Terminal rendering uses Vulkan, formatted previews use WebKitGTK 6.0, and video playback uses GTK’s GStreamer backend.
 
 Run this from the checkout to build and launch Jam.
 

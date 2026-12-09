@@ -327,7 +327,10 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     detail_size.connect_resize(glib::clone!(
         #[weak]
         desktop,
-        move |_, width, _| {
+        move |_, width, height| {
+            if let Some(drawer) = desktop.drawer_for(&desktop.tab.borrow()) {
+                drawer.resize_expanded(width, height);
+            }
             let cap =
                 ((width as f64 * 0.62) as i32).min(width - desktop.updates.view.width() - 102);
             desktop
@@ -389,9 +392,16 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                     column: (column > 0).then_some(column),
                 };
                 let drawer = crate::preview::Drawer::new(&desktop, tab.clone(), pane, location);
+                if let Some(old) = desktop.drawer_for(&tab).filter(|d| d.is_expanded()) {
+                    old.dismiss_expanded();
+                    drawer.follow_expanded();
+                }
+                let opening = split.end_child().is_none();
                 drawer.attach(&split);
                 desktop.drawers.borrow_mut().insert(tab, drawer);
-                animate_drawer(&split, true, &desktop.drawer_generation);
+                if opening {
+                    animate_drawer(&split, true, &desktop.drawer_generation);
+                }
             }
         }
     ));
@@ -699,6 +709,9 @@ impl Desktop {
     pub(super) fn host_settings(&self) -> jam_core::config::HostSettings {
         self.session.config.borrow().clone().into()
     }
+    pub(super) fn drawer_for(&self, tab: &str) -> Option<Rc<crate::preview::Drawer>> {
+        self.drawers.borrow().get(tab).cloned()
+    }
     pub(super) fn close_preview(&self, tab: &str) {
         self.drawers.borrow_mut().remove(tab);
         if *self.tab.borrow() == tab
@@ -757,6 +770,9 @@ impl Desktop {
         };
         let theme = self.current_theme();
         theme.apply(&window, &self.theme_css);
+        for drawer in self.drawers.borrow().values() {
+            drawer.apply_theme(theme);
+        }
         for pane in self.panes.borrow().values() {
             pane.theme_colors(theme);
         }
