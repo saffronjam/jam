@@ -7,8 +7,8 @@
   "scale": 2,
   "cases": [
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -26,7 +26,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.blocked",
       "image": "agents/blocked.png",
-      "sha256": "6b9aa3602e7c426bab7c25d280d30a7359c187638e7c24b6e0d98fc0d03ed04f",
+      "sha256": "98cc2347f1bcc1e1ad41d15b8971b0d1e3e716cf8b620df273c9120a3586da8a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -37,12 +37,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -59,7 +58,7 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "d67068834a02e3476a9663a27317b3526a65c7ed3e32fe88bb8d1b671f5a9db6",
+      "sha256": "b21b216845c3649c5f05a97326458ca62baeb339d8ab05656c2e172685a37bdd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -71,11 +70,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -92,7 +91,7 @@
       "title": "Coordinator workspace",
       "id": "agents.coordinator",
       "image": "agents/coordinator.png",
-      "sha256": "3687a8efa341a7a8be0d19d6b5e7bc1571b3ffed15470cb5fc8154d2977d997c",
+      "sha256": "b064ccb882d7e874ec0b9551bc8a073fe44bce7fdf8d5eba4f5efbede668e60e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -103,12 +102,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -126,7 +124,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.done",
       "image": "agents/done.png",
-      "sha256": "0a1b1d8f4e400652cf93dce18cb6fe1baeec54ef725dc2032e8b9e430a42bcf8",
+      "sha256": "163837c3a656a7f262d44e61b4c83d66de336eeeb3ea01547caced3adadbb509",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -137,12 +135,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -160,7 +157,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.error",
       "image": "agents/error.png",
-      "sha256": "3cbc8c04ac3fd3b8be23990c87a0b09331d3309fb0e23fa786f80f55fcfb6a49",
+      "sha256": "ee2a6cf7bb036e34c8661f9187285f1775c0932c6597f7e020b8c76636623381",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -171,12 +168,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -194,7 +190,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.idle",
       "image": "agents/idle.png",
-      "sha256": "b0a72ae408fd4cd60a4ecfdb9764841f2afbb60bc07906efe8b6dc6582e5854f",
+      "sha256": "be19c6659fcb4181e186c4b940f1106a2c049d52ddae4df8b5a5551ea7a42246",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -205,12 +201,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -227,7 +222,7 @@
       "title": "Provider skill and hook status",
       "id": "agents.integration-manager",
       "image": "agents/integration-manager.png",
-      "sha256": "6979e6d8304c64856b1f470af7d95fb44f94b03d3ff4bf9873650332a462ebdb",
+      "sha256": "e4537a393169bd240e6829cd1f4a75b6c46a349cb8448c43058de63adf1a755e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -238,12 +233,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -263,7 +257,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress",
       "image": "agents/progress.png",
-      "sha256": "e68206a5f8a59f95e5eb99766c30185576a12994ff8bb1d9f8a67eda39dd2dc3",
+      "sha256": "d5b8dc8ffde27f46c813256e301ba1d7423b75bd79cfa5cd50ab4818094b8343",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -274,12 +268,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -300,7 +293,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-details",
       "image": "agents/progress-details.png",
-      "sha256": "eff7b3f36bcf36cedcad9e015241907c18128efe20f0740bc186e10eaedb2c0c",
+      "sha256": "4092627cb6929dc510b22b75f3cabce9910c3ac81099c002d107421bd210205a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -311,12 +304,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -333,7 +325,7 @@
       "title": "Coordinator recovery",
       "id": "agents.recovery",
       "image": "agents/recovery.png",
-      "sha256": "63218e9629f04b24f7467127c9f3e45195f53311d8e36d8488dbd7c672b98027",
+      "sha256": "56571184c485213fbc6102e7b763b551e9a41d00447b4dd4668e7d457ad7f181",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -344,12 +336,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -366,7 +357,7 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "351fe62b505a5e14ef9423c8b03e639f724151147f538476f18ee8476a0e2907",
+      "sha256": "cb7a83e38803ac2fdce00d8ec5d7dd2817da24783e938c5e7b85571861e0eb15",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -377,12 +368,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -399,7 +389,7 @@
       "title": "Stopped manual",
       "id": "agents.stopped-manual",
       "image": "agents/stopped-manual.png",
-      "sha256": "30cc4383672ef197af29bdfa4751582a292e0d913ff41ec66af48543a22de3d5",
+      "sha256": "ab9e08011e98ebf745bc40dd65817940fe42d74a46d691f0c095bae4a4457c60",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -410,12 +400,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -432,7 +421,7 @@
       "title": "Stopped shell",
       "id": "agents.stopped-shell",
       "image": "agents/stopped-shell.png",
-      "sha256": "113645e321a217c970ef33aceaed488f2d60bc1628d7c81214c7a2e29dba533f",
+      "sha256": "bab2456dc68602d11016d974d7f25e1d4dc8adc1af06147b95f6f1e4a3602760",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -443,12 +432,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -466,7 +454,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.working",
       "image": "agents/working.png",
-      "sha256": "fa4068b0926134e81c2d091f710b556016e05b2c6a99cdd71d119f9cd37c319c",
+      "sha256": "6b97b5c03711ca99b068c73431f73a3178138ced0c2de46c2f029212c0ae7c7e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -477,12 +465,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -497,7 +484,7 @@
       "title": "afterglow / dark",
       "id": "appearance.afterglow-dark",
       "image": "appearance/afterglow-dark.png",
-      "sha256": "89a1dd81610a31d22c4affd45dcb68734b9d5ef087a6ba7b536fc95250b55e53",
+      "sha256": "9044236104c44c022fd19927286a5f2a9efc99d73e088cf4119a9af95c013d1b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -508,12 +495,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -528,7 +514,7 @@
       "title": "afterglow / light",
       "id": "appearance.afterglow-light",
       "image": "appearance/afterglow-light.png",
-      "sha256": "8bf54b5394ba421d3ec4a5c0ef24de6f56aa531ba0ece890bf38ad1c39853cd8",
+      "sha256": "482946c8c44d18c96b83cba2dae2d71debaa04ea0a143b0336dc19a86e7554c7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -539,12 +525,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -559,7 +544,7 @@
       "title": "midnight / dark",
       "id": "appearance.midnight-dark",
       "image": "appearance/midnight-dark.png",
-      "sha256": "70191dd5c2839c3816f6e000e2ca8f8091c883b70870dff2c07932e484b953ba",
+      "sha256": "72e9a11691ef2c30df6ad32c89556dd8eff4cf22db600fe31d84e34c06004de8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -570,12 +555,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -590,7 +574,7 @@
       "title": "midnight / light",
       "id": "appearance.midnight-light",
       "image": "appearance/midnight-light.png",
-      "sha256": "a5b6ebbc954b93c419f71bf0b393c547d9943806a9be748b42f9b4a3eb0cac63",
+      "sha256": "a0bab7005d0cbbd9517ae8e764743b75222ae26874f4094abe2a14e3a1fdbeb6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -601,12 +585,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -621,7 +604,7 @@
       "title": "Window at 800 points",
       "id": "appearance.narrow",
       "image": "appearance/narrow.png",
-      "sha256": "ee624ebd9b53bf1a980cae47b765d7875b35be6ad6285ef9e4210a3d9aa55cf6",
+      "sha256": "22fbf6699308b9022555cf04fc43991947b4eee1cbc0101c808f26a74df5722d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -632,12 +615,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -652,7 +634,7 @@
       "title": "night-owl / dark",
       "id": "appearance.night-owl-dark",
       "image": "appearance/night-owl-dark.png",
-      "sha256": "4d2a59bfdce7b3ebc7138bd5f32604917c00a6e7a3e3fa488dea12c3d2ee531a",
+      "sha256": "9cd9f816a3bae3f3ac66fd6cc89df9b579e30d7280d8595f6beb1fb98b707f9d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -663,12 +645,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -683,7 +664,7 @@
       "title": "night-owl / light",
       "id": "appearance.night-owl-light",
       "image": "appearance/night-owl-light.png",
-      "sha256": "920be38458ae93cfb773259020d7ff0ee3e95fb0fede90ddf610e54a2858eb0b",
+      "sha256": "81484607a37c2443286428cac6719d3d66d45d23aeb807e13793a038cd0c1c3d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -694,12 +675,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -714,7 +694,7 @@
       "title": "warm / dark",
       "id": "appearance.warm-dark",
       "image": "appearance/warm-dark.png",
-      "sha256": "99d9e140a1a233578e61d281b3840c07b826d040608cd0a7e5ab78a1ff4209ea",
+      "sha256": "0797462a4f8ad62b789e34891978d2213f3fbdb4db334a93ee0cf3c062527870",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -725,12 +705,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -745,7 +724,7 @@
       "title": "warm / light",
       "id": "appearance.warm-light",
       "image": "appearance/warm-light.png",
-      "sha256": "7a9e70ca2b62bf9431a66a65b2dea4ee9b48d0a831e796d4aa61ea33db266456",
+      "sha256": "f8a0befc717b8003d778d2ede2d83fc07886c1a4caf16d6ba762276f1cc20e33",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -756,12 +735,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -776,7 +754,7 @@
       "title": "Window at 1400 points",
       "id": "appearance.wide",
       "image": "appearance/wide.png",
-      "sha256": "5d8563b757203e5f6d9f2ebc3c8895dfed533869b47f5f1be1b177f20e89f213",
+      "sha256": "d3eda0e822aaf5eab74b22d2c1ee7f7e831a686651480ccbd24d45959e9e275f",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -787,12 +765,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -809,7 +786,7 @@
       "title": "More links than fit in the pane",
       "id": "chips.overflow",
       "image": "chips/overflow.png",
-      "sha256": "e2466df62bac196c6c43dfcb625275b22a70228bcd8f7843e1b7439034d7d8e0",
+      "sha256": "d0a22a448b0bcc687d945a9abefd5f3b761b779142f79f484a21483404d557f6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -820,12 +797,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -843,7 +819,7 @@
       "title": "Hidden preview links",
       "id": "chips.overflow-list",
       "image": "chips/overflow-list.png",
-      "sha256": "fc1a835f6ec03e18a5c4b47b760e8660e0a2555ac79a801c37f5f90321b36c65",
+      "sha256": "67eb8ebe0765a4936828724ce5020d7cd064257bfec932bffb6368a948fd474a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -854,12 +830,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -877,7 +852,7 @@
       "title": "Rename hosted link",
       "id": "chips.rename",
       "image": "chips/rename.png",
-      "sha256": "c89be2a47efb59785eb26105c1f8269d704995dd13752aefd3a969fc88f6b6a1",
+      "sha256": "20a138e6166a73128a84062d0beaa177628a2b296bdc1b4dc6b313f2d476d2d5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -888,12 +863,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -910,7 +884,7 @@
       "title": "Hosted preview",
       "id": "chips.single",
       "image": "chips/single.png",
-      "sha256": "d03c64f85ffcf131024dfe1e6a32034e974c18a780bd3a79fe33b645e4da716c",
+      "sha256": "f6786607a49106a8ff8d83608e0ae1951857908c25ecc871012dcd02b1ff2829",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -921,12 +895,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "toast"
@@ -943,7 +916,7 @@
       "title": "Copy confirmation",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "2a0ca47d7f2a86fc2893d3bba8342a0d88ee5183eb9ec214d869ee7cbe650ed1",
+      "sha256": "3d9c870842219925fcc14d814b9159f8e6b8df8fcc65b4909bbbfa7d85bef7fa",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -955,11 +928,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "warning"
@@ -976,7 +949,7 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "11ea1abd4250ef66d06375c70f24f9a5dbff3da5119ae813cf8ca63fe8e34b5f",
+      "sha256": "ddafe141fd90c28fdbd0abd0e94a539bc731e7486dbdd457710f0d41c838c747",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -988,11 +961,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1011,7 +984,7 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "dfbd7ac5cd5c95ae2b5791cfc8ee719e0b766ca8cec5926c550105befb5e0aba",
+      "sha256": "2925ce977dbf66b559bda2d7ca74037fa47ed7e108579c8c875390d1cfd61ff8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1023,11 +996,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1044,7 +1017,7 @@
       "title": "Remote machine / add",
       "id": "machines.add",
       "image": "machines/add.png",
-      "sha256": "ef4ed789fd545d3658d53df2e3d4b264be0bcd3da63efbc8ffcf65652e3a97cd",
+      "sha256": "ccb75094a2112329952474a486971fa10ea70149eececdea6b345fca05861000",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1055,12 +1028,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1078,7 +1050,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "machines.connecting",
       "image": "machines/connecting.png",
-      "sha256": "752ca797ee6ef7511358fbb0a39db5327c2ca3a8e3c43bfb756c3eb3100e10fa",
+      "sha256": "8b78f5cbfdaa5a45c2ccd2ad3d5b988ae065c81e9eb0bb5c3b4fd161995de25b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1090,11 +1062,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1111,7 +1083,7 @@
       "title": "Remote machine / edit",
       "id": "machines.edit",
       "image": "machines/edit.png",
-      "sha256": "21d64d2d55c93dbd0a0eae2ac305337a66cf727a387cf75f805928757f35810e",
+      "sha256": "be04dceeda053805ae6f5b13fae35e75e7fc00134092b00b7a505679e190cf4d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1122,12 +1094,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1144,7 +1115,7 @@
       "title": "Remote machine / offline",
       "id": "machines.offline",
       "image": "machines/offline.png",
-      "sha256": "9be40076c8f4d8dc5734418239ffc68a0449423a67604825bfba31372233bdfa",
+      "sha256": "6d05be52cc9e83cae7fe56ec2b6e2bfe0bd0a034c3be2090421e7fa3e2705bf9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1156,11 +1127,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1177,7 +1148,7 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "6e475683ce32218249691f2d15fe6710578f25e821dd66ca6d887a2d6b83de55",
+      "sha256": "53f39c86140bacf7aa88b05828e00cb08aeca012e2ad404199eaf19c0e2217e1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1188,12 +1159,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1210,7 +1180,7 @@
       "title": "Server / restart",
       "id": "machines.server-restart",
       "image": "machines/server-restart.png",
-      "sha256": "d0f67690789454e1ea7a91c6ccff4d85ed344f4d2afd73d0e00bfc7bda2e1a63",
+      "sha256": "bd578515e8e5d2ddb9779532c071682989fe798ee7e3c34b9b7c28b0e45ed86c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1221,12 +1191,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1243,7 +1212,7 @@
       "title": "Server / takeover",
       "id": "machines.server-takeover",
       "image": "machines/server-takeover.png",
-      "sha256": "82c457239077ab13514f6734b02f9ecd3062aa70bfcfcefae4196f7b6df13c35",
+      "sha256": "156723c429db38646be509b6e5ed289b901b9b59597f78d4b4a521dbdb05b670",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1254,12 +1223,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1276,7 +1244,7 @@
       "title": "Server / update",
       "id": "machines.server-update",
       "image": "machines/server-update.png",
-      "sha256": "9c1fcdc6684deab3f077051690f222adc6f2875452a58e827b79ebda380d7ae4",
+      "sha256": "2f02c5a4248deb9ffedc5a800a4f92b970dcb323d600e5a1dab1218914d8177b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1287,12 +1255,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1309,7 +1276,7 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "9923df9d621716aabc5a27f5eeb453fcd767d66a5a543c0db0952a8d78639d30",
+      "sha256": "b3b2200cf0e3df367f1bff28aa83dd4114c778ecbfeba7c941e66b4b8e04eff3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1320,12 +1287,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1342,7 +1308,7 @@
       "title": "SSH password prompt",
       "id": "machines.ssh-password",
       "image": "machines/ssh-password.png",
-      "sha256": "2c91e9450468dd6222b67c312f36771ae7f4f226ff7a54d12642a20dd1539502",
+      "sha256": "dfb37418e35849999f7509d1b4b5c639523e8fdc3b263f01a6cdb4db57ed4fd4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1353,12 +1319,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1375,7 +1340,7 @@
       "title": "Trust an SSH host key",
       "id": "machines.ssh-trust",
       "image": "machines/ssh-trust.png",
-      "sha256": "8600ee12668e47829c93b24655b07ac37b660718b548c22a1ea63a1018761d07",
+      "sha256": "3126fe152ab7ece341804f4576cc704bd1a23df4758515ad78e83a9b37419ddb",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1386,12 +1351,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1410,7 +1374,7 @@
       "title": "Choose a coordinator provider",
       "id": "menus.add-coordinator",
       "image": "menus/add-coordinator.png",
-      "sha256": "d06354a38651e6b3a04de313be327ab286f8161a072dd2dab484b4dd17e4c5d8",
+      "sha256": "135461b606d2ec145fc3081489aa33643a4492710b9fe9afa97dd2904069c078",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1421,12 +1385,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1444,7 +1407,7 @@
       "title": "Preview chip menu",
       "id": "menus.chip",
       "image": "menus/chip.png",
-      "sha256": "596f3bd8fd6cb1d721ececd17de447567313d26fa0a31d71e54456220284d312",
+      "sha256": "70283c10fca49abeff457775dad4f6fb2fd6126c79b3e163e2d6d50b921a1f5a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1455,12 +1418,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1477,7 +1439,7 @@
       "title": "Context menu for coordinator",
       "id": "menus.coordinator",
       "image": "menus/coordinator.png",
-      "sha256": "174b102698365944bc2583888b774fa6b6aa4ff6e5eb596f968cbafa9c6221c5",
+      "sha256": "f9e9f58c30289424cd0319804c9ec6e8d958188c507958016b6934e881b43087",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1488,12 +1450,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1506,11 +1467,11 @@
       "position": "center",
       "theme": "midnight",
       "scheme": "dark",
-      "note": "On Linux the workspace group heading offers the New Workspace context menu.",
+      "note": "Create or open a workspace from the group context menu.",
       "title": "Workspace group context menu",
       "id": "menus.empty-sidebar",
       "image": "menus/empty-sidebar.png",
-      "sha256": "921d5eef166c8d21343188d942a463aa8f6b492f01f755f99804cec9b8998b68",
+      "sha256": "d06e5d658f38cd613b49432217f923d2737cace80c50c5fa17f54a0e74f9a25a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1521,12 +1482,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1543,7 +1503,7 @@
       "title": "Context menu for machine",
       "id": "menus.machine",
       "image": "menus/machine.png",
-      "sha256": "396c5a359d90036bed90ba46e55b3d28dde63d4d275c4fa15fe0dd263ecd7118",
+      "sha256": "d174d6670f5d5b49b603bf9c34834252d030b2836c213c9a34ba41c109663672",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1554,12 +1514,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1577,7 +1536,7 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "efe3c3a7665ec42397e9d41144ba0ccec63d7ad6b27a328e27ec51f1a6050cea",
+      "sha256": "532a100997310a1bc14326d5a475881cfada06a2d2f6cc3e61f29e4395307376",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1588,12 +1547,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1611,7 +1569,7 @@
       "title": "Tint with Default selected",
       "id": "menus.tint-default",
       "image": "menus/tint-default.png",
-      "sha256": "6a1b0e13d51d1b5e1100286ccc34e16b81c80cc4e34e54e53600f8b4a755565e",
+      "sha256": "35484cba003e4494794c9a359aaca963b95225094d388742c4716651ea6e1168",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1622,12 +1580,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1646,7 +1603,7 @@
       "title": "Tint with Orange selected",
       "id": "menus.tint-selected",
       "image": "menus/tint-selected.png",
-      "sha256": "bc478905b292a3c8ca5f70752c761b334c5a0ee4191b4e25ecbe0a24249fa085",
+      "sha256": "1ef7705971e6411b45aeea55f7b9717583ab701d287a130ff0e6c0b6b61aeffd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1657,12 +1614,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1679,7 +1635,7 @@
       "title": "Context menu for jam",
       "id": "menus.workspace",
       "image": "menus/workspace.png",
-      "sha256": "603583f5e7881eb860a5caecda03f4d51439b840380c4b18d2137c9f77d58714",
+      "sha256": "be03a195c04edddd7293bd7fa192384f4f84f630d32fe0ced44c0a9b40f421a7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1690,12 +1646,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1712,7 +1667,7 @@
       "title": "Context menu for worktree",
       "id": "menus.worktree",
       "image": "menus/worktree.png",
-      "sha256": "3595247e78807b45030274a8d831c0b4328bf71651d00acae4c0be627860fc93",
+      "sha256": "1cec8ccf38b15006f07bef5eb22b93f854c304e602e31a1c5b816e9cf1e3dd90",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1723,12 +1678,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1746,7 +1700,7 @@
       "title": "Split Git comparison",
       "id": "previews.diff",
       "image": "previews/diff.png",
-      "sha256": "4e8e1e71d553c944422c2d958642c7b2072ae862f2b17d1f367f926dd6f643a7",
+      "sha256": "c1c361668d7c84feca1eb38e2133f22d7694892f49ac47a06c0ec7466d338243",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1757,12 +1711,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1780,7 +1733,7 @@
       "title": "File preview / error",
       "id": "previews.error",
       "image": "previews/error.png",
-      "sha256": "be7f9811cbd5d11d266a3e509fdd4fc04b610a58110e997129702ea1e621cadf",
+      "sha256": "bdb5b9397b0647148b6263efc4712de9d24cc1d3dcf0b5586adcd5928ce73221",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1791,12 +1744,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1814,7 +1766,7 @@
       "title": "Expanded source",
       "id": "previews.expanded",
       "image": "previews/expanded.png",
-      "sha256": "6731756aec34ddd85eb7ba86a103aa83efd8924b9c67cc1fc42a45f78124ee06",
+      "sha256": "deee8db91fd96bb724f6f77d24e91c5368b3f0b6835d86ef4dc542be954f8e35",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1825,12 +1777,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1848,7 +1799,7 @@
       "title": "File preview / image",
       "id": "previews.image",
       "image": "previews/image.png",
-      "sha256": "b445cd9228b09bb08e102ca9b5949b03eee8b9670ef1c234bc54b4ee8471deb5",
+      "sha256": "0bc927c3aac9a24d7a871239899c6b929bc4d653000e42f13b0d6c861ce8d2ed",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1859,12 +1810,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1882,7 +1832,7 @@
       "title": "Image at actual size",
       "id": "previews.image-actual-size",
       "image": "previews/image-actual-size.png",
-      "sha256": "5c215269aafd2be0503f6526b447d7527254e6d864e9afb5e56570f5f00f8fcd",
+      "sha256": "50a5764e9832bebd9bc28d37263c2cf9f5ccd7c118ce7d3ebe4e2ed983b076d3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1893,12 +1843,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1917,7 +1866,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "previews.loading",
       "image": "previews/loading.png",
-      "sha256": "8d44ba826d5ac98a1147ae96d5342758fb109ba17f672509810f11fb9218d4f9",
+      "sha256": "346f2c026d889e44339efb1b5f4f4bfb34b80a9a23fd55eb144ebc72033667bf",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1928,12 +1877,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1951,7 +1899,7 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "fe5786c4a616cacee91935b0b2d4c4eb07fc3ab34369f1d42eedfc9372a6cfc3",
+      "sha256": "3057f51b7ba3a9811f58b8dc7c5c789d318ab94096e9176997716d11e075d9b6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1963,11 +1911,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1985,7 +1933,7 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "58ccdc8e742fe2943a44938002b1bd6aaa63d358c85f5393d11d00ee40bc312a",
+      "sha256": "1d8c8d156ad9020176f713b4db6fdcca230c8ca4601472094a6295680cac35ff",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1997,11 +1945,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2019,7 +1967,7 @@
       "title": "Source file",
       "id": "previews.text",
       "image": "previews/text.png",
-      "sha256": "6faf47e3c6889b1cd0fce8ad32480b88d560be00f949bdbf7513bde1589143ba",
+      "sha256": "37e7e8edb4788b970427c4fbb5f2a994ebc8e6d3607f2e6197138798e6ea3542",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2030,12 +1978,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2053,7 +2000,7 @@
       "title": "Unsupported attachment",
       "id": "previews.unsupported",
       "image": "previews/unsupported.png",
-      "sha256": "e7ebd5ffc19298f1e01adde6b96bbc6e08a91a27105a0842d1268a51414e8d65",
+      "sha256": "fa5eec19e8fd490717fbb9c8ec1730a3e8a901bba8258e392ee2b5de327bc811",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2064,12 +2011,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2087,7 +2033,7 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "6a66b869a0562e8006e79fb06ec67508283d3e0b02a4b867d8c1bf92f0496fb6",
+      "sha256": "1b6a4db548aafd2996e29b7e97b27a74139507f98d2f791e8787f4a99e700641",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2099,11 +2045,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2120,7 +2066,7 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "78f72b9375a79cfd2582b166dc26d89f4ea1b559ec327f1a7abc4856305118b2",
+      "sha256": "06d9ffc24a9622083ea5df28faf40aab285b2c11016affa02a98fe5c49c3a522",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2132,11 +2078,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2153,7 +2099,7 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "9a3d5d3ef524845b4352b32839adefa9cab1aa7c54b20436617b3e313a3793da",
+      "sha256": "aeabc2bbed4c6dbebaf436b54f8510c760208a2c330df8c3e19a8165cab99432",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2165,11 +2111,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2186,7 +2132,7 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "7edd157a5d92983530a096b183cd140d5e47bc357264e16c5c0464e061418e64",
+      "sha256": "c66fcf5ff20820bf49f74df8c7c82ad6e4ac4742cc132fe8403db1d04bb051a4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2198,11 +2144,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2219,7 +2165,7 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "7bc09f0f07ec8124446e127cc021bc14a51e295374cb26b3cfb8504116a80dd5",
+      "sha256": "02ad059fc2f95610d0a508a28ff789e0cba9138024a132eea752b777c2099bce",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2231,11 +2177,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2252,7 +2198,7 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "f9f4c95d11cd5ae45bd8a52178749630d2f3aecdb0060b5e50a8c9cd9558fd2f",
+      "sha256": "046c444e41c9619249c79df0b6e60082562505e033bc814b712f5a4f2dd4cf03",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2264,11 +2210,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2285,7 +2231,7 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "646c61e4fdb68aaa707c701aa41f909fbe44768049bbf99110c0140a13757d11",
+      "sha256": "ecdaa60ebc90843cee9868e888f63e528a5d690a17263ca765999275586da70e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2297,11 +2243,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -2318,7 +2264,7 @@
       "title": "Tasks and Agents",
       "id": "settings.tasks-and-agents",
       "image": "settings/tasks-and-agents.png",
-      "sha256": "0bd264e47cb4e8dd404add2b8bf9b41965d289b4efac86f04eed7486589f75b1",
+      "sha256": "ba5045ff5f22d6ac0f2dd8bf93367f98d1e6e3b6b30e99451d2f9a941be2ae48",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2330,11 +2276,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2351,7 +2297,7 @@
       "title": "Stacked native terminals",
       "id": "terminals.stacked",
       "image": "terminals/stacked.png",
-      "sha256": "5ac3d33fc1fbf9556cc819c7b89632e104e13fbfe3a8275a6498718d10db0613",
+      "sha256": "cfec35528e60351c00e8430925ee4e870c887a4f92cc4532e612015637914b15",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2362,12 +2308,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "native",
       "actions": [
         "layout single"
@@ -2384,7 +2329,7 @@
       "title": "Native terminal, ANSI colors and Unicode shade blocks",
       "id": "terminals.unicode",
       "image": "terminals/unicode.png",
-      "sha256": "ae819a25257a8996c0a3ec24523c65c53ab337c8a533b6fcee23472cb71f81bd",
+      "sha256": "acfa7c3b8d85f3c3c14eaad9cb4ba6398a8454f364637cf227e7f933727f116f",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2395,12 +2340,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2418,7 +2362,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "d18d02bdbad438b343c4b6f81d13e4392880ed0c7087feb8dd43924682c36c1d",
+      "sha256": "b96176a6df29befe0226891b43114570ef0bd117fcc7f56fc9e7b67cc9d68304",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2430,11 +2374,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2451,7 +2395,7 @@
       "title": "Jam update / available",
       "id": "upgrades.available",
       "image": "upgrades/available.png",
-      "sha256": "0510b5c6fce899facf844f861f9d020732c24418c776d246af58fe6fcb781750",
+      "sha256": "4642ff7f9d46b149c5422fa7227e8fa8a0d651bb134df37d55a5275095c1d89f",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2463,11 +2407,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2484,7 +2428,7 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "59f89a2046489d414cd51584041702662331c90b3b2ab82711fdbd9c64269fbd",
+      "sha256": "0efbe8e662825b1af8a12f09f661698e0ce4ae048e10e6f10c80464ae2fae350",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2496,11 +2440,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2508,7 +2452,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -2517,7 +2461,7 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "a83f12de7f73b6beb59a4fe56c4211a63e9039899b063de28c75692591905fd2",
+      "sha256": "8fb82400805c272f4d617475a515738ddc342f0945f69bdfe1475e383fc6815e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2529,11 +2473,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2550,7 +2494,7 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "d5418f770095c6a7e7c4e9a4a155d93d19f7729232785efbd6dd0503ad641d4c",
+      "sha256": "9b3c7a2297a6c340cc3223b14c841276b2cb56b8d3d62df41fc6fedf26fa902c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2562,11 +2506,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2583,7 +2527,7 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "a1412a3eebfdfe9da93c25299d4493bcad16e99fbebc4dc4c0b7544f5dcecf9a",
+      "sha256": "0a600a612aca76d894312f8236e6adfb52294d14ee79167fbcc9c0791f157c3e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2595,11 +2539,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2616,7 +2560,7 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "d1b5b5ff5355e2348f6fc7d932d934ec064e4717e122423992fb3571178610ec",
+      "sha256": "3fc391cad2401f1a1284241694fab9a1c544d7a7691b0f579f61a13bd2bb3331",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2628,11 +2572,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2650,7 +2594,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "5741b4ba93a34f0f996e9a036412d0338c3c0cee2fb258bd3ca209ca01e1fb6c",
+      "sha256": "b8b2123dd5e98a08a7cb527142b289c7965e75010890b82bfef3b8ec09d928fa",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2662,11 +2606,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2683,7 +2627,7 @@
       "title": "Usage details / claude",
       "id": "usage.claude",
       "image": "usage/claude.png",
-      "sha256": "3602f3fa0ca898db6913b9892eddabf8a8f37fee896717a80369cac3142f05ab",
+      "sha256": "0b9481ea0e344bbb1f445ff73db04632f693248f243174f5414ebd846b2ae423",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2694,12 +2638,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2716,7 +2659,7 @@
       "title": "Usage details / codex",
       "id": "usage.codex",
       "image": "usage/codex.png",
-      "sha256": "6f24a2428087659eb06e45128e9c755588a778902f17cf0d65c11083c45d1428",
+      "sha256": "71fc7f68fe0a075d8860ae7cb1c249c658b469d744603529e11277c34b6b4625",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2727,12 +2670,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2749,7 +2691,7 @@
       "title": "Usage details / keychain",
       "id": "usage.keychain",
       "image": "usage/keychain.png",
-      "sha256": "0a54f254ee2469d1514c1a05f6698694955675d7dc129edbdb91804ce73cc3e8",
+      "sha256": "808056b7b94866781d76bbe76282a2a8de2cb83e77bb6e4e6e06fa53a9919dc0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2760,12 +2702,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2783,7 +2724,7 @@
       "title": "Confirm a free usage reset",
       "id": "usage.reset-confirm",
       "image": "usage/reset-confirm.png",
-      "sha256": "4be9648376d662d2f577d4713d625765443208f3d7697901301e2b0d99b417a1",
+      "sha256": "6134d8e432e58e8da4e19ee6714c338098a13e7fef536f3365bcd35a789f04df",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2794,12 +2735,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2816,7 +2756,7 @@
       "title": "Usage details / stale",
       "id": "usage.stale",
       "image": "usage/stale.png",
-      "sha256": "1b46b122efe7b946274f9f96deed484926bcaab2ca0bb25d3df9ee6d71da3a96",
+      "sha256": "967d75147202b3a9afdfaf9f52ff0eab1d1e969b2c7d16deb89f46b9b21c8e81",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2827,12 +2767,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2849,7 +2788,7 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "5cac207f42aa3e280b65e6ccd36ea1e6e434fdc34e86b3643ee0ef424d2aafa4",
+      "sha256": "df7a2f4e30ac306db9e4c5c551c2f6e4a44dc6d567d03eda13977bd75c4abc1d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2861,11 +2800,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2883,7 +2822,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "workspaces.creating",
       "image": "workspaces/creating.png",
-      "sha256": "9f63809fb6a6f19fee60d34d5e9820276507b55bf52a109f060776633667be40",
+      "sha256": "458aa439333ea0a812df8a805a4e72028181a5da167d1ed036ff3f4df4732fb8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2894,12 +2833,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2916,7 +2854,7 @@
       "title": "Retry workspace creation",
       "id": "workspaces.creation-error",
       "image": "workspaces/creation-error.png",
-      "sha256": "d2df0718b20118ebab7a0b08ac4adc1ffa528076ce1031d51c6e4970fb37390a",
+      "sha256": "a6481abdfdd3f891eb558016b02aacffb646993084b664e1b0e8a9c2295c4135",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2928,11 +2866,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2949,7 +2887,7 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "b57102202e070cedfcbbe409ea51bb79b4e3c9babf60669a036069b7906a388d",
+      "sha256": "299408f930fdd88633ff0a35bd7836770e777bf3cd2316414e7601149d46d950",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2961,11 +2899,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2982,7 +2920,7 @@
       "title": "Lifted pane and drop target",
       "id": "workspaces.drag-pane",
       "image": "workspaces/drag-pane.png",
-      "sha256": "89ef159dd2b84c30525543ca1c01d7336e7b012b60983452aa521ce19d23a9ce",
+      "sha256": "90e8d416e948b7456846eb106acae7be868415424f6284c68c0f55987744fc44",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2993,12 +2931,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3016,7 +2953,7 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "e7aa923425a6daee29e61dab4a94955e9d389850077e709549f6af8858a95618",
+      "sha256": "65758ae3fb99150b4690f0cd05be65c191957b3b6bf19aea201953c22d22d766",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3028,11 +2965,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -3049,7 +2986,7 @@
       "title": "First launch",
       "id": "workspaces.empty",
       "image": "workspaces/empty.png",
-      "sha256": "ae09bad3a5714e402be79263dd740ae12bbaa4ebd5f51d7434566385d4b32de1",
+      "sha256": "4be8f18f9493d5d9da0561dd68e47eb374a49635d8802f6d2e7ccb17538b8ddd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3060,12 +2997,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -3082,7 +3018,7 @@
       "title": "Workspace without tabs",
       "id": "workspaces.empty-workspace",
       "image": "workspaces/empty-workspace.png",
-      "sha256": "fb6ec900ab6c3fa3519b8885e8cdd98eabf36eb33b1c9226e6d24600730d7637",
+      "sha256": "8c88e4f206998631b346344bdfa733757bdfe6fbd31d6b3d5c9c7c9c61fc894c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3093,12 +3029,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "find build"
@@ -3115,7 +3050,7 @@
       "title": "Workspace Find",
       "id": "workspaces.find",
       "image": "workspaces/find.png",
-      "sha256": "996c0af1fc8f308c124e9be879611724e75b0f08626138cb06590b15ccd8a46c",
+      "sha256": "9fabd3758776cb4e16b4ce699fb90f7e12438e67db281236b0b7662c488e5f84",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3126,12 +3061,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "find"
@@ -3148,7 +3082,7 @@
       "title": "Open Find field",
       "id": "workspaces.find-empty",
       "image": "workspaces/find-empty.png",
-      "sha256": "9357117a5648924268356d84263c503de9aaf5993f2c12f5994d9768994572b8",
+      "sha256": "390094fc612f30086c822fe0f935fa86c0da6bfd8c32a9539d515b122acd44c9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3159,12 +3093,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -3181,7 +3114,7 @@
       "title": "Find without matches",
       "id": "workspaces.find-no-results",
       "image": "workspaces/find-no-results.png",
-      "sha256": "f62884b66b82319db4064c15344d3afee479d49fc2675347fc50b245d1036011",
+      "sha256": "5da4ca1385663658a9e1add8d6cdd4b06e0b0442c1e02bb86e55bc839f7b945c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3192,12 +3125,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3214,7 +3146,7 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "5cc305e929164efce82553a97d1e2bbb3b4f7d96e6c9370a342aef4381ebcd71",
+      "sha256": "54a00f2275548ecea13a4c454d92d82561f24908728c0e8b5f709a667c8afd4c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3226,11 +3158,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "git"
@@ -3247,7 +3179,7 @@
       "title": "Git change counts and pull request",
       "id": "workspaces.git-review",
       "image": "workspaces/git-review.png",
-      "sha256": "55d04dacf9a8f2fe44a2f2e2acf7fcbbffa4ab4f167a137657199d3a56898f89",
+      "sha256": "ab81c888e6a4f4c507f5ed7423bf26f835364251527cecfe915dba24e18289f3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3258,12 +3190,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3280,7 +3211,7 @@
       "title": "Nested split layout",
       "id": "workspaces.mixed-splits",
       "image": "workspaces/mixed-splits.png",
-      "sha256": "af35ba8332e067b179605e0886f4a9c650730a0134b24eb2bc1504d73d9b1e48",
+      "sha256": "720801ac4189bb3453aca972dbe198e742e2aba62e983928d4a58828e9498d43",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3292,11 +3223,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3313,7 +3244,7 @@
       "title": "Remote folder picker",
       "id": "workspaces.open-folder",
       "image": "workspaces/open-folder.png",
-      "sha256": "6664d805111c025daf74c04a49ea622db7b33559c2b1afdf1804b708597115f9",
+      "sha256": "acaf7056de7342059fdd49301a748a7ca6e6c079af3bc807be511f7f8720e117",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3324,12 +3255,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -3344,7 +3274,7 @@
       "title": "Workspace sidebar and split terminals",
       "id": "workspaces.overview",
       "image": "workspaces/overview.png",
-      "sha256": "70191dd5c2839c3816f6e000e2ca8f8091c883b70870dff2c07932e484b953ba",
+      "sha256": "72e9a11691ef2c30df6ad32c89556dd8eff4cf22db600fe31d84e34c06004de8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3355,12 +3285,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3377,7 +3306,7 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "4bae340d95632aa9816b712bc51462bc61ff2bf68b377da5258efea4e8d69877",
+      "sha256": "90043a5c7dedae8002f3631d80ac7eab616ad37e7b52497abc11dc200aec9450",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3389,11 +3318,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3410,7 +3339,7 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "59477524a106bebb0dfd7b28cb8e6532a03c7dbc6292e4c5af87d080184cc70e",
+      "sha256": "10101b112706ac42c968e0cde1b270a2e5e65a472764e3a0d02a1928cf280d04",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3422,11 +3351,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      "stale": "Verify the layout or interaction corrected during individual pair inspection."
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3444,7 +3373,7 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "cedbd1ce3ea1cd9a9d3922e7451b786ca1e72e4a3cd6d09a33e91c207dfc1cd2",
+      "sha256": "1729690e840958d5d2e06a8627cb30d92d628c859ee42e266cc2e01663fe7d0b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3455,12 +3384,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -3477,7 +3405,7 @@
       "title": "Rename a workspace",
       "id": "workspaces.rename-workspace",
       "image": "workspaces/rename-workspace.png",
-      "sha256": "dab874a5a47e626d118f8cd94faa0b8b4bc721bcc5b9d8e39b19a3afbe735d03",
+      "sha256": "80ccfeb2b5606235ca99469974eca25a07103ec96ec99b2441d32e65188567c1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3488,12 +3416,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -3510,7 +3437,7 @@
       "title": "Focused terminal",
       "id": "workspaces.single",
       "image": "workspaces/single.png",
-      "sha256": "84abe7698e5057bec02142f473e3e1d1d975f3e6ddb9908225e2ef9e0bed363f",
+      "sha256": "7eac9bcfc031c81f8220bc15f03eff377b60c658168d7c07aaa1b01e24efeee3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3521,12 +3448,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -3543,7 +3469,7 @@
       "title": "Top and bottom panes",
       "id": "workspaces.stacked",
       "image": "workspaces/stacked.png",
-      "sha256": "a82aefc4eb2dc6a8d3beae0391a13e3c6b0fd9c4235d89450b9656fd2c91da35",
+      "sha256": "323fc6e57a8ea013d8c3d9338fe246957225b957e23d57d291568b43f08b61c8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3554,12 +3480,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3576,7 +3501,7 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "7589c55c05faf0595801d2c5b39748f916f2f8b373d3a73ac20a1669a4c58ecc",
+      "sha256": "337c3fd52b9136fa9efb152dc7ef0f0580d200703c603da699efe565bebbdb48",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3587,12 +3512,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3609,7 +3533,7 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "0562c7272a8a1c0deda5e888c71cbfc27c5fc552024cfbc55f2993b51c13aa4b",
+      "sha256": "33efbd0738acc9395487a57b01930f562771882817f564e8d671cbc54c2e7562",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3620,12 +3544,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3642,7 +3565,7 @@
       "title": "New worktree",
       "id": "workspaces.worktree-create",
       "image": "workspaces/worktree-create.png",
-      "sha256": "2c43b8b1ed6c6c105276bd61b97e8d6b5dbe835db3d4dca406c730220065472a",
+      "sha256": "96ab6f6faf5c335bbb9fea7ab62aefea397aad788e6bb9cb9484f26c87f3fe65",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3653,12 +3576,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3675,7 +3597,7 @@
       "title": "Move worktree",
       "id": "workspaces.worktree-move",
       "image": "workspaces/worktree-move.png",
-      "sha256": "19928d862aced54743daaa4935db22a2b7d44e3eb640706f6c1112212e3c97fa",
+      "sha256": "f534e07fa755036eb9dc7d038862dd41ead7757547863f67c78c2111a3d910c4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3686,12 +3608,11 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     },
     {
-      "revision": "478377812f2973598017685a64470e4dec844e4e",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3708,7 +3629,7 @@
       "title": "Open worktree",
       "id": "workspaces.worktree-open",
       "image": "workspaces/worktree-open.png",
-      "sha256": "1a21a9e2fc3026ffcda3bf6188336d1a894dea09c5aa993d616e23de2aebff93",
+      "sha256": "f0fc74f525fb9fb1e62f274497f94b0580b5c29f2c6a7aa11ec8e891eafaa7d5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3719,8 +3640,7 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the inset sidebar, tabs, pane headers, terminal layout and controls in this scene."
+      }
     }
   ]
 }

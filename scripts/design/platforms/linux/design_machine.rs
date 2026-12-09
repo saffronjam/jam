@@ -13,6 +13,7 @@ impl Machine {
         };
         let offline = remote && status != "Connected";
         self.offline.set(offline);
+        if status == "Connection timed out" { self.last_error.replace(status.into()); }
         self.home.replace("/home/demo".into());
         self.set_status(status, if offline { "offline" } else { "connected" });
         self.capabilities.replace(

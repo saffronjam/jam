@@ -255,7 +255,12 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
             }
             Err(e) => {
                 pending.receipt.replace(Some(receipt));
-                pending.status.set_title("Could not open workspace");
+                pending
+                    .status
+                    .set_title(&format!("Could not open {}", pending.row.name));
+                pending
+                    .status
+                    .set_icon_name(Some("dialog-warning-symbolic"));
                 pending.status.set_description(Some(&e.to_string()));
                 pending.spinner.set_visible(false);
                 pending.buttons.set_visible(true);

@@ -18,7 +18,7 @@ pub fn install(group: &adw::PreferencesGroup, workspace: &str) {
         .wrap(true)
         .selectable(true)
         .build();
-    group.add(&header);
+    group.set_header_suffix(Some(&header));
     group.add(&list);
     group.add(&info);
     let tasks = Rc::new(Tasks {
@@ -77,6 +77,13 @@ impl Tasks {
             self.list.remove(&child);
         }
         let in_scope = |v: &&Value| self.workspace.is_empty() || v["root"] == self.workspace;
+        let heading = |label: &str| {
+            let section = text(label);
+            section.set_css_classes(&["caption", "heading", "dim-label"]);
+            self.list.append(&section);
+            self.list
+                .append(&gtk::Separator::new(Orientation::Horizontal));
+        };
         let mut ids = Vec::new();
         for a in data["agents"]
             .as_array()
@@ -84,6 +91,9 @@ impl Tasks {
             .flatten()
             .filter(in_scope)
         {
+            if ids.is_empty() {
+                heading("Agents");
+            }
             let id = field(a, "id");
             ids.push(id);
             let title = format!("{} · {}", field(a, "provider"), field(a, "role"));
@@ -127,11 +137,16 @@ impl Tasks {
             }
             self.list.append(&row);
         }
+        let mut first_message = true;
         for msg in data["messages"].as_array().into_iter().flatten() {
             if ids.contains(&field(msg, "to"))
                 && (self.archived.is_active()
                     || !matches!(field(msg, "state"), "acknowledged" | "cancelled"))
             {
+                if first_message {
+                    heading("Pending messages");
+                    first_message = false;
+                }
                 let content = msg["text"].as_str().unwrap_or_else(|| field(msg, "body"));
                 let row = adw::ActionRow::builder()
                     .title(glib::markup_escape_text(content))
@@ -145,12 +160,16 @@ impl Tasks {
                 self.list.append(&row);
             }
         }
-        for task in data["tasks"]
+        for (i, task) in data["tasks"]
             .as_array()
             .into_iter()
             .flatten()
             .filter(in_scope)
+            .enumerate()
         {
+            if i == 0 {
+                heading("Tasks");
+            }
             let state = if task["archived"] == true {
                 format!("Archived · {}", field(task, "state"))
             } else if field(task, "state") == "review" {

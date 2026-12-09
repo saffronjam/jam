@@ -1254,13 +1254,7 @@ impl Desktop {
         }
     }
     pub(super) fn binding_label(&self, command: &str) -> String {
-        self.session
-            .config
-            .borrow()
-            .bindings
-            .get(command)
-            .map(|v| v.join(", "))
-            .unwrap_or_default()
+        crate::terminal::effective_bindings(&self.session.config.borrow(), command)
     }
     pub(super) fn command_enabled(&self, name: &str) -> bool {
         if matches!(
@@ -1433,17 +1427,29 @@ impl Desktop {
                     );
                 });
             } else if self.sidebar.known_endpoint(&endpoint) {
-                self.empty_state(
-                    if self.sidebar.connected(&endpoint) {
-                        "No workspaces"
-                    } else {
-                        &endpoint
-                    },
-                    self.sidebar.connection_message(&endpoint).as_deref(),
-                    "New Workspace",
-                    self.sidebar.connected(&endpoint),
-                    |d| d.command("new_workspace"),
-                );
+                let message = self.sidebar.connection_message(&endpoint);
+                if self.sidebar.connected(&endpoint) {
+                    self.empty_state(
+                        "No workspaces",
+                        message.as_deref(),
+                        "New Workspace",
+                        true,
+                        |d| d.command("new_workspace"),
+                    );
+                } else {
+                    let name = self
+                        .sidebar
+                        .remote_name(&endpoint)
+                        .unwrap_or_else(|| endpoint.clone());
+                    let connecting = message.as_deref() == Some("Connecting…");
+                    self.empty_state(
+                        &name,
+                        message.as_deref(),
+                        if connecting { "" } else { "Reconnect" },
+                        !connecting,
+                        move |d| d.sidebar.connect_remote(&endpoint),
+                    );
+                }
             } else {
                 self.empty_state("No workspace selected", None, "", false, |_| {});
             }
@@ -1659,6 +1665,11 @@ impl Desktop {
         empty.set_halign(gtk::Align::Center);
         empty.set_valign(gtk::Align::Center);
         empty.set_widget_name(&name);
+        if message == Some("Connecting…") {
+            let spinner = gtk::Spinner::new();
+            spinner.start();
+            empty.append(&spinner);
+        }
         if !title.is_empty() {
             let label = gtk::Label::new(Some(title));
             label.add_css_class("title-2");

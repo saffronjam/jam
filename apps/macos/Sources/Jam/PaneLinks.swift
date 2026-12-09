@@ -151,22 +151,24 @@ struct PaneLinkChips: View {
   }
 
   private func overflowButton(_ total: Int, from count: Int) -> some View {
-    Button { showOverflow.toggle() } label: {
+    Button {
+      showOverflow.toggle()
+    } label: {
       HStack(spacing: 2) {
         Text("+\(total)")
         Image(systemName: "chevron.down").font(.system(size: 8))
       }
     }
-      .font(.system(size: 10, weight: .medium))
-      .accessibilityLabel("More preview links")
-      .popover(isPresented: $showOverflow) {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 6) {
-            ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
-          }.padding(9)
-        }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
-          .presentationBackground(Color(nsColor: theme.menuBackground))
-      }
+    .font(.system(size: 10, weight: .medium))
+    .accessibilityLabel("More preview links")
+    .popover(isPresented: $showOverflow) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
+        }.padding(9)
+      }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
+        .presentationBackground(Color(nsColor: theme.menuBackground))
+    }
   }
 
   private func chip(_ link: HostedLink, width: CGFloat, retiring: Bool = false) -> some View {

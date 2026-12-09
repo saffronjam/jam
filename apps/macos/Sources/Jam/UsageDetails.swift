@@ -237,7 +237,9 @@ struct UsageDetails: View {
   }
 
   @MainActor private func redeem(_ credit: ResetCredits.Credit) async {
-    guard !stale, let account = selection.report.accountKey, cache.beginRedemption(cacheKey) else { return }
+    guard !stale, let account = selection.report.accountKey, cache.beginRedemption(cacheKey) else {
+      return
+    }
     feedback = nil
     // Keep the same attempt across popover dismissal or restart if the reply is lost.
     let attemptKey = "usageReset.\(account).\(credit.id.map { "id." + $0 } ?? "next")"

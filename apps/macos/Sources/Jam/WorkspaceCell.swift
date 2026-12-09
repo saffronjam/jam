@@ -82,7 +82,8 @@ final class WorkspaceCell: NSView {
       reviewButton.bezelStyle = .inline
       reviewButton.font = .monospacedDigitSystemFont(ofSize: 10, weight: .medium)
       reviewButton.attributedTitle = NSAttributedString(
-        string: reviewButton.title, attributes: [
+        string: reviewButton.title,
+        attributes: [
           .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium),
           .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
         ])

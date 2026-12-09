@@ -169,7 +169,15 @@ def operate(ui, case):
         elif verb == "popover":
             ui.click("More preview links" if arg == "links" else "Task progress")
         elif verb == "settings":
-            ui.click(arg, role="button")
+            witness = {"General": "Automatically check for updates", "Agents": "Enabled integrations",
+                       "Appearance": "Midnight", "Keyboard": "Record", "Coordination": "Maximum workers",
+                       "Integrations": "Check again", "Tasks and Agents": "Include archived"}[arg]
+            def selected_page():
+                if ui.find(witness):
+                    return True
+                ui.click(arg, role="button")
+                time.sleep(.15)
+            wait_for(selected_page, f"Settings page {arg}")
         elif verb in ("find", "palette") and arg:
             ui.type(arg)
         elif verb == "warning-details":

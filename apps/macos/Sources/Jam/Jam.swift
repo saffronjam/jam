@@ -1404,6 +1404,10 @@ struct ContentView: View {
     .toolbarBackground(.hidden, for: .windowToolbar)
   }
 
+  private var selectedMachineName: String {
+    store.remotes.first { $0.id == store.currentEndpoint }?.name ?? store.currentEndpoint
+  }
+
   private var workspaceContent: some View {
     ZStack {
       if let removal = store.currentRemoval {
@@ -1414,9 +1418,26 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else if store.isLoadingSelectedRemote {
-        ProgressView("Connecting to \(store.remotes.first(where: { $0.id == store.currentEndpoint })?.name ?? store.currentEndpoint)…")
+        ProgressView("Connecting to \(selectedMachineName)…")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .transition(.opacity)
+      } else if !store.currentEndpoint.isEmpty, store.current == nil,
+        store.remoteConnectionState(store.currentEndpoint) != .connected
+      {
+        VStack(spacing: 10) {
+          Text(selectedMachineName).font(.title2).fontWeight(.semibold)
+          if let cause = store.remoteMessages[store.currentEndpoint] {
+            Text(cause).foregroundStyle(.secondary)
+          }
+          if let state = store.remoteConnectionState(store.currentEndpoint).label,
+            state != store.remoteMessages[store.currentEndpoint]
+          {
+            Text(state).font(.caption).foregroundStyle(.secondary)
+          }
+          if store.machineActions(store.currentEndpoint).canReconnect {
+            Button("Reconnect") { store.reconnectMachine(store.currentEndpoint) }
+          }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         VStack(spacing: 0) {
           if store.displayedWorkspaces.isEmpty && store.currentEndpoint.isEmpty {
@@ -1829,10 +1850,11 @@ struct PaneCard: View {
           .background(Color(nsColor: store.theme.terminalBackground))
       } else if id.hasPrefix("preview") {
         Text(
-          id == "preview-c" ? "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok."
+          id == "preview-c"
+            ? "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok."
             : id == "preview-a"
-            ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
-            : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
+              ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
+              : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
         ).font(.system(size: 12, design: .monospaced)).foregroundStyle(.primary)
           .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .background(Color(nsColor: store.theme.terminalBackground))

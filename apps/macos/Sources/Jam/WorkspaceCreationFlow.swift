@@ -264,7 +264,8 @@ struct WorkspaceCreationView: View {
         }
       }.frame(maxWidth: 320)
     } else {
-      ProgressView(creation.action.opensExisting ? "Opening \(creation.name)…" : "Creating \(creation.name)…")
+      ProgressView(
+        creation.action.opensExisting ? "Opening \(creation.name)…" : "Creating \(creation.name)…")
     }
   }
 }

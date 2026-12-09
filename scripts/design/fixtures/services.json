@@ -1,4 +1,50 @@
 {
+  "bindings": {
+    "find": [
+      "cmd+f",
+      "ctrl+f"
+    ],
+    "find_next": [
+      "cmd+g"
+    ],
+    "find_previous": [
+      "cmd+shift+g"
+    ],
+    "palette": [
+      "ctrl+shift+p",
+      "cmd+shift+p"
+    ],
+    "split_right": [
+      "ctrl+shift+e",
+      "cmd+d"
+    ],
+    "split_down": [
+      "ctrl+shift+o",
+      "cmd+shift+d"
+    ],
+    "new_tab": [
+      "ctrl+shift+t",
+      "cmd+t"
+    ],
+    "close_pane": [
+      "ctrl+shift+w"
+    ],
+    "new_worktree": [
+      "ctrl+shift+m"
+    ],
+    "open_worktree": [
+      "ctrl+shift+g"
+    ],
+    "close_workspace": [
+      "ctrl+shift+q"
+    ],
+    "new_workspace": [
+      "ctrl+shift+n"
+    ],
+    "open_workspace": [
+      "cmd+o"
+    ]
+  },
   "agent_integrations": [
     {
       "agent": "claude",

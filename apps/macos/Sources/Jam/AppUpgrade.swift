@@ -25,6 +25,10 @@ final class AppUpgradeController: ObservableObject {
     notice = ""
     releaseNotesVersion = nil
   }
+  func showCurrentVersionNotice(_ version: String) {
+    releaseNotesVersion = version
+    notice = "\(version) is up to date."
+  }
   func openReleaseNotes() {
     guard let url = releaseNotesURL else { return }
     NSWorkspace.shared.open(url)
@@ -236,7 +240,7 @@ final class AppUpgradeController: ObservableObject {
             if let settingsFeedback {
               settingsFeedback(nil)
             } else {
-              self.notice = "\(value.current) is up to date."
+              self.showCurrentVersionNotice(value.current)
             }
           }
         case .failure(let failure):

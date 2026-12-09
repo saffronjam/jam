@@ -25,6 +25,12 @@ private enum OfflineReplies {
 }
 
 @MainActor enum DesignFixtures {
+  static var referenceConfig: JamConfig {
+    var config = JamConfig.defaults
+    config.bindings = OfflineReplies.all["bindings"] as? [String: [String]] ?? [:]
+    return config
+  }
+
   static func apply(_ action: String, store s: Store, window: NSWindow) async throws {
     let parts = action.split(separator: " ", maxSplits: 1).map(String.init)
     let arg = parts.count == 2 ? parts[1] : ""
@@ -70,10 +76,12 @@ private enum OfflineReplies {
       s.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
       s.availableAgents[""] = ["claude", "codex"]
     case "settings":
-      s.config = .defaults
+      s.config = referenceConfig
       s.showSettings = true
     case "integrations": s.showAgentIntegrations = true
-    case "palette": s.showPalette = true
+    case "palette":
+      s.config = referenceConfig
+      s.showPalette = true
     case "layout":
       switch arg {
       case "empty":
@@ -291,19 +299,20 @@ private enum OfflineReplies {
     u.managed = true
     switch mode {
     case "available": u.available = release
-    case "notice": u.notice = "Jam is up to date."
+    case "notice": u.showCurrentVersionNotice("0.0.17")
     case "error": u.error = "Could not verify the downloaded update."
     case "staging", "applying":
       u.phase = mode == "staging" ? .staging : .applying
       u.showSheet = true
     case "consent":
+      u.recoveriesKnown = true
       u.staged = AppUpgradeStage(
         staged: .init(directory: "/fixture", release: release, archive: "Jam.zip"),
         plan: .init(
           installation: "/fixture/Jam.app", localRunning: true,
           targets: [
             .init(
-              endpoint: "", name: "This Mac", panes: ["shell"], sessions: [:], incarnation: "demo",
+              endpoint: "", name: "This Mac", panes: ["shell", "build"], sessions: [:], incarnation: "demo",
               build: "demo", version: "0.0.17")
           ],
           offline: ["Build server"], appPIDs: []))

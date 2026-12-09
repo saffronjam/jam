@@ -59,7 +59,7 @@ def prepare_scene(case):
     ws = root["id"]
     first = root["tabs"][0]["root"]["Leaf"]
     panes = [first]
-    for _ in range(2):
+    for _ in range(3 if actions.get("layout") == "mixed" else 2):
         layout = jam("pane", "split", "--pane", panes[-1], "--direction", "right")["State"]
         panes.append(next(p["id"] for p in layout["panes"] if p["id"] not in panes))
     for pane, name in zip(panes, ("shell", "build", "tests")):
@@ -71,11 +71,11 @@ def prepare_scene(case):
                 raise RuntimeError("Terminal fixture did not produce its ready text")
             time.sleep(.04)
     records = {p["id"]: p for p in layout["panes"]}
-    primary, secondary, third = (records[k] for k in panes)
+    primary, secondary, third = (records[k] for k in panes[:3])
     for record, title in zip((primary, secondary, third), ("Shell" if native else "zsh", "Shell" if native else "Build", "Tests")):
         record.update(title=title, cwd=str(HOME_DIR / "Projects/Atlas" if native else PROJECT), status="idle")
-    coord = panes[2]
-    leaf, right, bottom = ({"Leaf": k} for k in panes)
+    coord = panes[-1]
+    leaf, right, bottom = ({"Leaf": k} for k in panes[:3])
     layout_mode = actions.get("layout")
     tree = split(leaf, right)
     if layout_mode == "single" or "stopped" in actions:
@@ -89,9 +89,9 @@ def prepare_scene(case):
     root["tabs"] = [dict(id="main", name="Terminal" if native else "Development", root=tree)]
     for i in range(1, int(actions.get("tabs", 0)) + 1):
         root["tabs"].append(dict(id=f"tab-{i}", name=f"Terminal {i}", root=leaf))
-    if not native and "coordinator-available" not in actions and layout_mode != "mixed":
+    if not native and "coordinator-available" not in actions:
         root["coordinator"] = dict(pane=coord, provider="claude", id="studio")
-        third.update(agent_provider="claude", agent_role="coordinator", title="Coordinator")
+        records[coord].update(agent_provider="claude", agent_role="coordinator", title="Coordinator", cwd=str(PROJECT))
     if "agents" in actions:
         primary.update(agent_provider="codex", agent_role="worker", status=actions["agents"])
         secondary.update(agent_provider="claude", agent_role="reviewer", status="working")

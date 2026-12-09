@@ -116,6 +116,7 @@ pub(super) fn confirmation(title: &str, body: &str, button: &str) -> adw::AlertD
     dialog.add_response("cancel", "Cancel");
     dialog.add_response("confirm", button);
     dialog.set_default_response(Some("cancel"));
+    dialog.set_response_appearance("cancel", adw::ResponseAppearance::Suggested);
     dialog.set_close_response("cancel");
     dialog.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
     dialog

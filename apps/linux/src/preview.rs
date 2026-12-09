@@ -708,12 +708,33 @@ impl Drawer {
                     .invert_boolean()
                     .sync_create()
                     .build();
-                self.body.append(&movie);
                 let controls = gtk::MediaControls::new(Some(&stream));
+                controls.set_valign(gtk::Align::End);
                 controls.set_margin_start(8);
                 controls.set_margin_end(8);
-                controls.set_margin_bottom(12);
-                self.body.append(&controls);
+                controls.set_margin_bottom(8);
+                movie.add_overlay(&controls);
+                // Place the transport at the picture's edge, including when letterboxed.
+                let frame = gtk::AspectFrame::builder()
+                    .child(&movie)
+                    .vexpand(true)
+                    .obey_child(false)
+                    .ratio(16. / 9.)
+                    .css_classes(["jam-video"])
+                    .build();
+                let resize = glib::clone!(
+                    #[weak]
+                    frame,
+                    move |stream: &gtk::MediaFile| {
+                        let ratio = stream.intrinsic_aspect_ratio();
+                        if ratio.is_finite() && ratio > 0. {
+                            frame.set_ratio(ratio as f32);
+                        }
+                    }
+                );
+                resize(&stream);
+                stream.connect_invalidate_size(resize);
+                self.body.append(&frame);
                 let show_error = glib::clone!(
                     #[weak(rename_to = drawer)]
                     self,
@@ -789,6 +810,7 @@ impl Drawer {
                     }
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
                     picker.add_css_class("linked");
+                    picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
                     picker.update_property(&[gtk::accessible::Property::Label("Markdown view")]);
                     let mut group = None;

@@ -405,7 +405,8 @@ struct CommandPalette: View {
     }
     let words = query.lowercased().split(separator: " ")
     return all.filter { e in
-      words.allSatisfy { matches(String($0), (e.title + " " + e.detail).lowercased()) }
+      let target = JamCommand.all.contains { $0.id == e.id } ? e.title : "\(e.title) \(e.detail)"
+      return words.allSatisfy { matches(String($0), target.lowercased()) }
     }
   }
   func run(_ e: Entry) {

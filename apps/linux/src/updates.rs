@@ -435,7 +435,6 @@ impl Updates {
         let d = adw::Dialog::builder()
             .title(title)
             .content_width(500)
-            .follows_content_size(true)
             .build();
         let view = adw::ToolbarView::new();
         let header = adw::HeaderBar::new();
@@ -643,6 +642,9 @@ impl Updates {
             "Verify and repair the interrupted upgrade to Jam {} on this machine. Jam may relaunch. Responding servers keep running, and saved workspaces and conversations are preserved.",
             pending.version
         )));
+        if let Some(reason) = pending.error.as_deref().filter(|s| !s.is_empty()) {
+            body.append(&text(reason));
+        }
         confirm.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,

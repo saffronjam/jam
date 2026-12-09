@@ -225,8 +225,8 @@
 +                if stream.is_prepared() && stream.error().is_none() {
 +                    std::fs::write("/tmp/video-ready", b"").unwrap();
 +                }
-                 self.body.append(&movie);
                  let controls = gtk::MediaControls::new(Some(&stream));
+                 controls.set_valign(gtk::Align::End);
                  controls.set_margin_start(8);
 --- a/crates/jam-client/src/endpoint.rs
 +++ b/crates/jam-client/src/endpoint.rs

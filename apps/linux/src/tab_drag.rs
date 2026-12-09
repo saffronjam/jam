@@ -180,12 +180,17 @@ pub fn source(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &str) {
     source.connect_drag_begin(glib::clone!(
         #[strong]
         active,
+        #[weak]
+        button,
         move |_, drag| {
             if let Some(DraggedTab(d)) = &*active.borrow() {
-                // The insertion gap tracks the pointer without covering adjacent labels.
-                let marker = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-                marker.set_size_request(1, 1);
-                gtk::DragIcon::for_drag(drag).set_child(Some(&marker));
+                // Keep the label below the insertion gap so siblings stay readable.
+                let label = gtk::WidgetPaintable::new(button.child().as_ref()).current_image();
+                let ghost = gtk::Picture::for_paintable(&label);
+                ghost.add_css_class("jam-tab-drag-preview");
+                ghost.set_margin_top(button.height() + 4);
+                gtk::DragIcon::for_drag(drag).set_child(Some(&ghost));
+                drag.set_hotspot(button.width() / 2, 0);
                 d.slots[d.origin].set_opacity(0.);
             }
         }

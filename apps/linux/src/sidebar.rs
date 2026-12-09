@@ -561,6 +561,9 @@ impl Sidebar {
     pub fn known_endpoint(&self, endpoint: &str) -> bool {
         endpoint.is_empty() || self.remotes.borrow().contains_key(endpoint)
     }
+    pub fn remote_name(&self, endpoint: &str) -> Option<String> {
+        self.remotes.borrow().get(endpoint).map(|m| m.name.clone())
+    }
     pub fn connection_message(&self, endpoint: &str) -> Option<String> {
         self.remotes
             .borrow()

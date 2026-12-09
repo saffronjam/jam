@@ -215,6 +215,8 @@ impl Machine {
         let status = gtk::Label::new(None);
         status.add_css_class("jam-machine-detail");
         status.set_single_line_mode(true);
+        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        status.set_max_width_chars(14);
         self.status
             .bind_property("label", &status, "label")
             .sync_create()
@@ -241,6 +243,11 @@ impl Machine {
     pub fn connection_message(&self) -> String {
         if self.connected() {
             "Connected".into()
+        } else if !self.paused.get()
+            && !self.control.busy.get()
+            && !self.last_error.borrow().is_empty()
+        {
+            format!("{}\nRetrying soon", self.last_error.borrow())
         } else {
             self.status.text().into()
         }

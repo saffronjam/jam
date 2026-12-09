@@ -43,13 +43,13 @@ fn page(container: &gtk::Stack, name: &str) -> gtk::Box {
         .xalign(0.)
         .margin_start(22)
         .margin_top(24)
-        .margin_bottom(20)
+        .margin_bottom(10)
         .css_classes(["title-4"])
         .build();
     outer.append(&heading);
     let body = gtk::Box::builder()
         .orientation(Orientation::Vertical)
-        .spacing(14)
+        .spacing(9)
         .margin_start(22)
         .margin_end(22)
         .margin_bottom(20)
@@ -139,7 +139,7 @@ fn segment(
     names: &[&'static str],
     initial: &str,
     change: impl Fn(&str) + 'static,
-) {
+) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     let buttons = gtk::Box::new(Orientation::Horizontal, 0);
     buttons.add_css_class("linked");
@@ -164,6 +164,7 @@ fn segment(
     }
     row.add_prefix(&buttons);
     group.add(&row);
+    row
 }
 
 fn general(
@@ -454,11 +455,9 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
 
 fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
     let team = island(body, "Team");
+    team.set_description(Some("Shared by this workspace and its worktrees. Lowering the limit leaves existing workers running."));
     let group = &team;
-    let row = adw::ActionRow::builder()
-        .title("Maximum workers")
-        .subtitle("Per coordinator, including workers and reviewers")
-        .build();
+    let row = adw::ActionRow::builder().title("Maximum workers").build();
     let spin = gtk::SpinButton::with_range(1., 64., 1.);
     spin.update_property(&[gtk::accessible::Property::Label("Maximum workers")]);
     spin.set_value(draft.borrow().max_agents_per_coordinator as f64);
@@ -487,7 +486,7 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
     let model_group = island(body, "Models");
     let group = &model_group;
     let models = gtk::Stack::new();
-    segment(
+    let tools = segment(
         group,
         "Models",
         &["Claude", "Codex"],
@@ -499,7 +498,7 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
         ),
     );
     let (machine_button, machine) = model_hosts(desktop);
-    let tools = adw::ActionRow::builder().title("Models on").build();
+    tools.add_suffix(&gtk::Label::new(Some("Models on")));
     tools.add_suffix(&machine_button);
     let refresh = gtk::Button::builder()
         .icon_name("view-refresh-symbolic")
@@ -507,7 +506,6 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
         .valign(gtk::Align::Center)
         .build();
     tools.add_suffix(&refresh);
-    group.add(&tools);
     for (provider, title) in [("claude", "Claude"), ("codex", "Codex")] {
         let fields = adw::PreferencesGroup::new();
         type ModelField = fn(&mut config::AgentModels) -> &mut String;
@@ -917,17 +915,12 @@ pub fn open(
                     stop,
                     move |_| stop()
                 ));
+                let entry_sizes = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
                 for &(key, title) in SHORTCUTS {
-                    let initial = draft
-                        .borrow()
-                        .bindings
-                        .get(key)
-                        .cloned()
-                        .unwrap_or_default()
-                        .join(", ");
-                    let draft = draft.clone();
+                    let initial = crate::terminal::effective_bindings(&draft.borrow(), key);
+                    let edited = draft.clone();
                     let entry = field(&group, title, &initial, move |s| {
-                        draft.borrow_mut().bindings.insert(
+                        edited.borrow_mut().bindings.insert(
                             key.into(),
                             s.split(',')
                                 .map(str::trim)
@@ -936,8 +929,9 @@ pub fn open(
                                 .collect(),
                         );
                     });
-                    entry.set_width_chars(12);
-                    entry.set_hexpand(true);
+                    entry.set_width_chars(26);
+                    entry.set_hexpand(false);
+                    entry_sizes.add_widget(&entry);
                     entry.add_css_class("monospace");
                     let row = entry
                         .ancestor(adw::ActionRow::static_type())
@@ -965,16 +959,15 @@ pub fn open(
                         entry,
                         #[strong]
                         stop,
+                        #[strong]
+                        draft,
                         move |_| {
                             stop();
                             let defaults = Config::default();
-                            entry.set_text(
-                                &defaults
-                                    .bindings
-                                    .get(key)
-                                    .cloned()
-                                    .unwrap_or_default()
-                                    .join(", "),
+                            entry.set_text(&crate::terminal::effective_bindings(&defaults, key));
+                            draft.borrow_mut().bindings.insert(
+                                key.into(),
+                                defaults.bindings.get(key).cloned().unwrap_or_default(),
                             );
                         }
                     ));

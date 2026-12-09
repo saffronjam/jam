@@ -25,7 +25,7 @@ impl Updates {
                 version: version.into(),
                 journal: "/tmp/fixture-journal".into(),
                 phase: "interrupted".into(),
-                error: None,
+                error: Some("Build server is offline.".into()),
             }));
             if mode == "recover" {
                 self.recovery_dialog(desktop.view.upcast_ref());

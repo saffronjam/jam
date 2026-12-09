@@ -954,7 +954,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the machine name, underlying failure, retry state and reconnect action."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1914,7 +1915,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2077,7 +2079,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2158,7 +2161,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2823,7 +2827,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2850,7 +2855,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

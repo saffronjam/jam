@@ -191,10 +191,10 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   border: 1px solid alpha(currentColor, .12);
   box-shadow: 0 4px 12px alpha(black, .18);
 }
-.jam-status-card { padding: 14px; border-radius: 12px; }
+.jam-status-card { background-color: @jam_surface; padding: 14px; border-radius: 12px; }
 .jam-status-card button { min-height: 26px; padding: 0 10px; }
-.jam-status-card button.jam-status-close { min-width: 20px; min-height: 20px; padding: 0; }
-.jam-status-close image { -gtk-icon-size: 12px; }
+.jam-status-card button.jam-status-close { min-width: 28px; min-height: 28px; padding: 0; }
+.jam-status-close image { -gtk-icon-size: 16px; }
 .jam-copy-toast { padding: 6px 10px; border-radius: 99px; font-size: 12px; font-weight: 500; }
 .jam-copy-toast image { -gtk-icon-size: 14px; }
 
@@ -208,7 +208,11 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   border-radius: 12px; background-color: mix(@jam_bg, @window_fg_color, .045);
 }
 .jam-settings-nav { padding: 8px; }
-.jam-settings .boxed-list > row { min-height: 34px; padding-top: 1px; padding-bottom: 1px; }
+.jam-settings .boxed-list > row { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+.jam-settings row > box.header { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+.jam-settings row .title { margin-top: 1px; margin-bottom: 1px; }
+.jam-settings row button { min-height: 24px; padding: 2px 8px; }
+.jam-settings row entry { min-height: 24px; padding: 1px 5px; }
 .jam-settings .linked button:checked { background: @jam_selection; color: white; }
 .jam-settings entry { border: 1px solid @jam_border; border-radius: 5px; }
 
@@ -218,6 +222,8 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop .jam-file-preview .jam-preview-header { border-bottom: 1px solid @jam_border; }
 .jam-preview-filename, .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
 .jam-desktop .jam-video { background: black; }
+.jam-preview-modes button { min-width: 0; min-height: 24px; padding: 2px 6px; font-size: 11px; }
+.jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }
 
 .jam-upgrade-chip { border: 1px solid alpha(#cb9540, .7); border-radius: 16px; }
 .jam-upgrade-chip button { min-height: 23px; padding: 0 6px; background: transparent; }
@@ -225,3 +231,5 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop popover.menu modelbutton { min-height: 23px; padding: 1px 8px; }
 .jam-desktop popover.menu modelbutton radio:not(:checked) { opacity: 0; }
 .jam-desktop popover.menu modelbutton radio:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
+
+.jam-tab-drag-preview { border-radius: 12px; background: @jam_selection; padding: 3px 8px; }
