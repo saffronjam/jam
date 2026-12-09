@@ -37,11 +37,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -58,7 +59,7 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "b21b216845c3649c5f05a97326458ca62baeb339d8ab05656c2e172685a37bdd",
+      "sha256": "64c6b3a546313ce6ccc9a1c89c3d7b8699b4005a96a3b4b0a21f4188310aa814",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -70,7 +71,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -102,7 +103,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -135,7 +137,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -168,7 +171,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -201,7 +205,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -233,7 +238,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -268,7 +274,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -304,7 +311,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -336,7 +344,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -368,7 +377,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -400,7 +410,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -432,7 +443,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -465,7 +477,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -495,7 +508,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -525,7 +539,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -555,7 +570,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -585,7 +601,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -615,7 +632,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -645,7 +663,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -675,7 +694,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -705,7 +725,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -735,7 +756,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -765,7 +787,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -797,7 +820,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -830,7 +854,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -863,7 +888,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -895,11 +921,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "toast"
@@ -928,11 +955,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "warning"
@@ -949,7 +976,7 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "ddafe141fd90c28fdbd0abd0e94a539bc731e7486dbdd457710f0d41c838c747",
+      "sha256": "db42bf532af6d0553bc0eee5d5571c0a68a05c2c9bdfb1c8e925b3cf7e55fe88",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -961,11 +988,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "warning",
@@ -984,7 +1011,7 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "2925ce977dbf66b559bda2d7ca74037fa47ed7e108579c8c875390d1cfd61ff8",
+      "sha256": "bab35888b4945cff875d7bc60eef608cb5c20095119a4871389cbf8e61164842",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -996,7 +1023,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1028,11 +1055,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1050,7 +1078,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "machines.connecting",
       "image": "machines/connecting.png",
-      "sha256": "8b78f5cbfdaa5a45c2ccd2ad3d5b988ae065c81e9eb0bb5c3b4fd161995de25b",
+      "sha256": "119ef47ded907fd0a626ca7d9d11e7fa368e237d2e71a64e01dfb28684bac80b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1062,7 +1090,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1094,11 +1122,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1115,7 +1144,7 @@
       "title": "Remote machine / offline",
       "id": "machines.offline",
       "image": "machines/offline.png",
-      "sha256": "6d05be52cc9e83cae7fe56ec2b6e2bfe0bd0a034c3be2090421e7fa3e2705bf9",
+      "sha256": "ff56a8ac8556b5834be64762c9d63524130cfec85131f91c8fb47943e5d8eea0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1127,7 +1156,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1159,7 +1188,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1191,7 +1221,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1223,7 +1254,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1255,7 +1287,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1287,7 +1320,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1319,7 +1353,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1351,7 +1386,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1385,7 +1421,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1418,7 +1455,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1450,7 +1488,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1482,7 +1521,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1514,7 +1554,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1547,7 +1588,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1580,7 +1622,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1614,7 +1657,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1646,7 +1690,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1678,7 +1723,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1711,7 +1757,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1744,7 +1791,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1777,7 +1825,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1810,7 +1859,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1843,7 +1893,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1877,11 +1928,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1899,7 +1951,7 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "3057f51b7ba3a9811f58b8dc7c5c789d318ab94096e9176997716d11e075d9b6",
+      "sha256": "ebbb6c243015050d7e7c99401a86b0c2ab6563ae01f7408ecdd9700420b4e5be",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1911,11 +1963,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1933,7 +1985,7 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "1d8c8d156ad9020176f713b4db6fdcca230c8ca4601472094a6295680cac35ff",
+      "sha256": "902f873b86bca8b1618689416a62643e240f8b2004b674d58bf808654fa5e9cc",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1945,7 +1997,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -1978,7 +2030,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2011,11 +2064,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2033,7 +2087,7 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "1b6a4db548aafd2996e29b7e97b27a74139507f98d2f791e8787f4a99e700641",
+      "sha256": "587819e8a8bd35a0b7d2c3fe561826d72bfe34647a82a84933774fef14c29fdf",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2045,11 +2099,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2066,7 +2120,7 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "06d9ffc24a9622083ea5df28faf40aab285b2c11016affa02a98fe5c49c3a522",
+      "sha256": "978097a13e4e9debba2b874cafde93536e02a5ad4e56824ac1498e4da7ba17f8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2078,11 +2132,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2099,7 +2153,7 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "aeabc2bbed4c6dbebaf436b54f8510c760208a2c330df8c3e19a8165cab99432",
+      "sha256": "fa7c960c304a3b86cee17feb5d257a5440a1c273a5619cfb934a0b06b0dac304",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2111,11 +2165,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2132,7 +2186,7 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "c66fcf5ff20820bf49f74df8c7c82ad6e4ac4742cc132fe8403db1d04bb051a4",
+      "sha256": "8a8176aaf5180d89cb2970e7e80e7596347dc36b4ab224c4acb0831ffbc9984b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2144,11 +2198,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2165,7 +2219,7 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "02ad059fc2f95610d0a508a28ff789e0cba9138024a132eea752b777c2099bce",
+      "sha256": "d2f3f365accd2e8445cbc4b8ca552ee5692eaf96fe063ab294b0594272ee791d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2177,11 +2231,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2198,7 +2252,7 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "046c444e41c9619249c79df0b6e60082562505e033bc814b712f5a4f2dd4cf03",
+      "sha256": "acb79e401df03c9d5651660ff3b8d66fbe5c7c400355706dea7662687738dbff",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2210,11 +2264,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2231,7 +2285,7 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "ecdaa60ebc90843cee9868e888f63e528a5d690a17263ca765999275586da70e",
+      "sha256": "f7c9584f818ec9b9041db4d6b0f2b44c82a1eb30b0bdc551f66a72bfd5183c89",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2243,11 +2297,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels.\nVerify the default Ctrl+Shift+G binding, the empty-field placeholder and the composited dialog."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -2264,7 +2318,7 @@
       "title": "Tasks and Agents",
       "id": "settings.tasks-and-agents",
       "image": "settings/tasks-and-agents.png",
-      "sha256": "ba5045ff5f22d6ac0f2dd8bf93367f98d1e6e3b6b30e99451d2f9a941be2ae48",
+      "sha256": "e07c57f2ca5b084d1853b85295fa98778edb119870b5363557fe10d252c61af1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2276,7 +2330,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2308,7 +2362,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2340,11 +2395,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2362,7 +2418,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "b96176a6df29befe0226891b43114570ef0bd117fcc7f56fc9e7b67cc9d68304",
+      "sha256": "c71e8d301ba8f9f3bbe810e86daf573d518a1a44c834ea31fba4063ad1fb563a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2374,11 +2430,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2407,11 +2463,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2428,7 +2484,7 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "0efbe8e662825b1af8a12f09f661698e0ce4ae048e10e6f10c80464ae2fae350",
+      "sha256": "57b79955bb46d69b9d1ba03125fcbd95f19979fffa054b7f02ab26b72600253d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2440,11 +2496,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2461,7 +2517,7 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "8fb82400805c272f4d617475a515738ddc342f0945f69bdfe1475e383fc6815e",
+      "sha256": "b91e6e8c5b20a7f197358ef12b3cb5601d7f16654c0bc56d70b85bc71e6fe314",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2473,11 +2529,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2494,7 +2550,7 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "9b3c7a2297a6c340cc3223b14c841276b2cb56b8d3d62df41fc6fedf26fa902c",
+      "sha256": "2f473dd78a645d22bfb3fa171afd82544eb6ac8c6cc704417625c44ad3eb5ada",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2506,11 +2562,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2527,7 +2583,7 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "0a600a612aca76d894312f8236e6adfb52294d14ee79167fbcc9c0791f157c3e",
+      "sha256": "bca930f65732cdacf5cbd552aff9c6ba8f9334084c3cdfcab5393baab5f3fdda",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2539,11 +2595,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection.\nVerify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2560,7 +2616,7 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "3fc391cad2401f1a1284241694fab9a1c544d7a7691b0f579f61a13bd2bb3331",
+      "sha256": "140efd31c9c57a8232597a817e9281a204330788fc3b1db303db74910cba2717",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2572,11 +2628,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2594,7 +2650,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "b8b2123dd5e98a08a7cb527142b289c7965e75010890b82bfef3b8ec09d928fa",
+      "sha256": "359d2c396ab3c99d0bb15210e504611b2f18e369e13377d245927d8759c9e67a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2606,7 +2662,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the fixed-width update sheet, targets, notice and recovery warning."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2638,7 +2694,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2670,7 +2727,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2702,7 +2760,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2735,7 +2794,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2767,11 +2827,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2788,7 +2849,7 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "df7a2f4e30ac306db9e4c5c551c2f6e4a44dc6d567d03eda13977bd75c4abc1d",
+      "sha256": "4cc3d1518c581636cfeadd3209c8528b547f17ced77dc94c04af4debaacd9c2d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2800,7 +2861,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2833,11 +2894,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2854,7 +2916,7 @@
       "title": "Retry workspace creation",
       "id": "workspaces.creation-error",
       "image": "workspaces/creation-error.png",
-      "sha256": "a6481abdfdd3f891eb558016b02aacffb646993084b664e1b0e8a9c2295c4135",
+      "sha256": "92363247f3d419678b2bd858a21df24f435513659d23cb7b6801abb06bb160b4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2866,11 +2928,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2887,7 +2949,7 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "299408f930fdd88633ff0a35bd7836770e777bf3cd2316414e7601149d46d950",
+      "sha256": "7319f233a2ae6173a6f96d0234517376ca1447e4cf222cba6896f98914189308",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2899,7 +2961,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2931,11 +2993,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2953,7 +3016,7 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "65758ae3fb99150b4690f0cd05be65c191957b3b6bf19aea201953c22d22d766",
+      "sha256": "6c8abfcdac6d4d0c7ec4c76c2d0ab09d89c08225162a56d2e2793592e6e39710",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2965,7 +3028,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -2997,7 +3060,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3029,7 +3093,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3061,7 +3126,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3093,7 +3159,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3125,11 +3192,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3146,7 +3214,7 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "54a00f2275548ecea13a4c454d92d82561f24908728c0e8b5f709a667c8afd4c",
+      "sha256": "0fa1f9d255c34f099ef2ab8b903849cda36e5eba06e805b443d0751a3fb17fe8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3158,7 +3226,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3190,11 +3258,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3211,7 +3280,7 @@
       "title": "Nested split layout",
       "id": "workspaces.mixed-splits",
       "image": "workspaces/mixed-splits.png",
-      "sha256": "720801ac4189bb3453aca972dbe198e742e2aba62e983928d4a58828e9498d43",
+      "sha256": "73add4190c6659a25801eb96b353188515ac5e3d81ca69319522b011fe1eb118",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3223,7 +3292,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3255,7 +3324,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3285,11 +3355,12 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3306,7 +3377,7 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "90043a5c7dedae8002f3631d80ac7eab616ad37e7b52497abc11dc200aec9450",
+      "sha256": "52bdf37568ea124744ec1c1ee68b456b4d92820fe880c4e0ee22e36e65bf23c1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3318,11 +3389,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
-      "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
-      "driver_revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
+      "revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
+      "driver_revision": "6fd249b2e9d0dbf1ed366de804a27bb7473fde15",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3339,7 +3410,7 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "10101b112706ac42c968e0cde1b270a2e5e65a472764e3a0d02a1928cf280d04",
+      "sha256": "a120bb7361f1085719bb95d55afdee51d04dee572fb0d4a7f5d989a985ac2b3c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3351,7 +3422,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
       },
-      "stale": "Verify the layout or interaction corrected during individual pair inspection."
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3384,7 +3455,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3416,7 +3488,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3448,7 +3521,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3480,7 +3554,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3512,7 +3587,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3544,7 +3620,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3576,7 +3653,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3608,7 +3686,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     },
     {
       "revision": "a5347d88ee7737ca22229ca72ec583fff3681947",
@@ -3640,7 +3719,8 @@
           "webkitgtk6.0-2.52.3-1.fc42.x86_64",
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Recapture the private display with alpha compositing for the window frame, popovers and drag labels."
     }
   ]
 }

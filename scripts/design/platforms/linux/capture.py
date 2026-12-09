@@ -282,6 +282,11 @@ def main():
     prepare_scene(case)
     os.environ.update(DESIGN_SCENE="/tmp/scene.json", DESIGN_REPLIES="/tmp/replies.json")
     ui = Controls()
+    # GTK popovers and drag icons use transparent X windows. The compositor must
+    # own the screen before GTK chooses its window visuals.
+    compositor = subprocess.Popen(["xcompmgr", "-n"])
+    selection = ui.x.XInternAtom(ui.display, b"_NET_WM_CM_S0", 0)
+    wait_for(lambda: ui.x.XGetSelectionOwner(ui.display, selection), "private display compositor")
     if case["id"] == "workspaces.drag-tab":
         ui.fix_viewport()
     app = subprocess.Popen(["/opt/jam/bin/Jam", "--restore-session"], cwd=PROJECT)
@@ -310,6 +315,7 @@ def main():
     view.save("/output/capture.png")
     app.terminate()
     daemon.terminate()
+    compositor.terminate()
     xserver.terminate()
 
 

@@ -74,8 +74,8 @@ class Adapter:
         self.install = build(revision)
         self.work = work
         versions = subprocess.check_output(["podman", "run", "--rm", IMAGE, "rpm", "-q", "gtk4", "libadwaita",
-                                            "webkitgtk6.0", "xorg-x11-server-Xvfb"], text=True).splitlines()
-        self.environment = dict(arch=platform.machine(), distribution="Fedora 42", display="Xvfb", packages=versions)
+                                            "webkitgtk6.0", "xorg-x11-server-Xvfb", "xcompmgr"], text=True).splitlines()
+        self.environment = dict(arch=platform.machine(), distribution="Fedora 42", display="Xvfb with xcompmgr", packages=versions)
 
     def capture(self, case, output):
         # Only the disposable container sees these paths and its private X server and bus.

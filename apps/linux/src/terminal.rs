@@ -588,16 +588,12 @@ pub(super) fn effective_bindings(config: &jam_core::config::Config, command: &st
         .iter()
         .map(String::as_str)
         .filter(|s| !s.split('+').any(|m| m == "cmd"))
-        .chain(
-            LINUX_ALIASES
-                .iter()
-                .filter_map(|&(chord, action, original)| {
-                    (action == command
-                        && bindings.as_slice() == [original]
-                        && bound_action(config, chord).as_deref() == Some(action))
-                    .then_some(chord)
-                }),
-        )
+        .chain(LINUX_ALIASES.iter().filter_map(|&(chord, action, _)| {
+            (action == command
+                && !bindings.iter().any(|key| key == chord)
+                && bound_action(config, chord).as_deref() == Some(action))
+            .then_some(chord)
+        }))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -615,7 +611,7 @@ pub(super) fn bound_action(config: &jam_core::config::Config, chord: &str) -> Op
     if let Some(&(_, action, original)) = LINUX_ALIASES.iter().find(|&&(key, _, _)| key == chord)
         && bindings
             .get(action)
-            .is_some_and(|chords| chords.as_slice() == [original])
+            .is_some_and(|chords| matches!(chords.as_slice(), [key] if jam_core::config::normalize_chord(key).as_deref().ok() == Some(original)))
     {
         return Some(action.to_string());
     }

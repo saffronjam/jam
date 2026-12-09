@@ -930,6 +930,7 @@ pub fn open(
                         );
                     });
                     entry.set_width_chars(26);
+                    entry.set_placeholder_text(Some("Unassigned"));
                     entry.set_hexpand(false);
                     entry_sizes.add_widget(&entry);
                     entry.add_css_class("monospace");

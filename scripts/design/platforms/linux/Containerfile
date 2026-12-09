@@ -6,3 +6,4 @@ RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture
     dejavu-sans-fonts dejavu-sans-mono-fonts abattis-cantarell-vf-fonts mesa-dri-drivers mesa-vulkan-drivers \
     webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav && dnf clean all
 RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates --enablerepo=fedora-cisco-openh264 install -y --allowerasing --setopt=install_weak_deps=False gstreamer1-plugins-bad-free gstreamer1-plugin-openh264 openh264 && dnf clean all
+RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates install -y --setopt=install_weak_deps=False xcompmgr && dnf clean all
