@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::{Result, bail};
 use crossbeam_channel::{Sender, bounded};
-use libghostty_vt::{Terminal, snapshot::Decoder, terminal::ScrollViewport};
+use libghostty_vt::{Terminal, terminal::ScrollViewport};
 use selection::{Cell, Drag};
 use std::{
     net::Shutdown,
@@ -33,53 +33,7 @@ enum Event {
     WakeDisplay,
     Stop,
 }
-// Capture the last completed frame at DEC 2026 boundaries, which can occur
-// several times inside a single PTY read. The callback stays on the VT thread.
-#[derive(Default)]
-struct RenderHold {
-    started: Option<Instant>,
-    boundary: Option<TerminalFrame>,
-}
-type HeldFrame = std::rc::Rc<std::cell::RefCell<RenderHold>>;
-
-fn observe_render_hold(
-    term: &mut Terminal<'static, 'static>,
-    visible: Arc<AtomicBool>,
-) -> Result<HeldFrame> {
-    let hold = HeldFrame::default();
-    if term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT)? {
-        // An attachment snapshot may have been taken mid-redraw.
-        hold.borrow_mut().started = Some(Instant::now());
-    }
-    let capture = hold.clone();
-    term.on_render_hold(move |term, held| {
-        if let Ok(mut state) = capture.try_borrow_mut() {
-            state.started = held.then(Instant::now);
-            state.boundary = if held && visible.load(Ordering::Relaxed) {
-                vt::frame(term).ok()
-            } else {
-                None
-            };
-        }
-    })?;
-    Ok(hold)
-}
-
-fn complete_frame(
-    term: &mut Terminal<'static, 'static>,
-    hold: &HeldFrame,
-    visible: bool,
-) -> Result<Option<TerminalFrame>> {
-    let mut state = hold.borrow_mut();
-    if let Some(start) = state.started {
-        if start.elapsed() < Duration::from_secs(1) {
-            return Ok(state.boundary.take().filter(|_| visible));
-        }
-        term.set_mode(libghostty_vt::mode::Mode::SYNC_OUTPUT, false)?;
-        *state = RenderHold::default();
-    }
-    visible.then(|| vt::frame(term)).transpose()
-}
+use jam_vt::{HeldFrame, complete_frame, observe_render_hold};
 
 #[derive(Default)]
 pub struct Display {
@@ -364,7 +318,7 @@ impl Mirror {
                                     call_at(&request_path, r)?;
                                 }
                                 Event::Network(Message::Snapshot { seq: n, bytes, .. }) => {
-                                    let mut snapshot = Decoder::new_buf(&bytes)?.decode()?;
+                                    let mut snapshot = vt::restore(&bytes)?;
                                     hold =
                                         observe_render_hold(&mut snapshot, frame_visible.clone())?;
                                     observe_clipboard_writes(&mut snapshot, shared.clone())?;
@@ -699,7 +653,7 @@ mod tests {
         let mut term = vt::terminal(12, 2).unwrap();
         let hold = observe_render_hold(&mut term, Arc::new(AtomicBool::new(false))).unwrap();
         term.vt_write(b"first\x1b[?2026h\rsecond");
-        assert!(hold.borrow().boundary.is_none());
+        assert!(complete_frame(&mut term, &hold, true).unwrap().is_none());
         hold.borrow_mut().started = Some(Instant::now() - Duration::from_secs(2));
         assert!(complete_frame(&mut term, &hold, false).unwrap().is_none());
         assert!(!term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT).unwrap());

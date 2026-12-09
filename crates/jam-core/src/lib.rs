@@ -1,6 +1,6 @@
 pub mod protocol;
 pub mod server;
-pub mod vt;
+pub use jam_vt as vt;
 pub use protocol::*;
 
 pub mod client;
