@@ -146,6 +146,12 @@ extension PreviewCapture {
             added: diff["added"] ?? 0, removed: diff["removed"] ?? 0)
         }
       }
+      if ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil {
+        store.workspaces.append(
+          Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []))
+        store.configureDemoSidebar(for: workspace)
+        return true
+      }
       // Public demo labels and sample quota values; never discover real accounts.
       store.agentUsage[""] = [
         AgentUsageReport(
