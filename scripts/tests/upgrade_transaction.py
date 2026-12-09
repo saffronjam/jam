@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise signed macOS bundle replacement and rollback with a private profile.
 
-Run in the macOS release job with its signing key. It creates no real release,
+Run with a fixture CLI and its matching test signing key. It creates no real release,
 starts no agents or production daemon, and deletes all signed fixture artifacts.
 """
 import argparse

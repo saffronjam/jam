@@ -21,6 +21,7 @@ class InstallTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        self.enterContext(patch.dict(os.environ, {'JAM_STATE_DIR': str(self.root / '.local/state/jam')}))
         self.source = self.root / 'source'
         self.source.mkdir()
         self.calls = []

@@ -31,7 +31,7 @@ class ReleaseTests(unittest.TestCase):
         (self.root / 'Cargo.toml').write_text('[workspace.package]\nversion="0.0.1"\n')
         (self.root / 'build/remote').mkdir(parents=True)
         (self.root / 'build/release').mkdir()
-        for arch in ('aarch64', 'x86_64'):
+        for arch in ('aarch64', 'x86_64', 'macos-aarch64'):
             payload = {name: (name + arch).encode() for name in ('jam', 'jamd', 'SKILL.md')}
             manifest = {'release_version': '0.0.1', 'arch': arch, 'protocol': 'jam/test',
                         'files': {name: hashlib.sha256(data).hexdigest() for name, data in payload.items()}}
@@ -79,6 +79,16 @@ class ReleaseTests(unittest.TestCase):
             self.prepare()
         self.assertFalse((self.root / 'build/release/manifest.sig').exists())
 
+    def test_android_download_has_a_checksum_outside_the_desktop_manifest(self):
+        output = self.root / 'build/release'
+        apk = output / 'Jam-v0.0.1-android-arm64.apk'
+        apk.write_bytes(b'android release fixture')
+        self.prepare()
+        checksum = hashlib.sha256(apk.read_bytes()).hexdigest()
+        self.assertIn(f'{checksum}  {apk.name}', (output / 'SHA256SUMS').read_text().splitlines())
+        assets = json.loads((output / 'manifest.json').read_text())['assets']
+        self.assertNotIn(apk.name, [asset['name'] for asset in assets])
+
     def test_tag_and_payload_versions_must_match(self):
         with self.assertRaisesRegex(ValueError, 'Cargo version'):
             self.prepare('0.0.2')
@@ -95,6 +105,11 @@ class ReleaseTests(unittest.TestCase):
         data['files']['jam'] = '00' * 32
         metadata.write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, 'differs'):
+            self.prepare()
+
+    def test_macos_zip_must_contain_the_producer_archive(self):
+        (self.root / 'build/remote/macos-aarch64.tar.gz').write_bytes(b'different build')
+        with self.assertRaisesRegex(ValueError, 'bundled server macos-aarch64'):
             self.prepare()
 
     def test_bundled_linux_payload_must_match_the_download(self):

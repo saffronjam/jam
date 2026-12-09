@@ -17,7 +17,23 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def sign_appimage(image, version, key, servers):
+def verify_bundled_servers(read, servers):
+    for arch in ('x86_64', 'aarch64', 'macos-aarch64'):
+        for suffix in ('json', 'tar.gz'):
+            name = f'{arch}.{suffix}'
+            if read(name) != (servers / name).read_bytes():
+                raise ValueError(f'The bundled server {name} differs from the verified server build')
+
+
+def verify_macos(zip_path, version, servers):
+    with zipfile.ZipFile(zip_path) as archive:
+        marker = json.loads(archive.read('Jam.app/Contents/Resources/release.json'))
+        if marker.get('version') != version or marker.get('platform') != 'macos' or marker.get('arch') != 'aarch64':
+            raise ValueError('macOS bundle release marker does not match this release')
+        verify_bundled_servers(lambda name: archive.read('Jam.app/Contents/Resources/remote/' + name), servers)
+
+
+def verify_appimage(image, version, servers):
     # Inspect the squashfs without executing the artifact in the signing job.
     with image.open('rb') as stream:
         header = stream.read(64)
@@ -39,14 +55,14 @@ def sign_appimage(image, version, key, servers):
     if json.loads(read('usr/share/jam/release.json')) != {
             'version': version, 'platform': 'linux-desktop', 'arch': 'x86_64'}:
         raise ValueError('AppImage release marker differs from this release')
-    for arch in ('x86_64', 'aarch64', 'macos-aarch64'):
-        for suffix in ('json', 'tar.gz'):
-            name = f'{arch}.{suffix}'
-            if read(f'usr/share/jam/servers/{name}') != (servers / name).read_bytes():
-                raise ValueError(f'Bundled server differs from release: {name}')
+    verify_bundled_servers(lambda name: read(f'usr/share/jam/servers/{name}'), servers)
     if read('usr/bin/SKILL.md') != (ROOT / 'skills/jam/SKILL.md').read_bytes():
         raise ValueError('Bundled agent skill differs from this release')
 
+
+
+def sign_appimage(image, version, key, servers):
+    verify_appimage(image, version, servers)
     with image.open('rb+') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
         with tempfile.NamedTemporaryFile() as message:
@@ -94,16 +110,7 @@ def prepare(version, key):
     if len(protocols) != 1:
         raise ValueError('Linux builds disagree on wire protocol')
     assets.insert(0, {'name': f'Jam-v{version}-macos-arm64.zip', 'platform': 'macos', 'arch': 'aarch64'})
-    with zipfile.ZipFile(output / assets[0]['name']) as archive:
-        marker = json.loads(archive.read('Jam.app/Contents/Resources/release.json'))
-        if marker.get('version') != version or marker.get('platform') != 'macos' or marker.get('arch') != 'aarch64':
-            raise ValueError('macOS bundle release marker does not match this release')
-        for asset in assets[1:]:
-            arch = asset['arch']
-            for name in (f'{arch}.tar.gz', f'{arch}.json'):
-                bundled = archive.read('Jam.app/Contents/Resources/remote/' + name)
-                if bundled != (ROOT / 'build/remote' / name).read_bytes():
-                    raise ValueError(f'The bundled Linux payload {name} differs from the verified server build')
+    verify_macos(output / assets[0]['name'], version, ROOT / 'build/remote')
     for asset in assets:
         data = (output / asset['name']).read_bytes()
         if not data:
@@ -137,6 +144,10 @@ def prepare(version, key):
     image = output / 'Jam-x86_64.AppImage'
     if image.is_file():
         assets = [*assets, sign_appimage(image, version, key, ROOT / 'build/remote')]
+    android = output / f'Jam-v{version}-android-arm64.apk'
+    if android.is_file():
+        with android.open('rb') as apk:
+            assets = [*assets, {'name': android.name, 'sha256': hashlib.file_digest(apk, 'sha256').hexdigest()}]
     (output / 'SHA256SUMS').write_text(''.join(f'{a["sha256"]}  {a["name"]}\n' for a in assets))
 
 def sign(output, name, manifest, key):
@@ -155,10 +166,21 @@ def sign(output, name, manifest, key):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('version')
+    parser.add_argument('version', nargs='?')
+    parser.add_argument('--verify-bundle', type=Path, help='Check a packaged ZIP or AppImage against the producer artifacts')
     parser.add_argument('--key', type=Path)
     args = parser.parse_args()
-    if args.key:
+    if args.verify_bundle:
+        version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
+        if args.verify_bundle.suffix == '.zip':
+            verify_macos(args.verify_bundle, version, ROOT / 'build/remote')
+        elif args.verify_bundle.suffix == '.AppImage':
+            verify_appimage(args.verify_bundle, version, ROOT / 'build/remote')
+        else:
+            parser.error('Expected .zip or .AppImage')
+    elif not args.version:
+        parser.error('A release version is required for signing')
+    elif args.key:
         prepare(args.version.removeprefix('v'), args.key)
     else:
         secret = os.environ.get('JAM_RELEASE_SIGNING_KEY_PEM')
