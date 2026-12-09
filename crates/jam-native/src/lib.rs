@@ -358,13 +358,14 @@ pub unsafe extern "C" fn jam_view_action(
             "clear_selection" => v.mirror().clear_selection(),
             "bottom" => v.mirror().bottom(),
             "scroll" => v.mirror().scroll(y as isize),
-            "select" | "extend" => {
-                let cols = v.mirror().display.lock().unwrap().frame.cols.max(1) as usize;
-                v.mirror().select(
-                    y.max(0) as usize * cols + x.max(0) as usize,
-                    action == "extend",
-                )
+            "selection_press" | "selection_word" => {
+                v.mirror().begin_selection(x, y, action == "selection_word")
             }
+            "selection_drag" | "selection_app_drag" => {
+                v.mirror()
+                    .extend_selection(x, y, action == "selection_drag")
+            }
+            "selection_release" => v.mirror().end_selection(),
             "link" | "text_at" if x >= 0 && y >= 0 => {
                 let display = v.mirror().display.lock().unwrap();
                 let frame = &display.frame;

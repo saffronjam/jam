@@ -9,6 +9,9 @@ if [[ ${1:-} == --kwin ]]; then
 elif [[ ${1:-} == --layout-motion ]]; then
     driver=check_layout_motion.py
     shift
+elif [[ ${1:-} == --selection ]]; then
+    driver=check_selection.py
+    shift
 elif [[ ${1:-} == --input-queue ]]; then
     driver=check_input_queue.py
     shift
@@ -19,7 +22,7 @@ if [[ $driver == check_layout_motion.py && ${1:-} == --reduced-motion ]]; then
     shift
 fi
 if [[ $# != 2 ]]; then
-    echo "Usage: $0 [--kwin | --layout-motion [--reduced-motion] | --input-queue] /path/to/installation/bin /path/to/results" >&2
+    echo "Usage: $0 [--kwin | --layout-motion [--reduced-motion] | --input-queue | --selection] /path/to/installation/bin /path/to/results" >&2
     exit 2
 fi
 bin=$(realpath -e "$1")

@@ -1,4 +1,5 @@
 //! Each mirror is confined to its worker. Only owned frames cross into the UI.
+mod selection;
 use crate::{
     vt::{self, TerminalFrame},
     *,
@@ -6,6 +7,7 @@ use crate::{
 use anyhow::{Result, bail};
 use crossbeam_channel::{Sender, bounded};
 use libghostty_vt::{Terminal, snapshot::Decoder, terminal::ScrollViewport};
+use selection::{Cell, Drag};
 use std::{
     net::Shutdown,
     os::unix::net::UnixStream,
@@ -20,6 +22,11 @@ enum Event {
     Network(Message),
     Scroll(isize),
     Bottom,
+    Press(Cell, bool),
+    Drag(Cell, bool),
+    Release,
+    ClearSelection,
+    CopySelection(Sender<String>),
     Find { id: u64, query: String },
     FindSelect { id: u64, index: usize },
     Request(Request),
@@ -81,7 +88,6 @@ pub struct Display {
     pub generation: u64,
     pub error: Option<String>,
     pub resize_error: Option<String>,
-    pub selection: Option<(usize, usize)>,
     clipboard_gesture: Option<Instant>,
     pub clipboard_text: Option<String>,
 }
@@ -235,14 +241,19 @@ impl Mirror {
             )> = None;
             let (mut dirty, mut last) = (false, Instant::now());
             let mut was_visible = true;
+            let mut drag: Option<Drag> = None;
             while !stopped.load(Ordering::Relaxed) {
-                match rx.recv_timeout(if dirty {
+                let mut timeout = if dirty {
                     Duration::from_millis(8)
                 } else if let Some(start) = hold.borrow().started {
                     Duration::from_secs(1).saturating_sub(start.elapsed())
                 } else {
                     Duration::from_secs(60)
-                }) {
+                };
+                if let Some(tick) = drag.as_ref().and_then(Drag::next_tick) {
+                    timeout = timeout.min(tick.saturating_duration_since(Instant::now()));
+                }
+                match rx.recv_timeout(timeout) {
                     Ok(Event::Stop) | Err(crossbeam_channel::RecvTimeoutError::Disconnected) => {
                         break;
                     }
@@ -321,12 +332,22 @@ impl Mirror {
                                                     t.scroll_viewport(ScrollViewport::Row(
                                                         row.saturating_sub(t.rows()? as usize / 3),
                                                     ));
-                                                    let offset = t.scrollbar()?.offset as usize
-                                                        * *cols as usize;
-                                                    shared.lock().unwrap().selection = Some((
-                                                        start.saturating_sub(offset),
-                                                        end.saturating_sub(offset),
-                                                    ));
+                                                    use libghostty_vt::{
+                                                        point::{Coordinate, Point},
+                                                        selection::Selection,
+                                                    };
+                                                    let at = |i: usize| {
+                                                        t.grid_ref(Point::Screen(Coordinate {
+                                                            x: (i % usize::from(*cols)) as u16,
+                                                            y: (i / usize::from(*cols)) as u32,
+                                                        }))
+                                                    };
+                                                    drag = None;
+                                                    t.set_selection(Some(&Selection::new(
+                                                        at(start)?,
+                                                        at(end)?,
+                                                        false,
+                                                    )))?;
                                                     dirty = true;
                                                 } else {
                                                     finder.stale();
@@ -350,7 +371,7 @@ impl Mirror {
                                     term = Some(snapshot);
                                     seq = n;
                                     finder.revision(seq);
-                                    shared.lock().unwrap().selection = None;
+                                    drag = None;
                                     {
                                         let mut d = shared.lock().unwrap();
                                         d.error = None;
@@ -365,17 +386,23 @@ impl Mirror {
                                     }
                                     if let Some(t) = &mut term {
                                         t.vt_write(&bytes);
+                                        if let Some(active) = &drag
+                                            && !active.on_screen(t)?
+                                        {
+                                            drag = None;
+                                        }
                                     }
                                     seq = n;
                                     finder.revision(seq);
                                     dirty = true;
                                 }
                                 Event::Network(Message::Geometry { seq: n, cols, rows }) => {
-                                    shared.lock().unwrap().selection = None;
+                                    drag = None;
                                     if n != seq + 1 {
                                         bail!("terminal geometry sequence gap")
                                     }
                                     if let Some(t) = &mut term {
+                                        t.set_selection(None)?;
                                         t.resize(cols, rows, 0, 0)?;
                                         shared.lock().unwrap().resize_error = None;
                                     }
@@ -389,16 +416,44 @@ impl Mirror {
                                 Event::Bottom => {
                                     if let Some(t) = &mut term {
                                         t.scroll_viewport(ScrollViewport::Bottom);
-                                        shared.lock().unwrap().selection = None;
+                                        drag = None;
+                                        t.set_selection(None)?;
                                         dirty = true;
                                     }
                                 }
                                 Event::Scroll(delta) => {
-                                    shared.lock().unwrap().selection = None;
                                     if let Some(t) = &mut term {
                                         t.scroll_viewport(ScrollViewport::Delta(delta));
+                                        if let Some(drag) = &drag {
+                                            drag.extend(t)?;
+                                        }
                                         dirty = true;
                                     }
+                                }
+                                Event::Press(cell, word) => {
+                                    if let Some(t) = &term {
+                                        drag = Some(Drag::begin(t, cell, word)?);
+                                        dirty = true;
+                                    }
+                                }
+                                Event::Drag(cell, autoscroll) => {
+                                    if let (Some(t), Some(drag)) = (&term, &mut drag) {
+                                        drag.motion(t, cell, autoscroll)?;
+                                        dirty = true;
+                                    }
+                                }
+                                Event::Release => drag = None,
+                                Event::ClearSelection => {
+                                    drag = None;
+                                    if let Some(t) = &term {
+                                        t.set_selection(None)?;
+                                    }
+                                    dirty = true;
+                                }
+                                Event::CopySelection(reply) => {
+                                    let text =
+                                        term.as_ref().map(selection::selected_text).transpose()?;
+                                    let _ = reply.send(text.unwrap_or_default());
                                 }
                                 _ => {}
                             }
@@ -406,6 +461,7 @@ impl Mirror {
                         })();
                         if let Err(e) = result {
                             shared.lock().unwrap().error = Some(e.to_string());
+                            drag = None;
                             term = None;
                             hold = HeldFrame::default();
                             if let Some(s) = resync.lock().unwrap().as_ref() {
@@ -416,6 +472,14 @@ impl Mirror {
                     Err(_) => {}
                 }
                 let visible = frame_visible.load(Ordering::Relaxed);
+                if !visible {
+                    drag = None;
+                } else if let (Some(t), Some(drag)) = (&mut term, &mut drag) {
+                    match drag.tick(t) {
+                        Ok(scrolled) => dirty |= scrolled,
+                        Err(e) => shared.lock().unwrap().error = Some(e.to_string()),
+                    }
+                }
                 dirty = visible && (dirty || !was_visible);
                 was_visible = visible;
                 let hold_expired = hold
@@ -426,9 +490,8 @@ impl Mirror {
                     if let Some(t) = &mut term {
                         match complete_frame(t, &hold, visible) {
                             Ok(None) => {}
-                            Ok(Some(mut f)) => {
+                            Ok(Some(f)) => {
                                 let mut d = shared.lock().unwrap();
-                                f.selection = d.selection;
                                 d.frame = Arc::new(f);
                                 d.revision += 1;
                                 drop(d);
@@ -490,51 +553,28 @@ impl Mirror {
         let _ = self.tx.try_send(Event::Bottom);
     }
     pub fn scroll(&self, delta: isize) {
-        let _ = self.tx.try_send(Event::Scroll(delta));
+        let _ = self.tx.send(Event::Scroll(delta));
     }
-    pub fn select(&self, index: usize, extend: bool) {
-        let mut d = self.display.lock().unwrap();
-        let index = index.min(d.frame.cells.len().saturating_sub(1));
-        d.selection = Some(if extend {
-            (d.selection.map(|s| s.0).unwrap_or(index), index)
-        } else {
-            (index, index)
-        });
-        let selection = d.selection;
-        Arc::make_mut(&mut d.frame).selection = selection;
-        d.revision += 1;
+    pub fn begin_selection(&self, x: i32, y: i32, word: bool) {
+        let _ = self.tx.send(Event::Press(Cell { x, y }, word));
+    }
+    pub fn extend_selection(&self, x: i32, y: i32, autoscroll: bool) {
+        let _ = self.tx.send(Event::Drag(Cell { x, y }, autoscroll));
+    }
+    pub fn end_selection(&self) {
+        let _ = self.tx.send(Event::Release);
     }
     pub fn clear_selection(&self) {
-        let mut d = self.display.lock().unwrap();
-        d.selection = None;
-        Arc::make_mut(&mut d.frame).selection = None;
-        d.revision += 1;
+        let _ = self.tx.send(Event::ClearSelection);
     }
     pub fn selected_text(&self) -> String {
-        let d = self.display.lock().unwrap();
-        let f = &d.frame;
-        let Some((a, b)) = f.selection else {
+        // Queue the copy behind the final pointer and wheel events, even when
+        // the display has not presented their highlight yet.
+        let (reply, result) = bounded(1);
+        if self.tx.send(Event::CopySelection(reply)).is_err() {
             return String::new();
-        };
-        let (mut text, mut line) = (String::new(), String::new());
-        for i in a.min(b)..=a.max(b).min(f.cells.len().saturating_sub(1)) {
-            if i > a.min(b) && i % f.cols.max(1) as usize == 0 {
-                if f.wrapped_rows.get(i / usize::from(f.cols) - 1) == Some(&true) {
-                    text.push_str(&line);
-                } else {
-                    text.push_str(line.trim_end());
-                    text.push('\n');
-                }
-                line.clear();
-            }
-            if let Some(c) = f.cells.get(i)
-                && c.wide < 2
-            {
-                line.push_str(if c.text.is_empty() { " " } else { &c.text });
-            }
         }
-        text.push_str(line.trim_end());
-        text
+        result.recv().unwrap_or_default()
     }
 }
 impl Drop for Mirror {
@@ -667,29 +707,14 @@ mod tests {
 
     #[test]
     fn selection_is_immediately_available_and_clearable() {
-        let (tx, _) = bounded(1);
-        let (resize, resize_old) = bounded(1);
         let mut term = vt::terminal(20, 2).unwrap();
         term.vt_write("hello 界".as_bytes());
-        let mirror = Mirror {
-            tx,
-            resize,
-            resize_old,
-            search: crate::search::Search::new(),
-            display: Arc::new(Mutex::new(Display {
-                frame: Arc::new(vt::frame(&term).unwrap()),
-                ..Default::default()
-            })),
-            cancel: Arc::new(AtomicBool::new(false)),
-            visible: Arc::new(AtomicBool::new(true)),
-            socket: Arc::new(Mutex::new(None)),
-        };
-        mirror.select(6, false);
-        mirror.select(0, true);
-        assert_eq!(mirror.selected_text(), "hello 界");
-        mirror.clear_selection();
-        assert_eq!(mirror.selected_text(), "");
-        assert!(mirror.display.lock().unwrap().frame.selection.is_none());
+        let mut drag = Drag::begin(&term, Cell { x: 6, y: 0 }, false).unwrap();
+        drag.motion(&term, Cell { x: 0, y: 0 }, false).unwrap();
+        assert_eq!(selection::selected_text(&term).unwrap(), "hello 界");
+        term.set_selection(None).unwrap();
+        assert_eq!(selection::selected_text(&term).unwrap(), "");
+        assert!(vt::frame(&term).unwrap().selection.is_none());
     }
     #[test]
     fn find_jumps_through_history_without_sending_terminal_input() {

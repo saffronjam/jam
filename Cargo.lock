@@ -1542,7 +1542,6 @@ dependencies = [
  "jam-render",
  "libc",
  "serde_json",
- "unicode-segmentation",
 ]
 
 [[package]]

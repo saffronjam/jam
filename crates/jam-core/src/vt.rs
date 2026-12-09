@@ -155,7 +155,13 @@ pub fn frame(t: &Terminal<'_, '_>) -> Result<TerminalFrame> {
     let mut hyperlinks: Vec<Hyperlink> = Vec::new();
     let mut uri_buf = Vec::new();
     let mut wrapped_rows = Vec::new();
+    let mut selection = None;
     while rows.next().is_some() {
+        if let Some(range) = rows.selection()? {
+            let first = cells.len() + usize::from(range.start_x);
+            let last = cells.len() + usize::from(range.end_x);
+            selection.get_or_insert((first, last)).1 = last;
+        }
         let row = rows.raw_row()?;
         let linked = row.has_hyperlink()?;
         wrapped_rows.push(row.is_wrapped()?);
@@ -275,7 +281,7 @@ pub fn frame(t: &Terminal<'_, '_>) -> Result<TerminalFrame> {
             ))
             .unwrap_or(false)
         }),
-        selection: None,
+        selection,
     })
 }
 

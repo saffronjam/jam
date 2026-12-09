@@ -317,34 +317,12 @@ impl TerminalPane {
         self.with_mirror(|m| m.display.lock().unwrap().frame.mouse_tracking)
             .unwrap_or(false)
     }
-    pub(super) fn select_word(&self, x: f64, y: f64) -> bool {
+    pub(super) fn selection_cell(&self, x: f64, y: f64) -> (i32, i32) {
         let (scale, w, h) = self.cell_geometry();
-        self.with_mirror(|mirror| {
-            let frame = mirror.display.lock().unwrap().frame.clone();
-            let context = frame.text_at(
-                (x * f64::from(scale) / f64::from(w)) as usize,
-                (y * f64::from(scale) / f64::from(h)) as usize,
-            )?;
-            let (first, last) = jam_client::links::word_cells(&context)?;
-            mirror.select(first, false);
-            mirror.select(last, true);
-            Some(())
-        })
-        .flatten()
-        .is_some()
-    }
-    pub(super) fn select_cell(&self, x: f64, y: f64, extend: bool) {
-        let (scale, w, h) = self.cell_geometry();
-        self.with_mirror(|m| {
-            let index = {
-                let d = m.display.lock().unwrap();
-                let cols = usize::from(d.frame.cols.max(1));
-                let row = ((y as f32 * scale / h as f32) as usize)
-                    .min(usize::from(d.frame.rows.saturating_sub(1)));
-                row * cols + ((x as f32 * scale / w as f32) as usize).min(cols - 1)
-            };
-            m.select(index, extend);
-        });
+        (
+            (x * f64::from(scale) / f64::from(w)).floor() as i32,
+            (y * f64::from(scale) / f64::from(h)).floor() as i32,
+        )
     }
     pub(super) fn copy_selection(&self, automatic: bool) {
         if let Some(text) = self
@@ -422,7 +400,10 @@ impl TerminalPane {
                 pane.imp().im.focus_out();
                 pane.imp().im.reset();
                 pane.imp().pressed.borrow_mut().clear();
-                pane.with_mirror(|m| m.display.lock().unwrap().clipboard_gesture(false));
+                pane.with_mirror(|m| {
+                    m.end_selection();
+                    m.display.lock().unwrap().clipboard_gesture(false);
+                });
             }
         ));
         self.add_controller(focus);

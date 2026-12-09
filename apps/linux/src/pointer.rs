@@ -8,7 +8,8 @@ struct Press {
     origin: (f64, f64),
     button: u8,
     report: bool,
-    selecting: bool,
+    dragged: bool,
+    word: bool,
 }
 
 pub fn install(pane: &TerminalPane) {
@@ -24,6 +25,8 @@ pub fn install(pane: &TerminalPane) {
         pane,
         #[strong]
         position,
+        #[strong]
+        press,
         #[upgrade_or]
         glib::Propagation::Proceed,
         move |_, event| {
@@ -73,48 +76,57 @@ pub fn install(pane: &TerminalPane) {
                 if !report && button != 0 {
                     return glib::Propagation::Proceed;
                 }
-                if button == 0 && !report {
+                let word = if button == 0 {
                     let settings = pane.settings();
                     let now = event.time();
-                    let previous = previous.replace(Some((now, x, y)));
-                    if previous.is_some_and(|(time, ox, oy)| {
-                        now.wrapping_sub(time) <= settings.gtk_double_click_time() as u32
-                            && (x - ox).abs().max((y - oy).abs())
-                                <= f64::from(settings.gtk_double_click_distance())
-                    }) && pane.select_word(x, y)
-                    {
-                        if pane.copy_on_select() {
-                            pane.copy_selection(true);
-                        }
-                        press.set(None);
-                        return glib::Propagation::Stop;
+                    let double =
+                        previous
+                            .replace(Some((now, x, y)))
+                            .is_some_and(|(time, ox, oy)| {
+                                now.wrapping_sub(time) <= settings.gtk_double_click_time() as u32
+                                    && (x - ox).abs().max((y - oy).abs())
+                                        <= f64::from(settings.gtk_double_click_distance())
+                            });
+                    if double {
+                        previous.take();
                     }
+                    let (col, row) = pane.selection_cell(x, y);
+                    pane.with_mirror(|m| m.begin_selection(col, row, double));
+                    double
                 } else {
                     previous.take();
-                }
+                    pane.with_mirror(|m| m.clear_selection());
+                    false
+                };
                 press.set(Some(Press {
                     origin: (x, y),
                     button,
                     report,
-                    selecting: false,
+                    dragged: false,
+                    word,
                 }));
-                pane.with_mirror(|m| m.clear_selection());
                 if report {
                     mouse(&pane, 0, button, x, y, mods);
                 }
             } else if let Some(mut drag) = press.get() {
                 if drag.button == 0
-                    && (!drag.report || pane.copy_on_select())
-                    && (drag.selecting || (x - drag.origin.0).hypot(y - drag.origin.1) >= 3.)
+                    && (!drag.report || pane.copy_on_select() || drag.word)
+                    && (drag.dragged || (x - drag.origin.0).hypot(y - drag.origin.1) >= 3.)
                 {
-                    if !drag.selecting {
-                        pane.select_cell(drag.origin.0, drag.origin.1, false);
-                        drag.selecting = true;
+                    drag.dragged = true;
+                    previous.take();
+                    let (col, row) = pane.selection_cell(x, y);
+                    pane.with_mirror(|m| m.extend_selection(col, row, !drag.report));
+                }
+                let selected = drag.dragged || drag.word;
+                if kind == ButtonRelease {
+                    pane.with_mirror(|m| m.end_selection());
+                    if selected && pane.copy_on_select() {
+                        pane.copy_selection(true);
                     }
-                    pane.select_cell(x, y, true);
                 }
                 if drag.report {
-                    if drag.selecting && drag.button == 0 && pane.copy_on_select() {
+                    if selected && drag.button == 0 && pane.copy_on_select() {
                         pane.with_mirror(|m| m.display.lock().unwrap().clipboard_gesture(true));
                     }
                     mouse(
@@ -127,10 +139,7 @@ pub fn install(pane: &TerminalPane) {
                     );
                 }
                 if kind == ButtonRelease {
-                    if drag.selecting && pane.copy_on_select() {
-                        pane.copy_selection(true);
-                    }
-                    if drag.report {
+                    if drag.report && !drag.word {
                         pane.with_mirror(|m| m.clear_selection());
                     }
                     press.set(None);
@@ -165,12 +174,21 @@ pub fn install(pane: &TerminalPane) {
             let lines = total.trunc() as isize;
             remainder.set(total.fract());
             let mods = event.current_event_state();
-            if pane.mouse_tracking() && !mods.contains(gdk::ModifierType::SHIFT_MASK) {
+            let active = press.get().filter(|drag| drag.button == 0);
+            let report = active.map_or_else(
+                || pane.mouse_tracking() && !mods.contains(gdk::ModifierType::SHIFT_MASK),
+                |drag| drag.report,
+            );
+            if report {
                 let (x, y) = position.get();
                 for _ in 0..lines.unsigned_abs().min(20) {
                     mouse(&pane, 0, if lines < 0 { 3 } else { 4 }, x, y, mods);
                 }
             } else if lines != 0 {
+                if let Some(mut drag) = active {
+                    drag.dragged = true;
+                    press.set(Some(drag));
+                }
                 pane.with_mirror(|m| m.scroll(lines));
             }
             glib::Propagation::Stop
