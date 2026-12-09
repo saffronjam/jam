@@ -2049,6 +2049,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   var copyOnSelect = true
   var isAIPane = false
   var selectionOrigin: NSEvent?
+  private var selectedWord = false
   var selecting = false
   var applicationDrag = false
   private var linkClick = false
@@ -2360,30 +2361,11 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     ]
     inputQueue.async { _ = rpc(value) }
   }
-  func localSelect(_ event: NSEvent, _ extend: Bool) {
-    let p = convert(event.locationInWindow, from: nil)
-    _ = action(
-      extend ? "extend" : "select", Int32(max(0, p.x / cellSize.width)),
-      Int32(max(0, (bounds.height - p.y) / cellSize.height)))
-  }
-  private func selectWord(at event: NSEvent) -> Bool {
+  private func selectionAction(_ name: String, at event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)
-    guard bounds.contains(point) else { return false }
-    let raw = action(
-      "text_at", Int32(point.x / cellSize.width),
-      Int32((bounds.height - point.y) / cellSize.height))
-    guard let context = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-      let line = context["line"] as? String, let offset = context["offset"] as? Int,
-      let offsets = context["offsets"] as? [Int], let base = context["start"] as? Int,
-      let cols = context["cols"] as? Int, cols > 0, offset < line.utf16.count
-    else { return false }
-    let word = NSAttributedString(string: line).doubleClick(at: offset)
-    guard word.length > 0, let first = offsets.firstIndex(where: { $0 >= word.location }),
-      let last = offsets.lastIndex(where: { $0 < NSMaxRange(word) }), last >= first
-    else { return false }
-    _ = action("select", Int32((base + first) % cols), Int32((base + first) / cols))
-    _ = action("extend", Int32((base + last) % cols), Int32((base + last) / cols))
-    return true
+    _ = action(
+      name, Int32(floor(point.x / cellSize.width)),
+      Int32(floor((bounds.height - point.y) / cellSize.height)))
   }
   private func openLink(at event: NSEvent) -> Bool {
     clickSequence &+= 1
@@ -2429,38 +2411,39 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     selectionCopyReported = false
     applicationDrag = meta["mouse"] as? Bool == true && !event.modifierFlags.contains(.shift)
     selectionOrigin = event
-    selecting = false
-    _ = action("clear_selection")
-    if event.clickCount == 2 && (!applicationDrag || copyOnSelect) {
-      selecting = selectWord(at: event)
-    }
+    selectedWord = event.clickCount == 2
+    selecting = selectedWord
+    selectionAction(selectedWord ? "selection_word" : "selection_press", at: event)
     if applicationDrag { mouse(event, 0, 0) }
   }
   override func mouseDragged(with event: NSEvent) {
     guard !linkClick else { return }
-    if let origin = selectionOrigin, !applicationDrag || copyOnSelect {
-      if !selecting {
-        let delta = hypot(
-          event.locationInWindow.x - origin.locationInWindow.x,
-          event.locationInWindow.y - origin.locationInWindow.y)
-        if delta >= 3 {
-          localSelect(origin, false)
-          selecting = true
-        }
-      }
-      if selecting { localSelect(event, true) }
-    }
+    extendSelection(to: event)
     if applicationDrag { mouse(event, 2, 0) }
+  }
+  private func extendSelection(to event: NSEvent) {
+    guard let origin = selectionOrigin, !applicationDrag || copyOnSelect || selectedWord else {
+      return
+    }
+    let distance = hypot(
+      event.locationInWindow.x - origin.locationInWindow.x,
+      event.locationInWindow.y - origin.locationInWindow.y)
+    if distance >= 3 || (selecting && !selectedWord) {
+      selecting = true
+      selectionAction(applicationDrag ? "selection_app_drag" : "selection_drag", at: event)
+    }
   }
   override func mouseUp(with event: NSEvent) {
     if linkClick {
       linkClick = false
       return
     }
+    extendSelection(to: event)
+    _ = action("selection_release")
     if selecting && copyOnSelect { copyText(selectedText(), automatically: true) }
     if applicationDrag {
       mouse(event, 1, 0)
-      _ = action("clear_selection")
+      if !selectedWord { _ = action("clear_selection") }
     }
     selectionOrigin = nil
     selecting = false
@@ -2520,7 +2503,12 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     let steps = Int(scrollRemainder)
     scrollRemainder -= Double(steps)
     guard steps != 0 else { return }
-    if meta["mouse"] as? Bool == true {
+    if selectionOrigin != nil && !applicationDrag {
+      selecting = true
+      _ = action("scroll", 0, Int32(-steps))
+    } else if applicationDrag
+      || (meta["mouse"] as? Bool == true && !event.modifierFlags.contains(.shift))
+    {
       for _ in 0..<min(20, abs(steps)) { mouse(event, 0, steps > 0 ? 3 : 4) }
     } else if meta["alternate"] as? Bool == true {
       for _ in 0..<min(20, abs(steps)) { key(steps > 0 ? 78 : 75) }
@@ -2554,7 +2542,14 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   }
   override func resignFirstResponder() -> Bool {
     let resigned = super.resignFirstResponder()
-    if resigned { _ = action("clipboard_gesture", 0) }
+    if resigned {
+      selectionOrigin = nil
+      selecting = false
+      selectedWord = false
+      applicationDrag = false
+      _ = action("selection_release")
+      _ = action("clipboard_gesture", 0)
+    }
     return resigned
   }
 

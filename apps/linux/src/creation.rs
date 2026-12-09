@@ -974,19 +974,17 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
     fields.append(&scroll);
     let status = gtk::Label::new(Some("Loading worktrees…"));
     status.set_wrap(true);
-    fields.append(&status);
+    list.set_placeholder(Some(&status));
     open.set_sensitive(false);
     let choices = Rc::new(RefCell::new(Vec::<jam_core::worktree::Checkout>::new()));
     let rebuild = glib::clone!(
         #[weak]
         list,
-        #[weak]
-        status,
         #[strong]
         choices,
         move |query: &str| {
             let query = query.to_lowercase();
-            while let Some(row) = list.first_child() {
+            while let Some(row) = list.row_at_index(0) {
                 list.remove(&row);
             }
             for c in choices.borrow().iter().filter(|c| {
@@ -1001,8 +999,6 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
             }
             let first = list.row_at_index(0);
             list.select_row(first.as_ref());
-            status.set_label("No matching worktrees");
-            status.set_visible(first.is_none());
         }
     );
     let rebuild = Rc::new(rebuild);
@@ -1055,6 +1051,7 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         match result {
             Ok(Ok(Message::Worktrees(repo))) => {
                 choices.replace(repo.checkouts);
+                status.set_label("No matching worktrees");
                 rebuild(&filter.text());
             }
             Ok(Err(e)) => status.set_label(&e.to_string()),

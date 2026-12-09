@@ -746,10 +746,10 @@ struct WorktreeListFixture: View {
       tty.setraw(0)
       def write(s): os.write(1, s.encode())
       write('\\x1b[2J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
-      for _ in range(2):
+      for number in range(1, 4):
           while os.read(0, 1) != b'm': pass
-          write('\\x1b]52;c;ZnJvbSBhcHA=\\x07')
-      write('\\x1b[?1002l\\x1b[?1006l')
+          write('\\x1b]52;c;ZnJvbSBhcHA=\\x07\\x1b[3;1Hrelease' + str(number))
+      write('\\x1b[?1002l\\x1b[?1006l\\r\\n')
       """
     let encoded = Data(app.utf8).base64EncodedString()
     send("python3 -c \"import base64; exec(base64.b64decode('\(encoded)'))\"; stty sane")
@@ -761,22 +761,102 @@ struct WorktreeListFixture: View {
     view.rightMouseDown(with: event(.rightMouseDown, 5, 1, .control))
     view.rightMouseUp(with: event(.rightMouseUp, 5, 1, .control))
     assert(clicked == PreviewLocation(path: "/tmp/example.log", line: 5, column: 2))
-    for clicks in [1, 2] {
+    func line(_ row: Int = 0) -> String {
+      let raw = view.action("text_at", 0, Int32(row))
+      let context = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
+      return context?["line"] as? String ?? ""
+    }
+    for (index, clicks) in [1, 2, 2].enumerated() {
+      let enabled = index != 1
+      view.copyOnSelect = enabled
+      let confirmations = selectionCopies
       board.clearContents()
+      board.setString("unchanged", forType: .string)
       view.mouseDown(with: event(.leftMouseDown, 0, clicks: clicks))
       if clicks == 1 { view.mouseDragged(with: event(.leftMouseDragged, 3)) }
       view.mouseUp(with: event(.leftMouseUp, clicks == 2 ? 0 : 3, clicks: clicks))
-      try wait(
-        "application clipboard after \(clicks) clicks",
-        details:
-          "local=\(view.selectedText()), board=\(board.string(forType: .string) ?? "empty"), mouse=\(String(describing: view.meta["mouse"]))"
-      ) {
+      try wait("application received release and replied") {
         view.render()
-        return board.string(forType: .string) == "from app"
+        return line(2).hasPrefix("release\(index + 1)")
+          && board.string(forType: .string) == (enabled ? "from app" : "unchanged")
       }
-      assert(
-        selectionCopies == 2 + clicks,
-        "An app clipboard reply must not repeat the same confirmation")
+      if clicks == 2 { assert(view.selectedText() == "Drag") }
+      assert(selectionCopies == confirmations + (enabled ? 1 : 0))
+      if index == 0 {
+        view.mouseDown(with: event(.leftMouseDown, 1, 0, .shift, clicks: 2))
+        view.mouseUp(with: event(.leftMouseUp, 1, 0, .shift, clicks: 2))
+        assert(board.string(forType: .string) == "Drag" && view.selectedText() == "Drag")
+      }
+    }
+
+    send(#"for i in $(seq 1 400); do printf 'ROW%03d payload\n' "$i"; done"#)
+    func topRow() -> Int? {
+      let text = line()
+      return text.hasPrefix("ROW") ? Int(text.dropFirst(3).prefix(3)) : nil
+    }
+    try wait("numbered shell output") {
+      view.render()
+      return topRow() != nil && view.screenText.contains("ROW400")
+    }
+    func wheel(_ lines: Int32) throws {
+      guard
+        let scroll = CGEvent(
+          scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: lines, wheel2: 0,
+          wheel3: 0), let input = NSEvent(cgEvent: scroll)
+      else { throw NSError(domain: "Could not create selection wheel event", code: 1) }
+      view.scrollWheel(with: input)
+    }
+    func rowText(_ n: Int) -> String { String(format: "ROW%03d payload", n) }
+    for direction: Int32 in [1, -1] {
+      let start = topRow()!
+      view.mouseDown(with: event(.leftMouseDown, 0, 3))
+      view.mouseDragged(with: event(.leftMouseDragged, 5, 4))
+      try wheel(24 * direction)
+      try wait("wheel moved more than one viewport") {
+        view.render()
+        return topRow().map { abs($0 - start) > Int(rect.height / view.cellSize.height) } ?? false
+      }
+      let anchor = start + 3
+      let end = topRow()! + 4
+      view.mouseUp(with: event(.leftMouseUp, 5, 4))
+      var rows = (min(anchor, end)...max(anchor, end)).map(rowText)
+      if end < anchor {
+        rows[0] = String(rows[0].dropFirst(5))
+        rows[rows.count - 1] = "R"
+      } else {
+        rows[rows.count - 1] = String(rows.last!.prefix(6))
+      }
+      assert(board.string(forType: .string) == rows.joined(separator: "\n"))
+    }
+
+    let bottom = topRow()!
+    try wheel(24)
+    try wait("history on both sides of viewport") {
+      view.render()
+      return topRow().map { $0 < bottom - 4 } ?? false
+    }
+    for edge in [-1, Int(rect.height / view.cellSize.height) + 1] {
+      let start = topRow()!
+      view.mouseDown(with: event(.leftMouseDown, 0, 3))
+      view.mouseDragged(with: event(.leftMouseDragged, 0, edge))
+      try wait("stationary edge drag scrolls repeatedly") {
+        view.render()
+        guard let row = topRow() else { return false }
+        return edge < 0 ? row < start - 2 : row > start + 2
+      }
+      view.mouseUp(with: event(.leftMouseUp, 0, edge))
+      let copied = view.selectedText()
+      assert(board.string(forType: .string) == copied)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.12))
+      view.render()
+      let stopped = topRow()!
+      let end = edge < 0 ? stopped : stopped + Int(rect.height / view.cellSize.height) - 1
+      let anchor = start + 3
+      let rows = (min(anchor, end)..<max(anchor, end)).map(rowText) + ["R"]
+      assert(copied == rows.joined(separator: "\n"))
+      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+      view.render()
+      assert(topRow() == stopped, "Edge scrolling continued after release")
     }
     print("Client drag-copy, quick toast events, OSC 52 and hyperlink gestures passed")
   }

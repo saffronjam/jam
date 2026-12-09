@@ -101,6 +101,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-desktop dialog floating-sheet > sheet { outline: none; background-color: @jam_bg; }
 .jam-desktop .jam-palette-body entry:focus-within { outline: none; }
+.jam-desktop button.jam-settings-category label { font-weight: normal; }
 .jam-desktop button.jam-settings-category.selected { color: white; background-color: @jam_selection; }
 .jam-desktop switch:checked { background-color: @jam_selection; }
 .jam-usage-meter { font-variant-numeric: tabular-nums; }
