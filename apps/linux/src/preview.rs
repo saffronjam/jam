@@ -809,6 +809,7 @@ impl Drawer {
                         }
                     }
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
+                    picker.set_homogeneous(true);
                     picker.add_css_class("linked");
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
