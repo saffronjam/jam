@@ -21,11 +21,11 @@ def command(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
 
 
-def build():
+def build(revision):
     context = ROOT / "e2e/environments/linux"
     command("podman", "build", "--quiet", "-t", IMAGE, "-f", HERE / "Containerfile", context)
     image = subprocess.check_output(["podman", "image", "inspect", "--format", "{{.Id}}", IMAGE], text=True).strip()
-    digest = hashlib.sha256((RELEASE["commit"] + image).encode())
+    digest = hashlib.sha256((revision + image).encode())
     for file in [HERE / "adapter.py", HERE / "fixture.patch", *sorted(HERE.glob("*.rs"))]:
         digest.update(file.read_bytes())
     cache = ROOT / "build/design-linux"
@@ -38,7 +38,7 @@ def build():
             src = path / "src"
             src.mkdir()
             with tempfile.TemporaryFile() as archive:
-                command("git", "archive", RELEASE["commit"], "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
+                command("git", "archive", revision, "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
                         "apps/linux", "crates", "assets", "skills/jam", "scripts", cwd=ROOT, stdout=archive)
                 archive.seek(0)
                 with tarfile.open(fileobj=archive) as tar:
@@ -54,7 +54,7 @@ def build():
             stage = path / "install"
             stage.mkdir()
             # Keep pinned sources distinct from builds in other worktrees.
-            source_mount = "/src/design-" + RELEASE["commit"]
+            source_mount = "/src/design-" + revision
             command("podman", "run", "--rm", "--security-opt", "label=disable",
                     "-v", f"{src}:{source_mount}:ro", "-w", source_mount, "-v", f"{stage}:/install",
                     "-v", f"{toolchain}:/opt/rust:ro", "-v", f"{(bootstrap / 'zig').resolve()}:/opt/zig:ro",
@@ -68,10 +68,10 @@ def build():
 
 
 class Adapter:
-    def __init__(self, work, cases):
+    def __init__(self, work, cases, revision):
         if sys.platform != "linux":
             raise ValueError("Linux capture requires Linux and rootless Podman")
-        self.install = build()
+        self.install = build(revision)
         self.work = work
         versions = subprocess.check_output(["podman", "run", "--rm", IMAGE, "rpm", "-q", "gtk4", "libadwaita",
                                             "webkitgtk6.0", "xorg-x11-server-Xvfb"], text=True).splitlines()
@@ -105,13 +105,14 @@ class Adapter:
                 and 1457 <= left < right <= 1466)
 
 
-def reference_case(case):
+def reference_case(case, revision=None):
     """Describe native GTK surfaces and the Linux source of a shared catalog case."""
+    legacy = revision == RELEASE["commit"]
     notes = {
-        "menus.empty-sidebar": "On Linux the workspace group heading offers the New Workspace context menu.",
+        "menus.empty-sidebar": ("On Linux the workspace group heading offers the New Workspace context menu." if legacy else "Create or open a workspace from the group context menu."),
     }
     return dict(case, title="Workspace group context menu" if case["id"] == "menus.empty-sidebar" else case["title"],
                 source="native" if case["source"] == "native" else "fixture",
                 note=notes.get(case["id"], "" if case["id"] in (
                     "agents.stopped-manual", "menus.tint-default", "menus.tint-selected") else case["note"]),
-                sheet=case["sheet"] or case["id"] == "upgrades.error")
+                sheet=case["sheet"] or (legacy and case["id"] == "upgrades.error"))

@@ -4,7 +4,7 @@ Browse the [Linux gallery](linux/index.html) or the [macOS gallery](macos/index.
 
 The [desktop parity review](desktop-parity-review.md) compares all 112 screenshot pairs and records which design details to keep from each platform.
 
-The Linux reference is the GTK desktop from commit `478377812f2973598017685a64470e4dec844e4e`. The macOS reference is Jam v0.0.17. The [Linux manifest](linux/manifest.json) and [macOS manifest](macos/manifest.json) record the source revision, screenshot dimensions, appearance, actions, checksums and capture environment.
+The original reviewed galleries and toolchain are preserved in Git at `5a54ee60f2790e5679c65bb2e479623bc2647852`. The original Linux reference is the GTK desktop from commit `478377812f2973598017685a64470e4dec844e4e`. The macOS reference is Jam v0.0.17. The [Linux manifest](linux/manifest.json) and [macOS manifest](macos/manifest.json) record the source revision, screenshot dimensions, appearance, actions, checksums and capture environment.
 
 ## Get a saved screenshot
 
@@ -14,6 +14,18 @@ just design get menus.chip --platform macos
 ```
 
 The command prints the absolute path to the saved PNG on one line. An agent can pass it directly to its image viewer on Linux or macOS. Lookup works offline and requires only the checkout, Python and just. Use `just design list --group menus` to discover case IDs.
+
+## Refresh changed designs
+
+Mark the cases affected by a visible change in the same commit as the change. Marks are per platform and can be created on either desktop. Run these commands on your Mac to see the reasons and refresh the pending cases from the checked-out commit.
+
+```sh
+just design mark-stale --platform macos --case workspaces.find --reason "Show the selected terminal match"
+just design list --platform macos --stale
+just design capture --platform macos --stale
+```
+
+Use `--group settings` to select a group. With capture, `--stale` limits the selection further. An empty queue skips the build. Successful captures publish new images and clear the corresponding flags together. Each gallery card records the commit that supplied its image. A fresh capture still needs visual review.
 
 ## Capture and compare
 
@@ -30,7 +42,7 @@ A capture replaces the current PNGs at stable paths. A full capture also removes
 
 For Linux, install rootless Podman and the Rust toolchain named in the reference commit. The first capture builds a Fedora 42 image, prepares the pinned Zig toolchain and builds Jam from a Git archive of the reference. Set `JAM_BOOTSTRAP_CACHE` to reuse an existing project Zig cache. Build artifacts live under `build/design-linux/`. Each case starts a private 2× Xvfb display, D-Bus session and Jam daemon in a container with networking disabled. The fixture shell writes known text into live terminals. The GTK host uses the shared service data to present menus, dialogs and transient states. Capture and check leave the user's desktop and workspaces available throughout. The Linux check uses Python Pillow and compares decoded pixels. In `agents.close`, Cairo sometimes clips the top pixel row of the closing quotation mark. The comparison allows that row inside the glyph’s nine-pixel width. All other pixels must match exactly.
 
-For macOS, use a logged-in 2× display with at least 1400 × 760 usable points for the full gallery. Leave focus with the capture app while it runs. The runner needs Python 3.11+, the SDK pinned by Jam and the installed release recorded in the platform adapter. Set `JAM_DESIGN_APP` to select another copy of that release. Capture uses only Jam's own windows. No desktop recording permission, SSH host or agent account is required.
+Capture builds a private checkout of the selected commit. Reproducing the historical tagged macOS reference uses the matching installed release. For macOS, use a logged-in 2× display with at least 1400 × 760 usable points for the full gallery. Leave focus with the capture app while it runs. The runner needs Python 3.11+, the SDK pinned by Jam and the project build tools. Set `JAM_DESIGN_APP` to select another copy of that release. Capture uses only Jam's own windows. No desktop recording permission, SSH host or agent account is required.
 
 ## Add a case
 
