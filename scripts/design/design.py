@@ -2,6 +2,8 @@
 """List, get, capture or check Jam's design references offline."""
 import argparse
 import ctypes
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 import fcntl
 import hashlib
 from html import escape
@@ -153,21 +155,28 @@ def batch(dest, platform, choices, scoped, check, adapter):
             staged.mkdir()
         runner = adapter.Adapter(Path(work), choices)
         drift = []
-        for n, c in enumerate(choices, 1):
-            print(f"[{n}/{len(choices)}] {c['id']}", flush=True)
+        def render(c):
             out = staged / c["image"]
             out.parent.mkdir(exist_ok=True)
             out.unlink(missing_ok=True)
             runner.capture(c, out)
-            digest = validate_png(out, c)
-            entries[c["id"]] = dict(c, sha256=digest, environment=runner.environment)
-            if check:
-                ref = tree / c["image"]
-                expected = next((e for e in previous.get("cases", []) if e["id"] == c["id"]), {})
-                metadata = {k: v for k, v in expected.items() if k != "environment"}
-                valid = ref.is_file() and metadata == dict(c, sha256=validate_png(ref, c))
-                if not valid or (digest != expected["sha256"] and not runner.matches(ref, out, c)):
-                    drift.append(c["id"])
+            return out, validate_png(out, c)
+
+        # Native foreground adapters use one display. Headless adapters can own
+        # a separate display for each concurrent case.
+        count = getattr(adapter, "CAPTURE_WORKERS", 1)
+        with (ThreadPoolExecutor(max_workers=count) if count > 1 else nullcontext()) as workers:
+            captures = (workers.map if workers else map)(render, choices)
+            for n, (c, (out, digest)) in enumerate(zip(choices, captures), 1):
+                print(f"[{n}/{len(choices)}] {c['id']}", flush=True)
+                entries[c["id"]] = dict(c, sha256=digest, environment=runner.environment)
+                if check:
+                    ref = tree / c["image"]
+                    expected = next((e for e in previous.get("cases", []) if e["id"] == c["id"]), {})
+                    metadata = {k: v for k, v in expected.items() if k != "environment"}
+                    valid = ref.is_file() and metadata == dict(c, sha256=validate_png(ref, c))
+                    if not valid or (digest != expected["sha256"] and not runner.matches(ref, out, c)):
+                        drift.append(c["id"])
         if drift:
             raise ValueError("Design drift in " + ", ".join(drift))
         if not check:
@@ -194,11 +203,13 @@ def main():
     if args.case_id:
         parser.error(f"{args.command} takes case IDs via --case {args.case_id}")
     choices = selected(catalog(HERE / "cases"), args.case, args.group)
+    adapter = adapter_for(args.platform)
+    if hasattr(adapter, "reference_case"):
+        choices = [adapter.reference_case(case) for case in choices]
     if args.command == "list":
         for case in choices:
             print(f"{case['id']:<35} {case['title']}")
         return
-    adapter = adapter_for(args.platform)
     DEST.mkdir(parents=True, exist_ok=True)
     # Serialize foreground captures and atomic publication for this checkout.
     lock = os.open(DEST, os.O_RDONLY)

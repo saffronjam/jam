@@ -1,0 +1,3390 @@
+{
+  "platform": "linux",
+  "release": {
+    "tag": "4783778",
+    "commit": "478377812f2973598017685a64470e4dec844e4e"
+  },
+  "scale": 2,
+  "cases": [
+    {
+      "source": "fixture",
+      "actions": [
+        "agents blocked"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / blocked",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.blocked",
+      "image": "agents/blocked.png",
+      "sha256": "6b9aa3602e7c426bab7c25d280d30a7359c187638e7c24b6e0d98fc0d03ed04f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Close coordinator confirmation",
+      "id": "agents.close",
+      "image": "agents/close.png",
+      "sha256": "d67068834a02e3476a9663a27317b3526a65c7ed3e32fe88bb8d1b671f5a9db6",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordinator workspace",
+      "id": "agents.coordinator",
+      "image": "agents/coordinator.png",
+      "sha256": "3687a8efa341a7a8be0d19d6b5e7bc1571b3ffed15470cb5fc8154d2977d997c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents done"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / done",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.done",
+      "image": "agents/done.png",
+      "sha256": "0a1b1d8f4e400652cf93dce18cb6fe1baeec54ef725dc2032e8b9e430a42bcf8",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker error",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.error",
+      "image": "agents/error.png",
+      "sha256": "3cbc8c04ac3fd3b8be23990c87a0b09331d3309fb0e23fa786f80f55fcfb6a49",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents idle"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / idle",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.idle",
+      "image": "agents/idle.png",
+      "sha256": "b0a72ae408fd4cd60a4ecfdb9764841f2afbb60bc07906efe8b6dc6582e5854f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "integrations"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Provider skill and hook status",
+      "id": "agents.integration-manager",
+      "image": "agents/integration-manager.png",
+      "sha256": "6979e6d8304c64856b1f470af7d95fb44f94b03d3ff4bf9873650332a462ebdb",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "agents working",
+        "progress"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Agent task progress",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.progress",
+      "image": "agents/progress.png",
+      "sha256": "e68206a5f8a59f95e5eb99766c30185576a12994ff8bb1d9f8a67eda39dd2dc3",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "agents working",
+        "progress",
+        "popover progress"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "top",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Progress breakdown",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.progress-details",
+      "image": "agents/progress-details.png",
+      "sha256": "eff7b3f36bcf36cedcad9e015241907c18128efe20f0740bc186e10eaedb2c0c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "recovery"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordinator recovery",
+      "id": "agents.recovery",
+      "image": "agents/recovery.png",
+      "sha256": "63218e9629f04b24f7467127c9f3e45195f53311d8e36d8488dbd7c672b98027",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped managed"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stopped managed",
+      "id": "agents.stopped-managed",
+      "image": "agents/stopped-managed.png",
+      "sha256": "351fe62b505a5e14ef9423c8b03e639f724151147f538476f18ee8476a0e2907",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped manual"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stopped manual",
+      "id": "agents.stopped-manual",
+      "image": "agents/stopped-manual.png",
+      "sha256": "30cc4383672ef197af29bdfa4751582a292e0d913ff41ec66af48543a22de3d5",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "stopped shell"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stopped shell",
+      "id": "agents.stopped-shell",
+      "image": "agents/stopped-shell.png",
+      "sha256": "113645e321a217c970ef33aceaed488f2d60bc1628d7c81214c7a2e29dba533f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "agents working"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Worker and reviewer / working",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.working",
+      "image": "agents/working.png",
+      "sha256": "fa4068b0926134e81c2d091f710b556016e05b2c6a99cdd71d119f9cd37c319c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "afterglow",
+      "scheme": "dark",
+      "note": "",
+      "title": "afterglow / dark",
+      "id": "appearance.afterglow-dark",
+      "image": "appearance/afterglow-dark.png",
+      "sha256": "89a1dd81610a31d22c4affd45dcb68734b9d5ef087a6ba7b536fc95250b55e53",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "afterglow",
+      "scheme": "light",
+      "note": "",
+      "title": "afterglow / light",
+      "id": "appearance.afterglow-light",
+      "image": "appearance/afterglow-light.png",
+      "sha256": "8bf54b5394ba421d3ec4a5c0ef24de6f56aa531ba0ece890bf38ad1c39853cd8",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "midnight / dark",
+      "id": "appearance.midnight-dark",
+      "image": "appearance/midnight-dark.png",
+      "sha256": "70191dd5c2839c3816f6e000e2ca8f8091c883b70870dff2c07932e484b953ba",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "light",
+      "note": "",
+      "title": "midnight / light",
+      "id": "appearance.midnight-light",
+      "image": "appearance/midnight-light.png",
+      "sha256": "a5b6ebbc954b93c419f71bf0b393c547d9943806a9be748b42f9b4a3eb0cac63",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 800,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Window at 800 points",
+      "id": "appearance.narrow",
+      "image": "appearance/narrow.png",
+      "sha256": "ee624ebd9b53bf1a980cae47b765d7875b35be6ad6285ef9e4210a3d9aa55cf6",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "night-owl",
+      "scheme": "dark",
+      "note": "",
+      "title": "night-owl / dark",
+      "id": "appearance.night-owl-dark",
+      "image": "appearance/night-owl-dark.png",
+      "sha256": "4d2a59bfdce7b3ebc7138bd5f32604917c00a6e7a3e3fa488dea12c3d2ee531a",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "night-owl",
+      "scheme": "light",
+      "note": "",
+      "title": "night-owl / light",
+      "id": "appearance.night-owl-light",
+      "image": "appearance/night-owl-light.png",
+      "sha256": "920be38458ae93cfb773259020d7ff0ee3e95fb0fede90ddf610e54a2858eb0b",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "warm",
+      "scheme": "dark",
+      "note": "",
+      "title": "warm / dark",
+      "id": "appearance.warm-dark",
+      "image": "appearance/warm-dark.png",
+      "sha256": "99d9e140a1a233578e61d281b3840c07b826d040608cd0a7e5ab78a1ff4209ea",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "warm",
+      "scheme": "light",
+      "note": "",
+      "title": "warm / light",
+      "id": "appearance.warm-light",
+      "image": "appearance/warm-light.png",
+      "sha256": "7a9e70ca2b62bf9431a66a65b2dea4ee9b48d0a831e796d4aa61ea33db266456",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1400,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Window at 1400 points",
+      "id": "appearance.wide",
+      "image": "appearance/wide.png",
+      "sha256": "5d8563b757203e5f6d9f2ebc3c8895dfed533869b47f5f1be1b177f20e89f213",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 8"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "More links than fit in the pane",
+      "id": "chips.overflow",
+      "image": "chips/overflow.png",
+      "sha256": "e2466df62bac196c6c43dfcb625275b22a70228bcd8f7843e1b7439034d7d8e0",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 8",
+        "popover links"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "top",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Hidden preview links",
+      "id": "chips.overflow-list",
+      "image": "chips/overflow-list.png",
+      "sha256": "fc1a835f6ec03e18a5c4b47b760e8660e0a2555ac79a801c37f5f90321b36c65",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1",
+        "rename-link"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename hosted link",
+      "id": "chips.rename",
+      "image": "chips/rename.png",
+      "sha256": "c89be2a47efb59785eb26105c1f8269d704995dd13752aefd3a969fc88f6b6a1",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Hosted preview",
+      "id": "chips.single",
+      "image": "chips/single.png",
+      "sha256": "d03c64f85ffcf131024dfe1e6a32034e974c18a780bd3a79fe33b645e4da716c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "toast"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Copy confirmation",
+      "id": "feedback.toast",
+      "image": "feedback/toast.png",
+      "sha256": "2a0ca47d7f2a86fc2893d3bba8342a0d88ee5183eb9ec214d869ee7cbe650ed1",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "warning"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Connection warning",
+      "id": "feedback.warning",
+      "image": "feedback/warning.png",
+      "sha256": "11ea1abd4250ef66d06375c70f24f9a5dbff3da5119ae813cf8ca63fe8e34b5f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "warning",
+        "warning-details"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Connection warning with details",
+      "motion": "The warning details view settles its native text selection and scrollbar.",
+      "id": "feedback.warning-details",
+      "image": "feedback/warning-details.png",
+      "sha256": "dfbd7ac5cd5c95ae2b5791cfc8ee719e0b766ca8cec5926c550105befb5e0aba",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote add"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / add",
+      "id": "machines.add",
+      "image": "machines/add.png",
+      "sha256": "ef4ed789fd545d3658d53df2e3d4b264be0bcd3da63efbc8ffcf65652e3a97cd",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote connecting"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / connecting",
+      "motion": "The in-progress spinner rotates.",
+      "id": "machines.connecting",
+      "image": "machines/connecting.png",
+      "sha256": "752ca797ee6ef7511358fbb0a39db5327c2ca3a8e3c43bfb756c3eb3100e10fa",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote edit"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / edit",
+      "id": "machines.edit",
+      "image": "machines/edit.png",
+      "sha256": "21d64d2d55c93dbd0a0eae2ac305337a66cf727a387cf75f805928757f35810e",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "remote offline"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote machine / offline",
+      "id": "machines.offline",
+      "image": "machines/offline.png",
+      "sha256": "9be40076c8f4d8dc5734418239ffc68a0449423a67604825bfba31372233bdfa",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server inspect"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / inspect",
+      "id": "machines.server-inspect",
+      "image": "machines/server-inspect.png",
+      "sha256": "6e475683ce32218249691f2d15fe6710578f25e821dd66ca6d887a2d6b83de55",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server restart"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / restart",
+      "id": "machines.server-restart",
+      "image": "machines/server-restart.png",
+      "sha256": "d0f67690789454e1ea7a91c6ccff4d85ed344f4d2afd73d0e00bfc7bda2e1a63",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server takeover"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / takeover",
+      "id": "machines.server-takeover",
+      "image": "machines/server-takeover.png",
+      "sha256": "82c457239077ab13514f6734b02f9ecd3062aa70bfcfcefae4196f7b6df13c35",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "server update"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Server / update",
+      "id": "machines.server-update",
+      "image": "machines/server-update.png",
+      "sha256": "9c1fcdc6684deab3f077051690f222adc6f2875452a58e827b79ebda380d7ae4",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "inspect-machine"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "SSH machine inspection",
+      "id": "machines.ssh-inspection",
+      "image": "machines/ssh-inspection.png",
+      "sha256": "9923df9d621716aabc5a27f5eeb453fcd767d66a5a543c0db0952a8d78639d30",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "ssh password"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "SSH password prompt",
+      "id": "machines.ssh-password",
+      "image": "machines/ssh-password.png",
+      "sha256": "2c91e9450468dd6222b67c312f36771ae7f4f226ff7a54d12642a20dd1539502",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "ssh trust"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Trust an SSH host key",
+      "id": "machines.ssh-trust",
+      "image": "machines/ssh-trust.png",
+      "sha256": "8600ee12668e47829c93b24655b07ac37b660718b548c22a1ea63a1018761d07",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "coordinator-available",
+        "menu jam",
+        "submenu Add Coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Choose a coordinator provider",
+      "id": "menus.add-coordinator",
+      "image": "menus/add-coordinator.png",
+      "sha256": "d06354a38651e6b3a04de313be327ab286f8161a072dd2dab484b4dd17e4c5d8",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "links 1",
+        "menu link"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Preview chip menu",
+      "id": "menus.chip",
+      "image": "menus/chip.png",
+      "sha256": "596f3bd8fd6cb1d721ececd17de447567313d26fa0a31d71e54456220284d312",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu coordinator"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for coordinator",
+      "id": "menus.coordinator",
+      "image": "menus/coordinator.png",
+      "sha256": "174b102698365944bc2583888b774fa6b6aa4ff6e5eb596f968cbafa9c6221c5",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu background"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "On Linux the workspace group heading offers the New Workspace context menu.",
+      "title": "Workspace group context menu",
+      "id": "menus.empty-sidebar",
+      "image": "menus/empty-sidebar.png",
+      "sha256": "921d5eef166c8d21343188d942a463aa8f6b492f01f755f99804cec9b8998b68",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu machine"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for machine",
+      "id": "menus.machine",
+      "image": "menus/machine.png",
+      "sha256": "396c5a359d90036bed90ba46e55b3d28dde63d4d275c4fa15fe0dd263ecd7118",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 2",
+        "menu tab"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for tab",
+      "id": "menus.tab",
+      "image": "menus/tab.png",
+      "sha256": "efe3c3a7665ec42397e9d41144ba0ccec63d7ad6b27a328e27ec51f1a6050cea",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu jam",
+        "submenu Tint"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tint with Default selected",
+      "id": "menus.tint-default",
+      "image": "menus/tint-default.png",
+      "sha256": "6a1b0e13d51d1b5e1100286ccc34e16b81c80cc4e34e54e53600f8b4a755565e",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tint #EAA45D",
+        "menu jam",
+        "submenu Tint"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 2,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tint with Orange selected",
+      "id": "menus.tint-selected",
+      "image": "menus/tint-selected.png",
+      "sha256": "bc478905b292a3c8ca5f70752c761b334c5a0ee4191b4e25ecbe0a24249fa085",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu jam"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for jam",
+      "id": "menus.workspace",
+      "image": "menus/workspace.png",
+      "sha256": "603583f5e7881eb860a5caecda03f4d51439b840380c4b18d2137c9f77d58714",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "menu worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 1,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Context menu for worktree",
+      "id": "menus.worktree",
+      "image": "menus/worktree.png",
+      "sha256": "3595247e78807b45030274a8d831c0b4328bf71651d00acae4c0be627860fc93",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview diff"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Split Git comparison",
+      "id": "previews.diff",
+      "image": "previews/diff.png",
+      "sha256": "4e8e1e71d553c944422c2d958642c7b2072ae862f2b17d1f367f926dd6f643a7",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / error",
+      "id": "previews.error",
+      "image": "previews/error.png",
+      "sha256": "be7f9811cbd5d11d266a3e509fdd4fc04b610a58110e997129702ea1e621cadf",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview expanded"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Expanded source",
+      "id": "previews.expanded",
+      "image": "previews/expanded.png",
+      "sha256": "6731756aec34ddd85eb7ba86a103aa83efd8924b9c67cc1fc42a45f78124ee06",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview image"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / image",
+      "id": "previews.image",
+      "image": "previews/image.png",
+      "sha256": "b445cd9228b09bb08e102ca9b5949b03eee8b9670ef1c234bc54b4ee8471deb5",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview actual-size"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Image at actual size",
+      "id": "previews.image-actual-size",
+      "image": "previews/image-actual-size.png",
+      "sha256": "5c215269aafd2be0503f6526b447d7527254e6d864e9afb5e56570f5f00f8fcd",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview loading"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / loading",
+      "motion": "The in-progress spinner rotates.",
+      "id": "previews.loading",
+      "image": "previews/loading.png",
+      "sha256": "8d44ba826d5ac98a1147ae96d5342758fb109ba17f672509810f11fb9218d4f9",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview markdown"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Formatted Markdown",
+      "id": "previews.markdown",
+      "image": "previews/markdown.png",
+      "sha256": "fe5786c4a616cacee91935b0b2d4c4eb07fc3ab34369f1d42eedfc9372a6cfc3",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview raw"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Raw Markdown",
+      "id": "previews.raw",
+      "image": "previews/raw.png",
+      "sha256": "58ccdc8e742fe2943a44938002b1bd6aaa63d358c85f5393d11d00ee40bc312a",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview text"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Source file",
+      "id": "previews.text",
+      "image": "previews/text.png",
+      "sha256": "6faf47e3c6889b1cd0fce8ad32480b88d560be00f949bdbf7513bde1589143ba",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview unsupported"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Unsupported attachment",
+      "id": "previews.unsupported",
+      "image": "previews/unsupported.png",
+      "sha256": "e7ebd5ffc19298f1e01adde6b96bbc6e08a91a27105a0842d1268a51414e8d65",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview video"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "File preview / video",
+      "id": "previews.video",
+      "image": "previews/video.png",
+      "sha256": "6a66b869a0562e8006e79fb06ec67508283d3e0b02a4b867d8c1bf92f0496fb6",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Agents"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Agents",
+      "id": "settings.agents",
+      "image": "settings/agents.png",
+      "sha256": "78f72b9375a79cfd2582b166dc26d89f4ea1b559ec327f1a7abc4856305118b2",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Appearance"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Appearance",
+      "id": "settings.appearance",
+      "image": "settings/appearance.png",
+      "sha256": "9a3d5d3ef524845b4352b32839adefa9cab1aa7c54b20436617b3e313a3793da",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Coordination"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Coordination",
+      "id": "settings.coordination",
+      "image": "settings/coordination.png",
+      "sha256": "7edd157a5d92983530a096b183cd140d5e47bc357264e16c5c0464e061418e64",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings General"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "General",
+      "id": "settings.general",
+      "image": "settings/general.png",
+      "sha256": "7bc09f0f07ec8124446e127cc021bc14a51e295374cb26b3cfb8504116a80dd5",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Integrations"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Integrations",
+      "id": "settings.integrations",
+      "image": "settings/integrations.png",
+      "sha256": "f9f4c95d11cd5ae45bd8a52178749630d2f3aecdb0060b5e50a8c9cd9558fd2f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Keyboard"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Keyboard",
+      "id": "settings.keyboard",
+      "image": "settings/keyboard.png",
+      "sha256": "646c61e4fdb68aaa707c701aa41f909fbe44768049bbf99110c0140a13757d11",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Tasks and Agents"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tasks and Agents",
+      "id": "settings.tasks-and-agents",
+      "image": "settings/tasks-and-agents.png",
+      "sha256": "0bd264e47cb4e8dd404add2b8bf9b41965d289b4efac86f04eed7486589f75b1",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "native",
+      "actions": [
+        "layout stacked"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Stacked native terminals",
+      "id": "terminals.stacked",
+      "image": "terminals/stacked.png",
+      "sha256": "5ac3d33fc1fbf9556cc819c7b89632e104e13fbfe3a8275a6498718d10db0613",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "native",
+      "actions": [
+        "layout single"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Native terminal, ANSI colors and Unicode shade blocks",
+      "id": "terminals.unicode",
+      "image": "terminals/unicode.png",
+      "sha256": "ae819a25257a8996c0a3ec24523c65c53ab337c8a533b6fcee23472cb71f81bd",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade applying"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / applying",
+      "motion": "The in-progress spinner rotates.",
+      "id": "upgrades.applying",
+      "image": "upgrades/applying.png",
+      "sha256": "d18d02bdbad438b343c4b6f81d13e4392880ed0c7087feb8dd43924682c36c1d",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade available"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / available",
+      "id": "upgrades.available",
+      "image": "upgrades/available.png",
+      "sha256": "0510b5c6fce899facf844f861f9d020732c24418c776d246af58fe6fcb781750",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade consent"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / consent",
+      "id": "upgrades.consent",
+      "image": "upgrades/consent.png",
+      "sha256": "59f89a2046489d414cd51584041702662331c90b3b2ab82711fdbd9c64269fbd",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / error",
+      "id": "upgrades.error",
+      "image": "upgrades/error.png",
+      "sha256": "a83f12de7f73b6beb59a4fe56c4211a63e9039899b063de28c75692591905fd2",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade interrupted"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / interrupted",
+      "id": "upgrades.interrupted",
+      "image": "upgrades/interrupted.png",
+      "sha256": "d5418f770095c6a7e7c4e9a4a155d93d19f7729232785efbd6dd0503ad641d4c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade notice"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / notice",
+      "id": "upgrades.notice",
+      "image": "upgrades/notice.png",
+      "sha256": "a1412a3eebfdfe9da93c25299d4493bcad16e99fbebc4dc4c0b7544f5dcecf9a",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade recover"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / recover",
+      "id": "upgrades.recover",
+      "image": "upgrades/recover.png",
+      "sha256": "d1b5b5ff5355e2348f6fc7d932d934ec064e4717e122423992fb3571178610ec",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "upgrade staging"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Jam update / staging",
+      "motion": "The in-progress spinner rotates.",
+      "id": "upgrades.staging",
+      "image": "upgrades/staging.png",
+      "sha256": "5741b4ba93a34f0f996e9a036412d0338c3c0cee2fb258bd3ca209ca01e1fb6c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage claude"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / claude",
+      "id": "usage.claude",
+      "image": "usage/claude.png",
+      "sha256": "3602f3fa0ca898db6913b9892eddabf8a8f37fee896717a80369cac3142f05ab",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage codex"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / codex",
+      "id": "usage.codex",
+      "image": "usage/codex.png",
+      "sha256": "6f24a2428087659eb06e45128e9c755588a778902f17cf0d65c11083c45d1428",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage keychain"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / keychain",
+      "id": "usage.keychain",
+      "image": "usage/keychain.png",
+      "sha256": "0a54f254ee2469d1514c1a05f6698694955675d7dc129edbdb91804ce73cc3e8",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage claude",
+        "reset-confirm"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Confirm a free usage reset",
+      "id": "usage.reset-confirm",
+      "image": "usage/reset-confirm.png",
+      "sha256": "4be9648376d662d2f577d4713d625765443208f3d7697901301e2b0d99b417a1",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "usage stale"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": true,
+      "position": "bottom",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Usage details / stale",
+      "id": "usage.stale",
+      "image": "usage/stale.png",
+      "sha256": "1b46b122efe7b946274f9f96deed484926bcaab2ca0bb25d3df9ee6d71da3a96",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm close"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Close workspace group",
+      "id": "workspaces.close-group",
+      "image": "workspaces/close-group.png",
+      "sha256": "5cac207f42aa3e280b65e6ccd36ea1e6e434fdc34e86b3643ee0ef424d2aafa4",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "creation pending"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace creation in progress",
+      "motion": "The in-progress spinner rotates.",
+      "id": "workspaces.creating",
+      "image": "workspaces/creating.png",
+      "sha256": "9f63809fb6a6f19fee60d34d5e9820276507b55bf52a109f060776633667be40",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "creation error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Retry workspace creation",
+      "id": "workspaces.creation-error",
+      "image": "workspaces/creation-error.png",
+      "sha256": "d2df0718b20118ebab7a0b08ac4adc1ffa528076ce1031d51c6e4970fb37390a",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm delete"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Delete checkout",
+      "id": "workspaces.delete-checkout",
+      "image": "workspaces/delete-checkout.png",
+      "sha256": "b57102202e070cedfcbbe409ea51bb79b4e3c9babf60669a036069b7906a388d",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "pane-drag"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Lifted pane and drop target",
+      "id": "workspaces.drag-pane",
+      "image": "workspaces/drag-pane.png",
+      "sha256": "89ef159dd2b84c30525543ca1c01d7336e7b012b60983452aa521ce19d23a9ce",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 4",
+        "tab-drag"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Tab insertion position",
+      "id": "workspaces.drag-tab",
+      "image": "workspaces/drag-tab.png",
+      "sha256": "e7aa923425a6daee29e61dab4a94955e9d389850077e709549f6af8858a95618",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout empty"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "First launch",
+      "id": "workspaces.empty",
+      "image": "workspaces/empty.png",
+      "sha256": "ae09bad3a5714e402be79263dd740ae12bbaa4ebd5f51d7434566385d4b32de1",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout no-terminals"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace without tabs",
+      "id": "workspaces.empty-workspace",
+      "image": "workspaces/empty-workspace.png",
+      "sha256": "fb6ec900ab6c3fa3519b8885e8cdd98eabf36eb33b1c9226e6d24600730d7637",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find build"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace Find",
+      "id": "workspaces.find",
+      "image": "workspaces/find.png",
+      "sha256": "996c0af1fc8f308c124e9be879611724e75b0f08626138cb06590b15ccd8a46c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Open Find field",
+      "id": "workspaces.find-empty",
+      "image": "workspaces/find-empty.png",
+      "sha256": "9357117a5648924268356d84263c503de9aaf5993f2c12f5994d9768994572b8",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "find unmatched"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Find without matches",
+      "id": "workspaces.find-no-results",
+      "image": "workspaces/find-no-results.png",
+      "sha256": "f62884b66b82319db4064c15344d3afee479d49fc2675347fc50b245d1036011",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm force"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Force delete with local changes",
+      "id": "workspaces.force-delete",
+      "image": "workspaces/force-delete.png",
+      "sha256": "5cc305e929164efce82553a97d1e2bbb3b4f7d96e6c9370a342aef4381ebcd71",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "git"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Git change counts and pull request",
+      "id": "workspaces.git-review",
+      "image": "workspaces/git-review.png",
+      "sha256": "55d04dacf9a8f2fe44a2f2e2acf7fcbbffa4ab4f167a137657199d3a56898f89",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout mixed"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Nested split layout",
+      "id": "workspaces.mixed-splits",
+      "image": "workspaces/mixed-splits.png",
+      "sha256": "af35ba8332e067b179605e0886f4a9c650730a0134b24eb2bc1504d73d9b1e48",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "open-folder"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Remote folder picker",
+      "id": "workspaces.open-folder",
+      "image": "workspaces/open-folder.png",
+      "sha256": "6664d805111c025daf74c04a49ea622db7b33559c2b1afdf1804b708597115f9",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Workspace sidebar and split terminals",
+      "id": "workspaces.overview",
+      "image": "workspaces/overview.png",
+      "sha256": "70191dd5c2839c3816f6e000e2ca8f8091c883b70870dff2c07932e484b953ba",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "palette"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Command palette",
+      "id": "workspaces.palette",
+      "image": "workspaces/palette.png",
+      "sha256": "4bae340d95632aa9816b712bc51462bc61ff2bf68b377da5258efea4e8d69877",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "palette split"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Filter available commands",
+      "id": "workspaces.palette-filtered",
+      "image": "workspaces/palette-filtered.png",
+      "sha256": "59477524a106bebb0dfd7b28cb8e6532a03c7dbc6292e4c5af87d080184cc70e",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 2",
+        "rename-tab"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename a tab",
+      "id": "workspaces.rename-tab",
+      "image": "workspaces/rename-tab.png",
+      "sha256": "cedbd1ce3ea1cd9a9d3922e7451b786ca1e72e4a3cd6d09a33e91c207dfc1cd2",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "rename-workspace"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Rename a workspace",
+      "id": "workspaces.rename-workspace",
+      "image": "workspaces/rename-workspace.png",
+      "sha256": "dab874a5a47e626d118f8cd94faa0b8b4bc721bcc5b9d8e39b19a3afbe735d03",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Focused terminal",
+      "id": "workspaces.single",
+      "image": "workspaces/single.png",
+      "sha256": "84abe7698e5057bec02142f473e3e1d1d975f3e6ddb9908225e2ef9e0bed363f",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout stack"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Top and bottom panes",
+      "id": "workspaces.stacked",
+      "image": "workspaces/stacked.png",
+      "sha256": "a82aefc4eb2dc6a8d3beae0391a13e3c6b0fd9c4235d89450b9656fd2c91da35",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 12"
+      ],
+      "width": 800,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Overflowing tab strip",
+      "id": "workspaces.tab-overflow",
+      "image": "workspaces/tab-overflow.png",
+      "sha256": "7589c55c05faf0595801d2c5b39748f916f2f8b373d3a73ac20a1669a4c58ecc",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "tabs 3"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Multiple tabs",
+      "id": "workspaces.tabs",
+      "image": "workspaces/tabs.png",
+      "sha256": "0562c7272a8a1c0deda5e888c71cbfc27c5fc552024cfbc55f2993b51c13aa4b",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "New worktree",
+      "id": "workspaces.worktree-create",
+      "image": "workspaces/worktree-create.png",
+      "sha256": "2c43b8b1ed6c6c105276bd61b97e8d6b5dbe835db3d4dca406c730220065472a",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "move-worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Move worktree",
+      "id": "workspaces.worktree-move",
+      "image": "workspaces/worktree-move.png",
+      "sha256": "19928d862aced54743daaa4935db22a2b7d44e3eb640706f6c1112212e3c97fa",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "open-worktree"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "Open worktree",
+      "id": "workspaces.worktree-open",
+      "image": "workspaces/worktree-open.png",
+      "sha256": "1a21a9e2fc3026ffcda3bf6188336d1a894dea09c5aa993d616e23de2aebff93",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64"
+        ]
+      }
+    }
+  ]
+}
