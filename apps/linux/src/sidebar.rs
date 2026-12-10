@@ -43,6 +43,7 @@ pub struct Sidebar {
     pub view: adw::ToolbarView,
     pub footer: gtk::Box,
     machines: gtk::Box,
+    pub toggle: gtk::ToggleButton,
     list: gtk::ListBox,
     rows: RefCell<Vec<Row>>,
     collapsed: RefCell<std::collections::HashSet<String>>,
@@ -60,18 +61,27 @@ impl Sidebar {
         header.set_show_end_title_buttons(false);
         // Suppress the header bar's centered window title.
         header.set_title_widget(Some(&gtk::Box::new(Orientation::Horizontal, 0)));
+        let toggle = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text("Hide Sidebar")
+            .build();
+        header.pack_start(&toggle);
+        let heading = gtk::Box::new(Orientation::Horizontal, 4);
+        heading.set_margin_start(12);
+        heading.set_margin_end(6);
         let workspaces = section_label("WORKSPACES");
-        workspaces.set_margin_start(6);
-        header.pack_start(&workspaces);
+        workspaces.set_hexpand(true);
+        heading.append(&workspaces);
         let add = gtk::Button::builder()
             .icon_name("list-add-symbolic")
             .css_classes(["flat", "jam-sidebar-action", "jam-sidebar-add"])
             .action_name("win.new_workspace")
             .build();
         add.update_property(&[gtk::accessible::Property::Label("New Workspace")]);
-        header.pack_end(&add);
+        heading.append(&add);
         view.add_top_bar(&header);
         let body = gtk::Box::new(Orientation::Vertical, 4);
+        body.append(&heading);
         let local = crate::machines::Machine::new("", "Local");
         let footer = gtk::Box::new(Orientation::Vertical, 4);
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
@@ -117,6 +127,7 @@ impl Sidebar {
         column.append(&footer);
         view.set_content(Some(&column));
         Self {
+            toggle,
             desktop: Default::default(),
             local,
             footer,
@@ -216,23 +227,41 @@ impl Sidebar {
                 {
                     return;
                 }
-                let Some(row) = list.row_at_y(y as i32) else {
-                    return;
-                };
-                let id = row.widget_name().to_string();
-                if let Some(endpoint) = id.strip_prefix("machine:") {
+                let id = list
+                    .row_at_y(y as i32)
+                    .map(|row| row.widget_name().to_string());
+                if id.is_none() || id.as_deref().is_some_and(|id| id.starts_with("machine:")) {
+                    let endpoint = id
+                        .as_deref()
+                        .and_then(|id| id.strip_prefix("machine:"))
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| desktop.current_endpoint());
                     let new = gtk::gio::SimpleAction::new("new-workspace", None);
-                    desktop.sidebar.bind_available(endpoint, &new);
-                    let endpoint = endpoint.to_owned();
+                    let open = gtk::gio::SimpleAction::new("open-workspace", None);
+                    desktop.sidebar.bind_available(&endpoint, &new);
+                    desktop.sidebar.bind_available(&endpoint, &open);
                     new.connect_activate(glib::clone!(
                         #[weak]
                         desktop,
+                        #[strong]
+                        endpoint,
                         move |_, _| crate::creation::new_workspace(&desktop, endpoint.clone())
                     ));
-                    crate::menu::popup(&list, x, y, &[&[("New Workspace", new)]]);
+                    open.connect_activate(glib::clone!(
+                        #[weak]
+                        desktop,
+                        move |_, _| crate::creation::open_directory(&desktop, endpoint.clone())
+                    ));
+                    crate::menu::popup(
+                        &list,
+                        x,
+                        y,
+                        &[&[("New Workspace", new), ("Open Workspace…", open)]],
+                    );
                     gesture.set_state(gtk::EventSequenceState::Claimed);
                     return;
                 }
+                let id = id.unwrap();
                 let state = desktop.layout.borrow();
                 let Some(workspace) = state.workspaces.iter().find(|w| w.id == id) else {
                     if let Some(owner) = state
@@ -279,33 +308,6 @@ impl Sidebar {
                     }
                 ));
                 items.push(("Rename", rename));
-                if workspace.repository.is_some()
-                    || workspace
-                        .context
-                        .as_ref()
-                        .and_then(|c| c.repository.as_ref())
-                        .is_some()
-                {
-                    let worktree_action = |name, show: fn(&Rc<Desktop>, String)| {
-                        let action = gtk::gio::SimpleAction::new(name, None);
-                        action.connect_activate(glib::clone!(
-                            #[weak]
-                            desktop,
-                            #[strong]
-                            id,
-                            move |_, _| show(&desktop, id.clone())
-                        ));
-                        action
-                    };
-                    items.push((
-                        "New Worktree…",
-                        worktree_action("new_worktree", crate::creation::new_worktree),
-                    ));
-                    items.push((
-                        "Open Worktree…",
-                        worktree_action("open_worktree", crate::creation::open_worktree),
-                    ));
-                }
                 if workspace.coordinator.is_none()
                     && workspace.parent.is_none()
                     && ["claude", "codex"]
@@ -332,6 +334,64 @@ impl Sidebar {
                         providers.push((label, choice));
                     }
                     items.push(("Add Coordinator", add));
+                } else {
+                    let add = gtk::gio::SimpleAction::new("add_coordinator", None);
+                    add.set_enabled(false);
+                    items.push(("Add Coordinator", add));
+                }
+                let pending = workspace.context.as_ref().is_some_and(|c| !c.ready);
+                if pending
+                    || workspace.repository.is_some()
+                    || workspace
+                        .context
+                        .as_ref()
+                        .and_then(|c| c.repository.as_ref())
+                        .is_some()
+                {
+                    let worktree_action = |name, show: fn(&Rc<Desktop>, String)| {
+                        let action = gtk::gio::SimpleAction::new(name, None);
+                        let reason = workspace
+                            .context
+                            .as_ref()
+                            .and_then(|ctx| ctx.create_disabled_reason.as_ref());
+                        action
+                            .set_enabled(!pending && (name != "new_worktree" || reason.is_none()));
+                        action.connect_activate(glib::clone!(
+                            #[weak]
+                            desktop,
+                            #[strong]
+                            id,
+                            move |_, _| show(&desktop, id.clone())
+                        ));
+                        action
+                    };
+                    items.push((
+                        "New Worktree…",
+                        worktree_action("new_worktree", crate::creation::new_worktree),
+                    ));
+                    items.push((
+                        "Open Worktree…",
+                        worktree_action("open_worktree", crate::creation::open_worktree),
+                    ));
+                }
+                if pending
+                    || workspace
+                        .context
+                        .as_ref()
+                        .is_some_and(|c| c.create_disabled_reason.is_some())
+                {
+                    let disabled = gtk::gio::SimpleAction::new("repository-status", None);
+                    disabled.set_enabled(false);
+                    let reason = if pending {
+                        "Checking repository…"
+                    } else {
+                        workspace
+                            .context
+                            .as_ref()
+                            .and_then(|ctx| ctx.create_disabled_reason.as_deref())
+                            .unwrap_or_default()
+                    };
+                    items.push((reason, disabled));
                 }
                 let mut regroup = Vec::new();
                 if workspace.linked_checkout
@@ -500,6 +560,9 @@ impl Sidebar {
     }
     pub fn known_endpoint(&self, endpoint: &str) -> bool {
         endpoint.is_empty() || self.remotes.borrow().contains_key(endpoint)
+    }
+    pub fn remote_name(&self, endpoint: &str) -> Option<String> {
+        self.remotes.borrow().get(endpoint).map(|m| m.name.clone())
     }
     pub fn connection_message(&self, endpoint: &str) -> Option<String> {
         self.remotes

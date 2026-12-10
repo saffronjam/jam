@@ -81,7 +81,12 @@ final class WorkspaceCell: NSView {
       reviewButton.isBordered = false
       reviewButton.bezelStyle = .inline
       reviewButton.font = .monospacedDigitSystemFont(ofSize: 10, weight: .medium)
-      reviewButton.contentTintColor = .secondaryLabelColor
+      reviewButton.attributedTitle = NSAttributedString(
+        string: reviewButton.title,
+        attributes: [
+          .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium),
+          .foregroundColor: NSColor.linkColor, .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
       reviewButton.toolTip = diff?.review?.tooltip
       reviewButton.setAccessibilityLabel(diff?.review?.tooltip)
       reviewButton.target = self

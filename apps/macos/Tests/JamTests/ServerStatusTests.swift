@@ -64,6 +64,11 @@ struct ServerStatusTests {
         && !retryable.canRestart)
     assert(!retryable.incompatibleServer && !retryable.needsUpdate && !retryable.canUpdate)
     assert(!failed.blocked && failed.label == "Server unavailable")
+    let remote = MachinePresentation(
+      status: nil, connection: .connected, phase: nil, hasError: false, isRemote: true)
+    let local = MachinePresentation(
+      status: nil, connection: .connected, phase: nil, hasError: false)
+    assert(remote.label == "Connected" && local.label == nil)
     for value in [
       "unsupported", "takeover_required", "recovery_required", "client_update_required",
     ] {

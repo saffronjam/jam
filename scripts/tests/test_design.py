@@ -38,7 +38,7 @@ class GalleryTests(unittest.TestCase):
 
             class Adapter:
                 environment = {"host": "test"}
-                def __init__(self, work, cases):
+                def __init__(self, work, cases, revision):
                     pass
 
                 def capture(self, case, path):
@@ -61,13 +61,15 @@ class GalleryTests(unittest.TestCase):
         return {p.relative_to(self.dest): p.read_bytes() for p in self.dest.rglob("*") if p.is_file()}
 
     def test_get_returns_only_the_saved_image_path_from_any_directory(self):
-        run = subprocess.run(
-            [sys.executable, design.__file__, "get", "menus.chip", "--platform", "macos"],
-            cwd=self.root, capture_output=True, text=True, check=True,
-        )
-        image = design.DEST / "macos/menus/chip.png"
-        self.assertEqual(run.stdout, f"{image}\n")
-        self.assertTrue(image.is_file())
+        for platform in ("macos", "linux"):
+            with self.subTest(platform=platform):
+                run = subprocess.run(
+                    [sys.executable, design.__file__, "get", "menus.chip", "--platform", platform],
+                    cwd=self.root, capture_output=True, text=True, check=True,
+                )
+                image = design.DEST / platform / "menus/chip.png"
+                self.assertEqual(run.stdout, f"{image}\n")
+                self.assertTrue(image.is_file())
 
     def test_get_reports_unsaved_and_missing_images(self):
         self.batch(keys=["menus.tab"])
@@ -90,6 +92,40 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(len(json.loads(after[Path("demo/manifest.json")])["cases"]), 3)
         self.batch(keys=["menus.tab"], check=True)
         self.assertEqual(after, self.snapshot())
+
+    def test_stale_batch_is_atomic_and_preserves_other_sources(self):
+        self.batch()
+        tree = self.dest / "demo"
+        menus = design.selected(self.catalog, [], ["menus"])
+        design.mark_stale(tree, "demo", menus, "New menu surface", self.platform.RELEASE)
+        before = self.snapshot()
+        self.fail = "menus.tint"
+        with self.assertRaisesRegex(ValueError, "fixture failed"):
+            design.batch(self.dest, "demo", menus, True, False, self.platform, "def")
+        self.assertEqual(self.snapshot(), before)
+        self.fail = None
+        design.batch(self.dest, "demo", menus[:1], True, False, self.platform, "def")
+        entries = design.saved_entries(tree)
+        self.assertEqual(entries["menus.tab"]["revision"], "def")
+        self.assertNotIn("stale", entries["menus.tab"])
+        self.assertEqual(entries["menus.tint"]["stale"], "New menu surface")
+        self.assertEqual(entries["workspaces.overview"]["revision"], "abc")
+        self.assertEqual(before[Path("demo/menus/tint.png")], (tree / "menus/tint.png").read_bytes())
+
+    def test_stale_selection_is_platform_specific_and_empty_queue_does_not_build(self):
+        self.batch()
+        def cli(*args):
+            with patch.object(design, "DEST", self.dest), patch.object(design, "catalog", return_value=self.catalog), \
+                    patch.object(design, "adapter_for", return_value=self.platform), \
+                    patch.object(sys, "argv", ["design", *args]):
+                design.main()
+        (self.dest / "demo").rename(self.dest / "macos")
+        cli("mark-stale", "--platform", "macos", "--group", "menus", "--reason", "Layout")
+        with patch.object(self.platform, "Adapter", side_effect=AssertionError("unexpected build")):
+            cli("capture", "--platform", "linux", "--stale")
+            cli("capture", "--platform", "macos", "--group", "workspaces", "--stale")
+            cli("list", "--platform", "macos", "--stale")
+        self.assertEqual(design.saved_entries(self.dest / "macos")["menus.tint"]["stale"], "Layout")
 
     def test_failure_after_first_capture_preserves_every_file(self):
         self.batch()
@@ -154,22 +190,45 @@ class GalleryTests(unittest.TestCase):
         self.assertFalse(comparator.matches(before, after, {}))
         self.assertTrue(comparator.matches(before, after, {"motion": "spinner"}))
 
+    @unittest.skipUnless(sys.platform == "linux", "Uses the Linux image decoder")
+    def test_linux_comparison_scopes_the_font_rasterization_difference(self):
+        try:
+            from PIL import Image
+        except ModuleNotFoundError:
+            self.skipTest("Linux pixel comparison requires Pillow")
+        comparator = object.__new__(design.adapter_for("linux").Adapter)
+        image = Image.new("RGB", (1500, 800))
+        before, after = self.root / "before.png", self.root / "after.png"
+        image.save(before)
+        image.putpixel((1458, 728), (255, 255, 255))
+        image.save(after)
+        self.assertTrue(comparator.matches(before, after, {"id": "agents.close"}))
+        self.assertFalse(comparator.matches(before, after, {"id": "menus.chip"}))
+        image.putpixel((1458, 729), (255, 255, 255))
+        image.save(after)
+        self.assertFalse(comparator.matches(before, after, {"id": "agents.close"}))
+
     def test_catalog_matches_checked_in_manifest(self):
         cases = design.catalog(design.HERE / "cases")
-        root = design.DEST / "macos"
-        manifest = json.loads((root / "manifest.json").read_text())
-        self.assertEqual(set(cases), {entry["id"] for entry in manifest["cases"]})
-        html = (root / "index.html").read_text()
-        self.assertEqual({entry["image"] for entry in manifest["cases"]},
-                         {p.relative_to(root).as_posix() for p in root.glob("*/*.png")})
-        for entry in manifest["cases"]:
-            with self.subTest(case=entry["id"]):
-                ref = root / entry["image"]
-                self.assertEqual(entry["sha256"], hashlib.sha256(ref.read_bytes()).hexdigest())
-                self.assertEqual(ref.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
-                for field, value in cases[entry["id"]].items():
-                    self.assertEqual(entry[field], value)
-                self.assertIn('id="' + entry["id"] + '"', html)
+        for platform in ("macos", "linux"):
+            root = design.DEST / platform
+            adapter = design.adapter_for(platform)
+            reference_case = getattr(adapter, "reference_case", lambda case, revision: case)
+            manifest = json.loads((root / "manifest.json").read_text())
+            self.assertEqual(adapter.RELEASE, manifest["release"])
+            self.assertEqual(set(cases), {entry["id"] for entry in manifest["cases"]})
+            html = (root / "index.html").read_text()
+            self.assertEqual({entry["image"] for entry in manifest["cases"]},
+                             {p.relative_to(root).as_posix() for p in root.glob("*/*.png")})
+            for entry in manifest["cases"]:
+                with self.subTest(platform=platform, case=entry["id"]):
+                    png = (root / entry["image"]).read_bytes()
+                    self.assertEqual(entry["sha256"], hashlib.sha256(png).hexdigest())
+                    self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+                    self.assertEqual(struct.unpack(">II", png[16:24]), (2 * entry["width"], 2 * entry["height"]))
+                    for field, value in reference_case(cases[entry["id"]], entry.get("revision", manifest["release"]["commit"])).items():
+                        self.assertEqual(entry[field], value)
+                    self.assertIn('id="' + entry["id"] + '"', html)
 
 
 if __name__ == "__main__":

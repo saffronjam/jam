@@ -270,7 +270,8 @@ struct FilePreviewView: View {
           Button {
             if expanded { overlayActualSize.toggle() } else { model.drawerActualSize.toggle() }
           } label: {
-            Text(actualSize ? "Fit" : "100%")
+            Text(actualSize ? "Fit" : "100%").padding(.horizontal, 6).padding(.vertical, 2)
+              .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
           }
           .help(actualSize ? "Fit image" : "View actual pixels")
         }
@@ -301,6 +302,7 @@ struct FilePreviewView: View {
       if let error = model.error {
         VStack(spacing: 8) {
           Text(error).foregroundStyle(.secondary)
+          Text(model.info?.path ?? model.location.path).font(.caption).textSelection(.enabled)
           if store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: model.reader.pane)]?
             .contains("file_preview") == true
           {
@@ -309,6 +311,9 @@ struct FilePreviewView: View {
         }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
       } else if let content = model.content {
         switch content {
+        case .unsupported:
+          Text("This binary file has no preview.").foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .text(let page):
           if model.info?.canFormatMarkdown == true, markdownMode.wrappedValue == .formatted {
             if let markdownError {

@@ -104,7 +104,7 @@ struct PaneLinkChips: View {
     case .link(let link): return chipWidth(link)
     case .overflow(let count):
       let font = NSFont.systemFont(ofSize: 10, weight: .medium)
-      return ceil(("+\(count)" as NSString).size(withAttributes: [.font: font]).width) + 10
+      return ceil(("+\(count)" as NSString).size(withAttributes: [.font: font]).width) + 22
     }
   }
 
@@ -151,17 +151,24 @@ struct PaneLinkChips: View {
   }
 
   private func overflowButton(_ total: Int, from count: Int) -> some View {
-    Button("+\(total)") { showOverflow.toggle() }
-      .font(.system(size: 10, weight: .medium))
-      .accessibilityLabel("More preview links")
-      .popover(isPresented: $showOverflow) {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 6) {
-            ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
-          }.padding(9)
-        }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
-          .presentationBackground(Color(nsColor: theme.menuBackground))
+    Button {
+      showOverflow.toggle()
+    } label: {
+      HStack(spacing: 2) {
+        Text("+\(total)")
+        Image(systemName: "chevron.down").font(.system(size: 8))
       }
+    }
+    .font(.system(size: 10, weight: .medium))
+    .accessibilityLabel("More preview links")
+    .popover(isPresented: $showOverflow) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
+        }.padding(9)
+      }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
+        .presentationBackground(Color(nsColor: theme.menuBackground))
+    }
   }
 
   private func chip(_ link: HostedLink, width: CGFloat, retiring: Bool = false) -> some View {

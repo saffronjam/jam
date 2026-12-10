@@ -7,6 +7,8 @@
   "scale": 2,
   "cases": [
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -30,9 +32,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -55,9 +60,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -80,9 +88,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -106,9 +117,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -132,9 +146,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -158,9 +175,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -183,9 +203,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -211,9 +234,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -240,9 +266,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -265,9 +294,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -290,9 +322,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -315,9 +350,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the stopped session name and the manual resume command.\nCheck the session title and that a missing conversation ID leaves a usable manual resume command.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -340,9 +378,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the stopped session name and the manual resume command.\nCheck that the header names the shell and Start Shell remains visible beside the explanation.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -366,9 +407,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -389,9 +433,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -412,9 +459,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -435,9 +485,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -458,9 +511,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -481,9 +537,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -504,9 +563,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -527,9 +589,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -550,9 +615,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -573,9 +641,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -596,9 +667,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -621,9 +695,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck that the count and chevron fit alongside the pane actions.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -647,9 +724,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nOpen the disclosure and check that all four remaining report names fit.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -673,9 +753,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the invoking chip, the sheet size and the selected current name.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -698,9 +781,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the available width of the chip and its neighboring pane actions.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "toast"
@@ -723,9 +809,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning"
@@ -748,9 +837,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "warning",
@@ -775,9 +867,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -800,9 +895,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -826,9 +924,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the selected machine has a readable name with its progress indicator.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -851,9 +952,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the read-only SSH destination is legible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -876,9 +980,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the machine name, underlying failure, retry state and reconnect action.\nCheck the machine name, timeout cause, retry status and Reconnect action.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -901,9 +1008,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -926,9 +1036,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -951,9 +1064,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "server update"
@@ -976,9 +1092,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1001,9 +1120,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the supplied Ubuntu response decodes and displays its version and terminal count.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1026,9 +1148,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1051,9 +1176,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the supplied host fingerprint fits and Cancel remains the safe initial choice.\nCheck the full SSH fingerprint and the safe initial choice.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1078,9 +1206,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the menu against its actual sidebar Add control and the coordinator choices.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1104,9 +1235,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the link menu opens at the visible pane chip.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1129,9 +1263,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the coordinator menu’s anchor and target highlight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1154,9 +1291,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the empty-sidebar menu offers New Workspace and Open Workspace.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1179,9 +1319,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the menu sits beside the invoking machine in the footer.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1205,9 +1348,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that tab actions open at Development.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1231,9 +1377,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the parent tint indicator and the default choice’s checkmark column.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1258,9 +1407,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the current tint swatch and the checkmark against the chosen color.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1283,9 +1435,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target highlight and coordinator action availability.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1308,9 +1463,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target worktree and repository eligibility in the menu.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1334,9 +1492,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the visible comparison toggle and the alignment of the two diff columns.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1360,9 +1521,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that missing.swift, its path and Reload appear together.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1386,9 +1550,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the toolbar divider and the centered expanded preview.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1412,9 +1579,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the docked image and its 100% button.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1438,9 +1608,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the centered actual-size image and the Fit affordance.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1465,9 +1638,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that Close is available while file actions are subdued.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1491,9 +1667,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Formatted mode above the rendered document.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1517,9 +1696,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Raw mode above the literal Markdown.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1543,9 +1725,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename toolbar and that the Swift sample fits the docked drawer.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1569,9 +1754,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the permanent format explanation and absence of an ineffective retry.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1595,9 +1783,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the transport position, viewing surface and shared sample.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -1620,9 +1811,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -1645,9 +1839,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -1670,9 +1867,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -1695,9 +1895,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -1720,9 +1923,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -1745,9 +1951,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that editable fields display their effective Mac bindings.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "settings Tasks and Agents"
@@ -1770,9 +1979,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -1798,6 +2010,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "native",
       "actions": [
         "layout single"
@@ -1823,6 +2037,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -1846,9 +2062,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -1871,9 +2090,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -1896,9 +2118,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck two local terminals, the offline machine and readiness of Upgrade and Restart.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the Jam product name and release version together in the consent heading."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -1921,9 +2146,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -1946,9 +2174,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -1971,9 +2202,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck Open Release Notes when the release supplies a URL.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -1996,9 +2230,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2022,9 +2259,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2047,9 +2287,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement, percentages and reset dates.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2072,9 +2315,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement and anchoring at the invoking row.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2097,9 +2343,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck the credential-access action and the distinction between cached and fresh data.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2123,9 +2372,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that the inline confirmation names the account and gives both choices balanced weight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2148,9 +2400,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that cached values remain readable with reconnect guidance and no available reset.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2173,9 +2428,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2199,9 +2457,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the opening message names Atlas while the previous tab is cleared.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2224,9 +2485,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the checkout error, workspace name and Retry action.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2249,9 +2513,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the confirmation identifies the affected checkout path.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2274,9 +2541,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the source pane, drop side and dragged pane identity together.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2300,9 +2570,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -2328,6 +2601,8 @@
       }
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -2350,9 +2625,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find build"
@@ -2375,9 +2653,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build.\nNavigate to a match in another pane and verify that the previous highlight clears.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find"
@@ -2400,9 +2681,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the compact floating search, empty count and exposed pane actions.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -2425,9 +2709,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the unmatched query, 0/0 count and subdued navigation.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -2450,9 +2737,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the affected path, permanent-loss message and Cancel emphasis.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "git"
@@ -2475,9 +2765,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -2500,9 +2793,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the Tests pane displays its own transcript.\nCheck the saved split, Coordinator child and distinct Tests transcript.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -2525,9 +2821,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "shipped",
       "actions": [],
       "width": 1200,
@@ -2548,9 +2847,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette"
@@ -2573,9 +2875,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck the command list and effective platform shortcuts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -2598,9 +2903,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that filtering for split leaves both split commands with their shortcuts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -2624,9 +2932,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -2649,9 +2960,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the editor and focus ring leave the branch line visible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -2674,9 +2988,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -2699,9 +3016,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -2724,9 +3044,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -2749,9 +3072,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -2774,9 +3100,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -2799,9 +3128,12 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that Playground is selected as the sole valid move destination.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
+      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
+      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -2824,7 +3156,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     }
   ]
 }

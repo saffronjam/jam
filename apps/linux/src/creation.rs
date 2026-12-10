@@ -65,7 +65,7 @@ impl Creations {
         }
         !self.selected.borrow().is_empty()
     }
-    pub fn present(&self, desktop: &Desktop) {
+    pub fn present(&self, desktop: &Rc<Desktop>) {
         if let Some(pending) = self
             .pending
             .borrow()
@@ -73,6 +73,7 @@ impl Creations {
             .find(|p| p.row.id == *self.selected.borrow())
             && desktop.view.content().as_ref() != Some(pending.page.upcast_ref())
         {
+            desktop.update_strip(None);
             desktop.view.set_content(Some(&pending.page));
             pending.page.grab_focus();
         }
@@ -254,7 +255,12 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
             }
             Err(e) => {
                 pending.receipt.replace(Some(receipt));
-                pending.status.set_title("Could not open workspace");
+                pending
+                    .status
+                    .set_title(&format!("Could not open {}", pending.row.name));
+                pending
+                    .status
+                    .set_icon_name(Some("dialog-warning-symbolic"));
                 pending.status.set_description(Some(&e.to_string()));
                 pending.spinner.set_visible(false);
                 pending.buttons.set_visible(true);
@@ -323,7 +329,7 @@ pub(super) fn field(label: &str) -> gtk::Entry {
 
 pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     let local = endpoint.is_empty();
-    let (dialog, fields, open) = form(
+    let (dialog, fields, open, footer) = form_with_footer(
         if endpoint.is_empty() {
             "Open Workspace"
         } else {
@@ -333,6 +339,20 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         "Open Workspace",
     );
     dialog.set_content_width(540);
+    if !endpoint.is_empty() {
+        let host = jam_core::remote::list()
+            .unwrap_or_default()
+            .into_iter()
+            .find(|machine| machine.id == endpoint)
+            .map_or_else(|| endpoint.clone(), |machine| machine.name);
+        fields.append(
+            &gtk::Label::builder()
+                .label(host)
+                .xalign(0.)
+                .css_classes(["heading"])
+                .build(),
+        );
+    }
     let navigation = gtk::Box::new(Orientation::Horizontal, 6);
     let parent = gtk::Button::from_icon_name("go-up-symbolic");
     parent.update_property(&[gtk::accessible::Property::Label("Parent folder")]);
@@ -358,7 +378,10 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     let status = gtk::Label::builder().wrap(true).xalign(0.).build();
     fields.append(&status);
     let hidden = gtk::CheckButton::with_label("Show hidden folders");
-    fields.append(&hidden);
+    footer.set_halign(gtk::Align::Fill);
+    hidden.set_hexpand(true);
+    hidden.set_halign(gtk::Align::Start);
+    footer.prepend(&hidden);
     let resolved = Rc::new(RefCell::new(std::path::PathBuf::new()));
     let generation = Rc::new(std::cell::Cell::new(0_u64));
     let names = Rc::new(RefCell::new(Vec::<String>::new()));
@@ -661,6 +684,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     let (local_row, locals) = picker(&local, "Choose existing branch");
     let new_fields = gtk::Box::new(Orientation::Vertical, fields.spacing());
     new_fields.append(&branch);
+    new_fields.append(&gtk::Label::builder().label("Start from").xalign(0.).build());
     new_fields.append(&base_row);
     local_row.set_valign(gtk::Align::Start);
     let mode_fields = gtk::Stack::builder()
@@ -970,6 +994,8 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         .height_request(220)
         .child(&list)
         .build();
+    let repo_label = gtk::Label::builder().xalign(0.).wrap(true).build();
+    fields.append(&repo_label);
     fields.append(&filter);
     fields.append(&scroll);
     let status = gtk::Label::new(Some("Loading worktrees…"));
@@ -977,7 +1003,10 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
     list.set_placeholder(Some(&status));
     open.set_sensitive(false);
     let choices = Rc::new(RefCell::new(Vec::<jam_core::worktree::Checkout>::new()));
+    let machine = jam_client::endpoint::of(&workspace).to_owned();
     let rebuild = glib::clone!(
+        #[weak]
+        desktop,
         #[weak]
         list,
         #[strong]
@@ -987,18 +1016,42 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
             while let Some(row) = list.row_at_index(0) {
                 list.remove(&row);
             }
+            let state = desktop.layout.borrow();
+            let opened: std::collections::HashSet<_> = state
+                .workspaces
+                .iter()
+                .filter(|w| jam_client::endpoint::of(&w.id) == machine)
+                .map(|w| std::path::Path::new(&w.path))
+                .collect();
+            let mut first = None;
             for c in choices.borrow().iter().filter(|c| {
                 c.branch.to_lowercase().contains(&query) || c.path.to_lowercase().contains(&query)
             }) {
                 let row = adw::ActionRow::builder()
+                    .use_markup(false)
                     .title(&c.branch)
                     .subtitle(&c.path)
                     .build();
                 row.set_widget_name(&c.path);
+                let is_open = opened.contains(std::path::Path::new(&c.path));
+                if c.main {
+                    row.add_suffix(&gtk::Label::new(Some("Main")));
+                }
+                if is_open {
+                    row.add_suffix(&gtk::Label::new(Some("Open")));
+                }
+                row.set_sensitive(!is_open);
+                row.set_selectable(!is_open);
+                if !is_open && first.is_none() {
+                    first = Some(row.clone());
+                }
                 list.append(&row);
             }
-            let first = list.row_at_index(0);
-            list.select_row(first.as_ref());
+            list.select_row(
+                first
+                    .as_ref()
+                    .map(|row| row.upcast_ref::<gtk::ListBoxRow>()),
+            );
         }
     );
     let rebuild = Rc::new(rebuild);
@@ -1050,6 +1103,11 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         .await;
         match result {
             Ok(Ok(Message::Worktrees(repo))) => {
+                repo_label.set_label(&format!(
+                    "{} · {} checkouts",
+                    repo.main_path,
+                    repo.checkouts.len()
+                ));
                 choices.replace(repo.checkouts);
                 status.set_label("No matching worktrees");
                 rebuild(&filter.text());

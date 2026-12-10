@@ -55,6 +55,7 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 
 #[derive(Clone)]
 enum Content {
+    Unsupported,
     Text {
         source: Arc<str>,
         path: PathBuf,
@@ -95,10 +96,9 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             "Images up to 32 MiB can be previewed."
         );
     } else {
-        ensure!(
-            !sample.iter().any(|b| *b < 8 || (14..=26).contains(b)),
-            "This binary file has no preview."
-        );
+        if sample.iter().any(|b| *b < 8 || (14..=26).contains(b)) {
+            return Ok((f.path.clone(), Content::Unsupported));
+        }
     }
     let markdown = matches!(ext.as_str(), "md" | "markdown");
     let complete = image || (markdown && f.size <= MARKDOWN_LIMIT);
@@ -227,6 +227,7 @@ impl Drawer {
         view.set_size_request(190, -1);
         view.add_css_class("jam-file-preview");
         let header = gtk::Box::new(Orientation::Horizontal, 4);
+        header.add_css_class("jam-preview-header");
         header.set_margin_start(8);
         header.set_margin_end(6);
         let title = gtk::Label::builder()
@@ -605,7 +606,10 @@ impl Drawer {
                     d.edit.set_sensitive(d.resolved.borrow().is_some());
                     d.content.replace(Some(Rc::new(content.clone())));
                     d.show(content, None)?;
-                    d.expand.set_sensitive(true);
+                    d.expand.set_sensitive(!matches!(
+                        d.content.borrow().as_deref(),
+                        Some(Content::Unsupported)
+                    ));
                     if d.expand_on_load.replace(false) {
                         d.expand(false);
                     }
@@ -633,6 +637,13 @@ impl Drawer {
         snapshot: Option<crate::source::Snapshot>,
     ) -> Result<()> {
         match content {
+            Content::Unsupported => {
+                self.edit.set_sensitive(false);
+                let label = gtk::Label::new(Some("This binary file has no preview."));
+                label.add_css_class("dim-label");
+                label.set_vexpand(true);
+                self.body.append(&label);
+            }
             Content::Movie(info) => {
                 self.edit.set_visible(false);
                 let (stream, registration) = crate::movie_stream::open(
@@ -687,6 +698,7 @@ impl Drawer {
                 ));
                 let movie = gtk::Overlay::builder()
                     .child(&picture)
+                    .css_classes(["jam-video"])
                     .vexpand(true)
                     .build();
                 let spinner = loading_spinner();
@@ -696,12 +708,33 @@ impl Drawer {
                     .invert_boolean()
                     .sync_create()
                     .build();
-                self.body.append(&movie);
                 let controls = gtk::MediaControls::new(Some(&stream));
+                controls.set_valign(gtk::Align::End);
                 controls.set_margin_start(8);
                 controls.set_margin_end(8);
-                controls.set_margin_bottom(12);
-                self.body.append(&controls);
+                controls.set_margin_bottom(8);
+                movie.add_overlay(&controls);
+                // Place the transport at the picture's edge, including when letterboxed.
+                let frame = gtk::AspectFrame::builder()
+                    .child(&movie)
+                    .vexpand(true)
+                    .obey_child(false)
+                    .ratio(16. / 9.)
+                    .css_classes(["jam-video"])
+                    .build();
+                let resize = glib::clone!(
+                    #[weak]
+                    frame,
+                    move |stream: &gtk::MediaFile| {
+                        let ratio = stream.intrinsic_aspect_ratio();
+                        if ratio.is_finite() && ratio > 0. {
+                            frame.set_ratio(ratio as f32);
+                        }
+                    }
+                );
+                resize(&stream);
+                stream.connect_invalidate_size(resize);
+                self.body.append(&frame);
                 let show_error = glib::clone!(
                     #[weak(rename_to = drawer)]
                     self,
@@ -776,7 +809,9 @@ impl Drawer {
                         }
                     }
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
+                    picker.set_homogeneous(true);
                     picker.add_css_class("linked");
+                    picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
                     picker.update_property(&[gtk::accessible::Property::Label("Markdown view")]);
                     let mut group = None;

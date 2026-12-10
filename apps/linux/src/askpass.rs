@@ -68,13 +68,18 @@ pub fn handle() -> Result<Option<bool>> {
             if !confirm {
                 password
                     .update_property(&[gtk::accessible::Property::Label("Password or passphrase")]);
+                password.set_placeholder_text(Some("Password or passphrase"));
                 body.append(&password);
             }
             let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             actions.set_halign(gtk::Align::End);
             let cancel = gtk::Button::with_label("Cancel");
             let accept = gtk::Button::with_label(if confirm { "Trust Host" } else { "Continue" });
-            accept.add_css_class("suggested-action");
+            if confirm {
+                cancel.add_css_class("suggested-action");
+            } else {
+                accept.add_css_class("suggested-action");
+            }
             cancel.connect_clicked(glib::clone!(
                 #[weak]
                 window,

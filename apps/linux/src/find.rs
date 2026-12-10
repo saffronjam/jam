@@ -10,6 +10,7 @@ pub struct FindBar {
     pub bar: gtk::Box,
     entry: gtk::Entry,
     count: gtk::Label,
+    navigation: gtk::Box,
     panes: RefCell<Vec<TerminalPane>>,
     generation: Cell<u64>,
     ordinal: Cell<usize>,
@@ -25,20 +26,28 @@ impl FindBar {
         let bar = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
             .spacing(6)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
+            .css_classes(["jam-find-bar"])
             .margin_start(8)
             .margin_end(8)
             .margin_top(4)
             .margin_bottom(4)
             .visible(false)
             .build();
+        bar.append(&gtk::Image::from_icon_name("system-search-symbolic"));
         let entry = gtk::Entry::builder()
-            .placeholder_text("Find in tab history")
+            .placeholder_text("Find in all panes…")
+            .width_chars(17)
             .hexpand(true)
             .build();
         entry.update_property(&[gtk::accessible::Property::Label("Find in tab history")]);
-        let count = gtk::Label::new(Some("0/0"));
+        let count = gtk::Label::new(None);
         bar.append(&entry);
         bar.append(&count);
+        let navigation = gtk::Box::new(Orientation::Horizontal, 2);
+        navigation.set_sensitive(false);
+        bar.append(&navigation);
         for (icon, label, action) in [
             ("go-up-symbolic", "Find Previous", "win.find_previous"),
             ("go-down-symbolic", "Find Next", "win.find_next"),
@@ -50,12 +59,17 @@ impl FindBar {
                 .action_name(action)
                 .build();
             btn.add_css_class("flat");
-            bar.append(&btn);
+            if action == "win.close-find" {
+                bar.append(&btn);
+            } else {
+                navigation.append(&btn);
+            }
         }
         let find = Rc::new(Self {
             bar,
             entry,
             count,
+            navigation,
             panes: Default::default(),
             generation: Cell::new(0),
             ordinal: Cell::new(0),
@@ -144,11 +158,13 @@ impl FindBar {
         }
     }
     fn restart(&self) {
+        self.cancel_search();
         self.ordinal.set(0);
         self.counts.borrow_mut().clear();
         self.schedule();
+        self.navigation.set_sensitive(false);
         self.count.set_label(if self.entry.text().is_empty() {
-            "0/0"
+            ""
         } else {
             "…"
         });
@@ -183,15 +199,19 @@ impl FindBar {
             .panes
             .borrow()
             .iter()
-            .filter_map(|p| p.with_mirror(|m| m.search.status()))
+            .map(|p| p.with_mirror(|m| m.search.status()))
             .collect();
-        if states.iter().any(|s| s.id != id || s.busy) {
+        if states.iter().flatten().any(|s| s.id != id || s.busy) {
             return;
         }
         if !self.settled.replace(true) {
-            self.counts
-                .replace(states.iter().map(|s| s.count).collect());
-            if let Some(error) = states.iter().find_map(|s| s.error.as_ref()) {
+            self.counts.replace(
+                states
+                    .iter()
+                    .map(|s| s.as_ref().map_or(0, |s| s.count))
+                    .collect(),
+            );
+            if let Some(error) = states.iter().flatten().find_map(|s| s.error.as_ref()) {
                 self.count.set_label(error);
             } else {
                 let total: usize = self.counts.borrow().iter().sum();
@@ -201,6 +221,7 @@ impl FindBar {
         if self.started.get().elapsed() >= Duration::from_millis(750)
             && states
                 .iter()
+                .flatten()
                 .any(|s| s.stale || s.revision != s.snapshot_revision || s.error.is_some())
         {
             self.schedule();
@@ -215,19 +236,24 @@ impl FindBar {
     fn choose(&self, index: usize) {
         let counts = self.counts.borrow();
         let total: usize = counts.iter().sum();
+        self.navigation.set_sensitive(total > 0);
         if total == 0 {
             self.count.set_label("0/0");
             return;
         }
         self.ordinal.set(index);
         self.count.set_label(&format!("{}/{total}", index + 1));
-        let mut left = index;
+        let mut remaining = Some(index);
         for (pane, &n) in self.panes.borrow().iter().zip(counts.iter()) {
-            if left < n {
-                pane.with_mirror(|m| m.find_select(self.generation.get(), left));
-                break;
+            if let Some(local) = remaining
+                && local < n
+            {
+                pane.with_mirror(|m| m.find_select(self.generation.get(), local));
+                remaining = None;
+            } else {
+                pane.with_mirror(|m| m.clear_selection());
+                remaining = remaining.map(|i| i - n);
             }
-            left -= n;
         }
     }
 }

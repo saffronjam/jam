@@ -52,6 +52,17 @@ enum PreviewCapture {
               }
               try await Task.sleep(for: .milliseconds(100))
             }
+            if let query = ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] {
+              store.finder.open()
+              store.finder.query = query
+              store.finder.update()
+              while !query.isEmpty && !store.finder.hasSettledResults {
+                guard Date() < deadline else {
+                  throw NSError(domain: "Terminal search did not settle", code: 1)
+                }
+                try await Task.sleep(for: .milliseconds(50))
+              }
+            }
             try await Task.sleep(for: .milliseconds(500))
             guard #available(macOS 14.4, *) else {
               throw NSError(domain: "Demo capture requires macOS 14.4+", code: 1)
@@ -134,6 +145,12 @@ extension PreviewCapture {
           store.gitSummaries[id] = GitSummary(
             added: diff["added"] ?? 0, removed: diff["removed"] ?? 0)
         }
+      }
+      if ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil {
+        store.workspaces.append(
+          Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []))
+        store.configureDemoSidebar(for: workspace)
+        return true
       }
       // Public demo labels and sample quota values; never discover real accounts.
       store.agentUsage[""] = [

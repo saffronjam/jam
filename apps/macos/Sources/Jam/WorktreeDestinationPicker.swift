@@ -89,5 +89,9 @@ struct WorktreeDestinationPicker: View {
           .disabled(!destinations.contains { $0.id == selection })
       }
     }.padding(22).frame(width: 420)
+      .onChange(of: destinations.map(\.id), initial: true) { _, ids in
+        if let selection, ids.contains(selection) { return }
+        selection = ids.count == 1 ? ids.first : nil
+      }
   }
 }

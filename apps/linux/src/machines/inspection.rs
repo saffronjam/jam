@@ -80,6 +80,12 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
     }
     body.append(&name);
     body.append(&address);
+    let guidance = label("Jam connects using your SSH configuration and agent.");
+    address
+        .bind_property("visible", &guidance, "visible")
+        .sync_create()
+        .build();
+    body.append(&guidance);
     let facts = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let status = label("");
     let choices = gtk::Box::new(gtk::Orientation::Horizontal, 6);

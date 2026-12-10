@@ -628,9 +628,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let nameRect = cell.nameField.convert(cell.nameField.bounds, to: outline)
       let editor = InlineNameEditor(
         frame: NSRect(
-          x: nameRect.minX - 2, y: nameRect.midY - 11,
+          x: nameRect.minX - 2, y: nameRect.minY,
           width: max(40, outline.frameOfCell(atColumn: 0, row: row).maxX - nameRect.minX),
-          height: 22))
+          height: nameRect.height))
+      editor.focusRingType = .none
       editor.autoresizingMask = [.width]
       editor.theme = store.theme
       editor.setAccessibilityLabel("Workspace name")

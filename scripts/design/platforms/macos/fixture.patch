@@ -153,3 +153,14 @@
    @FocusState private var focusedAction: Action?
 
    var body: some View {
+--- a/AppUpgrade.swift
++++ b/AppUpgrade.swift
+@@ -39,7 +39,7 @@
+   @Published var recovery: AppUpgradeRecovery?
+   @Published var showRecoveryNotice = true
+   private var scanningRecoveries = false
+-  private var recoveriesKnown = false
++  var recoveriesKnown = false
+   private var lastLaunch = Date.distantPast
+   var onServerActionRequired: ((String) -> Void)?
+   private let engine: ([String: Any]) throws -> Data

@@ -1139,45 +1139,52 @@ final class Store: ObservableObject {
         ]), Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []),
     ]
     if CommandLine.arguments.contains("--capture-demo") {
-      connected = true
-      workspaces[0].repository = "~/Projects/jam"
-      workspaces[0].mainPath = "~/Projects/jam"
-      workspaces[0].branch = "main"
-      workspaces[0].coordinator = WorkspaceCoordinator(
-        id: "preview-coordinator", pane: "preview-coordinator", provider: "claude")
-      workspaces.append(
-        Workspace(
-          id: "worktree", name: "terminal-search", path: "~/Worktrees/jam/terminal-search",
-          tabs: [],
-          repository: "~/Projects/jam", mainPath: "~/Projects/jam",
-          branch: "feature/terminal-search",
-          parent: "jam"))
-      panes["preview-coordinator"] = Pane(
-        id: "preview-coordinator", title: "Claude", cwd: "~/Projects/jam", status: "idle",
-        exited: false, agentProvider: "claude", agentRole: "coordinator")
-      let demoRemote = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-      remotes = [
-        RemoteMachine(id: demoRemote, name: "Build server", destination: "demo@example.invalid")
-      ]
-      remoteMessages[demoRemote] = "Connected"
-      remotePersistence[demoRemote] = true
-      loadedRemotes.insert(demoRemote)
-      workspaces.append(
-        Workspace(
-          id: demoRemote + "|docs", name: "documentation", path: "~/Projects/docs", tabs: []))
-      agentUsage[""] = [
-        AgentUsageReport(
-          provider: "claude", profileKey: "demo", accountKey: "demo", accountLabel: "Demo account",
-          activeSessions: 1,
-          windows: [
-            AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
-            AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),
-          ], extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil)
-      ]
+      configureDemoSidebar(for: "jam")
     }
     selected = "jam"
     tab = "main"
     focus = p1.id
+  }
+
+  func configureDemoSidebar(for workspace: String) {
+    guard let index = workspaces.firstIndex(where: { $0.id == workspace }) else { return }
+    connected = true
+    workspaces[index].repository = "~/Projects/jam"
+    workspaces[index].mainPath = "~/Projects/jam"
+    workspaces[index].branch = "main"
+    workspaces[index].coordinator = WorkspaceCoordinator(
+      id: "preview-coordinator", pane: "preview-coordinator", provider: "claude")
+    workspaces.append(
+      Workspace(
+        id: "worktree", name: "terminal-search", path: "~/Worktrees/jam/terminal-search",
+        tabs: [],
+        repository: "~/Projects/jam", mainPath: "~/Projects/jam",
+        branch: "feature/terminal-search",
+        parent: workspace))
+    panes["preview-coordinator"] = Pane(
+      id: "preview-coordinator", title: "Claude", cwd: "~/Projects/jam", status: "idle",
+      exited: false, agentProvider: "claude", agentRole: "coordinator")
+    let demoRemote = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    remotes = [
+      RemoteMachine(
+        id: demoRemote, name: "Build server", destination: "demo@build.example.invalid",
+        os: MachineOS(platform: "linux", distro: "ubuntu", system: "Linux", arch: "x86_64"))
+    ]
+    remoteMessages[demoRemote] = "Connected"
+    remotePersistence[demoRemote] = true
+    loadedRemotes.insert(demoRemote)
+    workspaces.append(
+      Workspace(
+        id: demoRemote + "|docs", name: "documentation", path: "~/Projects/docs", tabs: []))
+    agentUsage[""] = [
+      AgentUsageReport(
+        provider: "claude", profileKey: "demo", accountKey: "demo", accountLabel: "Demo account",
+        activeSessions: 1,
+        windows: [
+          AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
+          AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),
+        ], extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil)
+    ]
   }
 }
 @main struct JamApp: App {
@@ -1404,6 +1411,10 @@ struct ContentView: View {
     .toolbarBackground(.hidden, for: .windowToolbar)
   }
 
+  private var selectedMachineName: String {
+    store.remotes.first { $0.id == store.currentEndpoint }?.name ?? store.currentEndpoint
+  }
+
   private var workspaceContent: some View {
     ZStack {
       if let removal = store.currentRemoval {
@@ -1414,10 +1425,26 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else if store.isLoadingSelectedRemote {
-        ProgressView()
+        ProgressView("Connecting to \(selectedMachineName)…")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .accessibilityLabel("Loading workspace")
           .transition(.opacity)
+      } else if !store.currentEndpoint.isEmpty, store.current == nil,
+        store.remoteConnectionState(store.currentEndpoint) != .connected
+      {
+        VStack(spacing: 10) {
+          Text(selectedMachineName).font(.title2).fontWeight(.semibold)
+          if let cause = store.remoteMessages[store.currentEndpoint] {
+            Text(cause).foregroundStyle(.secondary)
+          }
+          if let state = store.remoteConnectionState(store.currentEndpoint).label,
+            state != store.remoteMessages[store.currentEndpoint]
+          {
+            Text(state).font(.caption).foregroundStyle(.secondary)
+          }
+          if store.machineActions(store.currentEndpoint).canReconnect {
+            Button("Reconnect") { store.reconnectMachine(store.currentEndpoint) }
+          }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         VStack(spacing: 0) {
           if store.displayedWorkspaces.isEmpty && store.currentEndpoint.isEmpty {
@@ -1449,13 +1476,8 @@ struct ContentView: View {
                       Button("New Terminal") { store.request(["NewPane": ["tab": t.id]]) }
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                       .background(EmptyPaneDropSurface(tab: t.id))
-                  } else if let root = t.root.removing(store.liftedPane) {
-                    // Structural animations belong to edits within a tab, never navigation.
-                    PaneTree(node: root, tab: t.id).id(t.id)
                   } else {
-                    RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.025))
-                      .overlay(Text("Drop pane here").foregroundStyle(.secondary))
-                      .background(EmptyPaneDropSurface(tab: t.id))
+                    PaneTree(node: t.root, tab: t.id).id(t.id)
                   }
                 }.frame(width: canvas.width, height: canvas.height).padding(5).clipped()
               }
@@ -1835,9 +1857,11 @@ struct PaneCard: View {
           .background(Color(nsColor: store.theme.terminalBackground))
       } else if id.hasPrefix("preview") {
         Text(
-          id == "preview-a"
-            ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
-            : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
+          id == "preview-c"
+            ? "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok."
+            : id == "preview-a"
+              ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
+              : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
         ).font(.system(size: 12, design: .monospaced)).foregroundStyle(.primary)
           .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .background(Color(nsColor: store.theme.terminalBackground))

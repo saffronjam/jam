@@ -22,19 +22,25 @@ def run(args, **kw):
 
 
 class Adapter:
-    def __init__(self, work, cases):
+    def __init__(self, work, cases, revision):
         if sys.platform != "darwin":
             raise ValueError("macOS capture requires a Mac. The checked-in gallery opens offline on Linux.")
         self.work = work
-        installed = Path(os.environ.get("JAM_DESIGN_APP", Path.home() / "Applications/Jam.app"))
-        manifest = installed / "Contents/Resources/release.json"
-        if not manifest.is_file() or "v" + json.loads(manifest.read_text())["version"] != RELEASE["tag"]:
-            raise ValueError(f"Set JAM_DESIGN_APP to a Jam.app for {RELEASE['tag']}")
-        revision = subprocess.check_output(["git", "rev-parse", RELEASE["tag"] + "^{commit}"], cwd=ROOT, text=True).strip()
-        if revision != RELEASE["commit"]:
-            raise ValueError("Release tag differs from the pinned source commit")
+        self.revision = revision
+        if revision == RELEASE["commit"]:
+            installed = Path(os.environ.get("JAM_DESIGN_APP", Path.home() / "Applications/Jam.app"))
+            manifest = installed / "Contents/Resources/release.json"
+            if not manifest.is_file() or "v" + json.loads(manifest.read_text())["version"] != RELEASE["tag"]:
+                raise ValueError(f"Set JAM_DESIGN_APP to a Jam.app for {RELEASE['tag']}")
+        else:
+            # Exclude uncommitted edits and build all bundled binaries from one revision.
+            checkout = work / "checkout"
+            run(["git", "clone", "--local", "--quiet", "--no-checkout", ROOT, checkout])
+            run(["git", "checkout", "--quiet", "--detach", revision], cwd=checkout)
+            run(["just", "build"], cwd=checkout)
+            installed = checkout / "build/Jam.app"
         policy = json.loads(subprocess.check_output(
-            ["git", "show", RELEASE["commit"] + ":scripts/macos-toolchain.json"], cwd=ROOT, text=True))
+            ["git", "show", revision + ":scripts/macos-toolchain.json"], cwd=ROOT, text=True))
         self.sdk = policy["sdk"]
         self.target = policy["deployment_target"]
         self.environment = {"macos": subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip(),
@@ -61,6 +67,8 @@ class Adapter:
                     src = installed / "Contents/Resources" / name
                     dst = app / "Contents/Resources" / name
                     dst.parent.mkdir(exist_ok=True)
+                    if name == "release.json" and not src.exists():
+                        continue
                     if src.is_dir():
                         shutil.copytree(src, dst, symlinks=True)
                     else:
@@ -77,11 +85,11 @@ class Adapter:
         src = self.work / "source"
         src.mkdir()
         prefix = "apps/macos/Sources/"
-        files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", RELEASE["commit"], prefix],
+        files = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", self.revision, prefix],
                                         cwd=ROOT, text=True).splitlines()
         for name in files:
             dst = src / Path(name).name
-            dst.write_bytes(subprocess.check_output(["git", "show", RELEASE["commit"] + ":" + name], cwd=ROOT))
+            dst.write_bytes(subprocess.check_output(["git", "show", self.revision + ":" + name], cwd=ROOT))
         # Apply the versioned launch and data seams to disposable release sources.
         run(["git", "apply", "--no-index", "--whitespace=nowarn", HERE / "fixture.patch"], cwd=src)
         (src / "module.modulemap").write_text('module CJam { header "jam.h" export * }\n')
@@ -138,3 +146,9 @@ class Adapter:
                     time.sleep(.25)
         finally:
             subprocess.run(["defaults", "delete", suite], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def reference_case(case, revision=None):
+    if revision != RELEASE["commit"] and case["actions"] and case["actions"][0].split()[0] == "find":
+        return dict(case, source="native")
+    return case

@@ -25,6 +25,12 @@ private enum OfflineReplies {
 }
 
 @MainActor enum DesignFixtures {
+  static var referenceConfig: JamConfig {
+    var config = JamConfig.defaults
+    config.bindings = OfflineReplies.all["bindings"] as? [String: [String]] ?? [:]
+    return config
+  }
+
   static func apply(_ action: String, store s: Store, window: NSWindow) async throws {
     let parts = action.split(separator: " ", maxSplits: 1).map(String.init)
     let arg = parts.count == 2 ? parts[1] : ""
@@ -70,15 +76,12 @@ private enum OfflineReplies {
       s.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
       s.availableAgents[""] = ["claude", "codex"]
     case "settings":
-      s.config = .defaults
+      s.config = referenceConfig
       s.showSettings = true
     case "integrations": s.showAgentIntegrations = true
-    case "palette": s.showPalette = true
-    case "find":
-      s.showFind = true
-      s.finder.query = arg
-      s.finder.count = arg.isEmpty || arg == "unmatched" ? 0 : 3
-      s.finder.ordinal = s.finder.count == 0 ? 0 : 1
+    case "palette":
+      s.config = referenceConfig
+      s.showPalette = true
     case "layout":
       switch arg {
       case "empty":
@@ -123,7 +126,7 @@ private enum OfflineReplies {
       let trust = arg == "trust"
       _ = askSSH(
         prompt: trust
-          ? "Trust the ED25519 host key for build.example.invalid?"
+          ? "Trust the ED25519 host key for build.example.invalid?\nSHA256:AEhbRR3GSj/UD0l4A1kN5OOju9pztlbHXG2Wk74FadE"
           : "Password for demo@build.example.invalid:",
         confirmingHost: trust, theme: s.theme)
     case "agents":
@@ -140,12 +143,12 @@ private enum OfflineReplies {
     case "stopped":
       let id = "fixture-stopped"
       var pane = Pane(
-        id: id, title: "Terminal", cwd: "~/Projects/jam", status: "stopped", exited: true)
+        id: id, title: arg == "shell" ? "zsh" : "Terminal", cwd: "~/Projects/jam", status: "stopped", exited: true)
       if arg != "shell" {
         pane.agentProvider = "codex"
         pane.agentRole = "worker"
         pane.agentResume =
-          arg == "manual" ? .manual("codex resume fixture-session") : .managed("fixture-session")
+          arg == "manual" ? .manual("codex resume") : .managed("fixture-session")
       }
       s.panes[id] = pane
       s.workspaces[0].tabs[0].root = .leaf(id)
@@ -178,7 +181,9 @@ private enum OfflineReplies {
       case "coordinator": target = .coordinator(pane: "preview-coordinator")
       default: throw DesignError("Unknown confirmation \(arg)")
       }
-      s.presentRemovalConfirmation(s.workspaces[0], target: target)
+      let workspace = ["delete", "force"].contains(arg) ? s.workspaces.first { $0.id == "worktree" } : s.workspaces.first
+      guard let workspace else { throw DesignError("Missing confirmation target") }
+      s.presentRemovalConfirmation(workspace, target: target)
     case "inspect-machine":
       s.editingRemote = s.remotes.first
       s.inspectingRemote = true
@@ -237,10 +242,10 @@ private enum OfflineReplies {
     let file =
       [
         "markdown": "Guide.md", "raw": "Guide.md", "image": "signal.png",
-        "actual-size": "signal.png", "video": "sample.mp4", "unsupported": "sample.bin",
+        "actual-size": "signal.png", "video": "sample.mp4", "unsupported": "sample.bin", "error": "missing.swift",
       ][mode] ?? "settings.swift"
     let data =
-      mode == "unsupported"
+      ["unsupported", "error"].contains(mode)
       ? Data([0, 1, 2, 3]) : try Data(contentsOf: directory.appendingPathComponent(file))
     let reader = PreviewReader(pane: "preview-a") { request in
       if let spec = request["FilePreview"] as? [String: Any],
@@ -268,14 +273,11 @@ private enum OfflineReplies {
     model.info = info
     switch mode {
     case "loading": model.busy = true
-    case "error": model.error = "The file is no longer available."
+    case "error":
+      model.error = "File not found"
+      s.capabilitiesByEndpoint["", default: []].insert("file_preview")
     case "unsupported":
-      do {
-        _ = try reader.load(model.location, file: info)
-        throw DesignError("Expected unsupported binary")
-      } catch let failure as PreviewFailure {
-        model.error = failure.localizedDescription
-      }
+      model.content = try reader.load(model.location, file: info)
     case "image", "actual-size", "video", "text", "raw", "markdown", "diff", "expanded":
       model.content = try reader.load(model.location, file: info)
       model.drawerActualSize = mode == "actual-size"
@@ -297,19 +299,20 @@ private enum OfflineReplies {
     u.managed = true
     switch mode {
     case "available": u.available = release
-    case "notice": u.notice = "Jam is up to date."
+    case "notice": u.showCurrentVersionNotice("0.0.17")
     case "error": u.error = "Could not verify the downloaded update."
     case "staging", "applying":
       u.phase = mode == "staging" ? .staging : .applying
       u.showSheet = true
     case "consent":
+      u.recoveriesKnown = true
       u.staged = AppUpgradeStage(
         staged: .init(directory: "/fixture", release: release, archive: "Jam.zip"),
         plan: .init(
           installation: "/fixture/Jam.app", localRunning: true,
           targets: [
             .init(
-              endpoint: "", name: "This Mac", panes: ["shell"], sessions: [:], incarnation: "demo",
+              endpoint: "", name: "This Mac", panes: ["shell", "build"], sessions: [:], incarnation: "demo",
               build: "demo", version: "0.0.17")
           ],
           offline: ["Build server"], appPIDs: []))

@@ -215,6 +215,8 @@ impl Machine {
         let status = gtk::Label::new(None);
         status.add_css_class("jam-machine-detail");
         status.set_single_line_mode(true);
+        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        status.set_max_width_chars(14);
         self.status
             .bind_property("label", &status, "label")
             .sync_create()
@@ -241,6 +243,11 @@ impl Machine {
     pub fn connection_message(&self) -> String {
         if self.connected() {
             "Connected".into()
+        } else if !self.paused.get()
+            && !self.control.busy.get()
+            && !self.last_error.borrow().is_empty()
+        {
+            format!("{}\nRetrying soon", self.last_error.borrow())
         } else {
             self.status.text().into()
         }
@@ -654,7 +661,20 @@ impl Machine {
                             .await;
                     let message = match info {
                         Ok(Ok(info)) if info["compatible"] == true => {
-                            format!("Connected · {}", info["protocol"].as_str().unwrap_or(""))
+                            let mut facts = vec![info["release_version"].as_str().map_or_else(
+                                || "Jam server".into(),
+                                |v| format!("Jam server {v}"),
+                            )];
+                            if let Some(count) = info["terminals"].as_u64() {
+                                facts.push(format!(
+                                    "{count} running terminal{}",
+                                    if count == 1 { "" } else { "s" }
+                                ));
+                            }
+                            if let Some(protocol) = info["protocol"].as_str() {
+                                facts.push(format!("Protocol {protocol}"));
+                            }
+                            facts.join("\n")
                         }
                         _ if offline => format!("{name} server is not responding"),
                         Ok(Ok(info)) => info["error"]

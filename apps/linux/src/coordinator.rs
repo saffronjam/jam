@@ -163,6 +163,7 @@ pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
         .hscrollbar_policy(gtk::PolicyType::Never)
         .child(&clamp)
         .build();
+    page.add_css_class("jam-stopped-page");
     if pane.agent_role.is_none() {
         description.set_label(
             pane.launch_error
@@ -323,13 +324,11 @@ fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
     }
     body.append(&info);
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    buttons.set_halign(gtk::Align::End);
     let new = gtk::Button::with_label("Start New Conversation");
-    buttons.append(&new);
-    let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    spacer.set_hexpand(true);
-    buttons.append(&spacer);
     let cancel = gtk::Button::with_label("Cancel");
     buttons.append(&cancel);
+    buttons.append(&new);
     cancel.connect_clicked(glib::clone!(
         #[weak]
         dialog,

@@ -1,0 +1,290 @@
+--- a/apps/linux/src/window.rs
++++ b/apps/linux/src/window.rs
+@@ -516,6 +516,7 @@
+         }
+     ));
+     window.add_controller(keys);
++    design_start(&desktop, &window);
+     let updates = glib::spawn_future_local(async move {
+         let mut layout_monitor = None;
+         while let Some(event) = events.next().await {
+@@ -542,6 +543,7 @@
+                     desktop.error(&error);
+                 }
+                 Event::Layout(endpoint, layout, target) => {
++                    if !std::path::Path::new("/tmp/live-layout").exists() { continue; }
+                     if layout_monitor.is_none() {
+                         layout_monitor = watch_layout(&desktop);
+                     }
+@@ -2370,3 +2372,5 @@
+     ));
+     split.add_controller(events);
+ }
++
++include!("design_scene.rs");
+--- a/apps/linux/src/machines.rs
++++ b/apps/linux/src/machines.rs
+@@ -8,7 +8,7 @@
+     time::Duration,
+ };
+ mod inspection;
+-mod management;
++pub(crate) mod management;
+ 
+ fn os_icon(platform: &str, distro: &str) -> String {
+     let name = match (platform, distro) {
+@@ -284,7 +284,7 @@
+     }
+ 
+     pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+-        self.watch_server(desktop);
++        // Capture supplies machine status and capabilities before the first frame.
+         if let Some(button) = &self.open_details {
+             button.connect_clicked(glib::clone!(
+                 #[weak(rename_to=machine)]
+@@ -357,6 +357,10 @@
+             }
+         ));
+         self.context(desktop, &self.row);
++        if std::env::var_os("DESIGN_SCENE").is_some() {
++            self.design_status();
++            return;
++        }
+         let weak = Rc::downgrade(desktop);
+         let machine = Rc::downgrade(self);
+         let mut usage_wakeup = desktop.usage.poll_wakeup(&self.endpoint);
+@@ -608,7 +612,7 @@
+         ));
+         row.add_controller(menu);
+     }
+-    fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
++    pub(crate) fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+         if let Some((dialog, _)) = self.details.borrow().as_ref() {
+             dialog.present(Some(&desktop.view));
+             return;
+@@ -755,3 +759,5 @@
+     ));
+     dialog.present(Some(&desktop.view));
+ }
++
++include!("design_machine.rs");
+--- a/apps/linux/src/machines/management.rs
++++ b/apps/linux/src/machines/management.rs
+@@ -12,7 +12,7 @@
+ 
+ #[derive(Default)]
+ pub(super) struct Control {
+-    info: RefCell<Value>,
++    pub(super) info: RefCell<Value>,
+     pub(super) busy: Cell<bool>,
+     scheduled: Cell<bool>,
+     checked: Cell<Option<Instant>>,
+@@ -26,7 +26,7 @@
+ }
+ 
+ #[derive(Clone, Copy, PartialEq)]
+-enum Action {
++pub(crate) enum Action {
+     Update,
+     Restart,
+     Takeover,
+@@ -208,7 +208,7 @@
+     pub(crate) fn confirm_takeover(self: &Rc<Self>, desktop: &Rc<Desktop>) {
+         self.confirm(desktop, Action::Takeover);
+     }
+-    fn confirm(self: &Rc<Self>, desktop: &Rc<Desktop>, kind: Action) {
++    pub(crate) fn confirm(self: &Rc<Self>, desktop: &Rc<Desktop>, kind: Action) {
+         if self.control.busy.get() {
+             return;
+         }
+@@ -278,7 +278,7 @@
+                 #[strong]
+                 token,
+                 async move {
+-                    match gio::spawn_blocking(move || server_control::manage(&req)).await {
++                    match gio::spawn_blocking(move || if std::env::var_os("DESIGN_SCENE").is_some() { Ok(json!({"token":"fixture"})) } else { server_control::manage(&req) }).await {
+                         Ok(Ok(value)) if value["token"].is_string() => {
+                             token.replace(value["token"].as_str().map(str::to_owned));
+                             dialog.set_response_enabled("apply", true);
+--- a/apps/linux/src/machines/inspection.rs
++++ b/apps/linux/src/machines/inspection.rs
+@@ -126,6 +126,14 @@
+         dialog.set_focus(Some(&form.name));
+     }
+     dialog.present(Some(&desktop.view));
++    if saved && std::env::var_os("DESIGN_SCENE").is_some() {
++        form.name.set_visible(false);
++        form.address.set_visible(false);
++        form.next.set_visible(false);
++        form.dialog.set_content_width(530);
++        form.review(&crate::window::design_data()["services"]["remote"]);
++        return;
++    }
+     if saved {
+         let cached = machine
+             .and_then(|m| m.inspection.borrow().clone())
+--- a/apps/linux/src/sidebar.rs
++++ b/apps/linux/src/sidebar.rs
+@@ -39,7 +39,7 @@
+ pub struct Sidebar {
+     desktop: std::cell::OnceCell<std::rc::Weak<Desktop>>,
+     pub(super) local: Rc<crate::machines::Machine>,
+-    remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
++    pub(crate) remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
+     pub view: adw::ToolbarView,
+     pub footer: gtk::Box,
+     machines: gtk::Box,
+@@ -50,7 +50,7 @@
+     summaries: RefCell<HashMap<String, (String, GitSummary)>>,
+     indicators: RefCell<HashMap<String, gtk::Stack>>,
+     workspace_icons: RefCell<HashMap<String, gtk::Stack>>,
+-    titles: RefCell<HashMap<String, WorkspaceTitle>>,
++    pub(crate) titles: RefCell<HashMap<String, WorkspaceTitle>>,
+ }
+ 
+ impl Sidebar {
+--- a/apps/linux/src/coordinator.rs
++++ b/apps/linux/src/coordinator.rs
+@@ -253,7 +253,7 @@
+     controls.append(&resume);
+ }
+ 
+-fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
++pub(crate) fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
+     let dialog = adw::Dialog::builder()
+         .title("Recover Coordinator")
+         .content_width(550)
+--- a/apps/linux/src/updates.rs
++++ b/apps/linux/src/updates.rs
+@@ -17,6 +17,7 @@
+ 
+ impl Prepared {
+     fn download(release: &Release) -> Result<Self> {
++        if std::env::var_os("DESIGN_SCENE").is_some() { return design_download(release); }
+         if upgrade::appimage::current().is_some() {
+             return Ok(Self::Image(upgrade::appimage::Update::download(release)?));
+         }
+@@ -26,6 +27,10 @@
+     }
+ 
+     fn apply(self) -> Result<Option<PathBuf>> {
++        if std::env::var_os("DESIGN_SCENE").is_some() {
++            std::thread::park();
++            anyhow::bail!("fixture update interrupted")
++        }
+         match self {
+             Self::Image(update) => {
+                 update.apply(true)?;
+@@ -120,7 +125,7 @@
+             view,
+             chip,
+             options,
+-            managed: upgrade::appimage::current().is_some()
++            managed: std::env::var_os("DESIGN_SCENE").is_some() || upgrade::appimage::current().is_some()
+                 || upgrade::managed_installation().is_ok(),
+             automatic: Cell::new(true),
+             checking: Default::default(),
+@@ -743,3 +748,5 @@
+         });
+     }
+ }
++
++include!("design_upgrade.rs");
+--- a/apps/linux/src/creation.rs
++++ b/apps/linux/src/creation.rs
+@@ -220,6 +220,10 @@
+     glib::spawn_future_local(async move {
+         let (receipt, result) = gio::spawn_blocking(move || {
+             let result = (|| -> anyhow::Result<_> {
++                if std::env::var_os("DESIGN_SCENE").is_some() {
++                    if crate::window::design_data()["id"] == "workspaces.creating" { std::thread::park(); }
++                    anyhow::bail!("Could not open the checkout.")
++                }
+                 let (state, id) = receipt.run(&jam_client::endpoint::path(&endpoint)?)?;
+                 let Message::State(scoped) =
+                     jam_client::endpoint::scoped(&endpoint, Message::State(state))?
+--- a/apps/linux/src/preview.rs
++++ b/apps/linux/src/preview.rs
+@@ -571,6 +571,7 @@
+                 {
+                     return Ok(None);
+                 }
++                if crate::window::design_data()["id"] == "previews.loading" { std::thread::park(); }
+                 fetch(&pane, &location, &token).map(Some)
+             })
+             .await;
+@@ -696,6 +697,14 @@
+                     .invert_boolean()
+                     .sync_create()
+                     .build();
++                stream.connect_prepared_notify(|stream| {
++                    if stream.is_prepared() && stream.error().is_none() {
++                        std::fs::write("/tmp/video-ready", b"").unwrap();
++                    }
++                });
++                if stream.is_prepared() && stream.error().is_none() {
++                    std::fs::write("/tmp/video-ready", b"").unwrap();
++                }
+                 let controls = gtk::MediaControls::new(Some(&stream));
+                 controls.set_valign(gtk::Align::End);
+                 controls.set_margin_start(8);
+--- a/crates/jam-client/src/endpoint.rs
++++ b/crates/jam-client/src/endpoint.rs
+@@ -15,6 +15,14 @@
+ }
+ 
+ pub fn call(endpoint: &str, request: Request) -> Result<Message> {
++    if let Some(file) = std::env::var_os("DESIGN_REPLIES") {
++        let query = serde_json::to_value(&request)?;
++        let key = query.as_str().or_else(|| query.as_object()?.keys().next().map(String::as_str));
++        let replies: serde_json::Value = serde_json::from_slice(&std::fs::read(file)?)?;
++        if let Some(reply) = key.and_then(|k| replies.get(k)) {
++            return Ok(serde_json::from_value(reply.clone())?);
++        }
++    }
+     let socket = path(endpoint)?;
+     let request = unscoped(endpoint, request)?;
+     let result = match request {
+--- a/crates/jam-core/src/agents.rs
++++ b/crates/jam-core/src/agents.rs
+@@ -104,7 +104,7 @@
+     }
+ }
+ 
+-#[derive(Serialize)]
++#[derive(Serialize, Deserialize)]
+ pub struct AgentReport {
+     pub agent: Agent,
+     pub detected: bool,
+--- a/apps/linux/src/integrations.rs
++++ b/apps/linux/src/integrations.rs
+@@ -30,6 +30,9 @@
+     let weak = list.downgrade();
+     glib::spawn_future_local(async move {
+         let result = gio::spawn_blocking(move || -> anyhow::Result<_> {
++            if std::env::var_os("DESIGN_SCENE").is_some() {
++                return Ok(serde_json::from_value(crate::window::design_data()["services"]["agent_integrations"].clone())?);
++            }
+             let locations = Locations::environment()?;
+             if let Some(agent) = agent {
+                 agents::manage(action, &[agent], &locations, false)?;
+--- a/apps/linux/src/markdown.rs
++++ b/apps/linux/src/markdown.rs
+@@ -509,6 +509,7 @@
+                     failed(error.message());
+                 } else {
+                     loading.set_visible(false);
++                    std::fs::write("/tmp/web-ready", b"").unwrap();
+                 }
+             }
+         )
+--- a/apps/linux/src/syntax.rs
++++ b/apps/linux/src/syntax.rs
+@@ -180,6 +180,7 @@
+             for tag in &tags {
+                 buf.remove_tag(tag, &buf.iter_at_offset(lo), &buf.iter_at_offset(hi));
+             }
++            if !spans.is_empty() { std::fs::write("/tmp/syntax-ready", b"").unwrap(); }
+             for span in spans.chunks_exact(3) {
+                 if let (Some(a), Some(b), Some(tag)) = (
+                     offsets.get(span[0] as usize),

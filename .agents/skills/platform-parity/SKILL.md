@@ -11,6 +11,8 @@ description: Use when implementing or changing a Jam feature that already exists
 
 **Verify the target in the same state.** Use matching fixture data, appearance and comparable window or device size. Capture the target, view it alongside the reference, and exercise the action through its normal entry point. Judge layout, hierarchy and behavior directly. `just design check` tests screenshot reproducibility on one platform. At handoff, identify the reference case or source, link the target evidence, and state what interaction you verified. Explain intentional differences. If the target could not run, identify what remains unverified.
 
+When a visible product or fixture change lands, flag every affected platform and case with `just design mark-stale --platform macos --case workspaces.find --reason "Describe the visible change"`. Use `--group` for shared frames and include cases where the surface appears behind a dialog. Run `just design list --platform macos --stale` for the Mac handoff. On each desktop, `just design capture --platform <platform> --stale` builds the checked-out commit and refreshes the pending screenshots. Visually inspect the resulting pairs before signing off.
+
 For the Linux preview chip menu, use these two macOS references together.
 
 ```sh

@@ -2413,7 +2413,7 @@ Behaviors: `update-settings`.
 5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
-8. `('single_sheet', '0.0.5')`
+8. `('single_sheet', 'Jam 0.0.5')`
 9. `('enabled', 'Upgrade and Restart', 'button')`
 10. `('click', 'Cancel', 'button')`
 11. `('no_control', 'Upgrade and Restart', 'button')`
@@ -2714,7 +2714,7 @@ Behaviors: `takeover`, `update-settings`.
 5. `('disabled', 'Update Server…', 'menu')`
 6. `('key', 'ESCAPE')`
 7. `('click', 'Upgrade available')`
-8. `('single_sheet', '0.0.5')`
+8. `('single_sheet', 'Jam 0.0.5')`
 9. `('visible', 'Fixture')`
 10. `('visible', '1 running terminal')`
 11. `('click', 'Cancel', 'button')`
@@ -3288,7 +3288,7 @@ Behaviors: `update-settings`, `update-notices`.
 5. `('visible', '0.0.5 is available')`
 6. `('enabled', 'Upgrade…', 'button')`
 7. `('click', 'Upgrade…', 'button')`
-8. `('single_sheet', '0.0.5')`
+8. `('single_sheet', 'Jam 0.0.5')`
 9. `('enabled', 'Upgrade and Restart', 'button')`
 10. `('click', 'Cancel', 'button')`
 11. `('visible', 'Automatically check for updates')`

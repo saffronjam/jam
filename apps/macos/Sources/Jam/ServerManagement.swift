@@ -11,7 +11,7 @@ extension Store {
     return MachinePresentation(
       status: serverStatuses[endpoint], connection: connection,
       phase: serverPhases[endpoint], hasError: serverActionErrors[endpoint] != nil,
-      unresponsive: endpoint.isEmpty && localTimeout != nil)
+      unresponsive: endpoint.isEmpty && localTimeout != nil, isRemote: !endpoint.isEmpty)
   }
 
   func machineActions(_ endpoint: String) -> MachineActions {

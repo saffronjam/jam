@@ -46,7 +46,7 @@ struct MachinePresentation: Equatable {
 
   init(
     status: ServerStatus?, connection: RemoteConnectionState, phase: String?, hasError: Bool,
-    unresponsive: Bool = false
+    unresponsive: Bool = false, isRemote: Bool = false
   ) {
     warning =
       status?.blocked == true || status?.state == "inspection_failed" || hasError || unresponsive
@@ -60,7 +60,7 @@ struct MachinePresentation: Equatable {
     } else if let statusLabel = status?.label {
       label = statusLabel
     } else {
-      label = connection.label
+      label = isRemote && connection == .connected ? "Connected" : connection.label
     }
   }
 }

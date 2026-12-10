@@ -16,11 +16,12 @@ pub fn install(group: &adw::PreferencesGroup) {
         .accessible_role(gtk::AccessibleRole::ComboBox)
         .build();
     pick.update_property(&[gtk::accessible::Property::Label("Local")]);
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    header.set_margin_top(10);
-    header.append(&pick);
+    let header = adw::ActionRow::builder().title("Machine").build();
+    pick.set_valign(gtk::Align::Center);
+    header.add_suffix(&pick);
     let again = gtk::Button::with_label("Check again");
-    header.append(&again);
+    again.set_valign(gtk::Align::Center);
+    header.add_suffix(&again);
     group.add(&header);
     let mut labels = Vec::new();
     for name in [

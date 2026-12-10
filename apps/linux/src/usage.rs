@@ -30,6 +30,7 @@ struct OpenDetails {
     account: Option<String>,
     account_label: Option<String>,
     offline: bool,
+    login_required: bool,
     popover: glib::WeakRef<gtk::Popover>,
     meters: Meters,
     notes: gtk::Box,
@@ -49,16 +50,28 @@ impl Card {
             && previous.report.profile_key == src.report.profile_key
             && previous.report.account_key == src.report.account_key
             && previous.report.account_label == src.report.account_label
+            && (previous.report.display_error() == Some(LOGIN_REQUIRED))
+                == (src.report.display_error() == Some(LOGIN_REQUIRED))
             && has_details(&previous.report) == has_details(&src.report)
     }
 
     fn update(&self, src: &Source) {
         self.meters.update(&src.report);
         let message = src.report.display_error().filter(|s| *s != RATE_LIMITED);
-        if message == Some(LOGIN_REQUIRED) {
-            self.meters.view.set_visible(false);
-        }
-        self.error.set_label(message.unwrap_or_default());
+        let login = message == Some(LOGIN_REQUIRED);
+        self.meters
+            .view
+            .set_visible(!login || !src.report.windows.is_empty());
+        let guidance = format!(
+            "Sign in to {} on {} to refresh usage.",
+            provider_name(src.report.provider),
+            src.machine
+        );
+        self.error.set_label(if login {
+            &guidance
+        } else {
+            message.unwrap_or_default()
+        });
         self.error.set_visible(message.is_some());
         self.source.replace(src.clone());
     }
@@ -66,7 +79,7 @@ impl Card {
 
 fn has_details(report: &Report) -> bool {
     match report.display_error() {
-        Some(LOGIN_REQUIRED) => false,
+        Some(LOGIN_REQUIRED) => true,
         Some(RATE_LIMITED) => {
             report.account_key.is_some() || !report.windows.is_empty() || report.extra.is_some()
         }
@@ -130,6 +143,7 @@ impl Usage {
                 && has_details(report)
                 && report.account_key == open.account
                 && report.account_label == open.account_label
+                && (report.display_error() == Some(LOGIN_REQUIRED)) == open.login_required
                 && offline == open.offline
             {
                 open.update(report, name);
@@ -351,7 +365,7 @@ fn provider_heading(title: &str, account: Option<&str>, detailed: bool) -> gtk::
         let label = gtk::Label::builder()
             .label(account)
             .hexpand(true)
-            .xalign(1.)
+            .xalign(if detailed { 1. } else { 0. })
             .ellipsize(gtk::pango::EllipsizeMode::Middle)
             .tooltip_text(account)
             .selectable(detailed)
@@ -365,7 +379,7 @@ fn provider_heading(title: &str, account: Option<&str>, detailed: bool) -> gtk::
 fn timestamp(seconds: i64) -> Option<String> {
     glib::DateTime::from_unix_local(seconds)
         .ok()?
-        .format("%x %X")
+        .format("%b %e, %Y · %H:%M")
         .ok()
         .map(Into::into)
 }
@@ -409,7 +423,22 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
         .build();
     body.append(&reset_section);
     resets.append(&gtk::Separator::new(Orientation::Horizontal));
-    if r.account_key.is_none() {
+    if r.display_error() == Some(LOGIN_REQUIRED) {
+        let retry = gtk::Button::with_label("Check again");
+        retry.set_halign(gtk::Align::Start);
+        retry.set_sensitive(!source.offline);
+        let endpoint = source.endpoint.clone();
+        retry.connect_clicked(glib::clone!(
+            #[weak]
+            usage,
+            move |_| {
+                if let Some(sender) = usage.pollers.borrow_mut().get_mut(&endpoint) {
+                    let _ = sender.try_send(());
+                }
+            }
+        ));
+        resets.append(&retry);
+    } else if r.account_key.is_none() {
         resets.append(&text(
             "Account identity unavailable. Refresh usage after signing in.",
         ));
@@ -474,6 +503,7 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
         account: r.account_key.clone(),
         account_label: r.account_label.clone(),
         offline: source.offline,
+        login_required: r.display_error() == Some(LOGIN_REQUIRED),
         popover: dialog.downgrade(),
         meters,
         notes,
@@ -506,6 +536,15 @@ impl OpenDetails {
         }
         match report.display_error() {
             Some(RATE_LIMITED) => {}
+            Some(LOGIN_REQUIRED) => {
+                lines.push(format!(
+                    "Sign in to {} on {machine}, then check again.",
+                    provider_name(report.provider)
+                ));
+                if !report.windows.is_empty() {
+                    lines.push(format!("Showing last known usage from {machine}."));
+                }
+            }
             Some(error) => lines.push(error.to_owned()),
             None if self.meters.is_empty() => lines.push(
                 if report.checking {

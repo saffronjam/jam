@@ -294,7 +294,6 @@ impl Controls {
             move |_| state.stack.set_visible_child(&state.view)
         ));
         let redeem = gtk::Button::with_label("Use free reset");
-        redeem.add_css_class("suggested-action");
         let actions = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
             .transition_duration(180)
