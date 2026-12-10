@@ -669,6 +669,15 @@ struct WorktreeListFixture: View {
     }
     window.contentView = view
     window.makeFirstResponder(view)
+    // The offscreen window does not claim PTY geometry from the daemon.
+    let viewportColumns = Int(view.bounds.width / view.cellSize.width)
+    let viewportRows = Int(view.bounds.height / view.cellSize.height)
+    _ = rpc(["Resize": ["pane": pane, "cols": viewportColumns, "rows": viewportRows]])
+    try wait("gesture terminal matches its window") {
+      view.prepareForDisplay()
+      view.render()
+      return matchesGeometry(view)
+    }
     func event(
       _ type: NSEvent.EventType, _ col: Int, _ row: Int = 0,
       _ flags: NSEvent.ModifierFlags = [], clicks: Int = 1
@@ -814,7 +823,7 @@ struct WorktreeListFixture: View {
       try wheel(24 * direction)
       try wait("wheel moved more than one viewport") {
         view.render()
-        return topRow().map { abs($0 - start) > Int(rect.height / view.cellSize.height) } ?? false
+        return topRow().map { abs($0 - start) > viewportRows } ?? false
       }
       let anchor = start + 3
       let end = topRow()! + 4
@@ -835,7 +844,7 @@ struct WorktreeListFixture: View {
       view.render()
       return topRow().map { $0 < bottom - 4 } ?? false
     }
-    for edge in [-1, Int(rect.height / view.cellSize.height) + 1] {
+    for edge in [-1, viewportRows + 1] {
       let start = topRow()!
       view.mouseDown(with: event(.leftMouseDown, 0, 3))
       view.mouseDragged(with: event(.leftMouseDragged, 0, edge))
@@ -850,7 +859,7 @@ struct WorktreeListFixture: View {
       RunLoop.current.run(until: Date().addingTimeInterval(0.12))
       view.render()
       let stopped = topRow()!
-      let end = edge < 0 ? stopped : stopped + Int(rect.height / view.cellSize.height) - 1
+      let end = edge < 0 ? stopped : stopped + viewportRows - 1
       let anchor = start + 3
       let rows = (min(anchor, end)..<max(anchor, end)).map(rowText) + ["R"]
       assert(copied == rows.joined(separator: "\n"))
