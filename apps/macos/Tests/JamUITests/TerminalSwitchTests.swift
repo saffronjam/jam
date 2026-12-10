@@ -2301,6 +2301,14 @@ struct WorktreeListFixture: View {
   static func checkReviewBadge(store: Store, window: NSWindow) throws {
     let workspace = store.workspaces.first!.id
     let outline = sidebar(in: window)
+    let ancestors = sequence(first: outline as NSView, next: { $0.superview })
+    guard let split = ancestors.first(where: { $0 is NSSplitView }) as? NSSplitView else {
+      throw NSError(domain: "Missing workspace split view", code: 1)
+    }
+    // A compact sidebar hides the review link when the diff counts fill the row.
+    let originalWidth = split.arrangedSubviews[0].frame.width
+    split.setPosition(280, ofDividerAt: 0)
+    defer { split.setPosition(originalWidth, ofDividerAt: 0) }
     func button() -> NSButton? {
       guard let item = outline.coordinator!.items[":" + workspace] else { return nil }
       let row = outline.row(forItem: item)
@@ -2314,9 +2322,12 @@ struct WorktreeListFixture: View {
         provider: provider, number: 42, url: "https://example.com/review/42", title: "Review title",
         draft: true)
       store.gitSummaries[workspace] = GitSummary(added: 20000, removed: 4000, review: review)
-      try wait("\(provider) review badge updates") { button()?.title == review.label }
+      try wait("\(provider) review badge is visible") {
+        guard let badge = button() else { return false }
+        return badge.title == review.label && !badge.isHidden
+      }
       let badge = button()!
-      assert(!badge.isHidden && badge.toolTip == review.tooltip)
+      assert(badge.toolTip == review.tooltip)
       let point = outline.superview!.convert(
         NSPoint(x: badge.bounds.midX, y: badge.bounds.midY), from: badge)
       assert(
