@@ -1,4 +1,5 @@
 //! Formatted previews using the optional GTK 4 WebKit runtime.
+use crate::preview_renderer::{self, Status};
 use anyhow::{Context, Result, bail};
 use futures_channel::mpsc;
 use futures_util::StreamExt;
@@ -139,20 +140,28 @@ pub(super) fn assets() -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn availability() -> (bool, bool) {
-    let Ok(dir) = assets() else {
-        return (false, false);
+pub fn availability(renderer: Status) -> (Status, Status) {
+    let dir = assets().ok();
+    let installed = |name| dir.as_ref().is_some_and(|p| p.join(name).is_file());
+    let markdown = if [
+        "preview.html",
+        "preview.css",
+        "preview.js",
+        "markdown-it.min.js",
+    ]
+    .into_iter()
+    .all(installed)
+    {
+        renderer
+    } else {
+        Err("Markdown renderer missing")
     };
-    let markdown = WebKit::get().is_ok()
-        && [
-            "preview.html",
-            "preview.css",
-            "preview.js",
-            "markdown-it.min.js",
-        ]
-        .iter()
-        .all(|p| dir.join(p).is_file());
-    (markdown, markdown && dir.join("mermaid.min.js").is_file())
+    let mermaid = markdown.and_then(|()| {
+        installed("mermaid.min.js")
+            .then_some(())
+            .ok_or("Diagram renderer missing")
+    });
+    (markdown, mermaid)
 }
 
 type Requests = RefCell<mpsc::Sender<glib::Object>>;
@@ -435,6 +444,58 @@ pub fn comparison(
     page(path, pane, "diff.html", script, theme)
 }
 
+fn web_view(
+    kit: &'static WebKit,
+    path: &Path,
+    pane: &str,
+    closed: Arc<AtomicBool>,
+) -> Result<gtk::Widget> {
+    // Both pointers are created by the loaded WebKit runtime on GTK's main thread.
+    let (ty, session) = unsafe {
+        (
+            glib::Type::from_glib((kit.view_type)()),
+            from_glib_full::<_, glib::Object>((kit.session)()),
+        )
+    };
+    glib::Object::builder_with_type(ty)
+        .property("network-session", session)
+        .property("web-context", image_context(kit, path, pane, closed)?)
+        .build()
+        .downcast::<gtk::Widget>()
+        .map_err(|_| anyhow::anyhow!("Invalid WebKitGTK widget"))
+}
+
+// Exercise a real web process without opening a window, reading a user file or
+// contacting the daemon. A failed sandbox launch can abort the calling process.
+pub(super) fn probe() -> Result<()> {
+    let kit = WebKit::get()?;
+    let web = web_view(kit, Path::new("/probe"), "", Arc::default())?;
+    let (send, receive) = futures_channel::oneshot::channel();
+    let reply = RefCell::new(Some(send));
+    let done: Rendered = Rc::new(move |result| {
+        if let Some(send) = reply.borrow_mut().take() {
+            let _ = send.send(result);
+        }
+    });
+    let failed = done.clone();
+    web.connect_local("load-failed", false, move |args| {
+        if let Ok(error) = args[3].get::<glib::Error>() {
+            failed(Err(error));
+        }
+        Some(true.to_value())
+    });
+    web.connect_local("load-changed", false, move |args| {
+        if glib::EnumValue::from_value(&args[1]).is_some_and(|(_, v)| v.nick() == "finished") {
+            let web = args[0].get::<gtk::Widget>().unwrap();
+            render(kit, &web, "document.readyState", done.clone());
+        }
+        None
+    });
+    unsafe { (kit.load)(web.as_ptr().cast(), c"about:blank".as_ptr()) };
+    glib::MainContext::default().block_on(receive)??;
+    Ok(())
+}
+
 fn page(
     path: &Path,
     pane: &str,
@@ -442,6 +503,13 @@ fn page(
     script: String,
     theme: crate::theme::Theme,
 ) -> Result<Document> {
+    let status = preview_renderer::current();
+    if resource == "preview.html" {
+        availability(status).0
+    } else {
+        status
+    }
+    .map_err(anyhow::Error::msg)?;
     let kit = WebKit::get()?;
     let file = assets()?.join(resource);
     if !file.is_file() {
@@ -450,23 +518,8 @@ fn page(
     let url = CString::new(gio::File::for_path(file).uri().as_str())?;
     let markdown = resource == "preview.html";
     let theme = Rc::new(Cell::new(theme));
-    // Both pointers are created by the loaded WebKit runtime on GTK's main thread.
-    let (ty, session) = unsafe {
-        (
-            glib::Type::from_glib((kit.view_type)()),
-            from_glib_full::<_, glib::Object>((kit.session)()),
-        )
-    };
     let closed = Arc::new(AtomicBool::new(false));
-    let widget = glib::Object::builder_with_type(ty)
-        .property("network-session", session)
-        .property(
-            "web-context",
-            image_context(kit, path, pane, closed.clone())?,
-        )
-        .build()
-        .downcast::<gtk::Widget>()
-        .map_err(|_| anyhow::anyhow!("Invalid WebKitGTK widget"))?;
+    let widget = web_view(kit, path, pane, closed.clone())?;
     let loaded = Rc::new(Cell::new(false));
     let flag = loaded.clone();
     let colors = theme.clone();

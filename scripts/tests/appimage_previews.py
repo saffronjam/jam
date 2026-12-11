@@ -29,7 +29,7 @@ def find(predicate, root=None):
     return None
 
 
-def verify(profile, process, pane):
+def verify(profile, process, pane, *, sandbox_unavailable=False):
     for path in ("README.md", "assets/jam-logo.svg", "docs/images/hero.png"):
         target = profile.repo / path
         target.parent.mkdir(exist_ok=True, parents=True)
@@ -99,7 +99,66 @@ def verify(profile, process, pane):
     wait_for(process, "highlighted Python keyword, string and comment", highlighted)
     click("Close preview")
 
+    def frame(cyan):
+        colors = grab().resize((240, 160)).getcolors(38400)
+        return any(count > 100 and b > 200 and ((g > 200 and r < 50) if cyan else
+                   (r > 200 and g < 50)) for count, (r, g, b) in colors)
+
+    magenta = Image.new("RGB", (192, 108), "#ff00ff")
+    for ext in ("png", "jpg", "tiff", "bmp", "webp"):
+        path = f"picture.{ext}"
+        magenta.save(profile.repo / path)
+        open_file(path)
+        wait_for(process, f"decoded {ext} image", lambda: frame(False))
+        click("Close preview")
+
+    for path in ("still.heic", "still.avif"):
+        shutil.copyfile(ROOT / "e2e/fixtures/media" / path, profile.repo / path)
+        open_file(path)
+        wait_for(process, f"decoded {path} image", lambda: frame(False))
+        click("Close preview")
+
+    magenta.save(profile.repo / "animated.gif", save_all=True, duration=350, loop=0,
+                 append_images=[Image.new("RGB", magenta.size, "#00ffff")])
+    open_file("animated.gif")
+    wait_for(process, "first GIF frame", lambda: frame(False))
+    wait_for(process, "animated GIF frame", lambda: frame(True))
+    click("Close preview")
+
+    open_file("clip.mp4")
+    wait_for(process, "decoded movie poster", lambda: frame(False))
+    click("Play")
+    wait_for(process, "second movie frame", lambda: frame(True))
+    click("Close preview")
+
+    click("Close preview")
     open_file("README.md")
+    if sandbox_unavailable:
+        raw = wait_for(process, "Markdown source without a renderer", lambda: visible(Atspi.Role.TEXT, "File source"))
+        assert '<img src="assets/jam-logo.svg"' in Atspi.Text.get_text(raw, 0, -1)
+        formatted = wait_for(process, "disabled Formatted tab", lambda: visible(Atspi.Role.PAGE_TAB, "Formatted"))
+        assert not formatted.get_state_set().contains(Atspi.StateType.SENSITIVE)
+        assert "renderer unavailable" in formatted.get_description().lower()
+        click("Close preview")
+        click("Settings")
+        click("Integrations")
+        reason = "Preview renderer unavailable on this desktop"
+        for feature in ("Formatted Markdown", "Mermaid diagrams"):
+            def unavailable():
+                row = find(lambda n: n.get_name() == feature
+                           and n.get_state_set().contains(Atspi.StateType.SHOWING))
+                while row and row.get_role() != Atspi.Role.LIST_ITEM:
+                    row = row.get_parent()
+                return row and find(lambda n: n.get_name() == reason, row)
+
+            wait_for(process, feature + " unavailable in Settings", unavailable)
+        click("Cancel")
+        wait_for(process, "Settings dismissed", lambda: visible(Atspi.Role.PUSH_BUTTON, "Cancel") is None)
+        open_file("example.py")
+        click("Show Git changes")
+        wait_for(process, "comparison unavailable", lambda: visible(Atspi.Role.LABEL, reason))
+        return
+
     wait_for(process, "rendered HTML heading", lambda: visible(Atspi.Role.HEADING, "Jam"))
     for name in ("Jam", "Jam with split terminals, a coordinator, and a worktree"):
         wait_for(process, name, lambda: visible(Atspi.Role.IMAGE, name))
@@ -153,36 +212,4 @@ def verify(profile, process, pane):
             ("Text" in n.get_interfaces() and Atspi.Text.get_text(n, 0, -1) == label), modal))
     click("Close preview", modal)
     wait_for(process, "comparison dismissed", lambda: dialog() is None)
-    click("Close preview")
-
-    def frame(cyan):
-        colors = grab().resize((240, 160)).getcolors(38400)
-        return any(count > 100 and b > 200 and ((g > 200 and r < 50) if cyan else
-                   (r > 200 and g < 50)) for count, (r, g, b) in colors)
-
-    magenta = Image.new("RGB", (192, 108), "#ff00ff")
-    for ext in ("png", "jpg", "tiff", "bmp", "webp"):
-        path = f"picture.{ext}"
-        magenta.save(profile.repo / path)
-        open_file(path)
-        wait_for(process, f"decoded {ext} image", lambda: frame(False))
-        click("Close preview")
-
-    for path in ("still.heic", "still.avif"):
-        shutil.copyfile(ROOT / "e2e/fixtures/media" / path, profile.repo / path)
-        open_file(path)
-        wait_for(process, f"decoded {path} image", lambda: frame(False))
-        click("Close preview")
-
-    magenta.save(profile.repo / "animated.gif", save_all=True, duration=350, loop=0,
-                 append_images=[Image.new("RGB", magenta.size, "#00ffff")])
-    open_file("animated.gif")
-    wait_for(process, "first GIF frame", lambda: frame(False))
-    wait_for(process, "animated GIF frame", lambda: frame(True))
-    click("Close preview")
-
-    open_file("clip.mp4")
-    wait_for(process, "decoded movie poster", lambda: frame(False))
-    click("Play")
-    wait_for(process, "second movie frame", lambda: frame(True))
     click("Close preview")

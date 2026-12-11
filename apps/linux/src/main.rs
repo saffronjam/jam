@@ -21,6 +21,7 @@ mod pointer;
 mod preview;
 mod preview_image;
 mod preview_integrations;
+mod preview_renderer;
 mod progress;
 mod removal;
 mod rename;
@@ -90,6 +91,11 @@ fn install_style(_: &adw::Application) {
 }
 
 fn main() -> Result<()> {
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new("--check-preview-renderer"))
+    {
+        return preview_renderer::run_probe();
+    }
     if let Some(accepted) = askpass::handle()? {
         std::process::exit(if accepted { 0 } else { 1 });
     }

@@ -1672,6 +1672,7 @@ dependencies = [
  "jam-client",
  "jam-core",
  "libadwaita",
+ "libc",
  "libghostty-vt",
  "libloading",
  "serde_json",

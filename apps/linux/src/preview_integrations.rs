@@ -44,42 +44,44 @@ pub fn install(group: &adw::PreferencesGroup) {
     let refresh = Rc::new(glib::clone!(
         #[strong]
         selected,
-        move || {
+        move |recheck: bool| {
             let id = selected.borrow().clone();
             let current = generation.get().wrapping_add(1);
             generation.set(current);
             let generation = generation.clone();
             let labels = labels.clone();
             glib::spawn_future_local(async move {
-                let result =
-                    gio::spawn_blocking(move || endpoint::call(&id, Request::Capabilities)).await;
+                let Ok((result, (md, mermaid))) = gio::spawn_blocking(move || {
+                    (
+                        endpoint::call(&id, Request::Capabilities),
+                        crate::markdown::availability(crate::preview_renderer::check(recheck)),
+                    )
+                })
+                .await
+                else {
+                    return;
+                };
                 if generation.get() != current {
                     return;
                 }
                 let machine_error = match result {
-                    Ok(Ok(Message::Capabilities(caps)))
-                        if caps.iter().any(|s| s == "file_preview") =>
-                    {
+                    Ok(Message::Capabilities(caps)) if caps.iter().any(|s| s == "file_preview") => {
                         None
                     }
-                    Ok(Ok(Message::Capabilities(_))) => Some("Update the Jam server"),
+                    Ok(Message::Capabilities(_)) => Some("Update the Jam server"),
                     _ => Some("Machine unavailable"),
                 };
-                let (md, mermaid) = crate::markdown::availability();
                 let image = gtk::gdk_pixbuf::Pixbuf::formats()
                     .iter()
                     .any(|f| f.name().as_deref() == Some("png"));
                 let media = crate::movie_stream::available();
-                for (label, available) in
-                    labels.iter().zip([true, image, md, mermaid, media, media])
+                let image = image.then_some(()).ok_or("Unavailable");
+                let media = media.then_some(()).ok_or("Unavailable");
+                for (label, status) in labels
+                    .iter()
+                    .zip([Ok(()), image, md, mermaid, media, media])
                 {
-                    label.set_label(if let Some(error) = machine_error {
-                        error
-                    } else if available {
-                        "Available"
-                    } else {
-                        "Unavailable"
-                    });
+                    label.set_label(machine_error.or(status.err()).unwrap_or("Available"));
                 }
             });
         }
@@ -104,7 +106,7 @@ pub fn install(group: &adw::PreferencesGroup) {
                 pick.set_label(&name);
                 pick.update_property(&[gtk::accessible::Property::Label(&name)]);
                 selected.replace(id.clone());
-                refresh();
+                refresh(false);
             }
         ));
         items.append(&b);
@@ -114,7 +116,7 @@ pub fn install(group: &adw::PreferencesGroup) {
     again.connect_clicked(glib::clone!(
         #[strong]
         refresh,
-        move |_| refresh()
+        move |_| refresh(true)
     ));
-    group.connect_map(move |_| refresh());
+    group.connect_map(move |_| refresh(false));
 }
