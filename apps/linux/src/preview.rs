@@ -176,6 +176,10 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             Some((start + advance) as i32)
         })
     };
+    if markdown && f.size <= MARKDOWN_LIMIT {
+        // Warm the cache off the GTK thread before presenting the drawer.
+        let _ = crate::preview_renderer::check(false);
+    }
     Ok((
         f.path.clone(),
         Content::Text {
@@ -464,6 +468,7 @@ impl Drawer {
                 let path = info.path.clone();
                 let read_pane = pane.clone();
                 let result = gio::spawn_blocking(move || -> Result<_> {
+                    crate::preview_renderer::check(false).map_err(anyhow::Error::msg)?;
                     ensure!(
                         info.size <= 16 * 1024 * 1024,
                         "Split comparisons support files up to 16 MiB per side."
@@ -763,7 +768,6 @@ impl Drawer {
                 info,
                 target,
             } => {
-                let formatted = markdown && info.size <= MARKDOWN_LIMIT;
                 let view = gtk::TextView::builder()
                     .editable(false)
                     .monospace(true)
@@ -798,16 +802,16 @@ impl Drawer {
                     info.git,
                     Some(jam_core::file_preview::Change::Modified { .. })
                 );
-                if formatted {
-                    match crate::markdown::view(&source, &path, &self.pane, theme) {
+                if markdown && info.size <= MARKDOWN_LIMIT {
+                    let unavailable = match crate::markdown::view(&source, &path, &self.pane, theme)
+                    {
                         Ok(document) => {
                             pages.add_named(&document.view, Some("formatted"));
                             self.web.borrow_mut().push(document);
+                            None
                         }
-                        Err(e) => {
-                            pages.add_named(&error_page(&e.to_string()), Some("formatted"));
-                        }
-                    }
+                        Err(reason) => Some(reason.to_string()),
+                    };
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
                     picker.set_homogeneous(true);
                     picker.add_css_class("linked");
@@ -820,6 +824,14 @@ impl Drawer {
                             .label(name)
                             .accessible_role(gtk::AccessibleRole::Tab)
                             .build();
+                        if key == "formatted"
+                            && let Some(reason) = unavailable.as_deref()
+                        {
+                            button.set_sensitive(false);
+                            button.set_tooltip_text(Some(reason));
+                            button
+                                .update_property(&[gtk::accessible::Property::Description(reason)]);
+                        }
                         button.set_group(group.as_ref());
                         if group.is_none() {
                             group = Some(button.clone());
@@ -844,7 +856,9 @@ impl Drawer {
                             }
                         ));
                         let chosen = self.mode.borrow().clone();
-                        button.set_active(if chosen.is_empty() {
+                        button.set_active(if unavailable.is_some() {
+                            key == "raw"
+                        } else if chosen.is_empty() {
                             (key == "raw") == self.location.line.is_some()
                         } else {
                             key == chosen
