@@ -131,7 +131,6 @@ def verify(profile, process, pane, *, sandbox_unavailable=False):
     wait_for(process, "second movie frame", lambda: frame(True))
     click("Close preview")
 
-    click("Close preview")
     open_file("README.md")
     if sandbox_unavailable:
         raw = wait_for(process, "Markdown source without a renderer", lambda: visible(Atspi.Role.TEXT, "File source"))
