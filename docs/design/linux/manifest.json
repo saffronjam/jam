@@ -2499,8 +2499,8 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "revision": "ee08c64e0ddba5dc1dbbe018762c3e510b599d1d",
+      "driver_revision": "ee08c64e0ddba5dc1dbbe018762c3e510b599d1d",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2517,7 +2517,7 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "a3f6bb9a7018787a2edd5f1819854bf279fd3f52fa68c116c48b2dfc3f7c5d82",
+      "sha256": "dad30cba38e88b463453ffa7ac0ce25328780918532870e3cc05ce3b04f220e7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
