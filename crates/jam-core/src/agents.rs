@@ -173,6 +173,13 @@ fn update_hooks(document: &mut Value, desired: Option<Value>, agent: Agent) -> R
     Ok(())
 }
 fn hook_command(arguments: &str) -> String {
+    if arguments.ends_with("--agent codex") {
+        // A shared Codex app-server may predate Jam. Probe the normal local
+        // socket without adding context to a conversation it cannot identify.
+        return format!(
+            r#"if [ -n "${{JAM_SOCKET:-}}" ] || [ -S "${{XDG_RUNTIME_DIR:-${{TMPDIR:-/tmp}}}}/jam-$(/usr/bin/id -u)/jamd.sock" ]; then if command -v jam >/dev/null 2>&1; then jam skill {arguments}; fi; fi{HOOK_MARKER}"#
+        );
+    }
     format!(
         "if [ -n \"${{JAM_PANE_ID:-}}\" ] && [ -n \"${{JAM_SOCKET:-}}\" ]; then jam skill {arguments}; fi{HOOK_MARKER}"
     )
@@ -480,6 +487,9 @@ pub(crate) fn ensure_coordination_rules(locations: &Locations, cli: &Path) -> Re
         format!("[{executable}, "),
         format!("[{executable}, \"--json\", "),
     ] {
+        rules.push_str(&format!(
+            "prefix_rule(pattern={prefix}\"whoami\"], decision=\"allow\")\n"
+        ));
         for (command, operations) in [
             (
                 "coordinate",

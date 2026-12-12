@@ -42,7 +42,18 @@ fn run_cli(f: &Fixture, caller: Option<&str>, args: &[&str]) -> std::process::Ou
         .env_remove("JAM_AGENT_ID")
         .env_remove("JAM_PANE_ID");
     if let Some(caller) = caller {
-        cmd.env("JAM_AGENT_ID", caller);
+        let board =
+            coordination::Board::at(&f.dir.path().join("state/coordination.sqlite")).unwrap();
+        let a = board.get(caller).unwrap();
+        let args = args
+            .iter()
+            .map(|s| format!("'{}'", s.replace(char::from(39), r#"'"'"'"#)))
+            .collect::<Vec<_>>()
+            .join(" ");
+        return f.in_provider(
+            a["pane"].as_str().unwrap(),
+            &format!("jam --json task {args}"),
+        );
     }
     cmd.args(["--json", "task"]).args(args).output().unwrap()
 }
@@ -385,7 +396,15 @@ fn task_switch_adopts_a_closed_legacy_worker_and_retries_a_held_lease() {
     let task = f.coord(json!({"action":"task","owner":caller,"objective":"Legacy task"}));
     let id = task["id"].as_str().unwrap();
     f.coord(json!({"action":"assign","task":id,"agent":old}));
-    f.coord(json!({"action":"register","pane":pane,"session":old,"permission_mode":"plan","ready":true}));
+    let event = json!({"hook_event_name":"Stop","session_id":old,"permission_mode":"plan"});
+    assert!(
+        f.in_provider(
+            pane,
+            &format!("printf '%s' '{event}' | jam skill context --agent claude")
+        )
+        .status
+        .success()
+    );
     f.rpc(Request::Close { pane: pane.into() });
     let old_view = cli(&f, &["show", id]);
     assert_eq!(old_view["status"], "handoff_failed");

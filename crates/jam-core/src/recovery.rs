@@ -85,6 +85,10 @@ pub fn begin_launch(a: &mut Value) -> Result<String> {
 }
 
 fn prepare_launch(a: &mut Value, generation: &str) {
+    a["launch_full_access"] = json!(
+        crate::AgentPermissions::recorded(a).and_then(|mode| mode.for_provider("claude").ok())
+            == Some(crate::AgentPermissions::FullAccess)
+    );
     a["run_id"] = json!(generation);
     a["ready"] = json!(false);
     reconcile(a);

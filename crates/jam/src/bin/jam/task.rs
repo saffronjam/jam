@@ -96,11 +96,16 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
             "Update the destination Jam daemon before starting a task with --yolo"
         );
     }
-    let caller = if local {
-        std::env::var("JAM_AGENT_ID").ok()
-    } else {
-        None
-    };
+    if let TaskCmd::Show { task } = cmd {
+        let task = show(endpoint, remote, &task)?;
+        return display(&task, json);
+    }
+    let identity = identity::caller()?;
+    let caller = identity.actor()?;
+    ensure!(
+        local || caller.is_none(),
+        "Run this agent action on the destination machine so Jam can verify its caller"
+    );
     let (req, wait) = match cmd {
         TaskCmd::Start {
             objective,
@@ -118,16 +123,9 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 Some(id) => id,
                 None => {
                     ensure!(local, "Supply --workspace for a remote task");
-                    let pane = std::env::var("JAM_PANE_ID")
-                        .context("Supply --workspace outside a Jam pane")?;
-                    let Message::State(s) = call_at(endpoint, Request::State)? else {
-                        bail!("Workspace state unavailable")
-                    };
-                    s.panes
-                        .into_iter()
-                        .find(|p| p.id == pane)
-                        .context("Calling pane is no longer in this workspace")?
+                    identity
                         .workspace
+                        .context("Supply --workspace outside a verified Jam pane")?
                 }
             };
             (
@@ -215,6 +213,25 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
             "Task switched again while waiting for acknowledgement"
         );
     }
+    display(&task, json)?;
+    if mutation && task["status"] == "handoff_failed" {
+        bail!(
+            "Task handoff failed (request {})",
+            request_id.as_deref().unwrap_or("unknown")
+        );
+    }
+    if wait {
+        ensure!(
+            task["assignment_acknowledged"] == true,
+            "Assignment has not been acknowledged ({})",
+            task["status"]
+        );
+    }
+    Ok(())
+}
+
+fn display(task: &Value, json: bool) -> Result<()> {
+    let run = &task["run"];
     if json {
         println!("{}", serde_json::to_string_pretty(&task)?);
     } else {
@@ -233,7 +250,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 r["provider"].as_str().unwrap_or("—"),
                 if r["stopped"] == true {
                     "stopped"
-                } else if r["id"] == run {
+                } else if &r["id"] == run {
                     "current"
                 } else {
                     "previous"
@@ -253,19 +270,6 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 println!("{key}: {value}");
             }
         }
-    }
-    if mutation && task["status"] == "handoff_failed" {
-        bail!(
-            "Task handoff failed (request {})",
-            request_id.as_deref().unwrap_or("unknown")
-        );
-    }
-    if wait {
-        ensure!(
-            task["assignment_acknowledged"] == true,
-            "Assignment has not been acknowledged ({})",
-            task["status"]
-        );
     }
     Ok(())
 }

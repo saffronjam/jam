@@ -71,6 +71,8 @@ impl Handoff {
         for key in [
             "TERM_PROGRAM_VERSION",
             "HERDR_PANE_ID",
+            "CODEX_THREAD_ID",
+            "CLAUDECODE",
             "JAM_AGENT_ID",
             "JAM_AGENT_RUN_ID",
         ] {
