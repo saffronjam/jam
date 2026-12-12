@@ -831,7 +831,17 @@ struct ClaudeHooks<'a> {
 impl<'a> ClaudeHooks<'a> {
     fn start(daemon: &'a Daemon, pane: &'a str) -> Self {
         let dir = daemon.dir.path();
-        std::fs::copy("/bin/bash", dir.join("claude")).unwrap();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/foreground_provider.rs");
+        assert!(
+            Command::new("rustc")
+                .arg(source)
+                .arg("-o")
+                .arg(dir.join("claude"))
+                .status()
+                .unwrap()
+                .success()
+        );
         std::fs::write(
             dir.join("hook-driver"),
             r#"

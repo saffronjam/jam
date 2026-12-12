@@ -1206,15 +1206,36 @@ struct WorktreeListFixture: View {
       $0.id != stopped && store.workspaces.last!.tabs[0].root.ids.contains($0.id)
     }!.id
     let session = UUID().uuidString.lowercased()
-    let record =
-      rpc([
-        "Coordination": [
-          "action": "register", "pane": stopped, "provider": "claude", "session": session,
-          "launch_flags": [],
-        ]
-      ])["Coordination"] as! [String: Any]
-    assert(record["verified_launch"] as? Bool == false)
-    let agent = record["id"] as! String
+    let fixture = URL(fileURLWithPath: directory).appendingPathComponent("manual-claude")
+    try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
+    let event = ["hook_event_name": "SessionStart", "session_id": session]
+    try JSONSerialization.data(withJSONObject: event).write(
+      to: fixture.appendingPathComponent("hook.json"))
+    let script = #"""
+      "${JAM_DAEMON%/*}/jam" skill context --agent claude < manual-claude/hook.json
+      read -r line
+      """#
+    try script.write(to: fixture.appendingPathComponent("start"), atomically: true, encoding: .utf8)
+    _ = rpc([
+      "Send": [
+        "pane": stopped,
+        "data": Array("\"$JAM_FIXTURE_FOREGROUND_CLAUDE\" manual-claude/start\r".utf8),
+      ]
+    ])
+    var agent: String?
+    try wait(
+      "foreground Claude session registered",
+      details: rpc(["Capture": ["pane": stopped]])["Capture"] as? String ?? ""
+    ) {
+      let board = rpc(["Coordination": ["action": "list"]])["Coordination"] as? [String: Any]
+      let agents = board?["agents"] as? [[String: Any]] ?? []
+      let record = agents.first {
+        $0["pane"] as? String == stopped && $0["session"] as? String == session
+      }
+      agent = record?["id"] as? String
+      return agent != nil && record?["verified_launch"] as? Bool == false
+    }
+    guard let agent else { throw NSError(domain: "Missing foreground Claude session", code: 1) }
     assert(rpc(["Coordination": ["action": "pause", "agent": agent]])["error"] == nil)
     try wait("stopped agent record") {
       apply(rpc("State"), to: store)
