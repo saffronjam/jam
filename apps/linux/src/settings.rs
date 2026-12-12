@@ -328,9 +328,7 @@ fn general(
                 "feature/login",
                 &glib::home_dir(),
             );
-            if path.is_err() || conflict.get() {
-                save.set_sensitive(false);
-            }
+            save.set_sensitive(path.is_ok() && !conflict.get());
             match path {
                 Ok(p) => {
                     preview.remove_css_class("error");
@@ -724,9 +722,8 @@ pub fn open(
     saved: impl Fn(Config, crate::theme::Theme) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
-    let draft = Rc::new(RefCell::new(cfg.clone()));
+    let draft = Rc::new(RefCell::new(cfg));
     let theme = Rc::new(Cell::new(saved_theme()));
-    let original_theme = theme.get();
     let dialog = adw::Dialog::builder()
         .css_classes(["jam-settings"])
         .title("Settings")
@@ -1037,9 +1034,6 @@ pub fn open(
         }
     ));
     let expected = revision.clone();
-    let observed = draft.clone();
-    let observed_theme = theme.clone();
-    save.set_sensitive(false);
     save.connect_clicked(glib::clone!(
         #[weak]
         error,
@@ -1096,16 +1090,6 @@ pub fn open(
                     save.set_sensitive(false);
                     return glib::ControlFlow::Break;
                 }
-                let current = observed.borrow();
-                let dirty = *current != cfg || observed_theme.get() != original_theme;
-                let valid = jam_core::worktree_template::render(
-                    &current.worktrees_directory,
-                    "jam",
-                    "feature/login",
-                    &glib::home_dir(),
-                )
-                .is_ok();
-                save.set_sensitive(dirty && valid);
                 glib::ControlFlow::Continue
             }
         ),
