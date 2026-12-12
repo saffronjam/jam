@@ -2982,7 +2982,7 @@ Behaviors: `takeover`.
 9. `('click', 'Take Over and Reconnect', 'button')`
 10. `('local_server_replaced',)`
 11. `('same_layout',)`
-12. `('absent', 'Daemon is preparing an upgrade')`
+12. `('absent', 'Daemon is preparing an upgrade', 0.25)`
 13. `('absent', 'Takeover required')`
 14. `('file_text', 'local-takeover-executions', 'x')`
 15. `('run', 'printf y >> local-takeover-executions')`
