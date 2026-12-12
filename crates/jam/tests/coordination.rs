@@ -1,3 +1,5 @@
+#[path = "coordination/hook_progress.rs"]
+mod hook_progress;
 use jam_core::*;
 use serde_json::{Value, json};
 use std::{
@@ -173,7 +175,7 @@ impl Fixture {
         std::fs::write(&decoy, "#!/bin/sh\ntouch \"$HOME/wrong-gui-launched\"\n").unwrap();
         std::fs::set_permissions(decoy, std::fs::Permissions::from_mode(0o700)).unwrap();
         let fake = dir.path().join("claude");
-        std::fs::write(&fake,"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE_LOG\"\nmkdir -p \"$HOME/.claude/projects/fixture\"\nprintf 'fixture transcript' > \"$HOME/.claude/projects/fixture/$JAM_AGENT_ID.jsonl\"\nprintf '{\"session_id\":\"%s\",\"permission_mode\":\"bypassPermissions\",\"hook_event_name\":\"SessionStart\"}' \"$JAM_AGENT_ID\" | jam skill context --agent claude\nprintf '\\nREADY\\n'\nwhile read -r line; do :; done\n").unwrap();
+        std::fs::write(&fake,"#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE_LOG\"\nmkdir -p \"$HOME/.claude/projects/fixture\"\nprintf 'fixture transcript' > \"$HOME/.claude/projects/fixture/$JAM_AGENT_ID.jsonl\"\nprintf '{\"session_id\":\"%s\",\"permission_mode\":\"bypassPermissions\",\"hook_event_name\":\"SessionStart\"}' \"$JAM_AGENT_ID\" | jam skill context --agent claude\nprintf '\\nREADY\\n'\nwhile read -r line; do case \"$line\" in jam-fixture-*) sh \"$HOME/$line\";; esac; done\n").unwrap();
         std::fs::set_permissions(fake, std::fs::Permissions::from_mode(0o700)).unwrap();
         if test_shell {
             std::fs::write(
@@ -218,6 +220,40 @@ precmd() { export PATH="$HOME/prompt tools:$PATH"; }
         };
         call_at(&self.socket, r).unwrap_or_else(|error| panic!("{description} failed: {error:#}"))
     }
+    // Execute a fixture command as a descendant of the live provider so the
+    // real daemon can authenticate its socket peer, pane generation and run.
+    fn in_provider(&self, pane: &str, command: &str) -> std::process::Output {
+        use std::os::unix::process::ExitStatusExt;
+        let script = format!("jam-fixture-{}", id());
+        let path = self.dir.path().join(&script);
+        std::fs::write(
+            &path,
+            format!(
+                r#"( {command} ) >"$0.stdout" 2>"$0.stderr"
+rc=$?
+printf '%s' "$rc" >"$0.tmp"
+mv "$0.tmp" "$0.status"
+"#
+            ),
+        )
+        .unwrap();
+        self.rpc(Request::Send {
+            pane: pane.into(),
+            data: format!("{script}\r").into_bytes(),
+        });
+        let status = path.with_extension("status");
+        self.wait(|| status.exists());
+        let rc = std::fs::read_to_string(status)
+            .unwrap()
+            .parse::<i32>()
+            .unwrap();
+        std::process::Output {
+            status: std::process::ExitStatus::from_raw(rc << 8),
+            stdout: std::fs::read(path.with_extension("stdout")).unwrap(),
+            stderr: std::fs::read(path.with_extension("stderr")).unwrap(),
+        }
+    }
+
     fn coord(&self, v: Value) -> Value {
         let Message::Coordination(v) = self.rpc(Request::Coordination(v)) else {
             panic!("bad response")
@@ -238,8 +274,34 @@ fn restored_shell_agent_returns_to_a_usable_prompt_on_interrupt() {
     let dir = f.dir.path();
     let session = jam_core::id();
     std::fs::write(dir.join("session"), &session).unwrap();
-    std::fs::rename(dir.join("claude"), dir.join("shell tools/claude")).unwrap();
-    std::fs::write(dir.join("shell tools/claude"), r#"#!/bin/sh
+    // A real native foreground executable anchors Claude's shell-start hook.
+    let wrapper = dir.join("provider.c");
+    std::fs::write(
+        &wrapper,
+        r#"
+#include <unistd.h>
+#include <sys/wait.h>
+#include <stdlib.h>
+int main(int argc, char **argv) {
+    char **child=calloc(argc+2,sizeof(*child));
+    child[0]="/bin/sh"; child[1]="fixture-claude.sh";
+    for (int i=1;i<argc;i++) child[i+1]=argv[i];
+    int pid=fork(),status;
+    if(pid==0){execv(child[0],child);_exit(127);}
+    return pid>0 && waitpid(pid,&status,0)==pid && WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}"#,
+    )
+    .unwrap();
+    assert!(
+        Command::new("cc")
+            .arg(&wrapper)
+            .arg("-o")
+            .arg(dir.join("shell tools/claude"))
+            .status()
+            .unwrap()
+            .success()
+    );
+    std::fs::write(dir.join("fixture-claude.sh"),r#"#!/bin/sh
 fixture-child || exit 1
 session=$(cat "$HOME/session")
 mkdir -p "$HOME/.claude/projects/test"
@@ -583,6 +645,78 @@ fn takeover_commit_resumes_saved_managed_panes_only() {
 }
 
 #[test]
+fn upgrade_restores_an_unverified_manual_conversation_to_an_operator_shell() {
+    let mut f = Fixture::with_test_shell(true);
+    let dir = f.dir.path();
+    let Message::State(state) = f.rpc(Request::CreateWorkspace {
+        path: dir.to_string_lossy().into(),
+        name: "test".into(),
+    }) else {
+        panic!("missing workspace");
+    };
+    let pane = &state.panes[0];
+    f.rpc(Request::Stop);
+    f.child.wait().unwrap();
+
+    // A signed Codex terminal report identifies the thread, without attesting
+    // to the flags used to launch it. Recreate that saved upgrade checkpoint.
+    let agent = id();
+    let session = id();
+    let board = coordination::Board::at(&dir.join("state/coordination.sqlite")).unwrap();
+    board
+        .put(
+            "agent",
+            &json!({
+                "id":agent, "provider":"codex", "role":"worker", "workspace":pane.workspace,
+                "root":pane.workspace, "path":pane.cwd, "pane":pane.id, "identity_pane":pane.id,
+                "identity_generation":pane.session_generation, "session":session,
+                "shell_launched":true, "verified_launch":false
+            }),
+        )
+        .unwrap();
+    let token = id();
+    let marker = dir.join("state/.upgrade-boot.json");
+    std::fs::write(&marker, json!({"token":token}).to_string()).unwrap();
+    std::fs::set_permissions(&marker, std::fs::Permissions::from_mode(0o600)).unwrap();
+    f.child = Fixture::launch(dir);
+    f.wait(|| connect_to(&f.socket).is_ok());
+    assert!(matches!(
+        f.rpc(Request::CommitUpgrade { token }),
+        Message::Ok
+    ));
+    f.rpc(Request::Restart {
+        pane: pane.id.clone(),
+    });
+    f.wait(|| matches!(f.rpc(Request::Capture { pane: pane.id.clone() }), Message::Capture(text) if text.contains("JAM_TEST_READY>")));
+    f.rpc(Request::Send {
+        pane: pane.id.clone(),
+        data: b"jam whoami --json > restored-identity.json\r".to_vec(),
+    });
+    let identity = || {
+        std::fs::read(dir.join("restored-identity.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    };
+    f.wait(|| identity().is_some());
+    let caller = identity().unwrap();
+    assert_eq!(caller["kind"], "operator");
+    assert_eq!(caller["pane"], pane.id);
+    assert_eq!(caller["workspace"], pane.workspace);
+    assert!(caller["agent"].is_null());
+    let Message::State(restored) = f.rpc(Request::State) else {
+        panic!("missing restored workspace");
+    };
+    let shell = &restored.panes[0];
+    assert!(!shell.exited && shell.agent_role.is_none() && shell.agent_provider.is_none());
+    let saved = board.get(&agent).unwrap();
+    assert_eq!(saved["session"], session);
+    assert_eq!(saved["verified_launch"], false);
+    assert_eq!(saved["identity_pane"], pane.id);
+    assert!(board.agent_for_pane(&pane.id).unwrap().is_none());
+    assert_eq!(saved["archived"], true);
+}
+
+#[test]
 fn coordinator_launch_registration_and_permission_preserving_restart() {
     let mut f = Fixture::new();
     let Message::State(s) = f.rpc(Request::CreateWorkspace {
@@ -649,7 +783,9 @@ fn coordinator_launch_registration_and_permission_preserving_restart() {
     let listener = std::os::unix::net::UnixListener::bind(&peer_path).unwrap();
     listener.set_nonblocking(true).unwrap();
     let agent = started["agent"]["id"].as_str().unwrap();
-    f.coord(json!({"action":"register","pane":pane,"session":agent,"permission_mode":"bypassPermissions","ready":true,"socket":peer_path,"token":"test-token"}));
+    let registered=f.in_provider(&pane,&format!(r#"export CLAUDE_CODE_MESSAGING_SOCKET='{}' CLAUDE_CODE_MESSAGING_TOKEN=test-token
+printf '%s' '{{"hook_event_name":"SessionStart","permission_mode":"bypassPermissions","session_id":"{agent}"}}' | jam skill context --agent claude"#,peer_path.display()));
+    assert!(registered.status.success());
     let message = f.coord(json!({"action":"send","agent":agent,"to":agent,"text":"fixture task"}));
     let deadline = Instant::now() + Duration::from_secs(10);
     let stream = loop {
@@ -883,7 +1019,12 @@ else:
     assert os.environ.get('CODEX_THREAD_ID') is None
     assert any(a.startswith('developer_instructions=') and 'User custom instructions' in a and any(role in a for role in ['Jam coordinator', 'Jam worker', 'Jam reviewer']) for a in sys.argv)
     print('CODEX READY', flush=True)
-    for line in sys.stdin: pass
+    for line in sys.stdin:
+        if line.strip() == 'fire test hook':
+            import subprocess
+            with (home / 'hook.json').open() as event:
+                subprocess.run(['jam', 'skill', 'context', '--agent', 'codex'], stdin=event, check=True)
+            (home / 'hook-done').touch()
 "#;
     let path = f.dir.path().join("codex");
     std::fs::write(&path, script).unwrap();
@@ -1149,8 +1290,9 @@ fn workspace_cli_propagates_standalone_launch_permissions() {
     }) else {
         panic!("missing launcher workspace")
     };
-    let launcher = &state.panes[0].id;
-    f.coord(json!({"action":"register","pane":launcher,"session":id(),"provider":"claude","permission_mode":"bypassPermissions","event":"SessionStart"}));
+    let owner=f.coord(json!({"action":"start","workspace":state.workspaces[0].id,"provider":"claude","role":"coordinator"}));
+    let launcher = owner["agent"]["pane"].as_str().unwrap();
+    let actor = owner["agent"]["id"].as_str().unwrap();
     let launch = |name: &str, pane: Option<&str>, yolo: bool| {
         let path = f.dir.path().join(name);
         std::fs::create_dir(&path).unwrap();
@@ -1169,13 +1311,22 @@ fn workspace_cli_propagates_standalone_launch_permissions() {
         .env_remove("JAM_PANE_ID")
         .env_remove("JAM_AGENT_ID")
         .env_remove("JAM_AGENT_RUN_ID");
-        if let Some(pane) = pane {
-            cmd.env("JAM_PANE_ID", pane);
-        }
+
         if yolo {
             cmd.arg("--yolo");
         }
-        let out = cmd.output().unwrap();
+        let out = if let Some(pane) = pane {
+            f.in_provider(
+                pane,
+                &format!(
+                    "jam workspace create '{}' --agent codex --json {}",
+                    path.display(),
+                    if yolo { "--yolo" } else { "" }
+                ),
+            )
+        } else {
+            cmd.output().unwrap()
+        };
         assert!(
             out.status.success(),
             "{}",
@@ -1204,14 +1355,16 @@ fn workspace_cli_propagates_standalone_launch_permissions() {
     assert!(agent["parent"].is_null() && agent["bypass"] == true);
     let (agent, _) = launch("ordinary", None, false);
     assert_eq!(agent["bypass"], false);
-    let source = f.coord(json!({"action":"list"}))["agents"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|a| a["pane"] == *launcher)
-        .unwrap()
-        .clone();
-    f.coord(json!({"action":"register","pane":launcher,"session":source["session"],"provider":"claude","permission_mode":"plan","event":"UserPromptSubmit"}));
+    let event =
+        json!({"session_id":actor,"hook_event_name":"UserPromptSubmit","permission_mode":"plan"});
+    assert!(
+        f.in_provider(
+            launcher,
+            &format!("printf '%s' '{event}' | jam skill context --agent claude")
+        )
+        .status
+        .success()
+    );
     let (agent, argv) = launch("restricted", Some(launcher), false);
     assert_eq!(agent["bypass"], false);
     assert!(
@@ -1220,7 +1373,23 @@ fn workspace_cli_propagates_standalone_launch_permissions() {
             .windows(2)
             .any(|p| p == [json!("--sandbox"), json!("read-only")])
     );
-    assert_eq!(launch("explicit", Some(launcher), true).0["bypass"], true);
+    let denied = f.in_provider(
+        launcher,
+        "jam workspace create \"$HOME\" --agent codex --yolo --json",
+    );
+    assert!(!denied.status.success());
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("full access"));
+    assert_eq!(launch("explicit", None, true).0["bypass"], true);
+    let unknown = f.in_provider(
+        launcher,
+        "unset JAM_AGENT_ID JAM_AGENT_RUN_ID JAM_PANE_ID JAM_PANE_GENERATION; jam whoami --json",
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&unknown.stdout).unwrap()["kind"],
+        "unknown"
+    );
+    let denied=f.in_provider(launcher,&format!("unset JAM_AGENT_ID JAM_AGENT_RUN_ID JAM_PANE_ID JAM_PANE_GENERATION; jam task start noop --provider codex --workspace {}",state.workspaces[0].id));
+    assert!(!denied.status.success());
 }
 
 #[test]
@@ -2000,7 +2169,9 @@ fn worktree_removal_accepts_already_paused_agents() {
         std::path::Path::new(&child.path),
         checkout.canonicalize().unwrap()
     );
-    f.wait(|| matches!(f.rpc(Request::Capture {pane:pane.clone()}),Message::Capture(text) if text.contains("READY")));
+    // The creation receipt identifies the live pane. Pausing and removing the
+    // checkout does not depend on the provider having drawn its first prompt.
+    assert!(state.panes.iter().any(|p| p.id == pane && !p.exited));
     f.coord(json!({"action":"pause","agent":agent}));
     assert!(matches!(f.rpc(Request::State), Message::State(s)
         if s.panes.iter().any(|p| p.id == pane && p.exited)));

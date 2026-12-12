@@ -91,6 +91,10 @@ printf '\nJam fixture agent ready\n'
 exec /bin/cat
 """)
         claude.chmod(0o700)
+        foreground = directory / 'foreground'
+        foreground.mkdir()
+        run('rustc', str(ROOT / 'crates/jam/tests/fixtures/foreground_provider.rs'),
+            '-o', str(foreground / 'claude'))
         for suite in suites:
             started = time.monotonic()
             with tempfile.TemporaryDirectory(prefix='jam-ui-case-', dir='/tmp') as fixture:
@@ -105,6 +109,7 @@ def run_macos_ui_suite(executable, tools, fixture, suite):
     (fixture / '.bash_profile').write_text("PS1='jam-test> '\n")
     env = dict(os.environ, JAM_SOCKET=str(socket), JAM_STATE_DIR=str(state), SHELL='/bin/bash', HOME=str(fixture),
                JAM_DAEMON=str(ROOT / 'target/debug/jamd'),
+               JAM_FIXTURE_FOREGROUND_CLAUDE=str(tools / 'foreground/claude'),
                PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}',
                XDG_CONFIG_HOME=str(fixture / 'config'),
                JAM_DEFAULTS_SUITE='dev.saffronjam.fixture.' + fixture.name)

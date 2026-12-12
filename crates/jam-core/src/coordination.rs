@@ -38,25 +38,6 @@ pub struct AgentSpec<'a> {
     pub complex: bool,
 }
 impl AgentPermissions {
-    pub(crate) fn inherited(a: &Value, caller: &Value) -> Option<Self> {
-        if a["paused"] == true || a["closed"] == true {
-            return None;
-        }
-        // A manually launched provider inherits JAM_PANE_ID from its shell.
-        // A managed provider also has an agent ID and a per-launch generation.
-        if caller["caller"].is_null() && caller["run_id"].is_null() {
-            if !shell_launched(a) {
-                return None;
-            }
-        } else if caller["caller"] != a["id"]
-            || !caller["run_id"].is_string()
-            || caller["run_id"] != a["run_id"]
-        {
-            return None;
-        }
-        Self::recorded(a)
-    }
-
     pub(crate) fn recorded(a: &Value) -> Option<Self> {
         if a["bypass"] == true {
             return (a["verified_launch"] == true).then_some(Self::FullAccess);
@@ -91,6 +72,21 @@ impl AgentPermissions {
             }
             _ => None,
         }
+    }
+
+    /// The caller is resolved independently of the destination agent or workspace.
+    pub(crate) fn authorize_full_access(caller: Option<&Value>) -> Result<()> {
+        if let Some(agent) = caller {
+            anyhow::ensure!(
+                agent["verified_launch"] == true
+                    && agent["paused"] != true
+                    && agent["closed"] != true
+                    && Self::recorded(agent).and_then(|mode| mode.for_provider("claude").ok())
+                        == Some(Self::FullAccess),
+                "Full access must be requested by the operator or a verified full-access agent"
+            );
+        }
+        Ok(())
     }
 
     pub(crate) fn for_provider(self, provider: &str) -> Result<Self> {
@@ -501,6 +497,92 @@ impl Board {
             .execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
         result
     }
+    /// Reconcile a verified OS foreground process and its exact conversation in
+    /// one transaction. Historical records cannot authorize a different PTY.
+    pub(crate) fn bind_foreground(
+        &mut self,
+        spec: AgentSpec<'_>,
+        generation: &str,
+        pid: i32,
+        start: &str,
+        session: &str,
+        still_attached: impl Fn() -> bool,
+    ) -> Result<Value> {
+        self.db.execute_batch("BEGIN IMMEDIATE")?;
+        let result = (|| {
+            anyhow::ensure!(still_attached(), "Foreground conversation changed");
+            if let Some(mut old) = self.agent_for_pane(spec.pane)? {
+                anyhow::ensure!(old["paused"] != true, "Pane is paused");
+                anyhow::ensure!(shell_launched(&old), "Pane belongs to a managed launch");
+                if old["identity_generation"] == generation
+                    && old["identity_pid"] == pid
+                    && old["identity_start"] == start
+                    && old["provider"] == spec.provider
+                    && old["session"] == session
+                    && old["closed"] != true
+                    && old["paused"] != true
+                {
+                    if old["workspace"] != spec.workspace || old["root"] != spec.root {
+                        old["workspace"] = json!(spec.workspace);
+                        old["root"] = json!(spec.root);
+                        self.put("agent", &old)?;
+                    }
+                    return Ok(old);
+                }
+                detach_shell_session(&mut old);
+                self.put("agent", &old)?;
+            }
+            let previous = self.agents()?.into_iter().find(|a| {
+                shell_launched(a)
+                    && a["identity_pane"] == spec.pane
+                    && a["provider"] == spec.provider
+                    && a["session"] == session
+                    && a["archived"] == true
+            });
+            let mut agent = if let Some(mut a) = previous {
+                a["pane"] = json!(spec.pane);
+                a["workspace"] = json!(spec.workspace);
+                a["root"] = json!(spec.root);
+                a["archived"] = json!(false);
+                a["closed"] = json!(false);
+                a["paused"] = json!(false);
+                a["bypass"] = json!(false);
+                a["verified_launch"] = json!(false);
+                for key in [
+                    "permission_mode",
+                    "launch_flags",
+                    "config_directory",
+                    "run_id",
+                ] {
+                    a[key] = Value::Null;
+                }
+                a
+            } else {
+                self.add_inner(spec, true, None, &id())?
+            };
+            agent["launch_full_access"] = json!(
+                agent["provider"] == "claude"
+                    && crate::process_args::arguments(pid as u32).is_ok_and(|args| args
+                        .iter()
+                        .take_while(|a| a.as_str() != "--")
+                        .any(|a| matches!(
+                            a.as_str(),
+                            "--dangerously-skip-permissions"
+                                | "--allow-dangerously-skip-permissions"
+                        )))
+            );
+            agent["identity_pane"] = agent["pane"].clone();
+            agent["session"] = json!(session);
+            agent["identity_generation"] = json!(generation);
+            agent["identity_pid"] = json!(pid);
+            agent["identity_start"] = json!(start);
+            self.put("agent", &agent)?;
+            Ok(agent)
+        })();
+        self.db
+            .execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
+        result
+    }
     fn add_inner(
         &mut self,
         spec: AgentSpec<'_>,
@@ -815,6 +897,14 @@ impl Board {
                 if v["bypass"].is_boolean() {
                     a["bypass"] = v["bypass"].clone();
                 }
+                if a["provider"] == "claude"
+                    && v["event"] == "SessionStart"
+                    && v["run_id"].is_string()
+                    && v["run_id"] == a["run_id"]
+                    && v["permission_mode"] == "bypassPermissions"
+                {
+                    a["confirmed_full_access_run"] = v["run_id"].clone();
+                }
                 if let Some(mode) = v["permission_mode"].as_str() {
                     a["permission_mode"] = json!(mode);
                     a["bypass"] = json!(mode == "bypassPermissions");
@@ -915,6 +1005,15 @@ impl Board {
                 crate::recovery::manual_action(&mut a, v["action"] == "resume");
                 if v["action"] == "resume" {
                     a["archived"] = json!(false);
+                    if v["yolo"] == true {
+                        anyhow::ensure!(
+                            v["session"].is_string() && v["session"] == a["session"],
+                            "The saved conversation changed"
+                        );
+                        // The outgoing provider can still send a hook while its PTY
+                        // closes. Apply the requested mode in the next launch generation.
+                        a["resume_full_access_session"] = v["session"].clone();
+                    }
                 }
                 self.put("agent", &a)?;
                 self.archive_finished()?;
@@ -1466,7 +1565,7 @@ fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .filter(|s| !s.is_empty())
         .with_context(|| format!("Missing {key}"))
 }
-const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Use jam task start with --new-worktree BRANCH to create the feature worktree with its assigned worker. Give it a concise objective, prefixed with the issue ID when available.";
+const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Use jam task start with --yolo and --new-worktree BRANCH when full access is authorized to create the feature worktree with its assigned worker. Give it a concise objective, prefixed with the issue ID when available.";
 
 fn instructions(a: &Value) -> Result<Value> {
     let home = std::env::var("HOME")?;
@@ -1503,7 +1602,7 @@ fn instructions(a: &Value) -> Result<Value> {
             }
         }
     }
-    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Start an assigned worker in an existing workspace with `jam task start OBJECTIVE --workspace WORKSPACE`. Add --new-worktree BRANCH when the feature needs a checkout. The coordinator's provider is the default. Honor an explicitly requested enabled provider. Switch a task in place with `jam task switch TASK --provider PROVIDER --note NOTE`. Use `jam task show TASK` to confirm acknowledgement and handle any sender reminder. Never type a provider command into a pane to transfer a task. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Start an independent reviewer with `jam task start OBJECTIVE --workspace WORKSPACE --review-of TASK`. Accept the submitted result with `jam task complete TASK EVIDENCE`. Include command outcomes and changed files in evidence. Use `jam coordinate start` for a standalone agent. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits.  Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --independent-review on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
+    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Prefer --yolo for worker launches when the operator wants full access. Preserve a restricted caller’s permissions. Start an assigned worker in an existing workspace with `jam task start OBJECTIVE --workspace WORKSPACE --yolo`. Add --new-worktree BRANCH when the feature needs a checkout. The coordinator's provider is the default. Honor an explicitly requested enabled provider. Resume the same managed conversation with full access in its existing pane using `jam coordinate resume AGENT --yolo`. Verify the saved session and effective launch. If a replacement was already made on an older daemon, close only the superseded stopped pane after verifying its replacement. Switch providers for a task with `jam task switch TASK --provider PROVIDER --note NOTE`. Use `jam task show TASK` to confirm acknowledgement and handle any sender reminder. Never type a provider command into a pane to transfer a task. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Start an independent reviewer with `jam task start OBJECTIVE --workspace WORKSPACE --review-of TASK --yolo`. Accept the submitted result with `jam task complete TASK EVIDENCE`. Include command outcomes and changed files in evidence. Use `jam coordinate start --workspace WORKSPACE --role worker --yolo` for a standalone worker with full access. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits.  Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --independent-review on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
     if a["role"] == "coordinator" {
         result["guidance"] = json!(format!(
             "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Accept a finished result with jam coordinate complete and evidence. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
@@ -1528,7 +1627,7 @@ pub(crate) fn shell_launched(agent: &Value) -> bool {
     })
 }
 
-fn detach_shell_session(agent: &mut Value) {
+pub(crate) fn detach_shell_session(agent: &mut Value) {
     agent["pane"] = Value::Null;
     agent["ready"] = json!(false);
     agent["paused"] = json!(true);
@@ -1590,14 +1689,31 @@ pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> R
 }
 
 pub(crate) fn pane_job(pane: &str) -> Result<crate::shell::Job> {
-    let Some(a) = Board::open()?.agent_for_pane(pane)? else {
+    let mut board = Board::open()?;
+    let Some(a) = board.agent_for_pane(pane)? else {
         return Ok(crate::shell::Job::Prompt);
     };
+    if a["paused"] == true || a["closed"] == true {
+        bail!("Agent is stopped. Resume it explicitly")
+    }
+    if a["verified_launch"] != true {
+        // The saved thread can be resumed by its provider. Its launch flags
+        // are unknown, so the new PTY belongs to the interactive shell.
+        if shell_launched(&a) {
+            board.update_agent(field(&a, "id")?, |current| {
+                if current["pane"] == pane
+                    && current["paused"] != true
+                    && current["verified_launch"] != true
+                {
+                    current["identity_pane"] = json!(pane);
+                    detach_shell_session(current);
+                }
+            })?;
+        }
+        return Ok(crate::shell::Job::Prompt);
+    }
     if !crate::config::agent_enabled(field(&a, "provider")?) {
         bail!("Agent integration is disabled in Settings")
-    }
-    if a["paused"] == true {
-        bail!("Coordinator is paused. Resume it explicitly")
     }
     Ok(crate::shell::Job::Agent {
         id: field(&a, "id")?.to_owned(),
@@ -1612,27 +1728,33 @@ fn hook_ready(input: &Value) -> Option<bool> {
         _ => None,
     }
 }
-pub fn hook(input: &Value, provider: &str) -> Option<String> {
-    let pane = std::env::var("JAM_PANE_ID").ok()?;
-    let observation = crate::progress::Observation::from_hook(input, provider);
-    let turn = input["turn_id"].as_str().or(input["prompt_id"].as_str());
-    // Children inherit the pane environment. Their lifecycle may update a worker
-    // step but a child hook must never register itself as the pane's main agent.
-    if input["agent_id"].is_string()
+pub fn is_child_hook(input: &Value) -> bool {
+    input["agent_id"].is_string()
         || matches!(
             input["hook_event_name"].as_str(),
             Some("SubagentStart" | "SubagentStop")
         )
-    {
+}
+
+pub fn hook(input: &Value, provider: &str, caller: &crate::identity::Caller) -> Option<String> {
+    if caller.kind != crate::identity::Kind::Agent {
+        return None;
+    }
+    let pane = caller.pane.as_deref()?;
+    let observation = crate::progress::Observation::from_hook(input, provider);
+    let turn = input["turn_id"].as_str().or(input["prompt_id"].as_str());
+    // Children inherit the pane environment. Their lifecycle may update a worker
+    // step but a child hook must never register itself as the pane's main agent.
+    if is_child_hook(input) {
         if let Some(event) = observation {
             let _ = call(Request::Coordination(
-                json!({"action":"observe_progress","pane":pane,
+                json!({"action":"observe_progress","provider":provider,"pane":pane,
                 "session":input["session_id"],"turn":turn,"observation":event}),
             ));
         }
         return None;
     }
-    crate::recovery::record_hook(&pane, input);
+    crate::recovery::record_hook(pane, input);
     let flags = observed_flags(provider);
     let mut v = json!({"launch_flags":flags,"action":"register","pane":pane,"provider":provider,"session":input["session_id"],"permission_mode":input["permission_mode"],"model":input["model"],"config_directory":std::env::var(if provider == "claude" { "CLAUDE_CONFIG_DIR" } else { "CODEX_HOME" }).ok(),"bypass":input["bypass"],"ready": hook_ready(input),"event":input["hook_event_name"],"reason":input["reason"],"run_id":std::env::var("JAM_AGENT_RUN_ID").ok(),"socket":std::env::var("CLAUDE_CODE_MESSAGING_SOCKET").ok(),"token":std::env::var("CLAUDE_CODE_MESSAGING_TOKEN").ok()});
     if let Some(event) = observation {
@@ -1878,7 +2000,7 @@ fn run_inner(agent: &str) -> Result<()> {
     Err(error).context("Could not start agent. Install and authenticate the selected provider")
 }
 
-fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool> {
+pub(crate) fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool> {
     uuid::Uuid::parse_str(session).context("Invalid saved Claude session ID")?;
     let projects = directory.join("projects");
     let entries = match std::fs::read_dir(&projects) {
@@ -2430,6 +2552,52 @@ mod boundary_tests {
     }
 
     #[test]
+    fn foreground_conversations_reconcile_without_inheriting_stale_workers() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut b = Board::at(&temp.path().join("board")).unwrap();
+        let spec = || AgentSpec {
+            workspace: "ws",
+            root: "ws",
+            pane: "pane",
+            provider: "codex",
+            role: "worker",
+            path: "/tmp",
+            parent: None,
+            complex: false,
+        };
+        let old = b.add_with_origin(spec(), true, None).unwrap();
+        let old_id = old["id"].as_str().unwrap();
+        b.update_agent(old_id, |a| {
+            a["session"] = json!("a");
+            a["bypass"] = json!(true);
+            a["verified_launch"] = json!(true);
+        })
+        .unwrap();
+        let original = b
+            .bind_foreground(spec(), "gen", 42, "start", "a", || true)
+            .unwrap();
+        assert_ne!(original["id"], old_id);
+        assert!(AgentPermissions::recorded(&original).is_none());
+        assert_eq!(b.get(old_id).unwrap()["closed"], true);
+        assert!(
+            b.bind_foreground(spec(), "gen", 42, "start", "b", || false)
+                .is_err()
+        );
+        assert_eq!(
+            b.agent_for_pane("pane").unwrap().unwrap()["id"],
+            original["id"]
+        );
+        let next = b
+            .bind_foreground(spec(), "gen", 42, "start", "b", || true)
+            .unwrap();
+        assert_ne!(next["id"], original["id"]);
+        let resumed = b
+            .bind_foreground(spec(), "gen", 43, "new start", "a", || true)
+            .unwrap();
+        assert_eq!(resumed["id"], original["id"]);
+        assert!(AgentPermissions::recorded(&resumed).is_none());
+    }
+    #[test]
     fn launch_flags_respect_argument_boundaries() {
         let args = [
             "codex",
@@ -2463,28 +2631,14 @@ mod boundary_tests {
 
     #[test]
     fn permission_inheritance_requires_the_active_agent_and_run() {
-        let mut agent = json!({"id":"caller","run_id":"current","verified_launch":true,"shell_launched":false,"provider":"codex","bypass":true});
-        let query = json!({"caller":"caller","run_id":"current"});
+        let mut agent = json!({"verified_launch":true,"provider":"codex","bypass":true});
         assert_eq!(
-            AgentPermissions::inherited(&agent, &query),
+            AgentPermissions::recorded(&agent),
             Some(AgentPermissions::FullAccess)
         );
-        for query in [
-            json!({}),
-            json!({"caller":"other","run_id":"current"}),
-            json!({"caller":"caller","run_id":"old"}),
-        ] {
-            assert!(AgentPermissions::inherited(&agent, &query).is_none());
-        }
-        for (key, value) in [
-            ("closed", true),
-            ("paused", true),
-            ("verified_launch", false),
-        ] {
-            let mut invalid = agent.clone();
-            invalid[key] = json!(value);
-            assert!(AgentPermissions::inherited(&invalid, &query).is_none());
-        }
+        agent["verified_launch"] = json!(false);
+        assert!(AgentPermissions::recorded(&agent).is_none());
+        agent["verified_launch"] = json!(true);
         agent["bypass"] = json!(false);
         agent["launch_flags"] = json!([
             "--model",
@@ -2495,7 +2649,7 @@ mod boundary_tests {
             "never"
         ]);
         assert_eq!(
-            AgentPermissions::inherited(&agent, &query),
+            AgentPermissions::recorded(&agent),
             Some(AgentPermissions::Codex {
                 sandbox: Some("read-only".into()),
                 approval: Some("never".into())
@@ -2504,7 +2658,7 @@ mod boundary_tests {
         agent["shell_launched"] = json!(true);
         agent["verified_launch"] = json!(false);
         assert!(
-            matches!(AgentPermissions::inherited(&agent, &json!({})), Some(AgentPermissions::Codex { sandbox: Some(s), .. }) if s == "read-only")
+            matches!(AgentPermissions::recorded(&agent), Some(AgentPermissions::Codex { sandbox: Some(s), .. }) if s == "read-only")
         );
     }
 

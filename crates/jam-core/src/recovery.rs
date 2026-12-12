@@ -55,6 +55,16 @@ pub fn begin_launch(a: &mut Value) -> Result<String> {
         {
             return;
         }
+        if let Some(session) = current["resume_full_access_session"].as_str() {
+            if current["session"].as_str() != Some(session) {
+                return;
+            }
+            current["bypass"] = json!(true);
+            if current["provider"] == "claude" {
+                current["permission_mode"] = json!("bypassPermissions");
+            }
+            current["resume_full_access_session"] = Value::Null;
+        }
         // Older coordinator teams used full access. A managed task run has
         // an explicit permission contract that survives provider switches.
         if current["managed_task"].is_null()
@@ -75,6 +85,10 @@ pub fn begin_launch(a: &mut Value) -> Result<String> {
 }
 
 fn prepare_launch(a: &mut Value, generation: &str) {
+    a["launch_full_access"] = json!(
+        crate::AgentPermissions::recorded(a).and_then(|mode| mode.for_provider("claude").ok())
+            == Some(crate::AgentPermissions::FullAccess)
+    );
     a["run_id"] = json!(generation);
     a["ready"] = json!(false);
     reconcile(a);

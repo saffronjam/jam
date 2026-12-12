@@ -15,6 +15,8 @@ struct Args {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Show the verified caller and its current location.
+    Whoami,
     #[command(name = "__foreground", hide = true)]
     Foreground { ticket: std::path::PathBuf },
     /// Install the newest stable Jam release and restart managed sessions.
@@ -174,27 +176,21 @@ enum CoordinateCmd {
     },
     Resume {
         agent: String,
+        /// Resume the same saved conversation in its pane with full access.
+        #[arg(long)]
+        yolo: bool,
     },
 }
 fn current_agent(a: Option<String>) -> Result<String> {
-    a.or_else(|| std::env::var("JAM_AGENT_ID").ok())
-        .or_else(|| {
-            let pane = std::env::var("JAM_PANE_ID").ok()?;
-            let Message::Coordination(board) = call(Request::Coordination(
-                serde_json::json!({"action":"list","include_archived":true}),
-            ))
-            .ok()?
-            else {
-                return None;
-            };
-            board["agents"]
-                .as_array()?
-                .iter()
-                .find(|a| a["pane"] == pane)?["id"]
-                .as_str()
-                .map(str::to_owned)
-        })
-        .context("Supply --agent or run inside a managed Jam agent")
+    let caller = identity::caller()?;
+    match (caller.actor()?, a) {
+        (Some(caller), Some(requested)) if caller != requested => {
+            anyhow::bail!("The requested agent differs from the verified caller")
+        }
+        (actor, target) => actor
+            .or(target)
+            .context("Supply --agent to select a registered worker"),
+    }
 }
 #[derive(Subcommand)]
 enum RemoteCmd {
@@ -234,25 +230,19 @@ fn launch_permissions(
     role: &str,
     parent: Option<&str>,
 ) -> Result<Option<AgentPermissions>> {
+    let caller = identity::caller()?;
+    caller.actor()?;
+    if yolo || role == "coordinator" || parent.is_some() {
+        caller.require_full_access()?;
+    }
     if role == "coordinator" || parent.is_some() {
-        return Ok(None); // Coordinated roles already have an unattended launch policy.
-    }
-    if yolo {
-        return Ok(Some(AgentPermissions::FullAccess));
-    }
-    let Ok(pane) = std::env::var("JAM_PANE_ID") else {
         return Ok(None);
-    };
-    // The calling pane lives on this socket even when --remote selects a different destination.
-    let reply = call(Request::Coordination(serde_json::json!({
-        "action":"launch_permissions", "pane":pane,
-        "caller":std::env::var("JAM_AGENT_ID").ok(), "run_id":std::env::var("JAM_AGENT_RUN_ID").ok()
-    })))
-    .context("Could not read the launching pane's permissions. Check its Jam server version")?;
-    let Message::Coordination(value) = reply else {
-        anyhow::bail!("Unexpected launch permissions response")
-    };
-    Ok(serde_json::from_value(value)?)
+    }
+    Ok(if yolo {
+        Some(AgentPermissions::FullAccess)
+    } else {
+        caller.permissions
+    })
 }
 
 impl InitialTabArgs {
@@ -502,8 +492,10 @@ enum DaemonCmd {
     Run,
 }
 fn target(p: Option<String>) -> Result<String> {
-    p.or_else(|| std::env::var("JAM_PANE_ID").ok())
-        .context("supply --pane or run inside a Jam pane")
+    if let Some(pane) = p {
+        return Ok(pane);
+    }
+    identity::caller()?.pane.context(identity::UNKNOWN)
 }
 fn preview_hook(input: &serde_json::Value, start: bool) -> Option<Message> {
     use pane_links::LinkAction;
@@ -519,9 +511,13 @@ fn preview_hook(input: &serde_json::Value, start: bool) -> Option<Message> {
         },
         _ => return None,
     };
+    let caller = identity::query(Some(("claude", input["session_id"].as_str()?)), false).ok()?;
+    if caller.session.as_deref() != input["session_id"].as_str() {
+        return None;
+    }
     call(Request::PaneLinks {
-        pane: std::env::var("JAM_PANE_ID").ok()?,
-        generation: std::env::var("JAM_PANE_GENERATION").ok(),
+        pane: caller.pane?,
+        generation: caller.generation,
         action,
     })
     .ok()
@@ -549,6 +545,35 @@ fn main() -> Result<()> {
         return server_control::apply_payload(request);
     }
     match &a.command {
+        Command::Whoami => {
+            anyhow::ensure!(
+                a.remote.is_none(),
+                "whoami identifies the caller on its own machine"
+            );
+            let caller = identity::caller()?;
+            if a.json {
+                println!("{}", serde_json::to_string_pretty(&caller)?);
+            } else if caller.kind == identity::Kind::Unknown {
+                println!("{}", identity::UNKNOWN);
+            } else {
+                println!("Machine {}", caller.machine);
+                for (label, value) in [
+                    ("Workspace", caller.workspace),
+                    ("Pane", caller.pane),
+                    ("Agent", caller.agent),
+                    ("Provider", caller.provider),
+                    ("Conversation", caller.session),
+                ] {
+                    if let Some(value) = value {
+                        println!("{label} {value}");
+                    }
+                }
+                if caller.kind == identity::Kind::Operator {
+                    println!("Operator");
+                }
+            }
+            return Ok(());
+        }
         Command::Foreground { ticket } => return shell::foreground(ticket),
         Command::Upgrade {
             check,
@@ -621,11 +646,39 @@ fn main() -> Result<()> {
                     return Ok(());
                 }
                 let input = coordination::read_hook_input();
-                let registered = coordination::hook(&input, agent.as_deref().unwrap_or("claude"));
+                let provider = agent.as_deref().unwrap_or("claude");
+                // Child lifecycle notifications describe a child thread. Route them
+                // through the verified provider process that owns the parent pane.
+                let caller = if coordination::is_child_hook(&input) {
+                    identity::caller()
+                        .ok()
+                        .filter(|c| c.provider.as_deref() == Some(provider))
+                } else {
+                    identity::query(
+                        input["session_id"]
+                            .as_str()
+                            .map(|session| (provider, session)),
+                        input["hook_event_name"] == "SessionStart",
+                    )
+                    .ok()
+                };
+                let registered = caller
+                    .as_ref()
+                    .and_then(|c| coordination::hook(&input, provider, c));
                 let base = agents::session_context(
-                    std::env::var("JAM_PANE_ID").ok().as_deref(),
-                    std::env::var("JAM_SOCKET").ok().as_deref(),
+                    caller.as_ref().and_then(|c| c.pane.as_deref()),
+                    socket().to_str(),
                 );
+                let base = base.or_else(|| {
+                    std::env::var_os("JAM_SOCKET")
+                        .and_then(|_| std::env::var_os("JAM_PANE_ID"))
+                        .map(|_| {
+                            format!(
+                                "{} Run jam whoami or jam skill show for details.",
+                                identity::UNKNOWN
+                            )
+                        })
+                });
                 let text = [base, registered]
                     .into_iter()
                     .flatten()
@@ -750,7 +803,25 @@ fn main() -> Result<()> {
     } else {
         socket()
     };
+    let target = |pane: Option<String>| {
+        anyhow::ensure!(
+            is_local || pane.is_some(),
+            "Supply --pane for a remote command"
+        );
+        target(pane)
+    };
+    if !is_local
+        && matches!(&a.command, Command::Coordinate(cmd) if !matches!(cmd, CoordinateCmd::Models{..}|CoordinateCmd::List{..}))
+        || !is_local
+            && matches!(&a.command,Command::Workspace(WorkspaceCmd::Create{initial,..})|Command::Worktree(WorktreeCmd::Create{initial,..}) if initial.agent.is_some())
+    {
+        anyhow::ensure!(
+            identity::caller()?.kind == identity::Kind::Operator,
+            "Run this agent action on the destination machine so Jam can verify its caller"
+        );
+    }
     let r = match a.command {
+        Command::Whoami => unreachable!(),
         Command::Task(cmd) => return task::run(cmd, &endpoint, guard.0.as_deref(), a.json),
         Command::Coordinate(CoordinateCmd::Models { provider, refresh }) => {
             Request::AgentModels { provider, refresh }
@@ -817,7 +888,20 @@ fn main() -> Result<()> {
                     serde_json::json!({"action":"instructions","agent":current_agent(agent)?})
                 }
                 Pause { agent } => serde_json::json!({"action":"pause","agent":agent}),
-                Resume { agent } => serde_json::json!({"action":"resume","agent":agent}),
+                Resume { agent, yolo } => {
+                    let mut request = serde_json::json!({"action":"resume","agent":agent});
+                    if yolo {
+                        if !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|s| s == "agent_permission_restart"))
+                        {
+                            anyhow::bail!(
+                                "Update the destination Jam daemon before resuming with --yolo"
+                            );
+                        }
+                        request["yolo"] = true.into();
+                        request["caller"] = identity::caller()?.actor()?.into();
+                    }
+                    request
+                }
             };
             if supports_peer_handoff
                 && guard.0.is_none()
@@ -872,7 +956,10 @@ fn main() -> Result<()> {
             },
             WorktreeCmd::Open { path, workspace } => Request::WorktreeOpen {
                 path,
-                workspace: workspace.or_else(|| std::env::var("JAM_WORKSPACE_ID").ok()),
+                workspace: match workspace {
+                    None if is_local => identity::caller()?.workspace,
+                    value => value,
+                },
             },
             WorktreeCmd::Remove { workspace, force } => {
                 Request::WorktreeRemove { workspace, force }
@@ -899,12 +986,14 @@ fn main() -> Result<()> {
         Command::Pane(PaneCmd::Link { pane, command }) => {
             use jam_core::pane_links::{CloseMethod, LinkAction};
             let pane = target(pane)?;
-            let generation =
-                if is_local && std::env::var("JAM_PANE_ID").as_deref() == Ok(pane.as_str()) {
-                    std::env::var("JAM_PANE_GENERATION").ok()
-                } else {
-                    None
-                };
+            let generation = if is_local {
+                let caller = identity::caller()?;
+                caller
+                    .generation
+                    .filter(|_| caller.pane.as_ref() == Some(&pane))
+            } else {
+                None
+            };
             let action = match command {
                 LinkCmd::Add {
                     name,
