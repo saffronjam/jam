@@ -4282,31 +4282,41 @@ extension TerminalSwitchTests {
     }
     trackedModel.openShowingChanges = true
     store.expandedPreview = trackedModel
+    func comparisonWebView() -> WKWebView? {
+      child(WKWebView.self, in: window.attachedSheet?.contentView)
+    }
+    try wait("WebKit loads the Git comparison document", timeout: 15) {
+      guard let web = comparisonWebView() else { return false }
+      return web.url?.lastPathComponent == "diff.html" && !web.isLoading
+    }
     var checking = false
-    var compared = false
-    try wait(
-      "full side-by-side diff includes syntax, unchanged context, inline changes and read-only editors"
-    ) {
-      if !checking, let view = child(WKWebView.self, in: window.attachedSheet?.contentView) {
+    var missingDiff = "waiting for comparison web view"
+    try wait("side-by-side Git comparison", details: missingDiff) {
+      if !checking, let view = comparisonWebView() {
         checking = true
         view.evaluateJavaScript(
           """
-          document.querySelectorAll('.cm-editor').length === 2 &&
-          document.querySelectorAll('.cm-merge-a .jam-token2,.cm-merge-b .jam-token2').length >= 4 &&
-          document.querySelector('.cm-merge-a .cm-content')?.textContent.includes('unchanged context') &&
-          document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('42') &&
-          document.querySelectorAll('.cm-changedText').length > 0 &&
-          [...document.querySelectorAll('.cm-content')].every(e => !e.isContentEditable)
+          (() => {
+            const count = selector => document.querySelectorAll(selector).length;
+            return Object.entries({
+              editors: count('.cm-editor') === 2,
+              syntax: count('.cm-merge-a .jam-token2,.cm-merge-b .jam-token2') >= 4,
+              context: document.querySelector('.cm-merge-a .cm-content')?.textContent.includes('unchanged context'),
+              change: document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('42'),
+              inline: count('.cm-changedText') > 0,
+              readOnly: [...document.querySelectorAll('.cm-content')].every(e => !e.isContentEditable)
+            }).filter(([, passed]) => !passed).map(([name]) => name).join(', ');
+          })()
           """
-        ) { result, _ in
-          compared = result as? Bool == true
+        ) { result, error in
+          missingDiff = result as? String ?? error?.localizedDescription ?? "no JavaScript result"
           checking = false
         }
       }
-      return compared
+      return missingDiff.isEmpty
     }
     if let folder = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"],
-      let web = child(WKWebView.self, in: window.attachedSheet?.contentView)
+      let web = comparisonWebView()
     {
       var screenshot: NSImage?
       web.takeSnapshot(with: nil) { image, _ in screenshot = image }
