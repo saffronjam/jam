@@ -1,3 +1,4 @@
+mod agent_resume;
 mod tasks;
 use crate::*;
 mod pty_input;
@@ -1559,6 +1560,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "tab_appearance".into(),
                 "workspace_appearance".into(),
                 "agent_launch_permissions".into(),
+                "agent_permission_restart".into(),
                 "task_progress".into(),
                 "pane_links".into(),
                 "coordination_models".into(),
@@ -3129,6 +3131,15 @@ pub fn serve() -> Result<()> {
                                     .map(Message::Coordination);
                             }
                             let mut board = crate::coordination::Board::open()?;
+                            // Task switches, pauses and permission changes must
+                            // agree on the live worker before replacing its PTY.
+                            let _writer =
+                                matches!(value["action"].as_str(), Some("resume" | "pause"))
+                                    .then(|| tasks::WRITER.lock().unwrap());
+                            if value["action"] == "resume" && value["yolo"] == true {
+                                return agent_resume::full_access(&server, &mut board, value)
+                                    .map(Message::Coordination);
+                            }
                             if value["action"] == "sessions" {
                                 let agent =
                                     board.get(value["agent"].as_str().context("Missing agent")?)?;

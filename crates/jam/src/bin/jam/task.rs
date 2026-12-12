@@ -28,6 +28,9 @@ pub(super) enum TaskCmd {
         new_worktree: Option<String>,
         #[arg(long)]
         independent_review: bool,
+        /// Launch this worker with full access and no approval prompts.
+        #[arg(long)]
+        yolo: bool,
         /// Use the configured complex-work model.
         #[arg(long, conflicts_with = "review_of")]
         complex: bool,
@@ -80,10 +83,19 @@ fn show(endpoint: &Path, remote: Option<&str>, id: &str) -> Result<Value> {
 
 pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: bool) -> Result<()> {
     let local = remote.is_none();
+    let Message::Capabilities(capabilities) = call_at(endpoint, Request::Capabilities)? else {
+        bail!("Could not read the destination daemon's capabilities");
+    };
     ensure!(
-        matches!(call_at(endpoint,Request::Capabilities)?,Message::Capabilities(c) if c.iter().any(|s|s=="task_runs_v1")),
+        capabilities.iter().any(|s| s == "task_runs_v1"),
         "Update this machine's Jam daemon to manage task runs"
     );
+    if matches!(cmd, TaskCmd::Start { yolo: true, .. }) {
+        ensure!(
+            capabilities.iter().any(|s| s == "agent_permission_restart"),
+            "Update the destination Jam daemon before starting a task with --yolo"
+        );
+    }
     let caller = if local {
         std::env::var("JAM_AGENT_ID").ok()
     } else {
@@ -96,6 +108,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
             provider,
             new_worktree,
             independent_review,
+            yolo,
             complex,
             review_of,
             request_id,
@@ -126,6 +139,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                     new_worktree,
                     caller,
                     independent_review,
+                    yolo,
                     complex,
                     review_of,
                 },

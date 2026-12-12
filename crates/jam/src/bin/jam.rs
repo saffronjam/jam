@@ -174,6 +174,9 @@ enum CoordinateCmd {
     },
     Resume {
         agent: String,
+        /// Resume the same saved conversation in its pane with full access.
+        #[arg(long)]
+        yolo: bool,
     },
 }
 fn current_agent(a: Option<String>) -> Result<String> {
@@ -817,7 +820,20 @@ fn main() -> Result<()> {
                     serde_json::json!({"action":"instructions","agent":current_agent(agent)?})
                 }
                 Pause { agent } => serde_json::json!({"action":"pause","agent":agent}),
-                Resume { agent } => serde_json::json!({"action":"resume","agent":agent}),
+                Resume { agent, yolo } => {
+                    let mut request = serde_json::json!({"action":"resume","agent":agent});
+                    if yolo {
+                        if !matches!(call_at(&endpoint, Request::Capabilities)?, Message::Capabilities(c) if c.iter().any(|s| s == "agent_permission_restart"))
+                        {
+                            anyhow::bail!(
+                                "Update the destination Jam daemon before resuming with --yolo"
+                            );
+                        }
+                        request["yolo"] = true.into();
+                        request["caller"] = std::env::var("JAM_AGENT_ID").ok().into();
+                    }
+                    request
+                }
             };
             if supports_peer_handoff
                 && guard.0.is_none()

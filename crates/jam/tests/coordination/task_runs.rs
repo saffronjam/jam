@@ -437,37 +437,172 @@ fn task_switch_adopts_a_closed_legacy_worker_and_retries_a_held_lease() {
 #[test]
 fn task_cli_requires_daemon_support_before_sending_a_mutation() {
     use std::os::unix::net::UnixListener;
-    let tmp = tempfile::tempdir().unwrap();
-    let socket = tmp.path().join("old.sock");
-    let listener = UnixListener::bind(&socket).unwrap();
-    let daemon = std::thread::spawn(move || {
-        let (mut client, _) = listener.accept().unwrap();
-        write_frame(&mut client, &Message::Hello(VERSION.into())).unwrap();
-        let r: Request = read_frame(&mut client).unwrap();
-        assert!(
-            matches!(r, Request::Capabilities)
-                || matches!(r,Request::Client{request,..} if matches!(*request,Request::Capabilities))
-        );
-        write_frame(
-            &mut client,
-            &Message::Capabilities(vec!["coordination".into()]),
-        )
+    let start = [
+        "task",
+        "start",
+        "test",
+        "--provider",
+        "codex",
+        "--workspace",
+        "fixture",
+    ];
+    for (args, caps, expected) in [
+        (start.to_vec(), vec!["coordination"], "Update this machine"),
+        (
+            [start.as_slice(), &["--yolo"]].concat(),
+            vec!["task_runs_v1"],
+            "before starting a task",
+        ),
+        (
+            vec!["coordinate", "resume", "fixture", "--yolo"],
+            vec!["task_runs_v1"],
+            "before resuming",
+        ),
+    ] {
+        let tmp = tempfile::tempdir().unwrap();
+        let socket = tmp.path().join("old.sock");
+        let listener = UnixListener::bind(&socket).unwrap();
+        let daemon = std::thread::spawn(move || {
+            let (mut client, _) = listener.accept().unwrap();
+            write_frame(&mut client, &Message::Hello(VERSION.into())).unwrap();
+            let r: Request = read_frame(&mut client).unwrap();
+            assert!(
+                matches!(r, Request::Capabilities)
+                    || matches!(r, Request::Client{request,..} if matches!(*request, Request::Capabilities))
+            );
+            write_frame(
+                &mut client,
+                &Message::Capabilities(caps.into_iter().map(str::to_owned).collect()),
+            )
+            .unwrap();
+        });
+        let result = Command::new(env!("CARGO_BIN_EXE_jam"))
+            .env("JAM_SOCKET", socket)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains(expected));
+        daemon.join().unwrap();
+    }
+}
+
+#[test]
+fn task_start_full_access_is_explicit_and_idempotent() {
+    let f = Fixture::new();
+    install_fake_codex(&f);
+    let ws = workspace(&f);
+    let key = id();
+    let args = [
+        "start",
+        "Examine counts",
+        "--workspace",
+        &ws,
+        "--provider",
+        "codex",
+        "--request-id",
+        &key,
+        "--yolo",
+    ];
+    let task = cli(&f, &args);
+    let run = task["run"].as_str().unwrap();
+    poll_ready(&f, task["runs"][0]["pane"].as_str().unwrap(), "CODEX READY");
+    let board = f.coord(json!({"action":"list"}));
+    let agent = board["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == run)
         .unwrap();
-    });
-    let result = Command::new(env!("CARGO_BIN_EXE_jam"))
-        .env("JAM_SOCKET", socket)
-        .args([
-            "task",
+    assert_eq!(agent["bypass"], true);
+    assert_eq!(cli(&f, &args)["run"], run);
+    assert!(!run_cli(&f, None, &args[..args.len() - 1]).status.success());
+}
+
+#[test]
+fn resume_full_access_preserves_thread_and_pane_on_retries() {
+    let f = Fixture::new();
+    install_fake_codex(&f);
+    let ws = workspace(&f);
+    let task = cli(
+        &f,
+        &[
             "start",
-            "test",
+            "Read counts",
+            "--workspace",
+            &ws,
             "--provider",
             "codex",
-            "--workspace",
-            "fixture",
-        ])
-        .output()
-        .unwrap();
-    assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("Update this machine"));
-    daemon.join().unwrap();
+        ],
+    );
+    let run = task["run"].as_str().unwrap();
+    let pane = task["runs"][0]["pane"].as_str().unwrap();
+    poll_ready(&f, pane, "CODEX READY");
+    let original = f.coord(json!({"action":"list"}))["agents"][0].clone();
+    assert_ne!(original["bypass"], true);
+    let resume = || {
+        Command::new(env!("CARGO_BIN_EXE_jam"))
+            .env("JAM_SOCKET", &f.socket)
+            .env("HOME", f.dir.path())
+            .env_remove("JAM_AGENT_ID")
+            .env_remove("JAM_PANE_ID")
+            .args(["--json", "coordinate", "resume", run, "--yolo"])
+            .output()
+            .unwrap()
+    };
+    let denied = call_at(
+        &f.socket,
+        Request::Coordination(json!({
+            "action":"resume", "agent":run, "caller":run, "yolo":true
+        })),
+    );
+    assert!(
+        denied.is_err(),
+        "A restricted worker must not elevate its own run"
+    );
+    let sessions = f.dir.path().join("codex-sessions.json");
+    let saved = std::fs::read(&sessions).unwrap();
+    std::fs::write(&sessions, "{}").unwrap();
+    assert!(!resume().status.success());
+    assert_eq!(
+        f.coord(json!({"action":"list"}))["agents"][0]["run_id"],
+        original["run_id"]
+    );
+    std::fs::write(&sessions, saved).unwrap();
+    std::thread::scope(|scope| {
+        let requests = [scope.spawn(&resume), scope.spawn(&resume)];
+        for request in requests {
+            let reply = request.join().unwrap();
+            assert!(
+                reply.status.success(),
+                "{}",
+                String::from_utf8_lossy(&reply.stderr)
+            );
+        }
+    });
+    let relaunched = f.coord(json!({"action":"list"}))["agents"][0].clone();
+    assert_eq!(relaunched["pane"], pane);
+    assert_eq!(relaunched["session"], original["session"]);
+    assert_ne!(relaunched["run_id"], original["run_id"]);
+    assert_eq!(
+        cli(&f, &["show", task["id"].as_str().unwrap()])["tab"],
+        task["tab"]
+    );
+    let log = std::fs::read_to_string(f.dir.path().join("codex-log")).unwrap();
+    let launches: Vec<Value> = log
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .filter(|v| v["argv"].is_array())
+        .collect();
+    assert_eq!(launches.len(), 2);
+    assert!(
+        launches[1]["argv"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("--yolo"))
+    );
+    assert_eq!(
+        launches[1]["argv"].as_array().unwrap().last().unwrap(),
+        &original["session"]
+    );
 }

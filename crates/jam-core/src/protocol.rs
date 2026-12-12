@@ -329,6 +329,8 @@ pub enum Request {
         #[serde(default)]
         independent_review: bool,
         #[serde(default)]
+        yolo: bool,
+        #[serde(default)]
         complex: bool,
         #[serde(default)]
         review_of: Option<String>,
@@ -767,7 +769,8 @@ pub fn call_at(path: &std::path::Path, req: Request) -> Result<Message> {
     let mut s = connect_to(path).map_err(|e| diagnostic("handshake", e))?;
     // Allow time for interactive shell startup as well as the provider's own
     // calls. A slow profile must be able to return its specific startup error.
-    let provider_timeout = match req {
+    let provider_timeout = match &req {
+        Request::Coordination(v) if v["action"] == "resume" && v["yolo"] == true => Some(120),
         Request::Configure { .. } => Some(35),
         Request::StartTask { .. } | Request::SwitchTaskWorker { .. } => Some(100),
         Request::AgentModels { .. }

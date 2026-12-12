@@ -225,6 +225,20 @@ pub(crate) fn catalog(
     })
 }
 
+pub(crate) fn check_saved(rpc: &mut Rpc, session: &str) -> Result<()> {
+    let metadata = rpc
+        .call(
+            "thread/read",
+            json!({"threadId":session,"includeTurns":false}),
+        )
+        .context("Could not read the saved Codex conversation")?;
+    anyhow::ensure!(
+        metadata["thread"]["id"].as_str() == Some(session),
+        "Codex returned a different saved conversation"
+    );
+    Ok(())
+}
+
 pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
     let mut rpc = Rpc::start_in(agent, &crate::shell::Environment::current()?)?;
     let config = rpc.call(
@@ -252,15 +266,7 @@ pub(crate) fn prepare(agent: &Value, guidance: &str) -> Result<Value> {
             json!({"sandbox":result["sandbox"], "approval":result["approvalPolicy"]}),
         )
     };
-    let metadata = rpc
-        .call(
-            "thread/read",
-            json!({"threadId":session,"includeTurns":false}),
-        )
-        .context("Could not read the saved Codex conversation")?;
-    if metadata["thread"]["id"].as_str() != Some(session.as_str()) {
-        bail!("Codex returned a different saved conversation");
-    }
+    check_saved(&mut rpc, &session)?;
     Ok(
         json!({"thread":{"id":session},"model":model,"policy":policy,"jam_instructions":instructions}),
     )

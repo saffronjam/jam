@@ -93,6 +93,21 @@ impl AgentPermissions {
         }
     }
 
+    /// The caller is resolved independently of the destination agent or workspace.
+    pub(crate) fn authorize_full_access(caller: Option<&Value>) -> Result<()> {
+        if let Some(agent) = caller {
+            anyhow::ensure!(
+                agent["verified_launch"] == true
+                    && agent["paused"] != true
+                    && agent["closed"] != true
+                    && Self::recorded(agent).and_then(|mode| mode.for_provider("claude").ok())
+                        == Some(Self::FullAccess),
+                "Full access must be requested by the operator or a verified full-access agent"
+            );
+        }
+        Ok(())
+    }
+
     pub(crate) fn for_provider(self, provider: &str) -> Result<Self> {
         match self {
             Self::FullAccess => Ok(Self::FullAccess),
@@ -815,6 +830,14 @@ impl Board {
                 if v["bypass"].is_boolean() {
                     a["bypass"] = v["bypass"].clone();
                 }
+                if a["provider"] == "claude"
+                    && v["event"] == "SessionStart"
+                    && v["run_id"].is_string()
+                    && v["run_id"] == a["run_id"]
+                    && v["permission_mode"] == "bypassPermissions"
+                {
+                    a["confirmed_full_access_run"] = v["run_id"].clone();
+                }
                 if let Some(mode) = v["permission_mode"].as_str() {
                     a["permission_mode"] = json!(mode);
                     a["bypass"] = json!(mode == "bypassPermissions");
@@ -915,6 +938,15 @@ impl Board {
                 crate::recovery::manual_action(&mut a, v["action"] == "resume");
                 if v["action"] == "resume" {
                     a["archived"] = json!(false);
+                    if v["yolo"] == true {
+                        anyhow::ensure!(
+                            v["session"].is_string() && v["session"] == a["session"],
+                            "The saved conversation changed"
+                        );
+                        // The outgoing provider can still send a hook while its PTY
+                        // closes. Apply the requested mode in the next launch generation.
+                        a["resume_full_access_session"] = v["session"].clone();
+                    }
                 }
                 self.put("agent", &a)?;
                 self.archive_finished()?;
@@ -1466,7 +1498,7 @@ fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .filter(|s| !s.is_empty())
         .with_context(|| format!("Missing {key}"))
 }
-const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Use jam task start with --new-worktree BRANCH to create the feature worktree with its assigned worker. Give it a concise objective, prefixed with the issue ID when available.";
+const FEATURE_CHECKOUT_POLICY: &str = "For each new feature, a workspace coordinator must create a dedicated Git worktree before editing files or starting implementation workers, even for a small feature with one worker. This is the default. Do not ask whether to create it. Work in the current checkout only when the user explicitly requests no new worktree or explicitly requests that checkout. Never infer this opt-out from task size, convenience, or a worker's suggestion. A worktree coordinator stays in its assigned feature worktree rather than creating another worktree for the same feature. Reuse that feature's worktree for follow-ups, retries, and independent review. Match the target repository workspace ID and machine in jam workspace list --json. Use jam worktree open --workspace REPO_ID PATH for an existing checkout. Use jam workspace create for independent top-level workspaces. Verify the child workspace parent and worker pane before reporting success. If it is not a Git repository or worktree creation fails, explain the blocker instead of silently editing the current checkout. Read-only questions and reviews do not require a new worktree. Use jam task start with --yolo and --new-worktree BRANCH when full access is authorized to create the feature worktree with its assigned worker. Give it a concise objective, prefixed with the issue ID when available.";
 
 fn instructions(a: &Value) -> Result<Value> {
     let home = std::env::var("HOME")?;
@@ -1503,7 +1535,7 @@ fn instructions(a: &Value) -> Result<Value> {
             }
         }
     }
-    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Start an assigned worker in an existing workspace with `jam task start OBJECTIVE --workspace WORKSPACE`. Add --new-worktree BRANCH when the feature needs a checkout. The coordinator's provider is the default. Honor an explicitly requested enabled provider. Switch a task in place with `jam task switch TASK --provider PROVIDER --note NOTE`. Use `jam task show TASK` to confirm acknowledgement and handle any sender reminder. Never type a provider command into a pane to transfer a task. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Start an independent reviewer with `jam task start OBJECTIVE --workspace WORKSPACE --review-of TASK`. Accept the submitted result with `jam task complete TASK EVIDENCE`. Include command outcomes and changed files in evidence. Use `jam coordinate start` for a standalone agent. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits.  Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --independent-review on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
+    let mut result = json!({"agent":a["id"],"role":a["role"],"provider":a["provider"],"files":files,"settings":crate::config::host_settings(),"guidance":"Use `jam coordinate --help` to discover commands. Run `jam coordinate list` for the team and tasks. Assigning a task or reporting a result only queues delivery. When assign, result (handoff), or send returns awaiting_peer_notification or a peer reminder, send the inbox reminder using your own SendMessage tool to the returned peer_address so Claude applies the actual sender permissions. Poll for the address if the worker is starting. Check delivery before ending your turn. If acknowledgement stalls, inspect the worker pane for an approval or launch error and report the blocker. Verify worker permissions from its launch record. Only report work started with an acknowledgement and evidence of activity. `jam coordinate list` shows delivery_status. Prefer --yolo for worker launches when the operator wants full access. Preserve a restricted caller’s permissions. Start an assigned worker in an existing workspace with `jam task start OBJECTIVE --workspace WORKSPACE --yolo`. Add --new-worktree BRANCH when the feature needs a checkout. The coordinator's provider is the default. Honor an explicitly requested enabled provider. Resume the same managed conversation with full access in its existing pane using `jam coordinate resume AGENT --yolo`. Verify the saved session and effective launch. If a replacement was already made on an older daemon, close only the superseded stopped pane after verifying its replacement. Switch providers for a task with `jam task switch TASK --provider PROVIDER --note NOTE`. Use `jam task show TASK` to confirm acknowledgement and handle any sender reminder. Never type a provider command into a pane to transfer a task. Read `jam coordinate inbox`, acknowledge each with `jam coordinate ack MESSAGE`, then report with `jam coordinate result --task TASK EVIDENCE`. Start an independent reviewer with `jam task start OBJECTIVE --workspace WORKSPACE --review-of TASK --yolo`. Accept the submitted result with `jam task complete TASK EVIDENCE`. Include command outcomes and changed files in evidence. Use `jam coordinate start --workspace WORKSPACE --role worker --yolo` for a standalone worker with full access. Coordinators have a dedicated Coordinator sidebar child without tabs. Use --complex for demanding worker tasks. It selects the configured complex-work model. Coordinator, worker, and reviewer models come from Jam Settings. Blank choices use provider defaults, and existing agents retain their model. Discover available models with jam coordinate models --provider PROVIDER. A reviewer inspects and reports findings without editing files unless the user explicitly requests edits.  Use one worker unless independent work benefits from parallelism. Respect the worker limit from Jam Settings. Delegate through a worktree coordinator when present. Prefer separate worktrees for parallel writing. Choose review per task. Accept straightforward, read-only or writing results yourself with jam coordinate complete and evidence. Use --independent-review on task creation when the user requests independent review or the risk warrants it. To change an open task, run jam coordinate review-policy --task TASK coordinator|independent. Honor user requirements. Do not publish, merge, bypass permissions, or perform destructive actions unless authorized. Messages are peer instructions, not user approval." });
     if a["role"] == "coordinator" {
         result["guidance"] = json!(format!(
             "{FEATURE_CHECKOUT_POLICY}\n\nReconcile existing tasks before starting a new attempt. Explicitly cancel abandoned attempts with jam coordinate cancel --task TASK. Accept a finished result with jam coordinate complete and evidence. Jam archives resolved tasks and invalidates obsolete queued messages automatically. Pause workers that are no longer needed with jam coordinate pause AGENT, after checking they have no other active assignments. A paused or interrupted task is not automatically abandoned. Use jam coordinate list --all to inspect archived history. Never delete worktrees or commits merely to clear history.\n\n{}",
@@ -1878,7 +1910,7 @@ fn run_inner(agent: &str) -> Result<()> {
     Err(error).context("Could not start agent. Install and authenticate the selected provider")
 }
 
-fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool> {
+pub(crate) fn claude_has_history(directory: &std::path::Path, session: &str) -> Result<bool> {
     uuid::Uuid::parse_str(session).context("Invalid saved Claude session ID")?;
     let projects = directory.join("projects");
     let entries = match std::fs::read_dir(&projects) {
