@@ -1378,7 +1378,7 @@ Behaviors: `update-settings`.
 3. `('click', 'Upgrade available')`
 4. `('click', 'Details', 'disclosure')`
 5. `('visible', 'http status: 503')`
-6. `('click', 'Cancel')`
+6. `('dismiss_upgrade_error',)`
 7. `('installed_version', '0.0.4')`
 8. `('same_layout',)`
 9. `('same_pids',)`

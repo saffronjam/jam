@@ -256,6 +256,8 @@ done
         jam.save()
     elif op == "click_workspace_row":
         ui.click_workspace_row(*args)
+    elif op == "dismiss_upgrade_error":
+        ui.click("Dismiss warning" if ui.platform == "linux" else "Cancel", "button")
     elif op == "click":
         ui.click(*args)
     elif op == "context":

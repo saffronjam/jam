@@ -552,7 +552,7 @@ impl Updates {
                     Ok(Err(e)) => {
                         if let Some(desktop) = u.desktop.borrow().upgrade() {
                             dialog.close();
-                            desktop.error(&format!("Could not prepare the upgrade: {e:#}"));
+                            desktop.error(&format!("Could not prepare the Jam upgrade.\n{e:#}"));
                         } else {
                             dialog.set_title("Could not prepare the upgrade");
                             show_error(&error, &format!("{e:#}"));

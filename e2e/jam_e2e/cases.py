@@ -935,7 +935,7 @@ INTEGRATION = [
     ("UPDATE-009", "update-download-failed", [
         ("remember_pids",), ("remember_layout",),
         ("click", "Upgrade available"), ("click", "Details", "disclosure"),
-        ("visible", "http status: 503"), ("click", "Cancel"),
+        ("visible", "http status: 503"), ("dismiss_upgrade_error",),
         ("installed_version", "0.0.4"), ("same_layout",), ("same_pids",)]),
     (
         "UPDATE-010",
