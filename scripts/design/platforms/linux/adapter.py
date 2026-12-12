@@ -39,7 +39,7 @@ def build(revision):
             src.mkdir()
             with tempfile.TemporaryFile() as archive:
                 command("git", "archive", revision, "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
-                        "apps/linux", "crates", "assets", "skills/jam", "scripts", cwd=ROOT, stdout=archive)
+                        "apps", "crates", "assets", "skills/jam", "scripts", cwd=ROOT, stdout=archive)
                 archive.seek(0)
                 with tarfile.open(fileobj=archive) as tar:
                     tar.extractall(src, filter="data")

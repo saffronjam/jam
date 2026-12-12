@@ -32,6 +32,9 @@ enum Command {
     #[cfg(target_os = "macos")]
     #[command(name = "__machine-apply", hide = true)]
     MachineApply { request: String },
+    #[cfg(target_os = "linux")]
+    #[command(name = "__upgrade-appimage-payload", hide = true)]
+    UpgradeAppImagePayload,
     /// Install the release CLI symlink in ~/.local/bin.
     InstallCli,
     #[command(name = "__upgrade-apply", hide = true)]
@@ -596,6 +599,15 @@ fn main() -> Result<()> {
             }
             return Ok(());
         }
+        #[cfg(target_os = "linux")]
+        Command::UpgradeAppImagePayload => {
+            anyhow::ensure!(
+                a.remote.is_none(),
+                "Verify the AppImage payload on its host"
+            );
+            println!("{}", upgrade::appimage::verified_payload()?.display());
+            return Ok(());
+        }
         Command::UpgradeApply { journal } => return upgrade::apply(journal),
         Command::UpgradeRestore {
             journal,
@@ -1093,6 +1105,8 @@ fn main() -> Result<()> {
         | Command::UpgradeApply { .. }
         | Command::UpgradeRestore { .. }
         | Command::UpgradeRecover { .. } => unreachable!(),
+        #[cfg(target_os = "linux")]
+        Command::UpgradeAppImagePayload => unreachable!(),
     };
     let needs_models = match &r {
         Request::AgentModels { .. } => true,

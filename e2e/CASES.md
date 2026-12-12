@@ -1378,7 +1378,7 @@ Behaviors: `update-settings`.
 3. `('click', 'Upgrade available')`
 4. `('click', 'Details', 'disclosure')`
 5. `('visible', 'http status: 503')`
-6. `('click', 'Cancel')`
+6. `('dismiss_upgrade_error',)`
 7. `('installed_version', '0.0.4')`
 8. `('same_layout',)`
 9. `('same_pids',)`
@@ -1409,7 +1409,7 @@ Behaviors: `update-settings`.
 
 1. `('remember_layout',)`
 2. `('remember_pids',)`
-3. `('click', 'Recover…')`
+3. `('click', 'Recover…', 'notification_action')`
 4. `('click', 'Recover', 'button')`
 5. `('absent', 'Recover Interrupted Upgrade')`
 6. `('installed_version', '0.0.4')`
@@ -3268,7 +3268,7 @@ Behaviors: `update-settings`.
 2. `('settings', 'General')`
 3. `('enabled', 'Check for Updates…', 'button')`
 4. `('click', 'Check for Updates…', 'button')`
-5. `('visible', 'This machine requires 0.0.5')`
+5. `('required_client_version', '0.0.5')`
 6. `('visible', 'no matching published update is available')`
 7. `('absent', 'Upgrade…')`
 8. `('click', 'Cancel', 'button')`
@@ -3302,7 +3302,7 @@ Behaviors: `update-settings`.
 
 1. `('remember_layout',)`
 2. `('remember_pids',)`
-3. `('click', 'Recover…', 'button')`
+3. `('click', 'Recover…', 'notification_action')`
 4. `('enabled', 'Recover', 'button')`
 5. `('click', 'Cancel', 'button')`
 6. `('settings', 'General')`

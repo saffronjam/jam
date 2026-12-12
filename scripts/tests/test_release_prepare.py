@@ -73,6 +73,24 @@ class ReleaseTests(unittest.TestCase):
                                  '-in', str(output / 'manifest.json'), '-sigfile', str(signature)], capture_output=True)
         self.assertNotEqual(result.returncode, 0)
 
+    def test_appimage_provenance_receipt_is_covered_by_the_legacy_image_signature(self):
+        image = self.root / 'Jam-x86_64.AppImage'
+        image.write_bytes(b'fixture AppImage')
+        receipt_message = b'Jam AppImage server x86_64\n' + (b'a' * 64 + b'\n') * 3
+        with patch.object(module, 'verify_appimage', return_value=receipt_message):
+            asset = module.sign_appimage(image, '0.0.1', self.key, self.root / 'build/remote')
+        data = image.read_bytes()
+        self.assertEqual(asset['sha256'], hashlib.sha256(data).hexdigest())
+        self.assertEqual(data[-8:], b'JAMIMG01')
+        digest = hashlib.sha256(data[:-72]).hexdigest()
+        image_message = f'Jam AppImage x86_64\n0.0.1\n{digest}\n'.encode()
+        for signature, message in [(data[-136:-72], receipt_message), (data[-72:-8], image_message)]:
+            (self.root / 'sig').write_bytes(signature)
+            (self.root / 'message').write_bytes(message)
+            subprocess.run(['openssl', 'pkeyutl', '-verify', '-rawin', '-inkey', self.key,
+                            '-sigfile', self.root / 'sig', '-in', self.root / 'message'],
+                           check=True, capture_output=True)
+
     def test_wrong_trust_key_refuses_signing(self):
         (self.root / 'assets/update-public-key.hex').write_text('00' * 32)
         with self.assertRaisesRegex(ValueError, 'trust key'):

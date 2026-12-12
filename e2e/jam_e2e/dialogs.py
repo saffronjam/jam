@@ -75,7 +75,7 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
     def locate():
         current_region = region() if callable(region) else region
         image, display = screenshot(ui, prefix, current_region, terminal)
-        wanted = text.split()
+        wanted = text.replace("…", "...").split()
         matches = []
         enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
         inputs = [("", enlarged)]
@@ -100,7 +100,7 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
                 return False
             for start in range(len(words) - len(wanted) + 1):
                 run = words[start:start + len(wanted)]
-                if [word["text"] for word in run] != wanted:
+                if [word["text"].replace("…", "...") for word in run] != wanted:
                     continue
                 if len({(word["block_num"], word["par_num"], word["line_num"]) for word in run}) != 1:
                     continue

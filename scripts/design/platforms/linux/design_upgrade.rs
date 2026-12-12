@@ -14,7 +14,7 @@ fn design_download(release: &Release) -> Result<Prepared> {
         "targets": [{"endpoint":"","name":"Local","panes":["Shell","Build"],"incarnation":"fixture",
                      "build":"reference","version":env!("CARGO_PKG_VERSION")}]
     }))?;
-    Ok(Prepared::Installation(stage, plan))
+    Ok(Prepared { stage, plan })
 }
 
 impl Updates {

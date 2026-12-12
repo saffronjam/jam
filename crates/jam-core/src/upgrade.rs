@@ -11,7 +11,6 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
-#[cfg(target_os = "linux")]
 pub mod appimage;
 mod desktop;
 #[cfg(target_os = "linux")]
@@ -63,6 +62,8 @@ pub struct Target {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Plan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<appimage::Image>,
     pub installation: PathBuf,
     pub local_running: bool,
     #[serde(default)]
@@ -93,6 +94,7 @@ const PROFILE_ENV: &[&str] = &[
     "WAYLAND_DISPLAY",
     "DISPLAY",
     "DBUS_SESSION_BUS_ADDRESS",
+    "APPIMAGE_EXTRACT_AND_RUN",
 ];
 #[cfg(target_os = "macos")]
 fn relaunch(journal: &Journal) -> Result<()> {
@@ -412,6 +414,9 @@ fn verify_file(path: &Path, asset: &Asset) -> Result<()> {
 }
 impl Staged {
     fn verify_manifest(&self, key: &str) -> Result<()> {
+        if appimage::portable(&self.release) {
+            return appimage::verify(&self.archive, &self.release.version, key);
+        }
         let signed = authenticate(
             &fs::read(self.directory.join("manifest.json"))?,
             &fs::read_to_string(self.directory.join("manifest.sig"))?,
@@ -425,6 +430,9 @@ impl Staged {
 
     fn verify_cached_files(&self, key: &str) -> Result<()> {
         self.verify_manifest(key)?;
+        if appimage::portable(&self.release) {
+            return Ok(());
+        }
         anyhow::ensure!(
             self.directory.join("extracted").is_dir(),
             "Staged installation is missing"
@@ -477,6 +485,9 @@ pub fn stage(release: &Release) -> Result<Staged> {
     if semver::Version::parse(&release.version)? <= semver::Version::parse(crate::RELEASE_VERSION)?
     {
         bail!("Jam never installs an older or identical release");
+    }
+    if appimage::portable(release) {
+        return appimage::stage(release);
     }
     if cfg!(target_os = "macos") {
         let output = Command::new("/usr/bin/sw_vers")
@@ -650,30 +661,6 @@ fn probe(path: &Path, request: crate::Request) -> Result<crate::Message> {
     }
     Ok(response)
 }
-fn control(path: &Path, request: crate::Request) -> Result<()> {
-    if !matches!(
-        request,
-        crate::Request::PrepareUpgradeApproved { .. }
-            | crate::Request::AbortUpgrade { .. }
-            | crate::Request::StopUpgrade { .. }
-            | crate::Request::CommitUpgrade { .. }
-    ) {
-        bail!("Invalid upgrade control request");
-    }
-    let mut socket = std::os::unix::net::UnixStream::connect(path)?;
-    socket.set_read_timeout(Some(Duration::from_secs(10)))?;
-    socket.set_write_timeout(Some(Duration::from_secs(10)))?;
-    if !matches!(crate::read_frame::<crate::Message>(&mut socket)?,crate::Message::Hello(ref version) if version.starts_with("jam/"))
-    {
-        bail!("Unknown daemon. Left unchanged");
-    }
-    crate::write_frame(&mut socket, &request)?;
-    match crate::read_frame::<crate::Message>(&mut socket)? {
-        crate::Message::Ok => Ok(()),
-        crate::Message::Error(error) => bail!("{error}"),
-        _ => bail!("Unexpected upgrade admission response"),
-    }
-}
 pub(crate) fn session_approval(path: &Path) -> Result<serde_json::Value> {
     Ok(serde_json::to_value(admission(
         &state_target("", "", path)?,
@@ -806,13 +793,16 @@ fn app_pids(_installation: &Path) -> Result<Vec<i32>> {
     #[cfg(not(target_os = "macos"))]
     {
         let app = _installation.join(desktop::APP);
-        if !app.is_file() {
+        if !app.is_file() && !_installation.is_file() {
             return Ok(Vec::new());
         }
         Ok(fs::read_dir("/proc")?
             .filter_map(|entry| {
                 let pid = entry.ok()?.file_name().to_str()?.parse::<i32>().ok()?;
-                (desktop::process_path(pid).as_ref() == Some(&app)).then_some(pid)
+                (desktop::process_path(pid).as_ref() == Some(&app)
+                    || (_installation.is_file()
+                        && appimage::gui_path(pid, _installation).is_some()))
+                .then_some(pid)
             })
             .collect())
     }
@@ -839,7 +829,11 @@ fn check_space(staged: &Staged, installation: &Path) -> Result<()> {
     let parent = installation
         .parent()
         .context("Missing installation parent")?;
-    let installation_bytes = tree_bytes(&staged.directory.join("extracted"))?;
+    let installation_bytes = if appimage::portable(&staged.release) {
+        staged.archive.metadata()?.len()
+    } else {
+        tree_bytes(&staged.directory.join("extracted"))?
+    };
     let mut checkpoint_bytes = 0u64;
     for name in CHECKPOINT_FILES {
         match fs::metadata(state.join(name)) {
@@ -865,7 +859,13 @@ fn check_space(staged: &Staged, installation: &Path) -> Result<()> {
     Ok(())
 }
 pub fn plan(staged: &Staged) -> Result<Plan> {
-    let installation = managed(&std::env::current_exe()?)?;
+    let (installation, mut image) = if appimage::portable(&staged.release) {
+        let path = appimage::current().context("Start Jam from the AppImage to update it")?;
+        let image = appimage::installation(staged, &path)?;
+        (path, Some(image))
+    } else {
+        (managed(&std::env::current_exe()?)?, None)
+    };
     check_space(staged, &installation)?;
     let mut targets = vec![];
     let mut offline = vec![];
@@ -879,15 +879,28 @@ pub fn plan(staged: &Staged) -> Result<Plan> {
     let local_running = running && !independent_server;
     if local_running {
         let local = state_target("", "Local", &crate::socket())?;
-        let expected = if desktop::desktop_release(&staged.release) {
+        let expected = if let Some(image) = &image {
+            image.previous_daemon.clone()
+        } else if desktop::desktop_release(&staged.release) {
             installation.join(desktop::DAEMON)
         } else {
             installation.join("jamd")
         };
-        if crate::protocol::local_daemon_executable(&crate::socket())? != expected {
-            return Err(crate::server_control::OwnershipConflict.into());
-        }
-        if local.build != crate::SERVER_BUILD {
+        let actual = crate::protocol::local_daemon_executable(&crate::socket())?;
+        if actual != expected {
+            if let Some(image) = &mut image
+                && appimage::previous_daemon(&actual, &expected)?
+                && local
+                    .version
+                    .as_deref()
+                    .and_then(|v| semver::Version::parse(v).ok())
+                    .is_some_and(|v| v <= semver::Version::parse(crate::RELEASE_VERSION).unwrap())
+            {
+                image.previous_daemon = actual;
+            } else {
+                return Err(crate::server_control::OwnershipConflict.into());
+            }
+        } else if local.build != crate::SERVER_BUILD {
             bail!(
                 "Another Jam build owns the local daemon. Restart it explicitly from this installation before upgrading"
             );
@@ -902,6 +915,7 @@ pub fn plan(staged: &Staged) -> Result<Plan> {
     }
     let app_pids = app_pids(&installation)?;
     Ok(Plan {
+        image,
         installation,
         local_running,
         independent_server,
@@ -956,6 +970,7 @@ pub fn launch(staged: &Staged, plan: &Plan) -> Result<PathBuf> {
     } else {
         Command::new(&helper)
     };
+    appimage::clean_environment(&mut command);
     command
         .arg("__upgrade-apply")
         .arg(&journal)
@@ -1134,7 +1149,7 @@ fn unpack(staged: &Staged) -> Result<PathBuf> {
     }
     Ok(destination)
 }
-fn read_journal(path: &Path) -> Result<Journal> {
+fn journal_metadata(path: &Path) -> Result<Journal> {
     use std::os::unix::fs::MetadataExt;
     let info = path.symlink_metadata()?;
     if !info.is_file() || info.uid() != unsafe { libc::geteuid() } || info.mode() & 0o077 != 0 {
@@ -1144,6 +1159,10 @@ fn read_journal(path: &Path) -> Result<Journal> {
     if journal.schema != 1 {
         bail!("Unsupported upgrade journal");
     }
+    Ok(journal)
+}
+fn read_journal(path: &Path) -> Result<Journal> {
+    let journal = journal_metadata(path)?;
     journal.staged.verify_manifest(KEY)?;
     Ok(journal)
 }
@@ -1286,7 +1305,7 @@ fn owned_call(socket: &Path, executable: &Path, request: crate::Request) -> Resu
 }
 fn stop_owned_rollback_daemon(
     socket: &Path,
-    installation: &Path,
+    daemon: &Path,
     state: &Path,
     token: &str,
     version: &str,
@@ -1294,7 +1313,7 @@ fn stop_owned_rollback_daemon(
     if !crash_recovery::daemon_present(socket)? {
         return Ok(());
     }
-    let executable = fs::canonicalize(installation.join(desktop::DAEMON))?;
+    let executable = fs::canonicalize(daemon)?;
     let crate::Message::HostInfo {
         release_version,
         build,
@@ -1349,17 +1368,12 @@ fn rollback_files_at(
     after_exchange: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
     let destination = journal.plan.installation.clone();
-    let marker: serde_json::Value =
-        serde_json::from_slice(&fs::read(destination.join(desktop::MARKER))?)?;
-    if marker["version"] == journal.staged.release.version {
+    if desktop::version(journal, &destination)?
+        == semver::Version::parse(&journal.staged.release.version)?
+    {
         let previous = candidate_path(path, journal)?;
-        let previous_marker: serde_json::Value =
-            serde_json::from_slice(&fs::read(previous.join(desktop::MARKER))?)?;
-        if semver::Version::parse(
-            previous_marker["version"]
-                .as_str()
-                .context("Missing previous app version")?,
-        )? >= semver::Version::parse(&journal.staged.release.version)?
+        if desktop::version(journal, &previous)?
+            >= semver::Version::parse(&journal.staged.release.version)?
         {
             bail!("Cannot verify previous application. Installed app and state were retained");
         }
@@ -1381,7 +1395,7 @@ fn rollback_files_at(
         if !journal.plan.independent_server {
             stop_owned_rollback_daemon(
                 socket,
-                &destination,
+                &desktop::daemon_for_plan(journal, true)?,
                 state,
                 &journal.token,
                 &journal.staged.release.version,
@@ -1432,8 +1446,7 @@ fn recover_previous(path: &Path, journal: &Journal) -> Result<()> {
             &crate::socket(),
             || Ok(()),
         )?;
-        let destination = &journal.plan.installation;
-        let mut restore = Command::new(destination.join(desktop::CLI));
+        let mut restore = Command::new(desktop::cli_for(journal, false));
         restore.arg("__upgrade-restore").arg(path);
         if !path
             .parent()
@@ -1455,16 +1468,16 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
     if ["complete", "complete_with_pending"].contains(&journal.phase.as_str()) {
         return Ok(());
     }
-    let extracted = unpack(&journal.staged)?;
+
     if desktop::desktop_release(&journal.staged.release) {
         let destination = journal.plan.installation.clone();
-        let marker: serde_json::Value =
-            serde_json::from_slice(&fs::read(destination.join(desktop::MARKER))?)?;
-        let installed = semver::Version::parse(
-            marker["version"]
-                .as_str()
-                .context("Missing installed version")?,
-        )?;
+        let installed = desktop::version(journal, &destination)?;
+        if let Some(image) = &journal.plan.image {
+            anyhow::ensure!(
+                appimage::original_path(image, &destination)?,
+                "The installed AppImage changed. Reopen Jam before updating"
+            );
+        }
         let requested = semver::Version::parse(&journal.staged.release.version)?;
         if installed > requested {
             bail!("A newer Jam is already installed. Refusing to replace it");
@@ -1480,18 +1493,46 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
             if pids.iter().any(|p| !journal.plan.app_pids.contains(p)) {
                 bail!("Another Jam app started after confirmation. Confirm the upgrade again");
             }
-            if candidate.exists() {
-                fs::remove_dir_all(&candidate)?;
-            }
-            let mut copy = if cfg!(target_os = "macos") {
-                Command::new("/usr/bin/ditto")
+            if let Some(image) = &journal.plan.image {
+                use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+                let mut file = fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&candidate)?;
+                std::io::copy(&mut fs::File::open(&journal.staged.archive)?, &mut file)?;
+                file.set_permissions(fs::Permissions::from_mode(
+                    destination.metadata()?.permissions().mode() & 0o777,
+                ))?;
+                file.sync_all()?;
+                drop(file);
+                anyhow::ensure!(
+                    appimage::prepare_payload(&candidate, &journal.staged.release.version)?
+                        == image.next_daemon,
+                    "Staged server changed"
+                );
             } else {
-                let mut copy = Command::new("cp");
-                copy.args(["-a", "--reflink=auto", "--"]);
-                copy
-            };
-            run(copy.arg(extracted.join(desktop::BUNDLE)).arg(&candidate))?;
+                let extracted = unpack(&journal.staged)?;
+                if candidate.exists() {
+                    fs::remove_dir_all(&candidate)?;
+                }
+                let mut copy = if cfg!(target_os = "macos") {
+                    Command::new("/usr/bin/ditto")
+                } else {
+                    let mut copy = Command::new("cp");
+                    copy.args(["-a", "--reflink=auto", "--"]);
+                    copy
+                };
+                run(copy.arg(extracted.join(desktop::BUNDLE)).arg(&candidate))?;
+            }
             sync_tree(&candidate)?;
+            fs::File::open(candidate.parent().unwrap())?.sync_all()?;
+            if !journal.plan.independent_server {
+                anyhow::ensure!(
+                    crash_recovery::daemon_present(&crate::socket())? == journal.plan.local_running,
+                    "Local server changed after confirmation. Review the upgrade again"
+                );
+            }
             save_journal(path, journal, "prepared")?;
             if journal.plan.local_running {
                 let target = journal
@@ -1500,15 +1541,23 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
                     .iter()
                     .find(|target| target.endpoint.is_empty())
                     .context("Missing local upgrade consent")?;
-                let expected = journal.plan.installation.join(desktop::DAEMON);
+                let expected = desktop::daemon_for_plan(journal, false)?;
                 if crate::protocol::local_daemon_executable(&crate::socket())? != expected {
                     bail!("Local daemon installation changed after consent. Left unchanged");
                 }
-                control(&crate::socket(), admission(target, &journal.token))?;
+                let reply = owned_call(
+                    &crate::socket(),
+                    &expected,
+                    admission(target, &journal.token),
+                )?;
+                anyhow::ensure!(
+                    matches!(reply, crate::Message::Ok),
+                    "Unexpected upgrade admission reply"
+                );
             }
             // Only stop the exact managed app processes approved in the plan.
             for pid in &pids {
-                desktop::stop_app(*pid, &destination.join(desktop::APP))?;
+                desktop::stop_installed_app(*pid, &destination)?;
             }
             let deadline = std::time::Instant::now() + Duration::from_secs(10);
             while !app_pids(&destination)?.is_empty() {
@@ -1518,12 +1567,18 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
                 std::thread::sleep(Duration::from_millis(50));
             }
             if journal.plan.local_running {
-                control(
+                let expected = desktop::daemon_for_plan(journal, false)?;
+                let reply = owned_call(
                     &crate::socket(),
+                    &expected,
                     crate::Request::StopUpgrade {
                         token: journal.token.clone(),
                     },
                 )?;
+                anyhow::ensure!(
+                    matches!(reply, crate::Message::Ok),
+                    "Unexpected upgrade stop reply"
+                );
                 wait_stopped(&crate::socket())?;
             }
             if !journal.plan.independent_server {
@@ -1535,18 +1590,30 @@ fn apply_inner(path: &Path, journal: &mut Journal) -> Result<()> {
                     &serde_json::json!({"token":journal.token}),
                 )?;
             }
+            if let Some(image) = &journal.plan.image {
+                anyhow::ensure!(
+                    appimage::original_path(image, &destination)?,
+                    "The AppImage changed during the upgrade. Its replacement was retained"
+                );
+                appimage::verify(&destination, &image.previous_version, KEY)?;
+            }
             exchange(&destination, &candidate)?;
             save_journal(path, journal, "activated")?;
         }
-        let cli = destination.join(desktop::CLI);
+        let cli = desktop::cli_for(journal, true);
         run(Command::new(&cli).arg("__upgrade-restore").arg(path))?;
         if !journal.plan.app_pids.is_empty() {
             relaunch(journal)?;
         }
         if candidate.exists() {
-            fs::remove_dir_all(candidate)?;
+            if journal.plan.image.is_some() {
+                fs::remove_file(candidate)?;
+            } else {
+                fs::remove_dir_all(candidate)?;
+            }
         }
     } else {
+        let extracted = unpack(&journal.staged)?;
         // systemd-run places this helper in its own cgroup, outside the daemon
         // being restarted, unlike setsid alone.
         let mut installer = Command::new("python3");
@@ -1601,24 +1668,25 @@ pub fn restore_preserving_intent(path: &Path) -> Result<()> {
 fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result<()> {
     let mut journal = read_journal(path)?;
     if journal.plan.local_running {
+        let activated = crate::RELEASE_VERSION == journal.staged.release.version;
+        let expected = desktop::daemon_for_plan(&journal, activated)?;
+        let local = journal
+            .plan
+            .targets
+            .iter()
+            .find(|t| t.endpoint.is_empty())
+            .context("Missing approved local server")?;
+        let (expected_build, expected_version) = if activated {
+            (crate::SERVER_BUILD, Some(crate::RELEASE_VERSION))
+        } else {
+            (local.build.as_str(), local.version.as_deref())
+        };
         if std::os::unix::net::UnixStream::connect(crate::socket()).is_err() {
-            let exe = std::env::current_exe()?;
-            let daemon = if cfg!(target_os = "macos") {
-                exe.parent()
-                    .unwrap()
-                    .parent()
-                    .unwrap()
-                    .parent()
-                    .unwrap()
-                    .join("MacOS/jamd")
-            } else {
-                exe.parent().unwrap().join("jamd")
-            };
             let log = fs::OpenOptions::new()
                 .create(true)
                 .append(true)
                 .open(path.parent().unwrap().join("daemon.log"))?;
-            let mut cmd = Command::new(daemon);
+            let mut cmd = Command::new(&expected);
             cmd.stdin(Stdio::null())
                 .stdout(log.try_clone()?)
                 .stderr(log);
@@ -1641,13 +1709,10 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
                 ..
             }) = crate::call_at(&crate::socket(), crate::Request::HostInfo)
             {
-                let expected = desktop::daemon_for_plan(&journal, true)?;
                 if crate::protocol::local_daemon_executable(&crate::socket())? != expected {
                     bail!("Another installation owns the daemon socket. It was left unchanged");
                 }
-                if build != crate::SERVER_BUILD
-                    || release_version.as_deref() != Some(crate::RELEASE_VERSION)
-                {
+                if build != expected_build || release_version.as_deref() != expected_version {
                     bail!("Another daemon owns the socket. It was left unchanged");
                 }
                 break;
@@ -1675,25 +1740,30 @@ fn restore_inner(path: &Path, local_only: bool, preserve_intent: bool) -> Result
     } else {
         false
     };
+    if journal.plan.local_running
+        && !already_verified
+        && !held
+        && crate::RELEASE_VERSION == journal.staged.release.version
+    {
+        bail!("Upgrade boot hold is missing. Recover the installation before resuming work");
+    }
     save_journal(path, &mut journal, "local_verified")?;
-    if journal.plan.local_running && (!already_verified || held) {
-        if !held && crate::RELEASE_VERSION == journal.staged.release.version {
-            bail!("Upgrade boot hold is missing. Recover the installation before resuming work");
-        }
-        if held {
-            let expected = desktop::daemon_for_plan(&journal, true)?;
-            if !matches!(
-                owned_call(
-                    &crate::socket(),
-                    &expected,
-                    crate::Request::CommitUpgrade {
-                        token: journal.token.clone()
-                    }
-                )?,
-                crate::Message::Ok
-            ) {
-                bail!("Unexpected owned upgrade commit response");
-            }
+    if held {
+        let expected = desktop::daemon_for_plan(
+            &journal,
+            crate::RELEASE_VERSION == journal.staged.release.version,
+        )?;
+        if !matches!(
+            owned_call(
+                &crate::socket(),
+                &expected,
+                crate::Request::CommitUpgrade {
+                    token: journal.token.clone()
+                }
+            )?,
+            crate::Message::Ok
+        ) {
+            bail!("Unexpected owned upgrade commit response");
         }
     }
     if journal.plan.local_running
@@ -1780,6 +1850,7 @@ fn mac_remote_payload(staged: &Staged) -> Result<PathBuf> {
 fn restore_remotes(journal: &Journal) -> Vec<String> {
     let mut pending = vec![];
     let mut mac_payload: Option<PathBuf> = None;
+    let mut image_servers = None;
     for target in &journal.plan.targets {
         if target.endpoint.is_empty() {
             continue;
@@ -1798,7 +1869,24 @@ fn restore_remotes(journal: &Journal) -> Vec<String> {
             }
             revalidate_target(&mut target, &current)?;
             let arch = crate::remote::server_arch(&target.endpoint)?;
-            let archive = if arch == "macos-aarch64" {
+            let archive = if let Some(image) = &journal.plan.image {
+                if image_servers.is_none() {
+                    let verified = appimage::prepare_payload(
+                        &journal.staged.archive,
+                        &journal.staged.release.version,
+                    )?;
+                    anyhow::ensure!(verified == image.next_daemon, "Staged server changed");
+                    image_servers = Some(
+                        verified
+                            .parent()
+                            .unwrap()
+                            .parent()
+                            .unwrap()
+                            .join("share/jam/servers"),
+                    );
+                }
+                crate::server_control::artifact(image_servers.as_ref().unwrap(), &arch)?.0
+            } else if arch == "macos-aarch64" {
                 if mac_payload.is_none() {
                     mac_payload = Some(mac_remote_payload(&journal.staged)?);
                 }
@@ -1850,7 +1938,7 @@ fn restore_remotes(journal: &Journal) -> Vec<String> {
 }
 /// Read progress without exposing provider data or requiring another network request.
 pub fn status(path: &Path) -> Result<serde_json::Value> {
-    let journal = read_journal(path)?;
+    let journal = journal_metadata(path)?;
     Ok(
         serde_json::json!({"version":journal.staged.release.version,"phase":journal.phase,"error":journal.error}),
     )
@@ -1870,25 +1958,9 @@ pub fn cli(check_only: bool, yes: bool, json: bool) -> Result<()> {
         }
         return Ok(());
     }
-    #[cfg(target_os = "linux")]
-    if appimage::current().is_some() {
-        let release = result.release.context("Missing release")?;
-        appimage::Update::download(&release)?.apply(false)?;
-        if json {
-            println!(
-                "{}",
-                serde_json::json!({"version": release.version, "updated": true})
-            );
-        } else {
-            println!(
-                "Updated Jam to {}. Reopen the AppImage to use it.",
-                release.version
-            );
-        }
-        return Ok(());
+    if appimage::current().is_none() {
+        managed(&std::env::current_exe()?)?;
     }
-    // Refuse developer/unmanaged locations before downloading anything.
-    managed(&std::env::current_exe()?)?;
     let staged = stage(result.release.as_ref().unwrap())?;
     let plan = plan(&staged)?;
     eprintln!(
@@ -2022,6 +2094,7 @@ mod tests {
             },
         };
         let plan = Plan {
+            image: None,
             installation: crate::state_dir().join("untouched"),
             local_running: false,
             independent_server: false,

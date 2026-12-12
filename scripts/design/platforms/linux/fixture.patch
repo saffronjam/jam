@@ -161,21 +161,21 @@
  impl Prepared {
      fn download(release: &Release) -> Result<Self> {
 +        if std::env::var_os("DESIGN_SCENE").is_some() { return design_download(release); }
-         if upgrade::appimage::current().is_some() {
-             return Ok(Self::Image(upgrade::appimage::Update::download(release)?));
-         }
+         let staged = upgrade::stage_for_app(release)?;
+         let plan = upgrade::plan(&staged)?;
+         Ok(Self {
 @@ -26,6 +27,10 @@
      }
  
-     fn apply(self) -> Result<Option<PathBuf>> {
+     fn apply(self) -> Result<PathBuf> {
 +        if std::env::var_os("DESIGN_SCENE").is_some() {
 +            std::thread::park();
 +            anyhow::bail!("fixture update interrupted")
 +        }
-         match self {
-             Self::Image(update) => {
-                 update.apply(true)?;
-@@ -120,7 +125,7 @@
+         let current = upgrade::plan(&self.stage)?;
+         anyhow::ensure!(
+             serde_json::to_value(&self.plan)? == serde_json::to_value(current)?,
+@@ -113,7 +118,7 @@
              view,
              chip,
              options,
@@ -184,7 +184,7 @@
                  || upgrade::managed_installation().is_ok(),
              automatic: Cell::new(true),
              checking: Default::default(),
-@@ -743,3 +748,5 @@
+@@ -766,3 +771,5 @@
          });
      }
  }

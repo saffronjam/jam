@@ -268,6 +268,8 @@ done
         jam.save()
     elif op == "click_workspace_row":
         ui.click_workspace_row(*args)
+    elif op == "dismiss_upgrade_error":
+        ui.click("Dismiss warning" if ui.platform == "linux" else "Cancel", "button")
     elif op == "click":
         ui.click(*args)
     elif op == "context":
@@ -286,6 +288,9 @@ done
         ui.input_source(*args)
     elif op == "restore_input_source":
         ui.restore_input_source()
+    elif op == "required_client_version":
+        product = "Jam " if ui.platform == "linux" else ""
+        ui.expect(f"This machine requires {product}{args[0]}")
     elif op == "visible":
         ui.expect(*args)
     elif op == "server_unresponsive":

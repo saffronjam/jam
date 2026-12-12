@@ -935,7 +935,7 @@ INTEGRATION = [
     ("UPDATE-009", "update-download-failed", [
         ("remember_pids",), ("remember_layout",),
         ("click", "Upgrade available"), ("click", "Details", "disclosure"),
-        ("visible", "http status: 503"), ("click", "Cancel"),
+        ("visible", "http status: 503"), ("dismiss_upgrade_error",),
         ("installed_version", "0.0.4"), ("same_layout",), ("same_pids",)]),
     (
         "UPDATE-010",
@@ -960,7 +960,7 @@ INTEGRATION = [
         [
             ("remember_layout",),
             ("remember_pids",),
-            ("click", "Recover…"),
+            ("click", "Recover…", "notification_action"),
             ("click", "Recover", "button"),
             ("absent", "Recover Interrupted Upgrade"),
             ("installed_version", "0.0.4"),
@@ -2633,7 +2633,7 @@ case(
     ("settings", "General"),
     ("enabled", "Check for Updates…", "button"),
     ("click", "Check for Updates…", "button"),
-    ("visible", "This machine requires 0.0.5"),
+    ("required_client_version", "0.0.5"),
     ("visible", "no matching published update is available"),
     ("absent", "Upgrade…"),
     ("click", "Cancel", "button"),
@@ -2667,7 +2667,7 @@ case(
     "Settings opens one recovery sheet for an actual unfinished app upgrade",
     ("remember_layout",),
     ("remember_pids",),
-    ("click", "Recover…", "button"),
+    ("click", "Recover…", "notification_action"),
     ("enabled", "Recover", "button"),
     ("click", "Cancel", "button"),
     ("settings", "General"),

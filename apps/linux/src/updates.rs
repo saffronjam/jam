@@ -10,36 +10,28 @@ use std::{
     time::Duration,
 };
 
-enum Prepared {
-    Installation(Staged, Plan),
-    Image(upgrade::appimage::Update),
+struct Prepared {
+    stage: Staged,
+    plan: Plan,
 }
 
 impl Prepared {
     fn download(release: &Release) -> Result<Self> {
-        if upgrade::appimage::current().is_some() {
-            return Ok(Self::Image(upgrade::appimage::Update::download(release)?));
-        }
         let staged = upgrade::stage_for_app(release)?;
         let plan = upgrade::plan(&staged)?;
-        Ok(Self::Installation(staged, plan))
+        Ok(Self {
+            stage: staged,
+            plan,
+        })
     }
 
-    fn apply(self) -> Result<Option<PathBuf>> {
-        match self {
-            Self::Image(update) => {
-                update.apply(true)?;
-                Ok(None)
-            }
-            Self::Installation(stage, approved) => {
-                let current = upgrade::plan(&stage)?;
-                anyhow::ensure!(
-                    serde_json::to_value(&approved)? == serde_json::to_value(current)?,
-                    "Sessions changed after confirmation. Review the upgrade again."
-                );
-                Ok(Some(upgrade::launch(&stage, &approved)?))
-            }
-        }
+    fn apply(self) -> Result<PathBuf> {
+        let current = upgrade::plan(&self.stage)?;
+        anyhow::ensure!(
+            serde_json::to_value(&self.plan)? == serde_json::to_value(current)?,
+            "Sessions changed after confirmation. Review the upgrade again."
+        );
+        upgrade::launch(&self.stage, &self.plan)
     }
 }
 
@@ -191,7 +183,7 @@ impl Updates {
             }
             let journal = read_preference("last-desktop-upgrade");
             if !journal.is_empty() {
-                u.watch(PathBuf::from(journal));
+                u.watch(PathBuf::from(journal), false);
             }
             if u.automatic.get() && u.managed {
                 u.check_for(None, false);
@@ -532,26 +524,21 @@ impl Updates {
                 match result {
                     Ok(Ok(update)) => {
                         dialog.set_title(&format!("Jam {version}"));
-                        if let Prepared::Installation(_, plan) = &update {
-                            body.append(&text("Jam will restart. Running shell jobs may stop. Workspace layouts and saved agent conversations will be preserved."));
-                            for t in &plan.targets {
-                                let n = t.panes.len();
-                                body.append(&text(&format!(
-                                    "{} · {n} running terminal{}",
-                                    t.name,
-                                    if n == 1 { "" } else { "s" }
-                                )));
-                            }
-                            if !plan.offline.is_empty() {
-                                body.append(&text(&format!(
-                                    "Offline machines require separate confirmation: {}",
-                                    plan.offline.join(", ")
-                                )));
-                            }
-                        } else {
-                            body.append(&text(
-                                "Restart Jam to use the update. Running terminals stay open.",
-                            ));
+                        let plan = &update.plan;
+                        body.append(&text("Jam will restart. Running shell jobs may stop. Workspace layouts and saved agent conversations will be preserved."));
+                        for t in &plan.targets {
+                            let n = t.panes.len();
+                            body.append(&text(&format!(
+                                "{} · {n} running terminal{}",
+                                t.name,
+                                if n == 1 { "" } else { "s" }
+                            )));
+                        }
+                        if !plan.offline.is_empty() {
+                            body.append(&text(&format!(
+                                "Offline machines require separate confirmation: {}",
+                                plan.offline.join(", ")
+                            )));
                         }
                         prepared.replace(Some(update));
                         confirm.set_sensitive(true);
@@ -565,7 +552,7 @@ impl Updates {
                     Ok(Err(e)) => {
                         if let Some(desktop) = u.desktop.borrow().upgrade() {
                             dialog.close();
-                            desktop.error(&format!("Could not prepare the upgrade: {e:#}"));
+                            desktop.error(&format!("Could not prepare the Jam upgrade.\n{e:#}"));
                         } else {
                             dialog.set_title("Could not prepare the upgrade");
                             show_error(&error, &format!("{e:#}"));
@@ -606,17 +593,14 @@ impl Updates {
                     #[weak]
                     spinner,
                     async move {
+                        let restarting = update.plan.local_running;
                         let launched = gio::spawn_blocking(move || update.apply()).await;
                         dialog.set_can_close(true);
                         spinner.set_visible(false);
                         match launched {
                             Ok(Ok(journal)) => {
                                 dialog.close();
-                                if let Some(path) = journal {
-                                    u.launched(&path);
-                                } else if let Some(app) = gio::Application::default() {
-                                    app.quit();
-                                }
+                                u.launched(&journal, restarting);
                             }
                             Ok(Err(e)) => {
                                 dialog.set_title(&e.to_string());
@@ -669,7 +653,7 @@ impl Updates {
                                 }
                                 dialog.close();
                                 u.refresh();
-                                u.launched(&path);
+                                u.launched(&path, false);
                             }
                             Ok(Err(e)) => dialog.set_title(&e.to_string()),
                             Err(_) => dialog.set_title("Could not start recovery"),
@@ -679,7 +663,10 @@ impl Updates {
             }
         ));
     }
-    fn launched(self: &Rc<Self>, path: &Path) {
+    fn launched(self: &Rc<Self>, path: &Path, restarting: bool) {
+        if restarting && let Some(desktop) = self.desktop.borrow().upgrade() {
+            desktop.session.set_local_server_restarting(true);
+        }
         if let Err(e) = path
             .to_str()
             .context("Invalid journal path")
@@ -687,9 +674,9 @@ impl Updates {
         {
             self.error.replace(e.to_string());
         }
-        self.watch(path.to_owned());
+        self.watch(path.to_owned(), restarting);
     }
-    fn watch(self: &Rc<Self>, path: PathBuf) {
+    fn watch(self: &Rc<Self>, path: PathBuf, restarting: bool) {
         if path.parent().and_then(Path::parent)
             != Some(jam_core::state_dir().join("upgrades").as_path())
         {
@@ -700,6 +687,9 @@ impl Updates {
             loop {
                 glib::timeout_future(Duration::from_millis(500)).await;
                 let Some(u) = weak.upgrade() else { break };
+                let Some(desktop) = u.desktop.borrow().upgrade() else {
+                    break;
+                };
                 if u.recovery
                     .borrow()
                     .as_ref()
@@ -708,9 +698,6 @@ impl Updates {
                     break;
                 }
                 let copy = path.clone();
-                let Some(desktop) = u.desktop.borrow().upgrade() else {
-                    break;
-                };
                 let status = match gio::spawn_blocking(move || upgrade::status(&copy)).await {
                     Ok(Ok(status)) => status,
                     result => {
@@ -723,7 +710,7 @@ impl Updates {
                             glib::clone!(
                                 #[weak]
                                 u,
-                                move || u.watch(path.clone())
+                                move || u.watch(path.clone(), false)
                             ),
                         );
                         break;
@@ -770,6 +757,11 @@ impl Updates {
                 let _ = save_preference("last-desktop-upgrade", "");
                 u.refresh();
                 break;
+            }
+            if restarting
+                && let Some(desktop) = weak.upgrade().and_then(|u| u.desktop.borrow().upgrade())
+            {
+                desktop.session.set_local_server_restarting(false);
             }
         });
     }
