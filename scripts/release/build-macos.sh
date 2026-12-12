@@ -16,6 +16,7 @@ elif [[ $# != 0 ]]; then
   echo 'Usage: build-macos.sh [--compile-only | --package-only | --fixture-services]' >&2
   exit 2
 fi
+package_args=(--release --prebuilt-server)
 if [[ $mode != package ]]; then
   python3 scripts/bootstrap.py
   export PATH="$PWD/.cache/zig:$HOME/.cargo/bin:$PATH"
@@ -25,13 +26,18 @@ if [[ $mode != package ]]; then
   touch apps/macos/Sources/CJam/shim.c
   (cd apps/macos && swift build -c release)
   python3 scripts/release/notices.py
+  if [[ $mode == compile || $(uname -m) == arm64 ]]; then
+    python3 scripts/package-macos.py --produce-server
+  else
+    package_args=(--release)
+  fi
 fi
 if [[ $mode == compile ]]; then exit 0; fi
 # Both shipped server architectures must have produced readable snapshots.
 for arch in aarch64 x86_64; do
   target/release/examples/snapshot_fixture verify "build/remote/$arch.snapshot"
 done
-python3 scripts/package-macos.py --release
+python3 scripts/package-macos.py "${package_args[@]}"
 mkdir -p build/release
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
 ditto -c -k --sequesterRsrc --keepParent build/packaging/Jam.app "build/release/Jam-v${version}-macos-arm64.zip"

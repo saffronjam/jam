@@ -12,7 +12,7 @@ fn visit(path: &Path, root: &Path, files: &mut Vec<std::path::PathBuf>) {
 fn main() {
     let root = Path::new("../..");
     let mut files = vec!["Cargo.lock".into(), "Cargo.toml".into()];
-    for directory in ["crates/jam-core/src", "crates/jam/src"] {
+    for directory in ["crates/jam-core/src", "crates/jam-vt/src", "crates/jam/src"] {
         visit(&root.join(directory), root, &mut files);
     }
     files.sort();

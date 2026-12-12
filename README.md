@@ -10,5 +10,6 @@ Download Jam from the [latest release](https://github.com/saffronjam/jam/release
 
 - **macOS 14+ · Apple Silicon** — Unzip the Mac download and move `Jam.app` to `~/Applications`.
 - **Linux · x86-64 Wayland** — Make `Jam-x86_64.AppImage` executable and run it. Requires glibc 2.39+.
+- **Android · ARM64** — Open the Android APK on your phone to install or update Jam. Existing installs keep their saved machines.
 
 [Getting started](docs/getting-started.md) · [Remote workspaces](docs/remote-workspaces.md) · [Agent coordinators](docs/coordinators.md) · [Build from source](docs/development.md)

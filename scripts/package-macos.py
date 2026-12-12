@@ -67,11 +67,16 @@ def publish_bundle(staged, destination):
     return retain_running_bundle(staged, destination)
 
 
-def mac_server_payload(contents):
-    directory = contents / 'Resources/remote'
+def server_files(contents):
+    return {
+        'jam': contents / 'Resources/bin/jam',
+        'jamd': contents / 'MacOS/jamd',
+        'SKILL.md': contents / 'Resources/bin/SKILL.md',
+    }
+
+
+def write_server_payload(directory, files):
     directory.mkdir(exist_ok=True, parents=True)
-    files = {'jam': contents/'Resources/bin/jam', 'jamd': contents/'MacOS/jamd',
-             'SKILL.md': contents/'Resources/bin/SKILL.md'}
     digests = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
     info = json.loads(subprocess.check_output([files['jamd'], '--build-info']))
     if info['arch'] != 'aarch64':
@@ -87,15 +92,37 @@ def mac_server_payload(contents):
         archive.add(manifest, arcname='manifest.json')
 
 
-def assemble(staged, release):
+def mac_server_payload(contents):
+    write_server_payload(contents / 'Resources/remote', server_files(contents))
+
+
+def sign_binary(path):
+    subprocess.run(['codesign', '--force', '--sign', '-', str(path)], check=True)
+
+
+def produce_release_server():
+    if os.uname().machine != 'arm64':
+        raise RuntimeError('The release server requires Apple Silicon')
+    directory = ROOT / 'build/signed-server'
+    directory.mkdir(parents=True, exist_ok=True)
+    files = {'SKILL.md': ROOT / 'skills/jam/SKILL.md'}
+    for binary in ('jam', 'jamd'):
+        files[binary] = directory / binary
+        shutil.copy2(ROOT / 'target/release' / binary, files[binary])
+        sign_binary(files[binary])
+    write_server_payload(ROOT / 'build/remote', files)
+
+
+def assemble(staged, release, prebuilt_server=False):
     profile = 'release' if release else 'debug'
     version = tomllib.loads((ROOT / 'Cargo.toml').read_text())['workspace']['package']['version']
     contents = staged / 'Contents'
+    server_dir = 'build/signed-server' if prebuilt_server else f'target/{profile}'
     files = {
         f'apps/macos/.build/{profile}/Jam': 'MacOS/Jam',
-        f'target/{profile}/jamd': 'MacOS/jamd',
+        f'{server_dir}/jamd': 'MacOS/jamd',
         # Jam and jam cannot share a directory on case-insensitive macOS disks.
-        f'target/{profile}/jam': 'Resources/bin/jam',
+        f'{server_dir}/jam': 'Resources/bin/jam',
         'skills/jam/SKILL.md': 'Resources/bin/SKILL.md',
         'assets/fonts/OFL.txt': 'Resources/licenses/JetBrainsMono-OFL.txt',
         'apps/macos/Info.plist': 'Info.plist',
@@ -141,11 +168,16 @@ def assemble(staged, release):
     iconset = staged.parent / 'Jam.iconset'
     subprocess.run(['swift', str(ROOT / 'scripts/release/icon.swift'), str(ROOT / 'assets/jam.svg'), str(iconset)], check=True)
     subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(contents / 'Resources/Jam.icns')], check=True)
-    # Copied signatures cannot seal this assembled app. Every build needs a
-    # fresh resource seal after all executables, resources and plist changes.
-    for binary in ('MacOS/Jam', 'MacOS/jamd', 'Resources/bin/jam'):
-        subprocess.run(['codesign', '--force', '--sign', '-', str(contents / binary)], check=True)
-    mac_server_payload(contents)
+    sign_binary(contents / 'MacOS/Jam')
+    if prebuilt_server:
+        manifest = json.loads((contents / 'Resources/remote/macos-aarch64.json').read_text())
+        for name, path in server_files(contents).items():
+            if hashlib.sha256(path.read_bytes()).hexdigest() != manifest['files'][name]:
+                raise ValueError(f'Bundled {name} differs from the signed macOS server')
+    else:
+        for name in ('MacOS/jamd', 'Resources/bin/jam'):
+            sign_binary(contents / name)
+        mac_server_payload(contents)
     subprocess.run(['codesign', '--force', '--sign', '-', str(staged)], check=True)
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(staged)], check=True)
 
@@ -153,7 +185,14 @@ def assemble(staged, release):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release', action='store_true')
+    parser.add_argument('--produce-server', action='store_true', help='Stage signed release binaries and their server archive')
+    parser.add_argument('--prebuilt-server', action='store_true', help='Package the signed release server from the compile job')
     args = parser.parse_args()
+    if args.produce_server:
+        produce_release_server()
+        return
+    if args.prebuilt_server and not args.release:
+        parser.error('--prebuilt-server requires --release')
     bundle = ROOT / ('build/packaging/Jam.app' if args.release else 'build/Jam.app')
     bundle.parent.mkdir(parents=True, exist_ok=True)
     # Serializes independent builds, including the existence/swap decision.
@@ -162,7 +201,7 @@ def main():
         prune_retired_bundles(bundle)
         with tempfile.TemporaryDirectory(prefix='.jam-package-', dir=bundle.parent) as directory:
             staged = pathlib.Path(directory) / 'Jam.app'
-            assemble(staged, args.release)
+            assemble(staged, args.release, args.prebuilt_server)
             publish_bundle(staged, bundle)
             # Live bundles have moved out of staging. Their executable paths
             # and resources survive until a later build sees no remaining users.

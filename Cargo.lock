@@ -1640,6 +1640,7 @@ dependencies = [
  "crossbeam-channel",
  "ed25519-dalek",
  "fs2",
+ "jam-vt",
  "libc",
  "libghostty-vt",
  "percent-encoding",
@@ -1679,6 +1680,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-mobile-vt"
+version = "0.0.17"
+dependencies = [
+ "jam-vt",
+ "libghostty-vt",
+ "serde_json",
+]
+
+[[package]]
 name = "jam-native"
 version = "0.0.17"
 dependencies = [
@@ -1703,6 +1713,16 @@ dependencies = [
  "raw-window-handle",
  "wgpu",
  "winit",
+]
+
+[[package]]
+name = "jam-vt"
+version = "0.0.17"
+dependencies = [
+ "anyhow",
+ "libghostty-vt",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

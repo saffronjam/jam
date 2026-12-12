@@ -19,6 +19,7 @@ class BuildIdentityTests(unittest.TestCase):
                        check=True, capture_output=True, timeout=30)
         for name, content in {
             'Cargo.toml': 'same package', 'Cargo.lock': 'same dependencies',
+            'crates/jam-vt/src/lib.rs': 'same terminal engine',
             'crates/jam-core/src/lib.rs': 'same core', 'crates/jam/src/main.rs': 'same CLI',
         }.items():
             path = cls.root / name

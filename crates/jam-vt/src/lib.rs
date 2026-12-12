@@ -5,6 +5,61 @@ use libghostty_vt::{
     render::{CellIterator, RenderState, RowIterator},
 };
 use serde::{Deserialize, Serialize};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+// Capture the last completed frame at DEC 2026 boundaries, which can occur
+// several times inside a single PTY read. The callback stays on the VT thread.
+#[derive(Default)]
+pub struct RenderHold {
+    pub started: Option<Instant>,
+    boundary: Option<TerminalFrame>,
+}
+pub type HeldFrame = std::rc::Rc<std::cell::RefCell<RenderHold>>;
+
+pub fn observe_render_hold(
+    term: &mut Terminal<'static, 'static>,
+    visible: Arc<AtomicBool>,
+) -> Result<HeldFrame> {
+    let hold = HeldFrame::default();
+    if term.mode(libghostty_vt::mode::Mode::SYNC_OUTPUT)? {
+        // An attachment snapshot may have been taken mid-redraw.
+        hold.borrow_mut().started = Some(Instant::now());
+    }
+    let capture = hold.clone();
+    term.on_render_hold(move |term, held| {
+        if let Ok(mut state) = capture.try_borrow_mut() {
+            state.started = held.then(Instant::now);
+            state.boundary = if held && visible.load(Ordering::Relaxed) {
+                frame(term).ok()
+            } else {
+                None
+            };
+        }
+    })?;
+    Ok(hold)
+}
+
+pub fn complete_frame(
+    term: &mut Terminal<'static, 'static>,
+    hold: &HeldFrame,
+    visible: bool,
+) -> Result<Option<TerminalFrame>> {
+    let mut state = hold.borrow_mut();
+    if let Some(start) = state.started {
+        if start.elapsed() < Duration::from_secs(1) {
+            return Ok(state.boundary.take().filter(|_| visible));
+        }
+        term.set_mode(libghostty_vt::mode::Mode::SYNC_OUTPUT, false)?;
+        *state = RenderHold::default();
+    }
+    visible.then(|| frame(term)).transpose()
+}
+
 pub const DEFAULT_BACKGROUND: [u8; 3] = [18, 21, 28];
 pub const DEFAULT_FOREGROUND: [u8; 3] = [220, 224, 235];
 
@@ -122,6 +177,10 @@ impl TerminalFrame {
         )
     }
 }
+pub fn restore(bytes: &[u8]) -> Result<Terminal<'static, 'static>> {
+    Ok(libghostty_vt::snapshot::Decoder::new_buf(bytes)?.decode()?)
+}
+
 pub fn terminal(cols: u16, rows: u16) -> Result<Terminal<'static, 'static>> {
     let mut t = Terminal::new(cols, rows)?;
     t.set_default_bg_color(Some(libghostty_vt::color::Rgb {
