@@ -40,7 +40,9 @@ pub(super) fn app_process() -> bool {
 }
 
 pub(super) fn desktop_release(release: &Release) -> bool {
-    cfg!(target_os = "macos") || release.assets.iter().any(|a| a.platform == "linux-desktop")
+    cfg!(target_os = "macos")
+        || appimage::portable(release)
+        || release.assets.iter().any(|a| a.platform == "linux-desktop")
 }
 
 #[cfg(target_os = "linux")]
@@ -54,6 +56,14 @@ pub(super) fn managed_root() -> Result<PathBuf> {
 }
 
 pub(super) fn daemon_for_plan(journal: &Journal, activated: bool) -> Result<PathBuf> {
+    if let Some(image) = &journal.plan.image {
+        return Ok(if activated {
+            &image.next_daemon
+        } else {
+            &image.previous_daemon
+        }
+        .clone());
+    }
     if desktop_release(&journal.staged.release) {
         return Ok(journal.plan.installation.join(DAEMON));
     }
@@ -138,13 +148,47 @@ pub(super) fn exchange(a: &Path, b: &Path) -> Result<()> {
 #[cfg(target_os = "linux")]
 pub(super) fn relaunch(journal: &Journal) -> Result<()> {
     if app_pids(&journal.plan.installation)?.is_empty() {
-        Command::new(journal.plan.installation.join(APP))
-            .arg("--restore-session")
-            .envs(&journal.environment)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+        Command::new(if journal.plan.image.is_some() {
+            journal.plan.installation.clone()
+        } else {
+            journal.plan.installation.join(APP)
+        })
+        .arg("--restore-session")
+        .envs(&journal.environment)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
     }
     Ok(())
+}
+
+pub(super) fn version(journal: &Journal, path: &Path) -> Result<semver::Version> {
+    if let Some(image) = &journal.plan.image {
+        return image.version(path, &journal.staged.release.version);
+    }
+    crash_recovery::installed_version(path)
+}
+
+pub(super) fn cli_for(journal: &Journal, activated: bool) -> PathBuf {
+    if let Some(image) = &journal.plan.image {
+        let daemon = if activated {
+            &image.next_daemon
+        } else {
+            &image.bundled_daemon
+        };
+        return daemon.with_file_name("jam");
+    }
+    journal.plan.installation.join(CLI)
+}
+
+pub(super) fn stop_installed_app(pid: i32, path: &Path) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if path.is_file() {
+        if let Some(exe) = appimage::gui_path(pid, path) {
+            stop_app(pid, &exe)?;
+        }
+        return Ok(());
+    }
+    stop_app(pid, &path.join(APP))
 }

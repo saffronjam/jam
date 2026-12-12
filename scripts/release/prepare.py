@@ -58,22 +58,36 @@ def verify_appimage(image, version, servers):
     verify_bundled_servers(lambda name: read(f'usr/share/jam/servers/{name}'), servers)
     if read('usr/bin/SKILL.md') != (ROOT / 'skills/jam/SKILL.md').read_bytes():
         raise ValueError('Bundled agent skill differs from this release')
+    generation = read('server-id').decode().strip()
+    if not re.fullmatch('[a-f0-9]{64}', generation):
+        raise ValueError('Invalid AppImage server generation')
+    daemon_hash = hashlib.sha256(read('usr/bin/jamd')).hexdigest()
+    cli_hash = hashlib.sha256(read('usr/bin/jam')).hexdigest()
+    return f'Jam AppImage server x86_64\n{generation}\n{daemon_hash}\n{cli_hash}\n'.encode()
 
+
+def signature(key, message):
+    with tempfile.NamedTemporaryFile() as input_file:
+        input_file.write(message)
+        input_file.flush()
+        result = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-rawin',
+                                         '-inkey', str(key), '-in', input_file.name])
+    if len(result) != 64:
+        raise ValueError('Invalid Ed25519 signature length')
+    return result
 
 
 def sign_appimage(image, version, key, servers):
-    verify_appimage(image, version, servers)
+    receipt = signature(key, verify_appimage(image, version, servers))
     with image.open('rb+') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-        with tempfile.NamedTemporaryFile() as message:
-            message.write(f'Jam AppImage x86_64\n{version}\n{digest}\n'.encode())
-            message.flush()
-            signature = subprocess.check_output(['openssl', 'pkeyutl', '-sign', '-rawin',
-                                                 '-inkey', str(key), '-in', message.name])
-        if len(signature) != 64:
-            raise ValueError('Invalid Ed25519 signature length')
+        # Keep the existing whole-image signature last for earlier clients.
         stream.seek(0, os.SEEK_END)
-        stream.write(signature + b'JAMIMG01')
+        stream.write(receipt)
+        stream.seek(0)
+        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        message = f'Jam AppImage x86_64\n{version}\n{digest}\n'.encode()
+        stream.seek(0, os.SEEK_END)
+        stream.write(signature(key, message) + b'JAMIMG01')
     with image.open('rb') as stream:
         return {'name': image.name, 'sha256': hashlib.file_digest(stream, 'sha256').hexdigest()}
 

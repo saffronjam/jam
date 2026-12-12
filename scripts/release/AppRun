@@ -20,10 +20,23 @@ if [ ! -d "$server" ]; then
     rm -rf -- "$tmp"
     trap - EXIT
 fi
+# The release signer places a detached server signature immediately before
+# the whole-image signature. An unsigned build can populate the same cache.
+if [ ! -f "$server/server.sig" ] && [ -f "${APPIMAGE:-}" ] && tail -c 8 -- "$APPIMAGE" | grep -axq JAMIMG01; then
+    receipt=$(mktemp "$server/.receipt-XXXXXXXX")
+    trap 'rm -f -- "$receipt"' EXIT
+    tail -c 136 -- "$APPIMAGE" | head -c 64 > "$receipt"
+    mv -T -- "$receipt" "$server/server.sig"
+    trap - EXIT
+fi
 export JAM_DAEMON="$server/bin/jamd"
 if [ -n "${APPIMAGE:-}" ]; then
     JAM_APPIMAGE_ID=$(stat -Lc '%d:%i' -- "$APPIMAGE")
     export JAM_APPIMAGE_ID
+fi
+# The signed updater prepares the detached payload without starting a GUI or daemon.
+if [ "${1:-}" = --jam-upgrade-payload ]; then
+    exec "$appdir/usr/bin/jam" __upgrade-appimage-payload
 fi
 if [ "${1:-}" = --cli ]; then
     shift

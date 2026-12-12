@@ -96,7 +96,7 @@ fn pending_entries(directory: &Path, current: Option<&Path>) -> Result<Vec<Pendi
         {
             continue;
         }
-        let journal = read_journal(&path)?;
+        let journal = journal_metadata(&path)?;
         if !terminal(&journal.phase) {
             result.push(Pending {
                 journal: path,
@@ -148,6 +148,7 @@ pub fn launch_recovery(path: &Path) -> Result<PathBuf> {
     } else {
         Command::new(helper)
     };
+    appimage::clean_environment(&mut command);
     command
         .arg("__upgrade-recover")
         .arg(path)
@@ -214,7 +215,7 @@ pub(super) fn daemon_present(socket: &Path) -> Result<bool> {
         }
     }
 }
-fn installed_version(path: &Path) -> Result<semver::Version> {
+pub(super) fn installed_version(path: &Path) -> Result<semver::Version> {
     let marker: serde_json::Value = serde_json::from_slice(&fs::read(path.join(desktop::MARKER))?)?;
     Ok(semver::Version::parse(
         marker["version"]
@@ -310,7 +311,7 @@ fn recover_desktop(
     socket: &Path,
 ) -> Result<()> {
     let destination = journal.plan.installation.clone();
-    let installed = installed_version(&destination)?;
+    let installed = desktop::version(journal, &destination)?;
     let requested = semver::Version::parse(&journal.staged.release.version)?;
     let preserve_intent = journal.phase == "staged"
         || matches!(
@@ -331,7 +332,7 @@ fn recover_desktop(
         );
     }
     if !journal.plan.independent_server && daemon_present(socket)? {
-        let expected = destination.join(desktop::DAEMON);
+        let expected = desktop::daemon_for_plan(journal, installed == requested)?;
         let crate::Message::HostInfo {
             release_version,
             build,
@@ -340,8 +341,19 @@ fn recover_desktop(
         else {
             bail!("Could not verify the running daemon. Left unchanged");
         };
+        let installed_version = installed.to_string();
+        let expected_version = if installed < requested && journal.plan.image.is_some() {
+            journal
+                .plan
+                .targets
+                .iter()
+                .find(|t| t.endpoint.is_empty())
+                .and_then(|t| t.version.as_deref())
+        } else {
+            Some(installed_version.as_str())
+        };
         if crate::protocol::local_daemon_executable(socket)? != expected
-            || release_version.as_deref() != Some(installed.to_string().as_str())
+            || release_version.as_deref() != expected_version
         {
             bail!("Another installation owns the local daemon. Left unchanged");
         }
@@ -364,7 +376,12 @@ fn recover_desktop(
                 bail!("Another transaction owns local startup. Left unchanged");
             }
             save_journal(path, journal, "local_verified")?;
-            local_restore(path, journal, &destination.join(desktop::CLI), false)?;
+            local_restore(
+                path,
+                journal,
+                &desktop::cli_for(journal, installed == requested),
+                false,
+            )?;
             return finish(
                 path,
                 journal,
@@ -393,7 +410,7 @@ fn recover_desktop(
         )
     {
         let previous = candidate_path(path, journal)?;
-        if installed_version(&previous)? >= installed {
+        if desktop::version(journal, &previous)? >= installed {
             bail!("The previous app cannot be verified. Installed app and state were retained");
         }
         if !journal.plan.independent_server
@@ -413,7 +430,7 @@ fn recover_desktop(
             bail!("Another Jam app started after recovery confirmation. Left unchanged");
         }
         for pid in pids {
-            desktop::stop_app(pid, &destination.join(desktop::APP))?;
+            desktop::stop_installed_app(pid, &destination)?;
         }
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while !app_pids(&destination)?.is_empty() {
@@ -452,7 +469,10 @@ fn recover_desktop(
         local_restore(
             path,
             journal,
-            &destination.join(desktop::CLI),
+            &desktop::cli_for(
+                journal,
+                desktop::version(journal, &destination)? == requested,
+            ),
             preserve_intent,
         )?;
     }
@@ -620,6 +640,7 @@ mod tests {
                 },
             },
             plan: Plan {
+                image: None,
                 installation,
                 local_running: true,
                 independent_server: false,

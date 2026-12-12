@@ -28,6 +28,7 @@ fn failure(error: &anyhow::Error, phase: &str) -> Value {
 fn belongs_to_installation(executable: &Path, daemon: &Path) -> Result<bool> {
     let daemon = fs::canonicalize(daemon)?;
     if executable == daemon
+        || crate::upgrade::appimage::previous_daemon(executable, &daemon)?
         || (cfg!(target_os = "macos")
             && daemon != super::preferred_daemon(&daemon)
             && fs::canonicalize(super::preferred_daemon(&daemon))
