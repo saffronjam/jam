@@ -750,11 +750,12 @@ struct WorktreeListFixture: View {
     view.mouseUp(with: event(.leftMouseUp, 5, 0, .control))
     assert(clicked == PreviewLocation(path: "/tmp/example.log", line: 42, column: 3))
     // A mouse-reporting app supplies different clipboard text on button release.
+    // Clear scrollback too so wrapped shell input cannot extend the first word.
     let app = """
       import os, tty
       tty.setraw(0)
       def write(s): os.write(1, s.encode())
-      write('\\x1b[2J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
+      write('\\x1b[2J\\x1b[3J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
       for number in range(1, 4):
           while os.read(0, 1) != b'm': pass
           write('\\x1b]52;c;ZnJvbSBhcHA=\\x07\\x1b[3;1Hrelease' + str(number))
