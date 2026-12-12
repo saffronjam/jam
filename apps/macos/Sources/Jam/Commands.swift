@@ -465,6 +465,48 @@ private struct GitBranchChoice: Decodable {
   let checkout: String?
 }
 
+private struct WorktreeBranchPicker: NSViewRepresentable {
+  @Binding var mode: WorktreeBranchMode
+  @Environment(\.jamTheme) private var theme
+
+  final class Coordinator {
+    var mode: Binding<WorktreeBranchMode>
+
+    init(_ mode: Binding<WorktreeBranchMode>) { self.mode = mode }
+
+    @objc func selectMode(_ control: NSSegmentedControl) {
+      mode.wrappedValue = control.selectedSegment == 0 ? .new : .existing
+    }
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator($mode) }
+
+  func makeNSView(context: Context) -> NSSegmentedControl {
+    let control = NSSegmentedControl(
+      labels: ["New branch", "Existing branch"], trackingMode: .selectOne,
+      target: context.coordinator, action: #selector(Coordinator.selectMode(_:)))
+    control.segmentDistribution = .fillEqually
+    control.setAccessibilityLabel("Branch")
+    return control
+  }
+
+  func updateNSView(_ control: NSSegmentedControl, context: Context) {
+    context.coordinator.mode = $mode
+    control.selectedSegment = mode == .new ? 0 : 1
+    control.selectedSegmentBezelColor = theme.segmentFill
+  }
+
+  func sizeThatFits(
+    _ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context
+  )
+    -> CGSize?
+  {
+    let ideal = control.intrinsicContentSize
+    guard let width = proposal.width, width.isFinite else { return ideal }
+    return CGSize(width: width, height: ideal.height)
+  }
+}
+
 struct WorktreeForm: View {
   @EnvironmentObject var store: Store
   @Environment(\.dismiss) var dismiss
@@ -506,12 +548,7 @@ struct WorktreeForm: View {
     VStack(alignment: .leading, spacing: 14) {
       Text("New Worktree").font(.headline)
       if supported {
-        Picker("Branch", selection: $mode) {
-          Text("New branch").tag(WorktreeBranchMode.new)
-          Text("Existing branch").tag(WorktreeBranchMode.existing)
-        }.pickerStyle(.segmented).labelsHidden()
-          .frame(maxWidth: .infinity)
-          .tint(Color(nsColor: store.theme.segmentFill))
+        WorktreeBranchPicker(mode: $mode)
       }
       if mode == .new {
         TextField("Branch name", text: $branch)
