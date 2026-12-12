@@ -4,7 +4,7 @@ description: Use inside Jam to control terminal panes, run background commands, 
 ---
 Use the Jam CLI installed beside the desktop. Run `jam whoami --json` to see which machine, pane and conversation Jam can verify. A pane environment variable from a shared Codex daemon can belong to another terminal.
 
-You can start stock Codex or Claude directly in a Jam terminal. Jam can identify an eligible saved Codex conversation through its terminal resume report, and a foreground Claude conversation through its session hook. A manually typed `codex --yolo` can have no report. If Jam reports unknown, use an explicit workspace or pane for a targeted action. A target ID does not identify a sender. Use a managed agent when the work needs a reliable inbox, progress reporting and restart.
+You can start stock Codex or Claude directly in a Jam terminal. Jam can identify an eligible saved Codex conversation through its terminal resume report, and a foreground Claude conversation through its session hook. An older Jam daemon needs an upgrade and a fresh terminal session before it can receive Codex reports. A manually typed `codex --yolo` can have no report. If Jam reports unknown, use an explicit workspace or pane for a targeted action. A target ID does not identify a sender. Use a managed agent when the work needs a reliable inbox, progress reporting and restart.
 
 - Discover workspace and pane IDs: `jam workspace list --json`, `jam pane list --json`.
 - Create a pane: `jam pane split --direction right --json` (or `down`).

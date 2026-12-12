@@ -332,10 +332,13 @@ pub(super) fn authorize(
                 let caller = resolve(
                     server,
                     pid,
-                    hook,
+                    hook.filter(|_| action == "register"),
                     action == "register" && v["event"] == "SessionStart",
                 )?;
-                if caller.kind != Kind::Agent || hook.is_none() {
+                if caller.kind != Kind::Agent
+                    || hook.is_none()
+                    || caller.provider.as_deref() != v["provider"].as_str()
+                {
                     return Ok(Some(Message::Coordination(Value::Null)));
                 }
                 v["pane"] = json!(caller.pane);

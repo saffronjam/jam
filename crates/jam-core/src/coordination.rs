@@ -1711,6 +1711,14 @@ fn hook_ready(input: &Value) -> Option<bool> {
         _ => None,
     }
 }
+pub fn is_child_hook(input: &Value) -> bool {
+    input["agent_id"].is_string()
+        || matches!(
+            input["hook_event_name"].as_str(),
+            Some("SubagentStart" | "SubagentStop")
+        )
+}
+
 pub fn hook(input: &Value, provider: &str, caller: &crate::identity::Caller) -> Option<String> {
     if caller.kind != crate::identity::Kind::Agent {
         return None;
@@ -1720,12 +1728,7 @@ pub fn hook(input: &Value, provider: &str, caller: &crate::identity::Caller) -> 
     let turn = input["turn_id"].as_str().or(input["prompt_id"].as_str());
     // Children inherit the pane environment. Their lifecycle may update a worker
     // step but a child hook must never register itself as the pane's main agent.
-    if input["agent_id"].is_string()
-        || matches!(
-            input["hook_event_name"].as_str(),
-            Some("SubagentStart" | "SubagentStop")
-        )
-    {
+    if is_child_hook(input) {
         if let Some(event) = observation {
             let _ = call(Request::Coordination(
                 json!({"action":"observe_progress","provider":provider,"pane":pane,

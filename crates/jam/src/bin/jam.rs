@@ -647,13 +647,21 @@ fn main() -> Result<()> {
                 }
                 let input = coordination::read_hook_input();
                 let provider = agent.as_deref().unwrap_or("claude");
-                let caller = identity::query(
-                    input["session_id"]
-                        .as_str()
-                        .map(|session| (provider, session)),
-                    input["hook_event_name"] == "SessionStart" && input["agent_id"].is_null(),
-                )
-                .ok();
+                // Child lifecycle notifications describe a child thread. Route them
+                // through the verified provider process that owns the parent pane.
+                let caller = if coordination::is_child_hook(&input) {
+                    identity::caller()
+                        .ok()
+                        .filter(|c| c.provider.as_deref() == Some(provider))
+                } else {
+                    identity::query(
+                        input["session_id"]
+                            .as_str()
+                            .map(|session| (provider, session)),
+                        input["hook_event_name"] == "SessionStart",
+                    )
+                    .ok()
+                };
                 let registered = caller
                     .as_ref()
                     .and_then(|c| coordination::hook(&input, provider, c));
