@@ -2097,7 +2097,9 @@ fn worktree_removal_accepts_already_paused_agents() {
         std::path::Path::new(&child.path),
         checkout.canonicalize().unwrap()
     );
-    f.wait(|| matches!(f.rpc(Request::Capture {pane:pane.clone()}),Message::Capture(text) if text.contains("READY")));
+    // The creation receipt identifies the live pane. Pausing and removing the
+    // checkout does not depend on the provider having drawn its first prompt.
+    assert!(state.panes.iter().any(|p| p.id == pane && !p.exited));
     f.coord(json!({"action":"pause","agent":agent}));
     assert!(matches!(f.rpc(Request::State), Message::State(s)
         if s.panes.iter().any(|p| p.id == pane && p.exited)));
