@@ -645,6 +645,78 @@ fn takeover_commit_resumes_saved_managed_panes_only() {
 }
 
 #[test]
+fn upgrade_restores_an_unverified_manual_conversation_to_an_operator_shell() {
+    let mut f = Fixture::with_test_shell(true);
+    let dir = f.dir.path();
+    let Message::State(state) = f.rpc(Request::CreateWorkspace {
+        path: dir.to_string_lossy().into(),
+        name: "test".into(),
+    }) else {
+        panic!("missing workspace");
+    };
+    let pane = &state.panes[0];
+    f.rpc(Request::Stop);
+    f.child.wait().unwrap();
+
+    // A signed Codex terminal report identifies the thread, without attesting
+    // to the flags used to launch it. Recreate that saved upgrade checkpoint.
+    let agent = id();
+    let session = id();
+    let board = coordination::Board::at(&dir.join("state/coordination.sqlite")).unwrap();
+    board
+        .put(
+            "agent",
+            &json!({
+                "id":agent, "provider":"codex", "role":"worker", "workspace":pane.workspace,
+                "root":pane.workspace, "path":pane.cwd, "pane":pane.id, "identity_pane":pane.id,
+                "identity_generation":pane.session_generation, "session":session,
+                "shell_launched":true, "verified_launch":false
+            }),
+        )
+        .unwrap();
+    let token = id();
+    let marker = dir.join("state/.upgrade-boot.json");
+    std::fs::write(&marker, json!({"token":token}).to_string()).unwrap();
+    std::fs::set_permissions(&marker, std::fs::Permissions::from_mode(0o600)).unwrap();
+    f.child = Fixture::launch(dir);
+    f.wait(|| connect_to(&f.socket).is_ok());
+    assert!(matches!(
+        f.rpc(Request::CommitUpgrade { token }),
+        Message::Ok
+    ));
+    f.rpc(Request::Restart {
+        pane: pane.id.clone(),
+    });
+    f.wait(|| matches!(f.rpc(Request::Capture { pane: pane.id.clone() }), Message::Capture(text) if text.contains("JAM_TEST_READY>")));
+    f.rpc(Request::Send {
+        pane: pane.id.clone(),
+        data: b"jam whoami --json > restored-identity.json\r".to_vec(),
+    });
+    let identity = || {
+        std::fs::read(dir.join("restored-identity.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    };
+    f.wait(|| identity().is_some());
+    let caller = identity().unwrap();
+    assert_eq!(caller["kind"], "operator");
+    assert_eq!(caller["pane"], pane.id);
+    assert_eq!(caller["workspace"], pane.workspace);
+    assert!(caller["agent"].is_null());
+    let Message::State(restored) = f.rpc(Request::State) else {
+        panic!("missing restored workspace");
+    };
+    let shell = &restored.panes[0];
+    assert!(!shell.exited && shell.agent_role.is_none() && shell.agent_provider.is_none());
+    let saved = board.get(&agent).unwrap();
+    assert_eq!(saved["session"], session);
+    assert_eq!(saved["verified_launch"], false);
+    assert_eq!(saved["identity_pane"], pane.id);
+    assert!(board.agent_for_pane(&pane.id).unwrap().is_none());
+    assert_eq!(saved["archived"], true);
+}
+
+#[test]
 fn coordinator_launch_registration_and_permission_preserving_restart() {
     let mut f = Fixture::new();
     let Message::State(s) = f.rpc(Request::CreateWorkspace {

@@ -1689,14 +1689,31 @@ pub(crate) fn release_shell_binding(agent: &str, pane: &str, session: &str) -> R
 }
 
 pub(crate) fn pane_job(pane: &str) -> Result<crate::shell::Job> {
-    let Some(a) = Board::open()?.agent_for_pane(pane)? else {
+    let mut board = Board::open()?;
+    let Some(a) = board.agent_for_pane(pane)? else {
         return Ok(crate::shell::Job::Prompt);
     };
+    if a["paused"] == true || a["closed"] == true {
+        bail!("Agent is stopped. Resume it explicitly")
+    }
+    if a["verified_launch"] != true {
+        // The saved thread can be resumed by its provider. Its launch flags
+        // are unknown, so the new PTY belongs to the interactive shell.
+        if shell_launched(&a) {
+            board.update_agent(field(&a, "id")?, |current| {
+                if current["pane"] == pane
+                    && current["paused"] != true
+                    && current["verified_launch"] != true
+                {
+                    current["identity_pane"] = json!(pane);
+                    detach_shell_session(current);
+                }
+            })?;
+        }
+        return Ok(crate::shell::Job::Prompt);
+    }
     if !crate::config::agent_enabled(field(&a, "provider")?) {
         bail!("Agent integration is disabled in Settings")
-    }
-    if a["paused"] == true {
-        bail!("Coordinator is paused. Resume it explicitly")
     }
     Ok(crate::shell::Job::Agent {
         id: field(&a, "id")?.to_owned(),
