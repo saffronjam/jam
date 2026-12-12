@@ -1172,9 +1172,9 @@ struct WorktreeListFixture: View {
     guard let started = (response["Coordination"] as? [String: Any])?["agent"] as? [String: Any],
       let id = started["id"] as? String, let pane = started["pane"] as? String
     else { throw NSError(domain: "Could not start fixture agent: \(response)", code: 1) }
-    try wait("managed agent launched") {
-      (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("fixture agent ready")
-        == true
+    func screen() -> String { rpc(["Capture": ["pane": pane]])["Capture"] as? String ?? "" }
+    try wait("managed agent launched", timeout: 15, details: screen()) {
+      screen().contains("fixture agent ready")
     }
     assert(rpc(["Coordination": ["action": "pause", "agent": id]])["Coordination"] != nil)
     apply(rpc("State"), to: store)
