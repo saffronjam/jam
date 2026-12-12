@@ -552,15 +552,6 @@ fn main() -> Result<()> {
         return server_control::apply_payload(request);
     }
     match &a.command {
-        #[cfg(target_os = "linux")]
-        Command::UpgradeAppImagePayload => {
-            anyhow::ensure!(
-                a.remote.is_none(),
-                "Verify the AppImage payload on its host"
-            );
-            println!("{}", upgrade::appimage::verified_payload()?.display());
-            return Ok(());
-        }
         Command::Foreground { ticket } => return shell::foreground(ticket),
         Command::Upgrade {
             check,
@@ -581,6 +572,15 @@ fn main() -> Result<()> {
             } else {
                 println!("Installed {}", path.display());
             }
+            return Ok(());
+        }
+        #[cfg(target_os = "linux")]
+        Command::UpgradeAppImagePayload => {
+            anyhow::ensure!(
+                a.remote.is_none(),
+                "Verify the AppImage payload on its host"
+            );
+            println!("{}", upgrade::appimage::verified_payload()?.display());
             return Ok(());
         }
         Command::UpgradeApply { journal } => return upgrade::apply(journal),
