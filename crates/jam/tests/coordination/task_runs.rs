@@ -570,7 +570,7 @@ fn resume_full_access_preserves_thread_and_pane_on_retries() {
     );
     std::fs::write(&sessions, saved).unwrap();
     std::thread::scope(|scope| {
-        let requests = [scope.spawn(&resume), scope.spawn(&resume)];
+        let requests = [scope.spawn(resume), scope.spawn(resume)];
         for request in requests {
             let reply = request.join().unwrap();
             assert!(
