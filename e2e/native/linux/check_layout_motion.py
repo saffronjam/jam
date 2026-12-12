@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from tab_motion import check_tabs, check_divider
+from tab_motion import check_tabs, check_divider, check_tab_strip
 from hover_feedback import check_context_hover, check_machines, check_pane_hover, check_progress_hover
 from inline_rename import check_rename
 from settings_layout import check_settings
@@ -89,6 +89,9 @@ def main(bindir, output):
         image.save(output / "worktree-connectors.png")
         window = rect(showing(Atspi.Role.FRAME)[0])
         dx, dy = (image.width - window.width) // 2, (image.height - window.height) // 2
+        if os.environ.get("JAM_TAB_STRIP_ONLY") == "1":
+            check_tab_strip(desktop, showing, (dx, dy), output, cli)
+            return
         rows = [rect(showing(Atspi.Role.LIST_ITEM, name)[0]) for name in ("project", "Maple", "Birch")]
         midpoints = [dy + r.y + r.height // 2 for r in rows]
         start = midpoints[0] + rows[0].height // 3
@@ -521,13 +524,13 @@ def main(bindir, output):
         # Fill the title bar and select a tab past the initial viewport.
         # The plus button stays beside the strip and the selected chip scrolls into view.
         strip_start = rect(link_chip("Tab 1")).x
-        for n in range(2, 10):
+        for n in range(2, 16):
             assert Atspi.Action.do_action(link_chip("New Tab"), 0)
             wait(lambda: any(w["id"] == after["id"] and len(w["tabs"]) == n
                              for w in workspaces()), f"created tab {n}")
         geometry = {}
         def last_tab_visible():
-            last = rect(link_chip("Tab 9"))
+            last = rect(link_chip("Tab 15"))
             add = rect(link_chip("New Tab"))
             first = showing(Atspi.Role.PUSH_BUTTON, "Tab 1")
             frame = rect(showing(Atspi.Role.FRAME)[0])

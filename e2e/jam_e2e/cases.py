@@ -2368,6 +2368,7 @@ case(
     ("click", "Take Over and Reconnect", "button"),
     ("local_server_replaced",),
     ("same_layout",),
+    ("absent", "Daemon is preparing an upgrade", 0.25),
     ("absent", "Takeover required"),
     ("file_text", "local-takeover-executions", "x"),
     ("run", "printf y >> local-takeover-executions"),

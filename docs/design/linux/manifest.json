@@ -348,6 +348,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -376,9 +378,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -414,6 +414,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -442,9 +444,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -958,8 +958,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "warning"
@@ -976,7 +974,7 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "c4f613784e3323996cedc0ccdcff2a1c66f33caa13af4fb39ebda127e75e4fa4",
+      "sha256": "4de8b83af1214b8411341ee7f8631379652fe5b2d2cdbf9c1b84af4bf4bb5938",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -988,11 +986,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1011,7 +1009,7 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "bb99235af192f4ed6612f6a158993d77efb7512f6a4a2d5a050e9da1b302a188",
+      "sha256": "9cdc8746906dd738565779b84281ce59c789ad7bfebc0db2b6659625d8288951",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1023,7 +1021,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1558,8 +1558,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1577,7 +1575,7 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "51148563154b1816a37059cfdafee710560a6df7a954b655fa8fff0d4436a9f0",
+      "sha256": "a3d80ffc3ac1d56cb62b5026923b7123f3dae754d3b3ac3958952779ff93ecca",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1589,7 +1587,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1932,6 +1932,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1961,11 +1963,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1995,9 +1997,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2997,8 +2997,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3016,7 +3014,7 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "bd9b9d4f32f70fe975b64869a5086bff7e394d7d77e814528778f190e4214260",
+      "sha256": "0348260e4a8eb6cf096102fe3cbb6560f6d80d508dc965dae42f767e5471d9f0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3028,7 +3026,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3425,8 +3425,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3444,7 +3442,7 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "79a271401cfaef3304cfec307248b62d95541123bda9cc26fa6f5b84e2d5a68c",
+      "sha256": "45319045e3dc0728775cdcf4d38eddac31032e37d4699db958796bddeaae4a92",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3456,7 +3454,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3558,8 +3558,6 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3576,7 +3574,7 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "222fbae37d1fe73a0cfaf6cc72f1b253487c2ce488c4ec0ec8d6e2a93d217565",
+      "sha256": "81343589535a3dd1ec6d4b3d1bdc773876978cd08f5373e020441e9acb9d04be",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3588,11 +3586,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3609,7 +3607,7 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "2296c94858b8c1402c6ff7603ac4be391282e9e6bf121b0bd06fd2b0f859564a",
+      "sha256": "2853c4c91f7ed1adac8554db0b8f6e3502cc4ae474d66d962efd6b08bb74fc1a",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3621,7 +3619,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",

@@ -80,6 +80,12 @@ struct WorktreeListFixture: View {
       try checkTerminalMouseGestures()
       return
     }
+    if CommandLine.arguments.contains("--tab-strip-only") {
+      _ = nativeString(jam_start(""))
+      defer { _ = rpc("Stop") }
+      try checkWorkspaceWindow(runPreviews: false, runWorkspaces: false)
+      return
+    }
     let workspaceOnly = CommandLine.arguments.contains("--workspace-only")
     let previewsOnly = CommandLine.arguments.contains("--previews-only")
     if !workspaceOnly && !previewsOnly {
@@ -434,6 +440,9 @@ struct WorktreeListFixture: View {
     try wait("native PTY geometry owner") { application.isActive && window.isKeyWindow }
     defer { window.orderOut(nil) }
 
+    if runWorkspaces || CommandLine.arguments.contains("--tab-strip-only") {
+      try checkTabStrip(store: store, window: window, workspace: first)
+    }
     if runPreviews {
       try wait("preview fixture shell prompt") {
         (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("jam-test>") == true
@@ -1398,6 +1407,112 @@ struct WorktreeListFixture: View {
       return view.subviews.flatMap(tabs)
     }
     return window.toolbar?.visibleItems?.compactMap(\.view).flatMap(tabs) ?? []
+  }
+
+  static func checkTabStrip(store: Store, window: NSWindow, workspace: String) throws {
+    let ids = store.workspaces.first { $0.id == workspace }!.tabs.map(\.id)
+    store.select(workspace, tab: ids[0])
+    try wait("tab strip controls") {
+      toolbarTabs(window).count == 2 && store.canMoveTabs && !store.busy
+    }
+    func tab(_ id: String) -> TabDragView { toolbarTabs(window).first { $0.tabID == id }! }
+    func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+      NSEvent.mouseEvent(
+        with: type, location: NSPoint(x: x, y: y), modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+    let sizes = ids.map { frame(tab($0)) }
+    for id in ids.reversed() {
+      let view = tab(id)
+      let rect = frame(view)
+      window.sendEvent(mouse(.leftMouseDown, rect.midX, rect.midY))
+      window.sendEvent(mouse(.leftMouseUp, rect.midX, rect.midY))
+      try wait("first click selects its tab and terminal") {
+        store.tab == id && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+      }
+      assert(ids.map { frame(tab($0)) } == sizes, "Selecting a tab shifted the row")
+    }
+    func moveLast(cancel: Bool) throws {
+      let source = tab(ids[1])
+      let from = frame(source)
+      let sidebarX = sizes[0].minX - 80
+      let sidebarY = from.midY - 100
+      source.mouseDown(with: mouse(.leftMouseDown, from.midX, from.midY))
+      source.mouseDragged(with: mouse(.leftMouseDragged, sidebarX, sidebarY))
+      guard let ghost = source.ghost else {
+        throw NSError(domain: "Missing tab drag preview", code: 1)
+      }
+      assert(abs(frame(ghost).midY - from.midY) <= 1, "Dragged tab left the title bar")
+      assert(abs(frame(ghost).minX - sizes[0].minX) <= 2, "Dragged tab left its source strip")
+      assert(store.tabDragIndex == 0)
+      if cancel {
+        source.keyDown(
+          with: NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53)!)
+      }
+      source.mouseUp(with: mouse(.leftMouseUp, sidebarX, sidebarY))
+      assert(source.ghost == nil && store.draggingTab == nil)
+      try wait("tab reorder ends in the source workspace") {
+        store.pendingLayoutEdits.isEmpty
+          && store.workspaces.first { $0.id == workspace }?.tabs.map(\.id)
+            == (cancel ? ids : Array(ids.reversed()))
+      }
+    }
+    try moveLast(cancel: true)
+    try moveLast(cancel: false)
+    // Restore the fixture used by the remaining workspace tests.
+    apply(rpc(["MoveTab": ["tab": ids[0], "workspace": workspace, "index": 0]]), to: store)
+    store.select(workspace, tab: ids[0])
+    if CommandLine.arguments.contains("--tab-strip-only") {
+      for _ in 3...15 { apply(rpc(["NewTab": ["workspace": workspace]]), to: store) }
+      func onScreen(_ tab: TabDragView) -> NSRect { tab.bounds.intersection(tab.visibleRect) }
+      let many = store.workspaces.first { $0.id == workspace }!.tabs
+      let last = many.last!.id
+      store.select(workspace, tab: last)
+      try wait("selected final tab becomes fully visible") {
+        guard let view = toolbarTabs(window).first(where: { $0.tabID == last }) else {
+          return false
+        }
+        return view.bounds.width >= 80 && onScreen(view).width >= view.bounds.width - 1
+      }
+      let source = tab(last)
+      let clip = source.enclosingScrollView!.contentView
+      try wait(
+        "strip fills available title bar",
+        details: "clip \(frame(clip)) window \(window.frame)"
+      ) {
+        let visible = frame(clip)
+        return visible.width > 0.72 * (window.frame.width - visible.minX)
+      }
+      let visible = frame(clip)
+      let partial =
+        toolbarTabs(window).first {
+          onScreen($0).width > 5 && onScreen($0).width < $0.bounds.width - 1
+        } ?? toolbarTabs(window).first { $0.tabID != last && onScreen($0).width > 5 }!
+      let click = partial.convert(onScreen(partial), to: nil)
+      window.sendEvent(mouse(.leftMouseDown, click.midX, click.midY))
+      window.sendEvent(mouse(.leftMouseUp, click.midX, click.midY))
+      try wait("click on visible portion selects and reveals its pane") {
+        store.tab == partial.tabID && onScreen(partial).width >= partial.bounds.width - 1
+          && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+      }
+      let start = frame(partial)
+      partial.mouseDown(with: mouse(.leftMouseDown, start.midX, start.midY))
+      partial.mouseDragged(with: mouse(.leftMouseDragged, visible.minX, start.midY - 100))
+      try wait("holding a dragged tab at the left edge scrolls to the first tab") {
+        clip.bounds.minX < 1 && store.tabDragIndex == 0
+      }
+      partial.mouseUp(with: mouse(.leftMouseUp, visible.minX, start.midY - 100))
+      try wait("scroll-and-drop selects the first tab") {
+        store.pendingLayoutEdits.isEmpty && store.current?.tabs.first?.id == partial.tabID
+      }
+    }
+    print(
+      "Tab strip passed: stable first-click selection, row-only drag, drop, Escape and overflow.")
   }
 
   static func checkInlineRename(store: Store, window: NSWindow) throws {

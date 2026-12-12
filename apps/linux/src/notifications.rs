@@ -235,7 +235,7 @@ impl Notifications {
         let card = card(gtk::AccessibleRole::Alert);
         let heading = gtk::Box::new(Orientation::Horizontal, 10);
         let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
-        icon.set_valign(Align::Start);
+        icon.set_valign(Align::Center);
         icon.add_css_class("warning");
         heading.append(&icon);
         heading.append(&label(&summary));

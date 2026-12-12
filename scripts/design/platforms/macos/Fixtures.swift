@@ -62,8 +62,30 @@ private enum OfflineReplies {
         throw DesignError("Pane drag did not start")
       }
     case "tab-drag":
-      s.draggingTab = "main"
-      s.tabDragIndex = 2
+      try await Task.sleep(for: .milliseconds(300))
+      func chip(named title: String) -> TabDragView? {
+        for item in window.toolbar?.visibleItems ?? [] {
+          if let tab = DesignCapture.view(TabDragView.self, in: item.view, matching: {
+            $0.label.stringValue == title
+          }) { return tab }
+        }
+        return nil
+      }
+      guard let tab = chip(named: "Development"), let neighbor = chip(named: "Terminal 2") else {
+        throw DesignError("Missing tab drag source or destination")
+      }
+      let targetX = neighbor.convert(neighbor.bounds, to: nil).midX + 8
+      s.canMoveTabs = true
+      let rect = tab.convert(tab.bounds, to: nil)
+      func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(
+          with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+          pressure: 1)!
+      }
+      tab.mouseDown(with: mouse(.leftMouseDown, rect.midX, rect.midY))
+      tab.mouseDragged(with: mouse(.leftMouseDragged, targetX, rect.midY - 80))
+      guard tab.ghost?.superview != nil else { throw DesignError("Tab drag did not start") }
     case "menu":
       try await Task.sleep(for: .milliseconds(300))
       try DesignCapture.menu(arg, store: s, window: window)

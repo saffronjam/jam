@@ -88,7 +88,8 @@ when worktrees, workspaces and machines are added or removed. A held pointer
 drag also checks worktree and workspace-group insertion, reversals, cancellation
 and the stationary machine headings. The normal run saves the worktree drag as a GIF.
 Add `--reduced-motion` after `--layout-motion` to check immediate resizing
-on the private GNOME desktop.
+on the private GNOME desktop. Use `--tab-strip` in place of `--layout-motion` for the focused
+first-click, overflow, reorder, and warning-alignment checks. It also accepts `--reduced-motion`.
 
 For a manually provisioned Linux runner, install KDE's `selenium-webdriver-at-spi` and its KWin, AT-SPI, Python GI,
 and screenshot/input synthesis dependencies. Use its `selenium-webdriver-at-spi-run`

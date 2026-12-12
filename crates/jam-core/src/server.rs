@@ -259,6 +259,7 @@ struct UpgradeLease {
     token: String,
     expires: std::time::Instant,
 }
+pub const UPGRADE_IN_PROGRESS: &str = "Daemon is preparing an upgrade";
 pub const UPGRADE_BOOT_FILE: &str = ".upgrade-boot.json";
 #[derive(serde::Deserialize)]
 struct UpgradeBoot {
@@ -384,7 +385,7 @@ impl CoordinationAdmission {
         let mut state = server.lock().unwrap();
         refresh_upgrade_lease(&mut state);
         if state.draining {
-            bail!("Daemon is preparing an upgrade");
+            bail!(UPGRADE_IN_PROGRESS);
         }
         state.coordination_inflight += 1;
         Ok(Self(server.clone()))
@@ -1370,7 +1371,7 @@ fn refresh_pane_metadata(s: &mut Server) {
 fn request(s: &mut Server, r: Request) -> Result<Message> {
     refresh_upgrade_lease(s);
     if s.draining && !upgrade_control(&r) {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     if !matches!(&r, Request::State) {
         refresh_pane_metadata(s);
@@ -2484,7 +2485,7 @@ fn regroup_checkout(
     }
     let mut s = server.lock().unwrap();
     if s.draining {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     let mut next = s.state.clone();
     crate::workspaces::regroup(&mut next, workspace, from, parent, children, &s.agents)?;
@@ -2593,7 +2594,7 @@ fn input_pane(request: &Request) -> Option<&str> {
 fn live_handle(routes: &Mutex<PaneRoutes>, pane: &str) -> Result<Handle> {
     let routes = routes.lock().unwrap();
     if routes.draining {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     routes
         .panes
@@ -2863,7 +2864,7 @@ pub fn serve() -> Result<()> {
                 }
                 if matches!(r, Request::InputStream) {
                     if routes.lock().unwrap().draining {
-                        bail!("Daemon is preparing an upgrade");
+                        bail!(UPGRADE_IN_PROGRESS);
                     }
                     drop(slot);
                     stream.set_read_timeout(None)?;
@@ -2927,10 +2928,7 @@ pub fn serve() -> Result<()> {
                     let mut state = server.lock().unwrap();
                     refresh_upgrade_lease(&mut state);
                     if state.draining && !upgrade_control(&r) {
-                        write_frame(
-                            &mut stream,
-                            &Message::Error("Daemon is preparing an upgrade".into()),
-                        )?;
+                        write_frame(&mut stream, &Message::Error(UPGRADE_IN_PROGRESS.into()))?;
                         return Ok(());
                     }
                 }
