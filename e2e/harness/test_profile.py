@@ -128,14 +128,20 @@ def test_cleanup_accepts_an_already_reaped_owned_daemon():
 
 @pytest.mark.parametrize("belongs", [True, False])
 def test_failed_daemon_stop_cleans_only_the_owned_process(monkeypatch, belongs):
+    from jam_e2e.driver import wait
+
     with tempfile.TemporaryDirectory(prefix="jhc-") as directory:
         profile = Profile(Path(directory), Path(sys.executable), Path(sys.executable))
+        ready = profile.root / "daemon.ready"
         child = subprocess.Popen(
-            [sys.executable, "-c", "import sys; sys.stdin.read()"],
+            [sys.executable, "-c",
+             "import sys; from pathlib import Path; Path(sys.argv[1]).touch(); sys.stdin.read()",
+             str(ready)],
             env=dict(profile.env, JAM_SOCKET=str(profile.socket if belongs else "/foreign/socket")),
             stdin=subprocess.PIPE,
         )
         try:
+            wait(ready.exists, "fixture daemon startup before publishing its PID")
             with socket.socket(socket.AF_UNIX) as listener:
                 listener.bind(str(profile.socket))
             (profile.socket.parent / "release.json").write_text(json.dumps({"pid": child.pid}))
