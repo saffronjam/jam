@@ -63,9 +63,18 @@ private enum OfflineReplies {
       }
     case "tab-drag":
       try await Task.sleep(for: .milliseconds(300))
-      guard let tab = window.toolbar?.visibleItems?.compactMap({
-        DesignCapture.view(TabDragView.self, in: $0.view)
-      }).first else { throw DesignError("Missing tab drag source") }
+      func chip(named title: String) -> TabDragView? {
+        for item in window.toolbar?.visibleItems ?? [] {
+          if let tab = DesignCapture.view(TabDragView.self, in: item.view, matching: {
+            $0.label.stringValue == title
+          }) { return tab }
+        }
+        return nil
+      }
+      guard let tab = chip(named: "Development"), let neighbor = chip(named: "Terminal 2") else {
+        throw DesignError("Missing tab drag source or destination")
+      }
+      let targetX = neighbor.convert(neighbor.bounds, to: nil).midX + 8
       s.canMoveTabs = true
       let rect = tab.convert(tab.bounds, to: nil)
       func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
@@ -75,7 +84,7 @@ private enum OfflineReplies {
           pressure: 1)!
       }
       tab.mouseDown(with: mouse(.leftMouseDown, rect.midX, rect.midY))
-      tab.mouseDragged(with: mouse(.leftMouseDragged, rect.midX + 200, rect.midY - 80))
+      tab.mouseDragged(with: mouse(.leftMouseDragged, targetX, rect.midY - 80))
       guard tab.ghost?.superview != nil else { throw DesignError("Tab drag did not start") }
     case "menu":
       try await Task.sleep(for: .milliseconds(300))
