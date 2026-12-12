@@ -38,25 +38,6 @@ pub struct AgentSpec<'a> {
     pub complex: bool,
 }
 impl AgentPermissions {
-    pub(crate) fn inherited(a: &Value, caller: &Value) -> Option<Self> {
-        if a["paused"] == true || a["closed"] == true {
-            return None;
-        }
-        // A manually launched provider inherits JAM_PANE_ID from its shell.
-        // A managed provider also has an agent ID and a per-launch generation.
-        if caller["caller"].is_null() && caller["run_id"].is_null() {
-            if !shell_launched(a) {
-                return None;
-            }
-        } else if caller["caller"] != a["id"]
-            || !caller["run_id"].is_string()
-            || caller["run_id"] != a["run_id"]
-        {
-            return None;
-        }
-        Self::recorded(a)
-    }
-
     pub(crate) fn recorded(a: &Value) -> Option<Self> {
         if a["bypass"] == true {
             return (a["verified_launch"] == true).then_some(Self::FullAccess);
@@ -497,6 +478,92 @@ impl Board {
     ) -> Result<Value> {
         self.db.execute_batch("BEGIN IMMEDIATE")?;
         let result = self.add_inner(spec, shell_launched, permissions, &id());
+        self.db
+            .execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
+        result
+    }
+    /// Reconcile a verified OS foreground process and its exact conversation in
+    /// one transaction. Historical records cannot authorize a different PTY.
+    pub(crate) fn bind_foreground(
+        &mut self,
+        spec: AgentSpec<'_>,
+        generation: &str,
+        pid: i32,
+        start: &str,
+        session: &str,
+        still_attached: impl Fn() -> bool,
+    ) -> Result<Value> {
+        self.db.execute_batch("BEGIN IMMEDIATE")?;
+        let result = (|| {
+            anyhow::ensure!(still_attached(), "Foreground conversation changed");
+            if let Some(mut old) = self.agent_for_pane(spec.pane)? {
+                anyhow::ensure!(old["paused"] != true, "Pane is paused");
+                anyhow::ensure!(shell_launched(&old), "Pane belongs to a managed launch");
+                if old["identity_generation"] == generation
+                    && old["identity_pid"] == pid
+                    && old["identity_start"] == start
+                    && old["provider"] == spec.provider
+                    && old["session"] == session
+                    && old["closed"] != true
+                    && old["paused"] != true
+                {
+                    if old["workspace"] != spec.workspace || old["root"] != spec.root {
+                        old["workspace"] = json!(spec.workspace);
+                        old["root"] = json!(spec.root);
+                        self.put("agent", &old)?;
+                    }
+                    return Ok(old);
+                }
+                detach_shell_session(&mut old);
+                self.put("agent", &old)?;
+            }
+            let previous = self.agents()?.into_iter().find(|a| {
+                shell_launched(a)
+                    && a["identity_pane"] == spec.pane
+                    && a["provider"] == spec.provider
+                    && a["session"] == session
+                    && a["archived"] == true
+            });
+            let mut agent = if let Some(mut a) = previous {
+                a["pane"] = json!(spec.pane);
+                a["workspace"] = json!(spec.workspace);
+                a["root"] = json!(spec.root);
+                a["archived"] = json!(false);
+                a["closed"] = json!(false);
+                a["paused"] = json!(false);
+                a["bypass"] = json!(false);
+                a["verified_launch"] = json!(false);
+                for key in [
+                    "permission_mode",
+                    "launch_flags",
+                    "config_directory",
+                    "run_id",
+                ] {
+                    a[key] = Value::Null;
+                }
+                a
+            } else {
+                self.add_inner(spec, true, None, &id())?
+            };
+            agent["launch_full_access"] = json!(
+                agent["provider"] == "claude"
+                    && crate::process_args::arguments(pid as u32).is_ok_and(|args| args
+                        .iter()
+                        .take_while(|a| a.as_str() != "--")
+                        .any(|a| matches!(
+                            a.as_str(),
+                            "--dangerously-skip-permissions"
+                                | "--allow-dangerously-skip-permissions"
+                        )))
+            );
+            agent["identity_pane"] = agent["pane"].clone();
+            agent["session"] = json!(session);
+            agent["identity_generation"] = json!(generation);
+            agent["identity_pid"] = json!(pid);
+            agent["identity_start"] = json!(start);
+            self.put("agent", &agent)?;
+            Ok(agent)
+        })();
         self.db
             .execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" })?;
         result
@@ -1528,7 +1595,7 @@ pub(crate) fn shell_launched(agent: &Value) -> bool {
     })
 }
 
-fn detach_shell_session(agent: &mut Value) {
+pub(crate) fn detach_shell_session(agent: &mut Value) {
     agent["pane"] = Value::Null;
     agent["ready"] = json!(false);
     agent["paused"] = json!(true);
@@ -1612,8 +1679,11 @@ fn hook_ready(input: &Value) -> Option<bool> {
         _ => None,
     }
 }
-pub fn hook(input: &Value, provider: &str) -> Option<String> {
-    let pane = std::env::var("JAM_PANE_ID").ok()?;
+pub fn hook(input: &Value, provider: &str, caller: &crate::identity::Caller) -> Option<String> {
+    if caller.kind != crate::identity::Kind::Agent {
+        return None;
+    }
+    let pane = caller.pane.as_deref()?;
     let observation = crate::progress::Observation::from_hook(input, provider);
     let turn = input["turn_id"].as_str().or(input["prompt_id"].as_str());
     // Children inherit the pane environment. Their lifecycle may update a worker
@@ -1626,13 +1696,13 @@ pub fn hook(input: &Value, provider: &str) -> Option<String> {
     {
         if let Some(event) = observation {
             let _ = call(Request::Coordination(
-                json!({"action":"observe_progress","pane":pane,
+                json!({"action":"observe_progress","provider":provider,"pane":pane,
                 "session":input["session_id"],"turn":turn,"observation":event}),
             ));
         }
         return None;
     }
-    crate::recovery::record_hook(&pane, input);
+    crate::recovery::record_hook(pane, input);
     let flags = observed_flags(provider);
     let mut v = json!({"launch_flags":flags,"action":"register","pane":pane,"provider":provider,"session":input["session_id"],"permission_mode":input["permission_mode"],"model":input["model"],"config_directory":std::env::var(if provider == "claude" { "CLAUDE_CONFIG_DIR" } else { "CODEX_HOME" }).ok(),"bypass":input["bypass"],"ready": hook_ready(input),"event":input["hook_event_name"],"reason":input["reason"],"run_id":std::env::var("JAM_AGENT_RUN_ID").ok(),"socket":std::env::var("CLAUDE_CODE_MESSAGING_SOCKET").ok(),"token":std::env::var("CLAUDE_CODE_MESSAGING_TOKEN").ok()});
     if let Some(event) = observation {
@@ -2430,6 +2500,52 @@ mod boundary_tests {
     }
 
     #[test]
+    fn foreground_conversations_reconcile_without_inheriting_stale_workers() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut b = Board::at(&temp.path().join("board")).unwrap();
+        let spec = || AgentSpec {
+            workspace: "ws",
+            root: "ws",
+            pane: "pane",
+            provider: "codex",
+            role: "worker",
+            path: "/tmp",
+            parent: None,
+            complex: false,
+        };
+        let old = b.add_with_origin(spec(), true, None).unwrap();
+        let old_id = old["id"].as_str().unwrap();
+        b.update_agent(old_id, |a| {
+            a["session"] = json!("a");
+            a["bypass"] = json!(true);
+            a["verified_launch"] = json!(true);
+        })
+        .unwrap();
+        let original = b
+            .bind_foreground(spec(), "gen", 42, "start", "a", || true)
+            .unwrap();
+        assert_ne!(original["id"], old_id);
+        assert!(AgentPermissions::recorded(&original).is_none());
+        assert_eq!(b.get(old_id).unwrap()["closed"], true);
+        assert!(
+            b.bind_foreground(spec(), "gen", 42, "start", "b", || false)
+                .is_err()
+        );
+        assert_eq!(
+            b.agent_for_pane("pane").unwrap().unwrap()["id"],
+            original["id"]
+        );
+        let next = b
+            .bind_foreground(spec(), "gen", 42, "start", "b", || true)
+            .unwrap();
+        assert_ne!(next["id"], original["id"]);
+        let resumed = b
+            .bind_foreground(spec(), "gen", 43, "new start", "a", || true)
+            .unwrap();
+        assert_eq!(resumed["id"], original["id"]);
+        assert!(AgentPermissions::recorded(&resumed).is_none());
+    }
+    #[test]
     fn launch_flags_respect_argument_boundaries() {
         let args = [
             "codex",
@@ -2463,28 +2579,14 @@ mod boundary_tests {
 
     #[test]
     fn permission_inheritance_requires_the_active_agent_and_run() {
-        let mut agent = json!({"id":"caller","run_id":"current","verified_launch":true,"shell_launched":false,"provider":"codex","bypass":true});
-        let query = json!({"caller":"caller","run_id":"current"});
+        let mut agent = json!({"verified_launch":true,"provider":"codex","bypass":true});
         assert_eq!(
-            AgentPermissions::inherited(&agent, &query),
+            AgentPermissions::recorded(&agent),
             Some(AgentPermissions::FullAccess)
         );
-        for query in [
-            json!({}),
-            json!({"caller":"other","run_id":"current"}),
-            json!({"caller":"caller","run_id":"old"}),
-        ] {
-            assert!(AgentPermissions::inherited(&agent, &query).is_none());
-        }
-        for (key, value) in [
-            ("closed", true),
-            ("paused", true),
-            ("verified_launch", false),
-        ] {
-            let mut invalid = agent.clone();
-            invalid[key] = json!(value);
-            assert!(AgentPermissions::inherited(&invalid, &query).is_none());
-        }
+        agent["verified_launch"] = json!(false);
+        assert!(AgentPermissions::recorded(&agent).is_none());
+        agent["verified_launch"] = json!(true);
         agent["bypass"] = json!(false);
         agent["launch_flags"] = json!([
             "--model",
@@ -2495,7 +2597,7 @@ mod boundary_tests {
             "never"
         ]);
         assert_eq!(
-            AgentPermissions::inherited(&agent, &query),
+            AgentPermissions::recorded(&agent),
             Some(AgentPermissions::Codex {
                 sandbox: Some("read-only".into()),
                 approval: Some("never".into())
@@ -2504,7 +2606,7 @@ mod boundary_tests {
         agent["shell_launched"] = json!(true);
         agent["verified_launch"] = json!(false);
         assert!(
-            matches!(AgentPermissions::inherited(&agent, &json!({})), Some(AgentPermissions::Codex { sandbox: Some(s), .. }) if s == "read-only")
+            matches!(AgentPermissions::recorded(&agent), Some(AgentPermissions::Codex { sandbox: Some(s), .. }) if s == "read-only")
         );
     }
 

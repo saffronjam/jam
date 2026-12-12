@@ -14,9 +14,11 @@ pub mod workspaces;
 pub mod worktree;
 pub mod worktree_template;
 
+pub mod identity;
 pub mod pane_links;
 mod pane_move;
 mod process_args;
+mod program_resume;
 
 pub mod search;
 

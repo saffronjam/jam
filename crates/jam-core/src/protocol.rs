@@ -945,7 +945,7 @@ pub(crate) fn peer_identity(stream: &UnixStream) -> Result<(libc::pid_t, libc::u
     }
     Ok((cred.pid, cred.uid))
 }
-fn peer_executable(pid: libc::pid_t) -> Result<PathBuf> {
+pub(crate) fn peer_executable(pid: libc::pid_t) -> Result<PathBuf> {
     #[cfg(target_os = "macos")]
     {
         let mut path = vec![0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
