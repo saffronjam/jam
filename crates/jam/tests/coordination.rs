@@ -1,3 +1,5 @@
+#[path = "coordination/hook_progress.rs"]
+mod hook_progress;
 use jam_core::*;
 use serde_json::{Value, json};
 use std::{
@@ -883,7 +885,12 @@ else:
     assert os.environ.get('CODEX_THREAD_ID') is None
     assert any(a.startswith('developer_instructions=') and 'User custom instructions' in a and any(role in a for role in ['Jam coordinator', 'Jam worker', 'Jam reviewer']) for a in sys.argv)
     print('CODEX READY', flush=True)
-    for line in sys.stdin: pass
+    for line in sys.stdin:
+        if line.strip() == 'fire test hook':
+            import subprocess
+            with (home / 'hook.json').open() as event:
+                subprocess.run(['jam', 'skill', 'context', '--agent', 'codex'], stdin=event, check=True)
+            (home / 'hook-done').touch()
 "#;
     let path = f.dir.path().join("codex");
     std::fs::write(&path, script).unwrap();
