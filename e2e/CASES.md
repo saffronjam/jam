@@ -2982,10 +2982,11 @@ Behaviors: `takeover`.
 9. `('click', 'Take Over and Reconnect', 'button')`
 10. `('local_server_replaced',)`
 11. `('same_layout',)`
-12. `('absent', 'Takeover required')`
-13. `('file_text', 'local-takeover-executions', 'x')`
-14. `('run', 'printf y >> local-takeover-executions')`
-15. `('file_text', 'local-takeover-executions', 'xy')`
+12. `('absent', 'Daemon is preparing an upgrade')`
+13. `('absent', 'Takeover required')`
+14. `('file_text', 'local-takeover-executions', 'x')`
+15. `('run', 'printf y >> local-takeover-executions')`
+16. `('file_text', 'local-takeover-executions', 'xy')`
 
 ## RENAME-001: The inline tab editor replaces the old rendered label and returns focus
 

@@ -13,13 +13,14 @@ pub(super) struct Strip {
 impl Strip {
     pub fn new() -> Self {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        row.add_css_class("jam-tab-strip");
         row.set_margin_start(6);
         row.set_margin_end(6);
-        crate::tab_drag::strip(&row);
+        let surface = gtk::Overlay::new();
+        surface.set_child(Some(&row));
         let viewport = gtk::Viewport::builder()
+            .scroll_to_focus(false)
             .hscroll_policy(gtk::ScrollablePolicy::Natural)
-            .child(&row)
+            .child(&surface)
             .build();
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::External)
@@ -67,7 +68,7 @@ pub fn reveal(button: &gtk::Button, tabs: &gtk::Box) {
 
 pub fn mount(strip: &gtk::Box, title: &str, animate: bool) -> gtk::Button {
     let host = gtk::Overlay::new();
-    let button = gtk::Button::new();
+    let button = gtk::Button::builder().focus_on_click(false).build();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     content.append(&crate::activity::indicator());
     let icon = gtk::Image::from_icon_name("utilities-terminal-symbolic");

@@ -838,7 +838,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the warning triangle is centered against the message row."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -868,7 +868,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the warning triangle is centered against the message row."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1349,7 +1349,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that tab actions open at Development.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that tab actions open at Development.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2571,7 +2571,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2933,7 +2933,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3045,7 +3045,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3073,7 +3073,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

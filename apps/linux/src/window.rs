@@ -355,13 +355,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             if let Some(drawer) = desktop.drawer_for(&desktop.tab.borrow()) {
                 drawer.resize_expanded(width, height);
             }
-            let cap =
-                ((width as f64 * 0.62) as i32).min(width - desktop.updates.view.width() - 102);
-            desktop
-                .strip
-                .borrow()
-                .scroll
-                .set_max_content_width(cap.max(80));
         }
     ));
     desktop.watch_tab_scroll(&desktop.strip.borrow().scroll);
@@ -758,6 +751,10 @@ impl Desktop {
     }
     pub(super) fn error(&self, error: &str) {
         eprintln!("Jam: {error}");
+        if self.session.local_server_restarting() && error == jam_core::server::UPGRADE_IN_PROGRESS
+        {
+            return;
+        }
         if error.starts_with("Could not load settings") {
             self.config_error.set_tooltip_text(Some(error));
             self.config_error.set_revealed(true);
@@ -1734,9 +1731,6 @@ impl Desktop {
         let same_workspace = self.strip_workspace.borrow().as_str() == next_workspace;
         if !same_workspace {
             let strip = crate::tabs::Strip::new();
-            strip
-                .scroll
-                .set_max_content_width(self.strip.borrow().scroll.max_content_width());
             self.watch_tab_scroll(&strip.scroll);
             self.tabs.add_child(&strip.page);
             self.strip.replace(strip);

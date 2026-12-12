@@ -210,6 +210,10 @@ impl Session {
         self.enqueue(Action::RetryStart)
     }
 
+    pub fn local_server_restarting(&self) -> bool {
+        self.local_server_restarting.load(Ordering::Acquire)
+    }
+
     pub fn set_local_server_restarting(&self, restarting: bool) {
         self.local_server_restarting
             .store(restarting, Ordering::Release);

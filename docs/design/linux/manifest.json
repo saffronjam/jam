@@ -348,6 +348,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -376,9 +378,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -414,6 +414,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -442,9 +444,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -988,7 +988,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check the warning triangle is centered against the message row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1023,7 +1024,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check the warning triangle is centered against the message row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1589,7 +1591,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1932,6 +1935,8 @@
       }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1961,11 +1966,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
+      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
+      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1995,9 +2000,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
-      "driver_revision": "7189c99109742b9747381fdae9a4a7c329ac35cb"
+      }
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3028,7 +3031,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3456,7 +3460,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3588,7 +3593,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3621,7 +3627,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check stable tab widths, the available toolbar space and the row-bound reorder preview."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",

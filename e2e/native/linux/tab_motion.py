@@ -324,3 +324,113 @@ def check_divider(desktop, showing, origin):
                 assert abs(left() - start - delta) <= 2, ("sidebar moved while pointer was held still", delta, left())
     finally:
         held(False)
+
+
+def check_tab_strip(desktop, showing, origin, output, cli):
+    dx, dy = origin
+
+    def button(name):
+        return wait(lambda: showing(Atspi.Role.PUSH_BUTTON, name), name)[0]
+
+    def rect(widget):
+        return widget.get_extents(Atspi.CoordType.WINDOW)
+
+    def geometry(name):
+        r = rect(button(name))
+        return r.x, r.y, r.width, r.height
+
+    def mid(widget):
+        r = rect(widget)
+        return dx + r.x + r.width // 2, dy + r.y + r.height // 2
+
+    def workspace():
+        return next(w for w in cli("workspace", "list")["State"]["workspaces"] if w["name"] == "project")
+
+    def create(index):
+        assert Atspi.Action.do_action(button("New Tab"), 0)
+        wait(lambda: len(workspace()["tabs"]) == index, f"tab {index} created")
+        name = workspace()["tabs"][-1]["name"]
+        button(name)
+        return name
+
+    def focus(name):
+        pane = next(t["root"]["Leaf"] for t in workspace()["tabs"] if t["name"] == name)
+        wait(lambda: workspace()["active_pane"] == pane, f"{name} receives the first click")
+        wait(lambda: any(t.get_state_set().contains(Atspi.StateType.FOCUSED)
+                         for t in showing(Atspi.Role.TEXT, "Terminal")), "terminal owns keyboard focus")
+
+    def click(name):
+        desktop.move_to(*mid(button(name)))
+        desktop.click()
+        focus(name)
+
+    create(2)
+    time.sleep(.28)
+    names = ("Tab 1", "Tab 2", "New Tab")
+    original = [geometry(n) for n in names]
+    for name in names[:2]:
+        click(name)
+        assert [geometry(n) for n in names] == original
+    create(3)
+    create(4)
+    titles = ["Windows plans", "Port Windows", "Implement CLI", "SSH transport"]
+    before = workspace()
+    for tab, name in zip(before["tabs"], titles):
+        cli("tab", "rename", "--tab", tab["id"], "--name", name)
+    time.sleep(.35)
+    edges = [geometry(n) for n in titles]
+    assert edges[0][0] == original[0][0], (edges, original)
+    assert edges[-1][0] + edges[-1][2] <= geometry("New Tab")[0]
+    for name in reversed(titles):
+        click(name)
+        assert [geometry(n) for n in titles] == edges
+
+    sx, sy = mid(button(titles[-1]))
+    sidebar = mid(showing(Atspi.Role.LIST_ITEM, "Maple")[0])
+    def drag(cancel):
+        desktop.move_to(sx, sy)
+        desktop.pointer_button(0x110, True)
+        try:
+            desktop.move_to(sx - 14, sy + 3)
+            time.sleep(.15)
+            desktop.move_to(sidebar[0], sidebar[1])
+            wait(lambda: geometry(titles[0])[0] > edges[0][0] + 30, "tab reorders above the sidebar")
+            if cancel:
+                wait(desktop.frame, "held chip")[1].save(output / "tab-drag-sidebar.png")
+                desktop.chord(1)
+        finally:
+            desktop.pointer_button(0x110, False)
+    drag(True)
+    wait(lambda: [geometry(n) for n in titles] == edges, "Escape restores the order")
+    assert [t["id"] for t in workspace()["tabs"]] == [t["id"] for t in before["tabs"]]
+    drag(False)
+    wait(lambda: [t["name"] for t in workspace()["tabs"]] == [titles[-1], *titles[:-1]],
+         "drop over a workspace commits only the original row order")
+
+    for index in range(5, 16):
+        last_name = create(index)
+    time.sleep(.3)
+    start = original[0][0]
+    add = geometry("New Tab")[0]
+    last = geometry(last_name)
+    assert start <= last[0] and last[0] + last[2] <= add
+    settings = geometry("Settings")[0]
+    assert 0 < settings - add < 100, ("unused toolbar width", settings, add)
+    visible = [(t["name"], geometry(t["name"])) for t in workspace()["tabs"]
+               if showing(Atspi.Role.PUSH_BUTTON, t["name"])]
+    # Select the first visible chip, including one clipped at the left edge.
+    name, (left, top, width, height) = next(
+        entry for entry in visible if entry[1][0] + entry[1][2] > start + 3)
+    desktop.move_to(dx + max(left, start) + 2, dy + top + height // 2)
+    desktop.click()
+    focus(name)
+    wait(desktop.frame, "overflowing strip")[1].save(output / "tab-overflow.png")
+    desktop.move_to(*mid(button(name)))
+    desktop.pointer_button(0x110, True)
+    try:
+        desktop.move_to(dx + start, dy + top + 110)
+        wait(lambda: geometry(titles[-1])[0] > start, "edge scroll reaches the first tab")
+    finally:
+        desktop.pointer_button(0x110, False)
+    wait(lambda: workspace()["tabs"][0]["name"] == name, "edge scroll commits first position")
+    print("Selected exact panes on the first click, kept stable widths, reordered and cancelled over the sidebar, and filled the overflow strip.", flush=True)

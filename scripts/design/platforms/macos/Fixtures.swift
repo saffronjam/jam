@@ -62,8 +62,21 @@ private enum OfflineReplies {
         throw DesignError("Pane drag did not start")
       }
     case "tab-drag":
-      s.draggingTab = "main"
-      s.tabDragIndex = 2
+      try await Task.sleep(for: .milliseconds(300))
+      guard let tab = window.toolbar?.visibleItems?.compactMap({
+        DesignCapture.view(TabDragView.self, in: $0.view)
+      }).first else { throw DesignError("Missing tab drag source") }
+      s.canMoveTabs = true
+      let rect = tab.convert(tab.bounds, to: nil)
+      func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(
+          with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+          pressure: 1)!
+      }
+      tab.mouseDown(with: mouse(.leftMouseDown, rect.midX, rect.midY))
+      tab.mouseDragged(with: mouse(.leftMouseDragged, rect.midX + 200, rect.midY - 80))
+      guard tab.ghost?.superview != nil else { throw DesignError("Tab drag did not start") }
     case "menu":
       try await Task.sleep(for: .milliseconds(300))
       try DesignCapture.menu(arg, store: s, window: window)

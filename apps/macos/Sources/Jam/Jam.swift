@@ -1382,7 +1382,7 @@ struct ContentView: View {
         let tabs = ToolbarItem(id: "workspace-tabs", placement: .navigation) {
           WorkspaceTitleBar(
             store: store, current: current,
-            tabWidthLimit: min(detailWidth * 0.62, detailWidth - toolbarActionsWidth - 68)
+            tabWidthLimit: detailWidth - toolbarActionsWidth - 68
           )
           // The toolbar host otherwise animates its entire intrinsic-width change.
           .transaction { $0.animation = nil }
@@ -1567,19 +1567,21 @@ private struct WorkspaceTitleBar: View {
       let visibleWidth = min(naturalWidth, availableWidth)
       Color.clear.frame(width: visibleWidth + 32, height: 32)
         .overlay(alignment: .leading) {
-          ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-              Color.clear.frame(width: naturalWidth, height: 32)
-                .overlay(alignment: .leading) { tabStrip(cells) }
-            }
-            .defaultScrollAnchor(.leading)
-            .onChange(
-              of: naturalWidth == targetWidth ? chips.first(where: \.selected)?.id : nil
-            ) {
-              _, selected in
-              if let selected, targetWidth > visibleWidth { proxy.scrollTo(selected) }
-            }
-          }.frame(width: visibleWidth)
+          ScrollView(.horizontal, showsIndicators: false) {
+            Color.clear.frame(width: naturalWidth, height: 32)
+              .overlay(alignment: .leading) { tabStrip(cells) }
+              .background {
+                if let selected = cells.first(where: { $0.item.selected }),
+                  naturalWidth == targetWidth, store.draggingTab == nil
+                {
+                  TabSelectionReveal(
+                    minX: selected.x, maxX: selected.x + selected.width,
+                    viewport: visibleWidth, document: naturalWidth)
+                }
+              }
+          }
+          .defaultScrollAnchor(.leading)
+          .frame(width: visibleWidth)
         }
         .overlay(alignment: .leading) {
           if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
@@ -1625,15 +1627,7 @@ private struct WorkspaceTitleBar: View {
           begin: { store.beginTabDrag(id) }, end: { store.cancelTabDrag() },
           siblings: current.tabs.map(\.id),
           reorder: { store.previewTabMove(to: $0) },
-          drop: {
-            guard let id = store.draggingTab,
-              let w = store.workspaces.first(where: {
-                $0.tabs.contains { $0.id == id }
-              }
-              )
-            else { return false }
-            return store.finishTabDrag(workspace: w.id)
-          }
+          drop: { store.finishTabDrag() }
         )
         .frame(width: cell.width, height: 28)
         .background {
