@@ -1647,6 +1647,7 @@ dependencies = [
  "portable-pty",
  "rmp-serde",
  "rusqlite",
+ "rustix 1.1.6",
  "security-framework-sys",
  "semver",
  "serde",
