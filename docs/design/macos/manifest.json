@@ -3101,7 +3101,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck that New branch and Existing branch share the form width."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

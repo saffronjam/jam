@@ -669,6 +669,15 @@ struct WorktreeListFixture: View {
     }
     window.contentView = view
     window.makeFirstResponder(view)
+    // The offscreen window does not claim PTY geometry from the daemon.
+    let viewportColumns = Int(view.bounds.width / view.cellSize.width)
+    let viewportRows = Int(view.bounds.height / view.cellSize.height)
+    _ = rpc(["Resize": ["pane": pane, "cols": viewportColumns, "rows": viewportRows]])
+    try wait("gesture terminal matches its window") {
+      view.prepareForDisplay()
+      view.render()
+      return matchesGeometry(view)
+    }
     func event(
       _ type: NSEvent.EventType, _ col: Int, _ row: Int = 0,
       _ flags: NSEvent.ModifierFlags = [], clicks: Int = 1
@@ -814,7 +823,7 @@ struct WorktreeListFixture: View {
       try wheel(24 * direction)
       try wait("wheel moved more than one viewport") {
         view.render()
-        return topRow().map { abs($0 - start) > Int(rect.height / view.cellSize.height) } ?? false
+        return topRow().map { abs($0 - start) > viewportRows } ?? false
       }
       let anchor = start + 3
       let end = topRow()! + 4
@@ -835,7 +844,7 @@ struct WorktreeListFixture: View {
       view.render()
       return topRow().map { $0 < bottom - 4 } ?? false
     }
-    for edge in [-1, Int(rect.height / view.cellSize.height) + 1] {
+    for edge in [-1, viewportRows + 1] {
       let start = topRow()!
       view.mouseDown(with: event(.leftMouseDown, 0, 3))
       view.mouseDragged(with: event(.leftMouseDragged, 0, edge))
@@ -850,7 +859,7 @@ struct WorktreeListFixture: View {
       RunLoop.current.run(until: Date().addingTimeInterval(0.12))
       view.render()
       let stopped = topRow()!
-      let end = edge < 0 ? stopped : stopped + Int(rect.height / view.cellSize.height) - 1
+      let end = edge < 0 ? stopped : stopped + viewportRows - 1
       let anchor = start + 3
       let rows = (min(anchor, end)..<max(anchor, end)).map(rowText) + ["R"]
       assert(copied == rows.joined(separator: "\n"))
@@ -2292,6 +2301,14 @@ struct WorktreeListFixture: View {
   static func checkReviewBadge(store: Store, window: NSWindow) throws {
     let workspace = store.workspaces.first!.id
     let outline = sidebar(in: window)
+    let ancestors = sequence(first: outline as NSView, next: { $0.superview })
+    guard let split = ancestors.first(where: { $0 is NSSplitView }) as? NSSplitView else {
+      throw NSError(domain: "Missing workspace split view", code: 1)
+    }
+    // A compact sidebar hides the review link when the diff counts fill the row.
+    let originalWidth = split.arrangedSubviews[0].frame.width
+    split.setPosition(280, ofDividerAt: 0)
+    defer { split.setPosition(originalWidth, ofDividerAt: 0) }
     func button() -> NSButton? {
       guard let item = outline.coordinator!.items[":" + workspace] else { return nil }
       let row = outline.row(forItem: item)
@@ -2305,9 +2322,12 @@ struct WorktreeListFixture: View {
         provider: provider, number: 42, url: "https://example.com/review/42", title: "Review title",
         draft: true)
       store.gitSummaries[workspace] = GitSummary(added: 20000, removed: 4000, review: review)
-      try wait("\(provider) review badge updates") { button()?.title == review.label }
+      try wait("\(provider) review badge is visible") {
+        guard let badge = button() else { return false }
+        return badge.title == review.label && !badge.isHidden
+      }
       let badge = button()!
-      assert(!badge.isHidden && badge.toolTip == review.tooltip)
+      assert(badge.toolTip == review.tooltip)
       let point = outline.superview!.convert(
         NSPoint(x: badge.bounds.midX, y: badge.bounds.midY), from: badge)
       assert(
@@ -4262,31 +4282,41 @@ extension TerminalSwitchTests {
     }
     trackedModel.openShowingChanges = true
     store.expandedPreview = trackedModel
+    func comparisonWebView() -> WKWebView? {
+      child(WKWebView.self, in: window.attachedSheet?.contentView)
+    }
+    try wait("WebKit loads the Git comparison document", timeout: 15) {
+      guard let web = comparisonWebView() else { return false }
+      return web.url?.lastPathComponent == "diff.html" && !web.isLoading
+    }
     var checking = false
-    var compared = false
-    try wait(
-      "full side-by-side diff includes syntax, unchanged context, inline changes and read-only editors"
-    ) {
-      if !checking, let view = child(WKWebView.self, in: window.attachedSheet?.contentView) {
+    var missingDiff = "waiting for comparison web view"
+    try wait("side-by-side Git comparison", details: missingDiff) {
+      if !checking, let view = comparisonWebView() {
         checking = true
         view.evaluateJavaScript(
           """
-          document.querySelectorAll('.cm-editor').length === 2 &&
-          document.querySelectorAll('.cm-merge-a .jam-token2,.cm-merge-b .jam-token2').length >= 4 &&
-          document.querySelector('.cm-merge-a .cm-content')?.textContent.includes('unchanged context') &&
-          document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('42') &&
-          document.querySelectorAll('.cm-changedText').length > 0 &&
-          [...document.querySelectorAll('.cm-content')].every(e => !e.isContentEditable)
+          (() => {
+            const count = selector => document.querySelectorAll(selector).length;
+            return Object.entries({
+              editors: count('.cm-editor') === 2,
+              syntax: count('.cm-merge-a .jam-token2,.cm-merge-b .jam-token2') >= 4,
+              context: document.querySelector('.cm-merge-a .cm-content')?.textContent.includes('unchanged context'),
+              change: document.querySelector('.cm-merge-b .cm-content')?.textContent.includes('42'),
+              inline: count('.cm-changedText') > 0,
+              readOnly: [...document.querySelectorAll('.cm-content')].every(e => !e.isContentEditable)
+            }).filter(([, passed]) => !passed).map(([name]) => name).join(', ');
+          })()
           """
-        ) { result, _ in
-          compared = result as? Bool == true
+        ) { result, error in
+          missingDiff = result as? String ?? error?.localizedDescription ?? "no JavaScript result"
           checking = false
         }
       }
-      return compared
+      return missingDiff.isEmpty
     }
     if let folder = ProcessInfo.processInfo.environment["JAM_MODAL_PREVIEWS"],
-      let web = child(WKWebView.self, in: window.attachedSheet?.contentView)
+      let web = comparisonWebView()
     {
       var screenshot: NSImage?
       web.takeSnapshot(with: nil) { image, _ in screenshot = image }
