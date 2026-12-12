@@ -776,6 +776,9 @@ class Desktop:
             self.session.execute_script("macos: activateApp", {"path": str(self.app)})
 
     def click(self, name, role=None, index=None):
+        notification_action = role == "notification_action"
+        if notification_action:
+            role = "button"
         if self.platform == "macos" and role == "menu":
             actions = self._actions(desktop=True)
 
@@ -809,12 +812,13 @@ class Desktop:
                 "y": bounds["y"] + bounds["height"] * .5,
             })
             wait(lambda: element.get_attribute("value") == "1", f"expanded {name}")
-        elif self.platform == "linux" and role == "disclosure":
-            # Adwaita transforms its alert content. Wayland's AT-SPI rectangle
-            # can be offset from the rendered disclosure header.
+        elif self.platform == "linux" and (role == "disclosure" or notification_action):
+            # Adwaita alerts and the slide-up notification overlay can report
+            # bounds outside the rendered action. Click its visible label once.
             from .dialogs import screen_target
 
-            point = screen_target(self, name, prefix="dialog-disclosure", region=self.window_rect)
+            prefix = "notification-action" if notification_action else "dialog-disclosure"
+            point = screen_target(self, name, prefix=prefix, region=self.window_rect)
             actions = self._actions()
             actions.pointer_action.move_to_location(round(point["x"]), round(point["y"]))
             actions.pointer_action.click()

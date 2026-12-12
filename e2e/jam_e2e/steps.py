@@ -276,6 +276,9 @@ done
         ui.input_source(*args)
     elif op == "restore_input_source":
         ui.restore_input_source()
+    elif op == "required_client_version":
+        product = "Jam " if ui.platform == "linux" else ""
+        ui.expect(f"This machine requires {product}{args[0]}")
     elif op == "visible":
         ui.expect(*args)
     elif op == "server_unresponsive":
