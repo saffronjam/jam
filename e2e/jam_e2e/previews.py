@@ -6,6 +6,7 @@ import json
 import shlex
 import shutil
 import subprocess
+from functools import cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
@@ -151,11 +152,89 @@ def set_playback(ui, playing):
             ui.element("Play", "button")
 
 
+RENDERER_UNAVAILABLE = "Preview renderer unavailable on this desktop"
+
+
+@cache
+def supports_web_sandbox(platform):
+    if platform != "linux":
+        return True
+    # A working namespace requires the full rendering contract. When namespaces
+    # are restricted, some container runtimes can still run the system WebKit.
+    bwrap = shutil.which("bwrap")
+    if bwrap and subprocess.run(
+        [bwrap, "--unshare-user", "--ro-bind", "/", "/", "/usr/bin/true"],
+        capture_output=True, timeout=10,
+    ).returncode == 0:
+        return True
+    probe = Path(__file__).parents[1] / "environments/linux/check_webview.py"
+    result = subprocess.run(["/usr/bin/python3", str(probe)], capture_output=True, timeout=15)
+    if result.returncode > 1:
+        raise RuntimeError(f"WebKit environment probe failed: {result.stderr.decode(errors='replace')}")
+    return result.returncode == 0
+
+
+def check_raw_only(ui):
+    formatted = ui.element("Formatted", "preview_mode")
+    assert not formatted.is_enabled(), "Formatted should explain why the renderer cannot run"
+    assert formatted.get_attribute("description") == RENDERER_UNAVAILABLE
+    ui.element("Raw", "preview_mode", enabled=True)
+
+
+def check_markdown_modes(ui):
+    supported = supports_web_sandbox(ui.platform)
+    if supported:
+        ui.expect("Fixture heading")
+        ui.expect("Pear")
+        ui.click("Raw", "preview_mode")
+    else:
+        check_raw_only(ui)
+    ui.expect("| Fruit | Pear |")
+    ui.expect("North --> South")
+    if supported:
+        ui.click("Formatted", "preview_mode")
+        ui.expect("Fixture heading")
+        wait(lambda: not ui.has("| Fruit | Pear |"), "formatted table replaces its source")
+
+
+def check_remote_markdown(jam):
+    ui = jam.ui
+    ui.expect("Remote heading")
+    if supports_web_sandbox(ui.platform):
+        preview_pixels(jam, "magenta")
+    else:
+        check_raw_only(ui)
+        ui.expect('src="assets/image.png"')
+
+
+def check_git_comparison(ui):
+    if supports_web_sandbox(ui.platform):
+        ui.expect("HEAD")
+        ui.expect("Working Tree")
+    else:
+        ui.expect(RENDERER_UNAVAILABLE)
+
+
 def check_integrations(ui, expected):
     from xml.etree import ElementTree
 
+    needs_fallback = expected == "Available" and not supports_web_sandbox(ui.platform)
+
     def ready():
         root = ElementTree.fromstring(ui.tree())
+        if needs_fallback:
+            expected_rows = {
+                "Text": expected, "Images": expected,
+                "Formatted Markdown": RENDERER_UNAVAILABLE, "Mermaid diagrams": RENDERER_UNAVAILABLE,
+                "MP4 playback": expected, "MOV playback": expected,
+            }
+            visible_rows = [
+                {node.get("name") for node in row.iter()
+                 if "showing" in node.get("states", "").lower()}
+                for row in root.iter("list_item")
+            ]
+            return all(any({name, status} <= row for row in visible_rows)
+                       for name, status in expected_rows.items())
         rows = [node for node in root.iter()
                 if expected in (node.get("name"), node.get("label"), node.get("value"),
                                 node.get("description"))]

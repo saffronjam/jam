@@ -2974,16 +2974,12 @@ case(
 )
 case(
     "PREVIEW-002",
-    "Markdown starts formatted and exposes its original table and diagram source on demand",
+    "Markdown preserves its source and offers formatting when the desktop supports it",
     ("open_file_preview", "markdown"),
-    ("visible", "Fixture heading"),
-    ("visible", "Pear"),
-    ("click", "Raw", "preview_mode"),
-    ("visible", "| Fruit | Pear |"),
-    ("visible", "North --> South"),
-    ("click", "Formatted", "preview_mode"),
-    ("visible", "Fixture heading"),
-    ("absent", "| Fruit | Pear |"),
+    ("markdown_modes",),
+    ("click", "Close preview", "button"),
+    ("run_focused", "printf markdown-shell-alive"),
+    ("output", "markdown-shell-alive"),
     behavior_ids=("file-previews",),
 )
 case(
@@ -3057,8 +3053,7 @@ case(
     ("absent", "Local-only preview content"),
     ("click", "Close preview", "button"),
     ("open_file_preview", "markdown", True),
-    ("visible", "Remote heading"),
-    ("preview_pixels", "magenta"),
+    ("remote_markdown",),
     ("click", "Close preview", "button"),
     ("open_file_preview", "movie", True),
     ("preview_pixels", "magenta", True),
@@ -3082,16 +3077,18 @@ case(
     ("click", "Cancel", "button"),
     behavior_ids=("file-previews",),
 )
-for number, recipe, description, expected in (
-    (11, "git_modified", "A modified file opens a split Git comparison", ("HEAD", "Working Tree")),
-    (12, "git_new", "An untracked file opens a new-file comparison", ("New file", "working preview marker")),
+for number, recipe, description, checks in (
+    (11, "git_modified", "A modified file opens a split comparison or explains renderer availability",
+     (("git_comparison",),)),
+    (12, "git_new", "An untracked file opens a new-file comparison",
+     (("visible", "New file"), ("visible", "working preview marker"))),
 ):
     case(
         f"PREVIEW-{number:03}",
         description,
         ("open_file_preview", recipe),
         ("click", "Show Git changes", "button"),
-        *(("visible", label) for label in expected),
+        *checks,
         ("click", "Show file", "button"),
         ("visible", "working preview marker"),
         ("click", "Close preview", "button"),

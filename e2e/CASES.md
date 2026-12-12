@@ -3612,21 +3612,17 @@ Behaviors: `file-previews`, `toolbar-tabs`.
 13. `('run_focused', 'printf drawer-restored-shell')`
 14. `('output', 'drawer-restored-shell')`
 
-## PREVIEW-002: Markdown starts formatted and exposes its original table and diagram source on demand
+## PREVIEW-002: Markdown preserves its source and offers formatting when the desktop supports it
 
 Fixture: `isolated local installation`.
 
 Behaviors: `file-previews`.
 
 1. `('open_file_preview', 'markdown')`
-2. `('visible', 'Fixture heading')`
-3. `('visible', 'Pear')`
-4. `('click', 'Raw', 'preview_mode')`
-5. `('visible', '| Fruit | Pear |')`
-6. `('visible', 'North --> South')`
-7. `('click', 'Formatted', 'preview_mode')`
-8. `('visible', 'Fixture heading')`
-9. `('absent', '| Fruit | Pear |')`
+2. `('markdown_modes',)`
+3. `('click', 'Close preview', 'button')`
+4. `('run_focused', 'printf markdown-shell-alive')`
+5. `('output', 'markdown-shell-alive')`
 
 ## PREVIEW-003: A Markdown line reference opens raw source and the editor opens on its owning machine
 
@@ -3734,15 +3730,14 @@ Behaviors: `file-previews`.
 3. `('absent', 'Local-only preview content')`
 4. `('click', 'Close preview', 'button')`
 5. `('open_file_preview', 'markdown', True)`
-6. `('visible', 'Remote heading')`
-7. `('preview_pixels', 'magenta')`
-8. `('click', 'Close preview', 'button')`
-9. `('open_file_preview', 'movie', True)`
-10. `('preview_pixels', 'magenta', True)`
-11. `('preview_playback', True)`
-12. `('preview_pixels', 'cyan')`
-13. `('click', 'Close preview', 'button')`
-14. `('remote_workspace_preserved',)`
+6. `('remote_markdown',)`
+7. `('click', 'Close preview', 'button')`
+8. `('open_file_preview', 'movie', True)`
+9. `('preview_pixels', 'magenta', True)`
+10. `('preview_playback', True)`
+11. `('preview_pixels', 'cyan')`
+12. `('click', 'Close preview', 'button')`
+13. `('remote_workspace_preserved',)`
 
 ## PREVIEW-009: Integrations checks each supported local file format and can refresh its results
 
@@ -3763,7 +3758,7 @@ Behaviors: `file-previews`.
 11. `('preview_integrations', 'Available')`
 12. `('click', 'Cancel', 'button')`
 
-## PREVIEW-011: A modified file opens a split Git comparison
+## PREVIEW-011: A modified file opens a split comparison or explains renderer availability
 
 Fixture: `isolated local installation`.
 
@@ -3771,12 +3766,11 @@ Behaviors: `file-previews`.
 
 1. `('open_file_preview', 'git_modified')`
 2. `('click', 'Show Git changes', 'button')`
-3. `('visible', 'HEAD')`
-4. `('visible', 'Working Tree')`
-5. `('click', 'Show file', 'button')`
-6. `('visible', 'working preview marker')`
-7. `('click', 'Close preview', 'button')`
-8. `('enabled', 'Expand preview', 'button')`
+3. `('git_comparison',)`
+4. `('click', 'Show file', 'button')`
+5. `('visible', 'working preview marker')`
+6. `('click', 'Close preview', 'button')`
+7. `('enabled', 'Expand preview', 'button')`
 
 ## PREVIEW-012: An untracked file opens a new-file comparison
 

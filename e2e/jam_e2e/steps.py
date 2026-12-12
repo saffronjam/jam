@@ -132,6 +132,18 @@ done
         from .previews import open_file
 
         open_file(jam, *args)
+    elif op == "markdown_modes":
+        from .previews import check_markdown_modes
+
+        check_markdown_modes(ui)
+    elif op == "remote_markdown":
+        from .previews import check_remote_markdown
+
+        check_remote_markdown(jam)
+    elif op == "git_comparison":
+        from .previews import check_git_comparison
+
+        check_git_comparison(ui)
     elif op == "preview_playback":
         from .previews import set_playback
 
