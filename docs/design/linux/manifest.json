@@ -2466,8 +2466,8 @@
       }
     },
     {
-      "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
-      "driver_revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
+      "revision": "148ec73f27f04f7023c2ccf12e5da26d8905e074",
+      "driver_revision": "148ec73f27f04f7023c2ccf12e5da26d8905e074",
       "source": "fixture",
       "actions": [
         "upgrade consent"
