@@ -813,8 +813,8 @@
       "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "warning"
@@ -831,18 +831,17 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "23692bf9324c51067ba6d3aa8a4486e125e15c671c6613f95b5c56fd4fdd5c5a",
+      "sha256": "0e48050382fbd073a22be12530feeec0e3bd161dd888e38cebeaa77174e274f2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the warning triangle is centered against the message row."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "warning",
@@ -861,14 +860,13 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "1ee15056d3831dd7fd6b11a2b117082bba27f3258442715b86400cd97a3eaa38",
+      "sha256": "a42fb21d1d75e09e6fb4ea775c20493cc8e48f8f022eae9d13b6e27b20c77a90",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the warning triangle is centered against the message row."
+      }
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1323,8 +1321,8 @@
       "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the menu sits beside the invoking machine in the footer.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1342,14 +1340,13 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "e87fdf4e35034458ce06160e6a3fc98c3898e3ee1e4fac6cb04a49f5aeb6eb95",
+      "sha256": "1b0d4fd7e6da64f71c08e6b5e3b18cea6ea6555eec042201860790fe41aa57f8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that tab actions open at Development.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
+      }
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2545,8 +2542,6 @@
       "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the source pane, drop side and dragged pane identity together.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2564,14 +2559,15 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "861a3455ca8da88fbd81c8a43fa9faf31f26013c6a7499fcefb08d33d400c5de",
+      "sha256": "28e2b11c37bdad907a2ddf3869b7ea2f5c1d0b3911edb26033f11c9c023121e5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
+      "revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
+      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2907,8 +2903,8 @@
       "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that filtering for split leaves both split commands with their shortcuts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -2926,14 +2922,13 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "bd56280b39d08999fb8402446161b45ac5228522eaf13b57f208a03768ed53a9",
+      "sha256": "5bf8f9778f3e0fba5877fe5b343c4338552d559673e1a7a54a85347ef76ebe55",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
+      }
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3020,8 +3015,8 @@
       "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3038,18 +3033,17 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "081ae3a1debf796f19d7bfe33176e26b83a144825372ca8b756119a32ec50762",
+      "sha256": "42b3bc5592d5772e2a76f805a62c17e70d2ec0d5ba059efe057c2de66a7dbcd5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3066,14 +3060,13 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "c52da070cc23691926b09538fa960c0f11527da5130c8baab0e8368431a70fd6",
+      "sha256": "a9ad66847fbdd59ff44bd140eb2747e6277ad5bc24600834c3631ee75964e7ab",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck stable tab widths, the available toolbar space and the row-bound reorder preview."
+      }
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
