@@ -2838,6 +2838,7 @@ case(
 case(
     "PREVIEW-002",
     "Markdown preserves its source and offers formatting when the desktop supports it",
+    ("resize", 900, 580),
     ("open_file_preview", "markdown"),
     ("markdown_modes",),
     ("click", "Close preview", "button"),

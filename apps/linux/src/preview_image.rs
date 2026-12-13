@@ -139,7 +139,7 @@ impl Image {
         result.recv().context("Image decoder stopped")?
     }
 
-    pub fn canvas(&self, header: &gtk::Box, after: &gtk::Widget) -> (gtk::ScrolledWindow, Canvas) {
+    pub fn canvas(&self, actions: &gtk::Box) -> (gtk::ScrolledWindow, Canvas) {
         let picture: Canvas = glib::Object::new();
         picture.imp().frame.replace(Some(self.first.clone()));
         picture.imp().frames.replace(self.next.clone());
@@ -149,7 +149,7 @@ impl Image {
             .hexpand(true)
             .build();
         let pixels = gtk::Button::with_label("100%");
-        header.insert_child_after(&pixels, Some(after));
+        actions.prepend(&pixels);
         pixels.connect_clicked(glib::clone!(
             #[weak]
             picture,

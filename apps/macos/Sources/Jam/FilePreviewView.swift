@@ -214,10 +214,52 @@ private struct PreviewVisibility: NSViewRepresentable {
   func updateNSView(_ view: View, context: Context) {}
 }
 
+// Keep the filename and actions on the first row. The mode picker can
+// move below them when a narrow drawer would clip the trailing buttons.
+private struct PreviewHeader: Layout {
+  private func frames(_ views: Subviews, width: CGFloat) -> [CGRect] {
+    let actions = views[views.count - 1].sizeThatFits(.unspecified)
+    let mode = views.count == 3 ? views[1].sizeThatFits(.unspecified) : .zero
+    let gap: CGFloat = 8
+    let remaining = width - actions.width - gap
+    let wrap = mode.width > 0 && remaining < mode.width + gap + 56
+    let titleWidth = max(0, remaining - (wrap || mode.width == 0 ? 0 : mode.width + gap))
+    let title = views[0].sizeThatFits(.init(width: titleWidth, height: nil))
+    let height = max(title.height, actions.height, wrap ? 0 : mode.height)
+    var result = [
+      CGRect(x: 0, y: (height - title.height) / 2, width: titleWidth, height: title.height)
+    ]
+    if views.count == 3 {
+      let x = wrap ? (width - mode.width) / 2 : titleWidth + gap
+      let y = wrap ? height + gap : (height - mode.height) / 2
+      result.append(CGRect(origin: CGPoint(x: x, y: y), size: mode))
+    }
+    let origin = CGPoint(x: width - actions.width, y: (height - actions.height) / 2)
+    result.append(CGRect(origin: origin, size: actions))
+    return result
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width =
+      proposal.width ?? subviews.reduce(0) { $0 + $1.sizeThatFits(.unspecified).width + 8 }
+    return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+      let point = CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY)
+      view.place(at: point, proposal: ProposedViewSize(frame.size))
+    }
+  }
+}
+
 struct FilePreviewView: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
   var expanded = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var overlayActualSize = false
   @State private var expandedMode: MarkdownMode?
   @State private var showingChanges = false
@@ -240,11 +282,10 @@ struct FilePreviewView: View {
   }
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 8) {
+      PreviewHeader {
         Text(((model.info?.path ?? model.location.path) as NSString).lastPathComponent)
           .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
           .help(model.info?.path ?? model.location.path)
-        Spacer(minLength: 0)
         if case .text = model.content, model.info?.canFormatMarkdown == true {
           Picker("Markdown view", selection: markdownMode) {
             Text("Raw").tag(MarkdownMode.raw)
@@ -252,52 +293,56 @@ struct FilePreviewView: View {
           }.pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.small)
             .tint(Color(nsColor: store.theme.segmentFill))
         }
-        if gitFile != nil, model.gitChange != nil {
-          Button {
-            if expanded {
-              showingChanges.toggle()
-            } else {
-              model.openShowingChanges = true
-              store.expandedPreview = model
+        HStack(spacing: 8) {
+          if gitFile != nil, model.gitChange != nil {
+            Button {
+              if expanded {
+                showingChanges.toggle()
+              } else {
+                model.openShowingChanges = true
+                store.expandedPreview = model
+              }
+            } label: {
+              Image(systemName: "square.split.2x1").foregroundStyle(
+                expanded && showingChanges ? Color(nsColor: store.theme.accent) : .primary)
+            }.accessibilityLabel(expanded && showingChanges ? "Show file" : "Show Git changes")
+              .help(expanded && showingChanges ? "Show file" : "Show Git changes")
+          }
+          if case .image = model.content {
+            Button {
+              if expanded { overlayActualSize.toggle() } else { model.drawerActualSize.toggle() }
+            } label: {
+              Text(actualSize ? "Fit" : "100%").padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
             }
-          } label: {
-            Image(systemName: "square.split.2x1").foregroundStyle(
-              expanded && showingChanges ? Color(nsColor: store.theme.accent) : .primary)
-          }.accessibilityLabel(expanded && showingChanges ? "Show file" : "Show Git changes")
-            .help(expanded && showingChanges ? "Show file" : "Show Git changes")
-        }
-        if case .image = model.content {
-          Button {
-            if expanded { overlayActualSize.toggle() } else { model.drawerActualSize.toggle() }
-          } label: {
-            Text(actualSize ? "Fit" : "100%").padding(.horizontal, 6).padding(.vertical, 2)
-              .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+            .help(actualSize ? "Fit image" : "View actual pixels")
           }
-          .help(actualSize ? "Fit image" : "View actual pixels")
-        }
-        if case .text = model.content {
-          Button {
-            store.editPreview(model)
-          } label: {
-            Image(systemName: "square.and.pencil")
+          if case .text = model.content {
+            Button {
+              store.editPreview(model)
+            } label: {
+              Image(systemName: "square.and.pencil")
+            }
+            .accessibilityLabel("Edit in terminal").help("Edit in terminal")
           }
-          .accessibilityLabel("Edit in terminal").help("Edit in terminal")
-        }
-        if !expanded {
-          Button {
-            model.openShowingChanges = false
-            store.expandedPreview = model
-          } label: {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
+          if !expanded {
+            Button {
+              model.openShowingChanges = false
+              store.expandedPreview = model
+            } label: {
+              Image(systemName: "arrow.up.left.and.arrow.down.right")
+            }
+            .accessibilityLabel("Expand preview").help("Expand preview")
           }
-          .accessibilityLabel("Expand preview").help("Expand preview")
-        }
-        Button {
-          if expanded { store.expandedPreview = nil } else { store.closePreview() }
-        } label: {
-          Image(systemName: "xmark")
-        }.accessibilityLabel("Close preview").help("Close preview")
+          Button {
+            if expanded { store.expandedPreview = nil } else { store.closePreview() }
+          } label: {
+            Image(systemName: "xmark")
+          }.accessibilityLabel("Close preview").help("Close preview")
+        }.fixedSize()
       }.buttonStyle(.plain).padding(10)
+        .animation(
+          reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatMarkdown)
       Divider()
       if let error = model.error {
         VStack(spacing: 8) {

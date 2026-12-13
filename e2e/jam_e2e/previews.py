@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter
 from selenium.webdriver.common.keys import Keys
 
-from .dialogs import screen_target
+from .dialogs import screen_target, screenshot
 from .driver import wait
 from .remote import peer_command
 
@@ -204,6 +204,13 @@ def check_markdown_modes(ui):
         ui.click("Formatted", "preview_mode")
         ui.expect("Fixture heading")
         wait(lambda: not ui.has("| Fruit | Pear |"), "formatted table replaces its source")
+
+    # A clipped button can still report visible in both native trees.
+    window = ui.window_rect()
+    close = ui.element("Close preview", "button").rect
+    screenshot(ui, "preview-frame-markdown", window)
+    assert window["x"] <= close["x"] and close["x"] + close["width"] <= window["x"] + window["width"], (
+        "Close preview must fit inside the window", close, window)
 
 
 def check_remote_markdown(jam):

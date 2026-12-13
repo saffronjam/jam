@@ -194,14 +194,15 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
 }
 
 pub struct Drawer {
-    pub view: gtk::Box,
+    pub view: adw::BreakpointBin,
     desktop: Weak<Desktop>,
     tab: String,
     pub(super) pane: String,
     location: Location,
     body: gtk::Box,
     expand: gtk::Button,
-    header: gtk::Box,
+    actions: gtk::Box,
+    modes: gtk::Box,
     image: RefCell<Option<crate::preview_image::Canvas>>,
     movie: RefCell<Option<crate::movie_stream::Registration>>,
     mode: Rc<RefCell<String>>,
@@ -227,10 +228,13 @@ impl Drawer {
         drawer
     }
     fn surface(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
-        let view = gtk::Box::new(Orientation::Vertical, 4);
+        let view = adw::BreakpointBin::new();
         view.set_size_request(190, -1);
         view.add_css_class("jam-file-preview");
-        let header = gtk::Box::new(Orientation::Horizontal, 4);
+        let content = gtk::Box::new(Orientation::Vertical, 4);
+        view.set_child(Some(&content));
+        let header = gtk::Grid::new();
+        header.set_column_spacing(4);
         header.add_css_class("jam-preview-header");
         header.set_margin_start(8);
         header.set_margin_end(6);
@@ -254,14 +258,35 @@ impl Drawer {
         for b in [&edit, &expand, &close] {
             b.set_valign(gtk::Align::Center);
         }
-        header.append(&title);
-        header.append(&edit);
-        header.append(&expand);
-        header.append(&close);
-        view.append(&header);
+        let actions = gtk::Box::new(Orientation::Horizontal, 4);
+        actions.append(&edit);
+        actions.append(&expand);
+        actions.append(&close);
+        let modes = gtk::Box::new(Orientation::Horizontal, 0);
+        modes.set_halign(gtk::Align::Center);
+        header.attach(&title, 0, 0, 1, 1);
+        header.attach(&modes, 1, 0, 1, 1);
+        header.attach(&actions, 2, 0, 1, 1);
+
+        // Keep the controls alive and move the mode selector below the
+        // filename when it would push the actions outside the drawer.
+        let narrow =
+            adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 324sp").unwrap());
+        let layout = header.layout_manager().unwrap();
+        let selector = layout.layout_child(&modes);
+        narrow.add_setter(&selector, "row", Some(&1i32.to_value()));
+        narrow.add_setter(&selector, "column", Some(&0i32.to_value()));
+        narrow.add_setter(&selector, "column-span", Some(&3i32.to_value()));
+        narrow.add_setter(
+            &layout.layout_child(&title),
+            "column-span",
+            Some(&2i32.to_value()),
+        );
+        view.add_breakpoint(narrow);
+        content.append(&header);
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
-        view.append(&body);
+        content.append(&body);
         expand.set_sensitive(false);
         let drawer = Rc::new(Self {
             view,
@@ -271,7 +296,8 @@ impl Drawer {
             location,
             body,
             expand: expand.clone(),
-            header,
+            actions,
+            modes,
             image: Default::default(),
             movie: Default::default(),
             mode: Default::default(),
@@ -590,8 +616,11 @@ impl Drawer {
                 return;
             };
             d.clear();
-            while let Some(control) = d.edit.prev_sibling().filter(|w| w.prev_sibling().is_some()) {
-                d.header.remove(&control);
+            if let Some(picker) = d.modes.first_child() {
+                d.modes.remove(&picker);
+            }
+            while let Some(control) = d.edit.prev_sibling() {
+                d.actions.remove(&control);
             }
             d.image.take();
             d.movie.take();
@@ -755,8 +784,7 @@ impl Drawer {
             }
             Content::Image(image) => {
                 self.edit.set_visible(false);
-                let (scroll, canvas) =
-                    image.canvas(&self.header, &self.header.first_child().unwrap());
+                let (scroll, canvas) = image.canvas(&self.actions);
                 self.image.replace(Some(canvas));
                 self.body.append(&scroll);
             }
@@ -865,8 +893,7 @@ impl Drawer {
                         });
                         picker.append(&button);
                     }
-                    self.header
-                        .insert_child_after(&picker, self.header.first_child().as_ref());
+                    self.modes.append(&picker);
                 } else if markdown {
                     self.body.append(&crate::usage::text(
                         "Markdown over 2 MiB opens in Raw view.",
@@ -882,8 +909,7 @@ impl Drawer {
                             .insert_child_after(&new_label, None::<&gtk::Widget>);
                     }
                     let toggle = icon("view-dual-symbolic", "Show Git changes");
-                    self.header
-                        .insert_child_after(&toggle, self.edit.prev_sibling().as_ref());
+                    self.actions.prepend(&toggle);
                     let update = glib::clone!(
                         #[weak]
                         toggle,
