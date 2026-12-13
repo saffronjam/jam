@@ -827,7 +827,8 @@ final class Store: ObservableObject {
           ? FileManager.default.homeDirectoryForCurrentUser.path : remoteHomes[endpoint]
         let name = WorkspaceName.display(
           w["name"] as? String ?? "Workspace", automatic: w["auto_name"] as? Bool == true,
-          directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home)
+          directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home,
+          physicalHome: endpoint.isEmpty ? WorkspaceName.physicalLocalHome : nil)
         return Workspace(
           id: id, name: name, path: path,
           tabs: tabs, tint: w["tint"] as? String,
@@ -1304,7 +1305,7 @@ struct ContentView: View {
           Spacer()
           Button(action: store.newWorkspace) {
             Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
-          }.buttonStyle(.plain).help("New Workspace")
+          }.buttonStyle(.plain).accessibilityLabel("New Workspace").help("New Workspace")
         }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 5)
         WorkspaceSidebar(store: store) { width, splitWidth, inset in
           // SwiftUI sizes the content, while the user's preference is the divider position.
@@ -1816,16 +1817,18 @@ struct PaneCard: View {
           store.split(false)
         } label: {
           Image(systemName: "rectangle.split.2x1")
-        }.help(
-          store.canSplit(false, pane: id) ? "Split right" : "Not enough space to split right"
-        )
-        .disabled(!store.canSplit(false, pane: id))
+        }.accessibilityLabel("Split right")
+          .help(
+            store.canSplit(false, pane: id) ? "Split right" : "Not enough space to split right"
+          )
+          .disabled(!store.canSplit(false, pane: id))
         Button {
           store.focus = id
           store.split(true)
         } label: {
           Image(systemName: "rectangle.split.1x2")
-        }.help(store.canSplit(true, pane: id) ? "Split down" : "Not enough space to split down")
+        }.accessibilityLabel("Split down")
+          .help(store.canSplit(true, pane: id) ? "Split down" : "Not enough space to split down")
           .disabled(!store.canSplit(true, pane: id))
       }
       if !starting {

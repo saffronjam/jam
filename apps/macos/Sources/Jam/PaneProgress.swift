@@ -47,8 +47,10 @@ struct PaneProgress: View {
             GridRow {
               Text(step.label).font(.system(size: 12, weight: .medium)).lineLimit(1)
                 .foregroundStyle(.primary).help(step.label)
+                .accessibilityHidden(true)
               ProgressTrack(percent: Double(step.percent)).frame(width: 82, height: 16)
-            }.accessibilityRepresentation { step.accessibilityProgress }
+                .accessibilityRepresentation { step.accessibilityProgress }
+            }
           }
         }.padding(12)
           .presentationBackground(Color(nsColor: theme.menuBackground))

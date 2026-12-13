@@ -22,6 +22,10 @@ struct WorkspaceNameTests {
         "My server", automatic: false, directory: "/home/edge", home: "/home/edge") == "My server")
     assert(
       WorkspaceName.display("edge", automatic: true, directory: "/home/edge", home: nil) == "edge")
+    assert(
+      WorkspaceName.display(
+        "home", automatic: true, directory: "/private/var/example/home", home: "/var/example/home",
+        physicalHome: "/private/var/example/home") == "~")
     print("Workspace name tests passed: home aliases, remote paths, and manual overrides.")
   }
 }

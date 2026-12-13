@@ -44,7 +44,8 @@ extension Store {
       return
     }
     let name = WorkspaceName.display(
-      (path as NSString).lastPathComponent, automatic: true, directory: path, home: home)
+      (path as NSString).lastPathComponent, automatic: true, directory: path, home: home,
+      physicalHome: endpoint.isEmpty ? WorkspaceName.physicalLocalHome : nil)
     var creation = WorkspaceCreation(
       endpoint: endpoint, previous: selected, action: action, name: name, path: path)
     creation.home = home
