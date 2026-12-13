@@ -7,6 +7,7 @@ import subprocess
 import shlex
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageOps, ImageStat
@@ -119,13 +120,28 @@ def synchronized_frames(jam, mode):
     take_picture, _ = surface_sampler(ui, "Terminal", "terminal", 0)
     colors = {"before": (24, 169, 78), "partial": (236, 18, 174), "after": (28, 108, 232)}
 
+    @lru_cache(maxsize=2)
+    def display_colors(profile):
+        # The probe emits sRGB colors. Transform only the three reference
+        # pixels so color management does not slow down frame sampling.
+        if not profile:
+            return colors
+        from PIL import ImageCms
+
+        swatches = Image.new("RGB", (len(colors), 1))
+        swatches.putdata(list(colors.values()))
+        display = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        converted = ImageCms.profileToProfile(swatches, ImageCms.createProfile("sRGB"), display)
+        return {name: converted.getpixel((i, 0)) for i, name in enumerate(colors)}
+
     def capture():
         start = time.monotonic_ns()
         png = take_picture()
         end = time.monotonic_ns()
         image = Image.open(io.BytesIO(png)).convert("RGB")
         counts = image.getcolors(image.width * image.height)
-        labels = [name for name, expected in colors.items()
+        palette = display_colors(image.info.get("icc_profile"))
+        labels = [name for name, expected in palette.items()
                   if any(count >= 150 and all(abs(a - b) <= 5 for a, b in zip(rgb, expected))
                          for count, rgb in counts)]
         return dict(start=start, end=end, colors=labels), png
