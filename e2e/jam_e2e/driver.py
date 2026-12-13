@@ -487,14 +487,15 @@ class Desktop:
         self.fill("Folder path", str(path))
         self.click("Open Workspace", "button")
 
-    def _actions(self, desktop=False):
+    def _actions(self, desktop=False, duration=250):
         if (self.platform == "macos" and (desktop or self.observed_process is not None)
                 and not self.dialog_active):
             self.activate_owned_client(inspect=True)
         if self.platform == "macos" and (desktop or self.dialog_active or self.observed_process is not None):
-            return ActionBuilder(self.session, mouse=PointerInput("mouse", "desktop-pointer"),
+            return ActionBuilder(self.session, duration=duration,
+                                 mouse=PointerInput("mouse", "desktop-pointer"),
                                  keyboard=KeyInput("desktop-keyboard"))
-        return ActionBuilder(self.session)
+        return ActionBuilder(self.session, duration=duration)
 
     def follow_restart(self, previous):
         def restarted():
@@ -640,13 +641,13 @@ class Desktop:
 
         wait(visible_count, f"one native sheet with heading {heading!r}")
 
-    def element(self, name, role=None, index=None, *, enabled=False, timeout=20):
+    def element(self, name, role=None, index=None, *, enabled=None, timeout=20):
         def find():
             target = self._find_element(name, role, index)
-            if target is not None and (not enabled or target.is_enabled()):
+            if target is not None and (enabled is None or target.is_enabled() == enabled):
                 return target
 
-        state = "enabled" if enabled else "accessible"
+        state = {None: "accessible", True: "enabled", False: "disabled"}[enabled]
         return wait(find, f"{state} target {name!r} ({role})", timeout)
 
     def _find_element(self, name, role, index):
@@ -780,7 +781,10 @@ class Desktop:
         if notification_action:
             role = "button"
         if self.platform == "macos" and role == "menu":
-            actions = self._actions(desktop=True)
+            # The popup belongs to a separate native panel. Interpolating a
+            # pointer move through its rows can leave the destination highlighted
+            # with the menu still open after the click.
+            actions = self._actions(desktop=True, duration=0)
 
             def enabled_bounds():
                 item = self._find_element(name, role, index)
@@ -797,7 +801,7 @@ class Desktop:
         if self.platform == "linux" and role in {"button", "toggle"} and index is None:
             self._reveal_control(name, role)
         # A terminal can accept physical input even when XCTest reports it disabled.
-        element = self.element(name, role, index=index, enabled=role in {"menu", "button"})
+        element = self.element(name, role, index=index, enabled=True if role in {"menu", "button"} else None)
         if self.platform == "linux" and role == "menu":
             # KWin starts a new input synthesizer at (0, 0) for each request.
             # Interpolating from that fictional point leaves the open submenu.

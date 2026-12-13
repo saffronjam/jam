@@ -13,6 +13,11 @@ from .driver import wait
 def execute(jam, step, memory):
     op, *args = step
     ui, profile = jam.ui, jam.profile
+    if op == "worktree_progress":
+        op, branch = args
+        args = [f"Creating {branch}…" if ui.platform == "macos" else "Opening workspace"]
+        if op == "visible" and ui.platform == "linux":
+            ui.expect(branch)
     if op == "run":
         jam.run(*args)
     elif op == "suspend_daemon":
@@ -288,6 +293,25 @@ done
         ui.input_source(*args)
     elif op == "restore_input_source":
         ui.restore_input_source()
+    elif op == "usage_login":
+        provider, machine = args
+        details = f"Show {provider} usage details"
+        if ui.platform == "linux":
+            ui.expect(f"Sign in to {provider} on {machine} to refresh usage.")
+            ui.click(details, "button")
+            ui.expect(f"{provider} usage")
+            ui.expect(f"Sign in to {provider} on {machine}, then check again.")
+            ui.click("Check again", "button")
+            assert not ui.has("Allow Keychain Access")
+            assert not ui.has("Use reset…")
+            ui.click("Done", "button")
+            wait(lambda: not ui.has_exact_label(f"{provider} usage"), "usage popover closes")
+        else:
+            ui.expect("Login required")
+            wait(lambda: ui._find_element(details, "button", None) is None,
+                 "A signed-out account has no usage details")
+            ui.click("Login required")
+            execute(jam, ("absent", f"{provider} usage"), memory)
     elif op == "required_client_version":
         product = "Jam " if ui.platform == "linux" else ""
         ui.expect(f"This machine requires {product}{args[0]}")
@@ -303,7 +327,11 @@ done
         ui.expect_single_sheet(*args)
     elif op == "stable_visible":
         text, seconds, *scope = args
-        visible = ui.has if scope == ["any"] else ui.has_exact_label
+        if scope == ["button"]:
+            def visible(name):
+                return ui._find_element(name, "button", None) is not None
+        else:
+            visible = ui.has if scope == ["any"] else ui.has_exact_label
         wait(lambda: visible(text), f"visible label {text!r}")
         until = time.monotonic() + seconds
         while time.monotonic() < until:
@@ -367,7 +395,7 @@ done
             assert not ui.has(text), f"Unexpected visible {text}"
             time.sleep(0.1)
     elif op == "disabled":
-        assert not ui.element(*args).is_enabled(), f"{args[0]} must be disabled"
+        ui.element(*args, enabled=False)
     elif op == "enabled":
         name, role, *rest = args
         options = rest[0] if rest else {}

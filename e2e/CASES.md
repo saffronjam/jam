@@ -1327,12 +1327,9 @@ Fixture: `usage-auth-error`.
 
 Behaviors: `accounts`.
 
-1. `('visible', 'Login required')`
-2. `('no_control', 'Show Codex usage details', 'button')`
-3. `('click', 'Login required')`
-4. `('absent', 'Codex usage')`
-5. `('run', 'printf usage-auth-shell-alive')`
-6. `('output', 'usage-auth-shell-alive')`
+1. `('usage_login', 'Codex', 'Local')`
+2. `('run', 'printf usage-auth-shell-alive')`
+3. `('output', 'usage-auth-shell-alive')`
 
 ## UPDATE-004: update available external user workflow
 
@@ -2502,10 +2499,10 @@ Behaviors: `creation`.
 4. `('fill', 'Base revision', 'HEAD')`
 5. `('click', 'Create', 'button')`
 6. `('checkout_pending',)`
-7. `('visible', 'Opening workspace')`
+7. `('worktree_progress', 'visible', 'pending-creation')`
 8. `('release_worktree_checkout',)`
 9. `('created_workspace', 'wt/Project ü with spaces/pending-creation', False)`
-10. `('absent', 'Opening workspace')`
+10. `('worktree_progress', 'absent', 'pending-creation')`
 11. `('run', 'printf pending-worktree-ready > creation-result.txt')`
 12. `('home_file_text', 'wt/Project ü with spaces/pending-creation/creation-result.txt', 'pending-worktree-ready')`
 13. `('settle_count', 'workspaces', 2)`
@@ -2522,14 +2519,14 @@ Behaviors: `creation`, `creation-recovery`.
 4. `('fill', 'Base revision', 'HEAD')`
 5. `('click', 'Create', 'button')`
 6. `('checkout_pending',)`
-7. `('visible', 'Opening workspace')`
+7. `('worktree_progress', 'visible', 'pending-creation')`
 8. `('suspend_daemon',)`
 9. `('visible', 'Retry', 35)`
 10. `('resume_daemon',)`
 11. `('release_worktree_checkout',)`
 12. `('click', 'Retry', 'button')`
 13. `('created_workspace', 'wt/Project ü with spaces/pending-creation', False)`
-14. `('absent', 'Opening workspace')`
+14. `('worktree_progress', 'absent', 'pending-creation')`
 15. `('run', 'printf pending-worktree-ready > creation-result.txt')`
 16. `('home_file_text', 'wt/Project ü with spaces/pending-creation/creation-result.txt', 'pending-worktree-ready')`
 17. `('settle_count', 'workspaces', 2)`
@@ -2881,17 +2878,15 @@ Behaviors: `accounts`.
 
 1. `('remote_shell',)`
 2. `('usage_requests_from_both_hosts',)`
-3. `('visible', 'Login required')`
-4. `('no_control', 'Show Codex usage details', 'button')`
-5. `('click', 'Login required')`
-6. `('absent', 'Codex usage')`
-7. `('absent', 'Allow Keychain Access')`
-8. `('click', 'Next usage account', 'button')`
-9. `('click', 'Show Codex usage details', 'button')`
-10. `('visible', '25%')`
-11. `('absent', 'Login required')`
-12. `('key', 'ESCAPE')`
-13. `('remote_workspace_preserved',)`
+3. `('usage_login', 'Codex', 'Fixture')`
+4. `('absent', 'Allow Keychain Access')`
+5. `('click', 'Next usage account', 'button')`
+6. `('click', 'Show Codex usage details', 'button')`
+7. `('visible', '25%')`
+8. `('absent', 'Login required')`
+9. `('absent', 'Sign in to Codex on Fixture')`
+10. `('key', 'ESCAPE')`
+11. `('remote_workspace_preserved',)`
 
 ## TAKEOVER-004: A replacement refused by the remote service rolls back to the previous server
 
@@ -3021,7 +3016,7 @@ Behaviors: `creation`.
 4. `('fill', 'Base revision', 'HEAD')`
 5. `('click', 'Create', 'button')`
 6. `('checkout_pending',)`
-7. `('visible', 'Opening workspace')`
+7. `('worktree_progress', 'visible', 'background-creation')`
 8. `('click', 'Project ü with spaces', 'row')`
 9. `('release_worktree_checkout',)`
 10. `('created_workspace', 'wt/Project ü with spaces/background-creation', False)`
@@ -3042,7 +3037,7 @@ Behaviors: `creation`, `creation-recovery`.
 5. `('fill', 'Base revision', 'HEAD')`
 6. `('click', 'Create', 'button')`
 7. `('peer_checkout', 'transport-creation')`
-8. `('visible', 'Opening workspace')`
+8. `('worktree_progress', 'visible', 'transport-creation')`
 9. `('peer_transport', True)`
 10. `('visible', 'Retry', 45)`
 11. `('visible', 'Server unavailable', 90)`
@@ -3051,7 +3046,7 @@ Behaviors: `creation`, `creation-recovery`.
 14. `('peer_transport', False)`
 15. `('enabled', 'Retry', 'button', 90)`
 16. `('click', 'Retry', 'button')`
-17. `('absent', 'Opening workspace')`
+17. `('worktree_progress', 'absent', 'transport-creation')`
 18. `('enabled', 'Terminal', 'terminal', 90)`
 19. `('visible', 'fixture@jam-fixture:~/wt/project/transport-creation$', 90)`
 20. `('click', 'Terminal', 'terminal')`
@@ -3088,7 +3083,7 @@ Behaviors: `creation`.
 7. `('fill', 'Base revision', 'HEAD')`
 8. `('click', 'Create', 'button')`
 9. `('checkout_pending',)`
-10. `('visible', 'Opening workspace')`
+10. `('worktree_progress', 'visible', 'reorder-creation')`
 11. `('drag', 'Second workspace', 'Project ü with spaces', 0.5, 0.12, 'row')`
 12. `('workspace_prefix', 'Project ü with spaces', 'Second workspace')`
 13. `('release_worktree_checkout',)`
@@ -3186,7 +3181,7 @@ Behaviors: `creation`, `focus-close`.
 5. `('fill', 'Base revision', 'HEAD')`
 6. `('click', 'Create', 'button')`
 7. `('checkout_pending',)`
-8. `('visible', 'Opening workspace')`
+8. `('worktree_progress', 'visible', 'isolated-handoff')`
 9. `('key', 'ESCAPE')`
 10. `('probe_no_input',)`
 11. `('release_worktree_checkout',)`
@@ -3550,17 +3545,14 @@ Behaviors: `accounts`, `persistent-usage`.
 18. `('absent', 'Usage service rate limited. Retrying later')`
 19. `('usage_requests_unchanged',)`
 
-## USAGE-009: A throttled Claude usage endpoint and a rejected profile show Login required
+## USAGE-009: A throttled Claude usage endpoint and a rejected profile require signing in again
 
 Fixture: `usage-throttled-invalid-login`.
 
 Behaviors: `accounts`.
 
-1. `('visible', 'Login required')`
+1. `('usage_login', 'Claude', 'Local')`
 2. `('absent', 'Usage service rate limited. Retrying later')`
-3. `('no_control', 'Show Claude usage details', 'button')`
-4. `('click', 'Login required')`
-5. `('absent', 'Claude usage')`
 
 ## UPDATE-014: Expiry hides the interrupted-upgrade notice while Settings still offers recovery
 
@@ -4071,7 +4063,7 @@ Behaviors: `free-resets`.
 5. `('click', 'Done', 'button')`
 6. `('relaunch',)`
 7. `('click', 'Show Codex usage details', 'button')`
-8. `('stable_visible', 'Use reset…', 2)`
+8. `('stable_visible', 'Use reset…', 2, 'button')`
 9. `('same_reset_reads',)`
 10. `('reset_receipts', 'codex', 0, 'listed')`
 

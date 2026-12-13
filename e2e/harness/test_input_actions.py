@@ -119,6 +119,16 @@ def test_observed_macos_process_uses_desktop_input_after_reading_element_bounds(
     assert calls[1].args[1]["actions"][0]["id"] == "desktop-keyboard"
 
 
+def test_disabled_item_can_be_replaced_during_its_state_read():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    retired, current = Mock(), Mock()
+    retired.is_enabled.side_effect = StaleElementReferenceException("menu refreshed")
+    current.is_enabled.return_value = False
+    ui._find_element = Mock(side_effect=[retired, current])
+
+    assert ui.element("Restart Server…", "menu", enabled=False) is current
+
+
 def test_macos_menu_uses_enabled_target_bounds_and_one_desktop_click():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.session = Mock()
@@ -133,7 +143,7 @@ def test_macos_menu_uses_enabled_target_bounds_and_one_desktop_click():
     sources = ui.session.execute.call_args.args[1]["actions"]
     assert len(sources) == 1 and sources[0]["id"] == "desktop-pointer"
     move, down, up = sources[0]["actions"]
-    assert (move["origin"], move["x"], move["y"]) == ("viewport", 180, 599)
+    assert (move["origin"], move["duration"], move["x"], move["y"]) == ("viewport", 0, 180, 599)
     assert down["type"] == "pointerDown" and up["type"] == "pointerUp"
 
 
