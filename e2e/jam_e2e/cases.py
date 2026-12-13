@@ -2658,7 +2658,7 @@ case(
 case(
     "LAYOUT-005",
     "Closing the bottom-right pane delivers the next input to its nearest sibling",
-    ("resize", 1280, 560),
+    ("resize", 1000, 560),
     ("chord", "ctrl+shift+e"),
     ("count", "panes", 2),
     ("remember_split_pane", "b"),
