@@ -4422,7 +4422,8 @@ extension TerminalSwitchTests {
     func comparisonWebView() -> WKWebView? {
       child(WKWebView.self, in: window.attachedSheet?.contentView)
     }
-    try wait("WebKit loads the Git comparison document", timeout: 15) {
+    let webNavigationTimeout: TimeInterval = 15
+    try wait("WebKit loads the Git comparison document", timeout: webNavigationTimeout) {
       guard let web = comparisonWebView() else { return false }
       return web.url?.lastPathComponent == "diff.html" && !web.isLoading
     }
@@ -4531,7 +4532,11 @@ extension TerminalSwitchTests {
       child(WKWebView.self, in: window.contentView) != nil
     }
     let web = child(WKWebView.self, in: window.contentView)!
-    try wait("bundled Markdown document loads", details: model.error ?? "") {
+    try wait(
+      "bundled Markdown document loads", timeout: webNavigationTimeout,
+      details: model.error
+        ?? "WebKit URL \(web.url?.absoluteString ?? "none"), loading \(web.isLoading)"
+    ) {
       web.url == PreviewMarkdown.document && !web.isLoading
     }
     var pending = false
