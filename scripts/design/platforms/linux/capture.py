@@ -227,6 +227,7 @@ def verify_state(ui, case):
     key = case["id"]
     witnesses = {
         "upgrades.error": "Dismiss warning", "settings.tasks-and-agents": "Instructions",
+        "settings.integrations": "Available",
         "agents.progress-details": "Implement", "chips.overflow-list": "Report 7", "chips.rename": "Rename preview link",
         "feedback.warning-details": "Less", "menus.chip": "Remove Chip", "menus.add-coordinator": "Codex",
         "menus.coordinator": "Close Coordinator", "menus.empty-sidebar": "New Workspace",
