@@ -179,7 +179,9 @@ def test_native_terminal_focus_does_not_require_an_enabled_command_control():
 def test_empty_field_input_deletes_the_selection_without_an_empty_action_request():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.session = Mock(page_source="<Application/>")
-    ui.element = Mock(return_value=Mock(rect={"x": 0, "y": 0, "width": 60, "height": 20}))
+    field = Mock(rect={"x": 0, "y": 0, "width": 60, "height": 20})
+    field.get_attribute.return_value = ""
+    ui.element = Mock(return_value=field)
     ui.fill("Shortcut", "")
     calls = ui.session.execute.call_args_list
     assert len(calls) == 2
@@ -188,6 +190,19 @@ def test_empty_field_input_deletes_the_selection_without_an_empty_action_request
         {"type": "keyDown", "value": "\ue003"},
         {"type": "keyUp", "value": "\ue003"},
     ]
+
+
+def test_macos_waits_for_the_field_before_typing_and_observes_its_value_before_submit():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock(page_source="<Application/>")
+    field = Mock(rect={"x": 0, "y": 0, "width": 60, "height": 20})
+    ui.element = Mock(return_value=field)
+    ui.session.attach_mock(field, "field")
+    field.get_attribute.side_effect = ["", "New Tab"]
+    ui.fill("Search", "New Tab")
+    actions = [c[0] for c in ui.session.mock_calls]
+    assert actions == ["click", "wait_for_field", "execute", "execute", "execute",
+                       "field.get_attribute", "field.get_attribute"]
 
 
 def test_macos_drag_uses_native_gesture_with_accessible_coordinates():
@@ -229,7 +244,9 @@ def test_macos_waits_for_the_visible_button_before_dispatching_a_single_click():
     ready = Mock(rect={"x": 130, "y": 600, "width": 140, "height": 22})
     ui._find_element = Mock(side_effect=[first, ready])
     ui.session.target_ready.side_effect = [False, True]
+    ready.dismissed.side_effect = [False, True]
     ui.click("Save", "button")
+    assert ready.dismissed.call_count == 2
     ui.session.click.assert_called_once_with(200, 611)
 
 
@@ -256,3 +273,39 @@ def test_macos_waits_for_terminal_focus_without_sending_input_twice(step):
     jam.ui.platform = "macos"
     execute(jam, (step, "x"), {})
     assert jam.ui.mock_calls == [call.session.wait_for_text_area("Terminal"), call.type("x")]
+
+
+def test_macos_window_resize_sets_one_native_frame_without_repeated_edge_drags():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    start = dict(x=0, y=31, width=1024, height=674)
+    destination = dict(x=20, y=31, width=1000, height=660)
+    ui.window_rect = Mock(side_effect=[start, destination, destination, destination])
+    ui.resize(1000, 660)
+    ui.session.size_window.assert_called_once_with(1000, 660)
+    ui.session.drag.assert_not_called()
+
+
+def test_mac_menu_references_repeated_in_the_tree_resolve_to_one_native_control():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    item, other = Mock(), Mock()
+    ui.session.lookup.return_value.find_elements.side_effect = [[], [item, item], []]
+    assert ui._find_element("Skip This Version", "menu", None) is item
+    ui.session.lookup.return_value.find_elements.side_effect = [[], [item, other], []]
+    with pytest.raises(AssertionError, match="Ambiguous"):
+        ui._find_element("Skip This Version", "menu", None)
+
+
+def test_macos_waits_for_the_filtered_enabled_palette_row_before_return():
+    from jam_e2e.screens import Jam
+
+    ui = Mock(platform="macos")
+    ui.tree.side_effect = [
+        '<AXWindow><AXButton label="New Tab" enabled="1"/></AXWindow>',
+        '<AXWindow><AXSheet><AXScrollArea><AXButton label="New Tab, ctrl+shift+t" enabled="0"/></AXScrollArea></AXSheet></AXWindow>',
+        '<AXWindow><AXSheet><AXScrollArea><AXButton label="New Tab, ctrl+shift+t" enabled="1"/></AXScrollArea></AXSheet></AXWindow>',
+    ]
+    Jam(ui, Mock()).command("New Tab")
+    assert ui.tree.call_count == 3
+    ui.key.assert_called_once_with("ENTER")

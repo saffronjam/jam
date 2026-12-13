@@ -9,11 +9,25 @@ import Foundation
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
 let pid = Int32(CommandLine.arguments[2])!
 let text = CommandLine.arguments[3]
-guard let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
-  app.bundleURL?.resolvingSymlinksInPath().path == bundle.path,
-  NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, app.isActive
-else { fatalError("Unicode keyboard input requires the same owned foreground application") }
-precondition(CGPreflightPostEventAccess(), "Native Unicode keyboard input needs event-posting permission")
+guard
+  let app = NSWorkspace.shared.runningApplications.first(where: { $0.processIdentifier == pid }),
+  app.bundleURL?.resolvingSymlinksInPath().path == bundle.path
+else { fatalError("Unicode keyboard input requires the same owned application") }
+
+func requireForeground() {
+  // AppKit can briefly report no foreground process during a window
+  // transition. Post nothing until the original application owns focus.
+  let deadline = Date().addingTimeInterval(2)
+  while !app.isTerminated {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid && app.isActive { return }
+    guard Date() < deadline else { break }
+    RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+  }
+  fatalError("The owned application lost foreground focus during Unicode input")
+}
+requireForeground()
+precondition(
+  CGPreflightPostEventAccess(), "Native Unicode keyboard input needs event-posting permission")
 func selectedSource() -> String {
   let source = TISCopyCurrentKeyboardInputSource().takeRetainedValue()
   let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)!
@@ -27,8 +41,7 @@ var count = 0
 for scalar in text.unicodeScalars {
   let units = Array(String(scalar).utf16)
   for down in [true, false] {
-    precondition(!app.isTerminated && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-      "The owned application lost foreground focus during Unicode input")
+    requireForeground()
     precondition(selectedSource() == originalSource, "Unicode input changed the native source")
     guard let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else {
       fatalError("Cannot create a native Unicode keyboard event")
@@ -45,7 +58,8 @@ for scalar in text.unicodeScalars {
   }
 }
 precondition(selectedSource() == originalSource, "Unicode input changed the native source")
-FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: [
-  "pid": pid, "source": originalSource, "text": text,
-  "key_events": count, "backend": "CGEvent Unicode key down/up",
-]))
+FileHandle.standardOutput.write(
+  try JSONSerialization.data(withJSONObject: [
+    "pid": pid, "source": originalSource, "text": text,
+    "key_events": count, "backend": "CGEvent Unicode key down/up",
+  ]))

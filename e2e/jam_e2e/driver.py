@@ -635,6 +635,9 @@ class Desktop:
             themed = query_source.find_elements(By.XPATH,
                 f"//AXButton[@identifier={literal('context-menu.' + name, self.platform)}]")
             matches = [element for element in themed if element.is_displayed()] or matches
+            # AppKit can expose the same menu item through its window and
+            # its menu. Distinct controls with the same title remain ambiguous.
+            matches = list({item.handle: item for item in matches}.values())
         if index is not None:
             return matches[index] if len(matches) > index else None
         if len(matches) > 1:
@@ -661,7 +664,7 @@ class Desktop:
         notification_action = role == "notification_action"
         if notification_action:
             role = "button"
-        if self.platform == "macos" and role in {"menu", "button"}:
+        if self.platform == "macos" and role in {None, "menu", "button", "toggle"}:
             def enabled_target():
                 item = self._find_element(name, role, index)
                 if item is not None and item.is_enabled():
@@ -678,10 +681,12 @@ class Desktop:
                 self._reveal_control(name, role)
             element = self.element(name, role, index=index, enabled=True if role in {"menu", "button"} else None)
             self._click_control(element, name, role, notification_action)
-        if self.platform == "macos" and name == "Cancel":
+        if self.platform == "macos" and role == "terminal":
+            self.session.wait_for_text_area(name)
+        if self.platform == "macos" and name in {"Cancel", "Save"}:
             # WindowServer queues a click. A subsequent shortcut can still
             # reach the closing sheet until AppKit removes its controls.
-            wait(element.dismissed, "the cancelled dialog to close")
+            wait(element.dismissed, f"the dialog to close after {name}")
 
     def _click_control(self, element, name, role, notification_action):
         if self.platform == "linux" and role == "menu":
@@ -749,6 +754,8 @@ class Desktop:
         self._reveal_control(name, "field")
         field = self.element(name, "field")
         self._click_element(field)
+        if self.platform == "macos":
+            self.session.wait_for_field(field)
         self.chord("cmd+a" if self.platform == "macos" else "ctrl+a")
         self.key("BACKSPACE")
         if self.platform == "macos" and not text.isascii():
@@ -759,6 +766,10 @@ class Desktop:
             self.chord("cmd+v")
         else:
             self.type(text)
+        if self.platform == "macos":
+            # Event posting is asynchronous. Submitting before the editor
+            # receives the query can run the wrong command or open HOME.
+            wait(lambda: field.get_attribute("value") == text, f"entered text in {name!r}")
 
     def _reveal_control(self, name, role):
         """Scroll a control into its viewport before physical input."""
@@ -965,7 +976,7 @@ class Desktop:
         if contained(before):
             return
         primary = next(rect for rect in screens if rect["x"] == 0 and rect["y"] == 0)
-        # Bring the resize edge onto the primary display before dragging it.
+        # Keep the whole window reachable on the primary display.
         width = min(before["width"], primary["width"] - 40)
         height = min(before["height"], primary["height"] - 100)
         y = max(32, min(before["y"], primary["height"] - height - 64))
@@ -977,29 +988,13 @@ class Desktop:
 
     def resize(self, width, height):
         if self.platform == "macos":
+            # Size is a setup condition. Set the actual AppKit window frame
+            # once, independently of screen edges and WindowServer tiling.
             current = self.window_rect()
-            # CI can restore an 1100-wide window on a 1024-wide display,
-            # leaving both resize edges off screen. Bring the left edge into
-            # view and leave enough room for an expanding drag.
+            if abs(current["width"] - width) > 2 or abs(current["height"] - height) > 2:
+                self.session.size_window(width, height)
             origin = 20 + (self.display_origin["x"] if self.display_origin is not None else 0)
-            start_left = max(origin, width - current["width"] + origin)
-            self._move_window(start_left, current["y"])
-            current = self.window_rect()
-            if abs(current["width"] - width) > 2:
-                # Retina's resize hit area is narrower in logical points.
-                # Start just inside its edge; the ordinary scale-1 edge remains
-                # the separately proven physical gesture.
-                edge = 1 if self.display_origin is not None else -2
-                start_x, start_y = current["x"] + edge, current["y"] + current["height"] / 2
-                self._window_drag(start_x, start_y,
-                                  start_x + current["width"] - width, start_y)
-                wait(lambda: abs(self.window_rect()["width"] - width) <= 2,
-                     f"native window width {width}")
             self._move_window(origin, current["y"])
-            current = self.window_rect()
-            if abs(current["height"] - height) > 2:
-                start_x, start_y = current["x"] + width / 2, current["y"] + current["height"] - 2
-                self._window_drag(start_x, start_y, start_x, current["y"] + height - 2)
         else:
             self.session.execute_script("linux: resizeWindow", {
                 "x": 20, "y": 40, "width": width, "height": height,

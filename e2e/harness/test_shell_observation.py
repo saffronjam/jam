@@ -68,3 +68,12 @@ def test_initial_shell_reports_cli_failure_after_socket_publication():
     assert error.value is failure
     profile.layout.assert_called_once_with()
     ui.click.assert_not_called()
+
+
+def test_narrow_remote_terminal_requires_wrapped_result_not_typed_command():
+    from jam_e2e.screens import _has_result
+
+    marker = "REMOTE_UI_706abc9bcd3b4ac39cc7dd13c6d5650f"
+    typed = "$ echo; ech\no REMOTE_UI_70'6abc9bcd3b4ac39cc7dd13c6d\n5650f'\n"
+    assert not _has_result(typed, marker)
+    assert _has_result(typed + marker[:40] + "\n" + marker[40:] + "\n$ ", marker)

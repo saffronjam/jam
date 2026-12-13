@@ -39,13 +39,20 @@ def pump():
     NSRunLoop.currentRunLoop().runUntilDate_(NSDate.dateWithTimeIntervalSinceNow_(.001))
 
 
-def running(app):
+def private_applications(app):
     pump()
     path = app.resolve()
-    return {item.processIdentifier() for item in NSWorkspace.sharedWorkspace().runningApplications()
-            if item.bundleURL() is not None and item.bundleURL().lastPathComponent() == path.name
-            and Path(item.bundleURL().path()).resolve() == path
-            and not item.isTerminated()}
+    matches = {}
+    for item in NSWorkspace.sharedWorkspace().runningApplications():
+        bundle = item.bundleURL()
+        if (bundle is not None and bundle.lastPathComponent() == path.name
+                and Path(bundle.path()).resolve() == path and not item.isTerminated()):
+            matches[item.processIdentifier()] = item
+    return matches
+
+
+def running(app):
+    return set(private_applications(app))
 
 
 def attr(node, key):
@@ -215,6 +222,7 @@ class Session:
         self.desktop = desktop
         self.pid = None
         self.child = None
+        self.process = None
         self.source = CG.CGEventSourceCreate(CG.kCGEventSourceStatePrivate)
 
     def launch(self, directory):
@@ -232,29 +240,31 @@ class Session:
         def registered():
             if self.child.poll() is not None:
                 raise RuntimeError(f"Application exited during launch ({self.child.returncode})")
-            pump()
-            process = NSRunningApplication.runningApplicationWithProcessIdentifier_(self.pid)
-            if process is None or process.isTerminated() or not process.isFinishedLaunching():
-                return False
-            return self.pid in running(app)
+            process = private_applications(app).get(self.pid)
+            return process if process is not None and process.isFinishedLaunching() else None
 
-        wait(registered, f"private app {self.pid} to finish launching")
-        self.attach(self.pid)
+        self._bind(wait(registered, f"private app {self.pid} to finish launching"))
         wait(self.main_window, "main AppKit window")
         self.activate()
 
     def attach(self, pid):
-        assert pid in running(self.desktop.app), "Only an observed private process may be attached"
-        self.pid = pid
-        self.root = AX.AXUIElementCreateApplication(pid)
+        process = private_applications(self.desktop.app).get(pid)
+        assert process is not None, "Only an observed private process may be attached"
+        self._bind(process)
+
+    def _bind(self, process):
+        # Keep the verified NSRunningApplication for the lifetime of this
+        # attachment. A fresh PID lookup can disappear during keyboard input.
+        self.process = process
+        self.pid = process.processIdentifier()
+        self.root = AX.AXUIElementCreateApplication(self.pid)
         AX.AXUIElementSetMessagingTimeout(self.root, 3)
 
     def application(self):
-        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(self.pid)
-        if app is None or app.isTerminated() or app.bundleURL() is None or (
-                Path(app.bundleURL().path()).resolve() != self.desktop.app.resolve()):
+        pump()
+        if self.process is None or self.process.isTerminated():
             raise WebDriverException("application under test is not running")
-        return app
+        return self.process
 
     def allow_runner_network_consent(self):
         """Accept only the hosted runner's own local-network notification."""
@@ -277,6 +287,17 @@ class Session:
                 self.desktop.observations.append({"action": "allow_runner_local_network_consent"})
                 self.activate()
                 return
+
+    def wait_for_field(self, field):
+        def focused():
+            current = attr(self.root, "AXFocusedUIElement")
+            while current is not None and attr(current, "AXRole") in ("AXTextField", "AXComboBox"):
+                if CF.CFEqual(current, field.handle):
+                    return True
+                current = attr(current, "AXParent")
+            return False
+
+        wait(focused, "keyboard focus in the clicked text field")
 
     def wait_for_text_area(self, name):
         # A row selection can briefly leave focus on the previous workspace's
@@ -354,12 +375,17 @@ class Session:
         return main
 
     def position_window(self, x, y):
-        # Positioning prepares the edge for a physical resize. A title-bar
-        # drag here can snap to a tile or another window on the desktop.
+        # A title-bar drag can snap to a tile or another window on the desktop.
         window = wait(self.window_handle, "main AppKit window")
         value = AX.AXValueCreate(AX.kAXValueCGPointType, CG.CGPointMake(x, y))
         status = AX.AXUIElementSetAttributeValue(window, "AXPosition", value)
         assert status == 0, f"Could not position the native window: {status}"
+
+    def size_window(self, width, height):
+        window = wait(self.window_handle, "main AppKit window")
+        value = AX.AXValueCreate(AX.kAXValueCGSizeType, CG.CGSizeMake(width, height))
+        status = AX.AXUIElementSetAttributeValue(window, "AXSize", value)
+        assert status == 0, f"Could not resize the native window: {status}"
 
     def main_window(self):
         main = self.window_handle()

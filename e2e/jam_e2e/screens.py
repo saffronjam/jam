@@ -7,6 +7,11 @@ from .driver import wait
 from .processes import pane_processes
 
 
+def _has_result(text, marker):
+    # Captures split soft-wrapped rows. The quoted input still cannot match.
+    return marker in text.replace("\n", "")
+
+
 class Jam:
     def __init__(self, ui, profile):
         self.ui, self.profile = ui, profile
@@ -19,17 +24,24 @@ class Jam:
     def command(self, title):
         self.ui.chord("ctrl+shift+p")
         self.ui.fill("Search commands, workspaces, tabs, and panes", title)
-        if self.ui.platform == "linux":
-            # Repository inspection and server capability discovery can finish
-            # while the filtered result is visible. Press Return once it is ready.
-            def selected_result_ready():
-                tree = ET.fromstring(self.ui.tree())
-                rows = tree.findall(".//dialog[@name='Command Palette']//list_item")
-                return any(row.get("name") == title
-                           and {"selected", "sensitive"} <= set(row.get("states", "").split(", "))
-                           for row in rows)
 
-            wait(selected_result_ready, f"selected and enabled palette command {title!r}")
+        # Repository inspection and server capability discovery can finish
+        # while the filtered result is visible. Submit once the row is enabled.
+        def selected_result_ready():
+            tree = ET.fromstring(self.ui.tree())
+            if self.ui.platform == "macos":
+                rows = tree.findall(".//AXSheet//AXScrollArea//AXButton")
+                if not rows:
+                    return False
+                first = rows[0]
+                return (first.get("label", "").split(", ")[0] == title
+                        and first.get("enabled") == "1")
+            rows = tree.findall(".//dialog[@name='Command Palette']//list_item")
+            return any(row.get("name") == title
+                       and {"selected", "sensitive"} <= set(row.get("states", "").split(", "))
+                       for row in rows)
+
+        wait(selected_result_ready, f"selected and enabled palette command {title!r}")
         self.ui.key("ENTER")
 
     def terminal(self):
@@ -47,6 +59,10 @@ class Jam:
 
         # A fresh interactive shell produces output before the test needs to type anything.
         wait(shell_is_ready, "initial workspace and live terminal output")
+        if self.ui.platform == "macos":
+            # The first window can lose activation while its shell starts.
+            # Establish the test client once before the first physical click.
+            self.ui.activate_owned_client()
         self.terminal()
 
     def open_workspace(self):
@@ -75,7 +91,7 @@ class Jam:
             )["Capture"] for pane in state["panes"]}
             with (self.profile.root / "fixture-remote-input.log").open("a") as log:
                 log.write(json.dumps({"marker": marker, "captures": captures}) + "\n")
-            return any(marker in text for text in captures.values())
+            return any(_has_result(text, marker) for text in captures.values())
 
         # TCG guests can take more than 20s to drain a long sequence of real
         # key events. Observe independently without rebuilding CLI SSH tunnels.
@@ -103,8 +119,7 @@ class Jam:
         self.ui.key("ENTER")
         wait(
             lambda: any(
-                # A narrow split can wrap the echoed marker across terminal rows.
-                marker in self.profile.capture(p["id"]).replace("\n", "")
+                _has_result(self.profile.capture(p["id"]), marker)
                 for p in self.profile.layout()["panes"]
             ),
             "shell command completion",
