@@ -8,6 +8,16 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
+# Keep the plan and the required number of receipts in one place. Nineteen
+# Mac batches give each emulator at most two of the 37 SSH journeys.
+BATCH_COUNTS = {"linux": 14, "macos": 19}
+
+
+def matrix(platform):
+    count = BATCH_COUNTS[platform]
+    return [dict(shard=i, count=count) for i in range(count)] + [dict(shard="transport")]
+
+
 class AcceptanceFailed(ValueError):
     def __init__(self, report):
         super().__init__("Acceptance failures, errors and skips block publication")
@@ -21,7 +31,11 @@ def estimate(case, platform):
     remote = fixture.startswith(("remote-", "update-required", "usage-remote-"))
     weight = 5 + (len(case.steps) if case else 0)
     if remote:
-        weight += 40 if platform == "macos" else 5
+        weight += 62 if platform == "macos" else 5
+    if platform == "macos" and case:
+        # These operations include real timeout, display and rollback waits.
+        waits = {"server_unresponsive": 50, "display_scale": 28, "takeover_rolled_back": 38}
+        weight += sum(waits.get(step[0], 0) for step in case.steps)
     if fixture.startswith("update-"):
         weight += 10
     return remote, weight
@@ -132,14 +146,14 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--producer", required=True)
-    parser.add_argument("--count", type=int, required=True)
     args = parser.parse_args()
     results = {}
     for platform, runner in (("macos", "macos-26"), ("linux", "ubuntu-24.04")):
-        folders = [args.root / f"desktop-acceptance-{runner}-shard-{i}" for i in range(args.count)]
+        count = BATCH_COUNTS[platform]
+        folders = [args.root / f"desktop-acceptance-{runner}-shard-{i}" for i in range(count)]
         try:
             results[platform] = reconcile(folders, [case.id for case in CASES], platform,
-                                          args.revision, args.producer, args.count)
+                                          args.revision, args.producer, count)
         except AcceptanceFailed as error:
             results[platform] = {**error.report, "error": str(error)}
         except Exception as error:

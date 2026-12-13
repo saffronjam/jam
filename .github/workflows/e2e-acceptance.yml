@@ -17,8 +17,8 @@ env:
 jobs:
   trust:
     outputs:
-      shards: ${{ steps.plan.outputs.shards }}
-      count: ${{ steps.plan.outputs.count }}
+      linux: ${{ steps.plan.outputs.linux }}
+      macos: ${{ steps.plan.outputs.macos }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -26,10 +26,13 @@ jobs:
           ref: ${{ inputs.ref }}
       - id: plan
         run: |
-          count=14
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          matrix=$(jq -cn --argjson n "$count" '[range($n) | {shard: ., count: $n}] + [{shard:"transport"}]')
-          echo "shards=$matrix" >> "$GITHUB_OUTPUT"
+          cd e2e
+          python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+          import json
+          from jam_e2e.sharding import BATCH_COUNTS, matrix
+          for platform in BATCH_COUNTS:
+              print(f"{platform}={json.dumps(matrix(platform))}")
+          PYTHON
       - name: Generate per-run fixture trust
         run: python3 e2e/fixtures/prepare_trust.py build/e2e-trust
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -159,14 +162,14 @@ jobs:
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       ref: ${{ inputs.ref }}
-      shards: ${{ needs.trust.outputs.shards }}
+      shards: ${{ needs.trust.outputs.linux }}
       runner: ubuntu-24.04
   macos-tests:
     needs: [trust, package-macos, guest]
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       ref: ${{ inputs.ref }}
-      shards: ${{ needs.trust.outputs.shards }}
+      shards: ${{ needs.trust.outputs.macos }}
       runner: macos-26
   reconcile:
     needs: [trust, linux-tests, macos-tests]
@@ -182,12 +185,11 @@ jobs:
           path: build/acceptance-shards
       - name: Reconcile every required case and platform
         env:
-          COUNT: ${{ needs.trust.outputs.count }}
           PRODUCER: ${{ github.run_id }}
         run: |
           cd e2e
           python3 -m jam_e2e.sharding ../build/acceptance-shards \
-            --revision "$(git rev-parse HEAD)" --producer "$PRODUCER" --count "$COUNT"
+            --revision "$(git rev-parse HEAD)" --producer "$PRODUCER"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

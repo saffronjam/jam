@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from jam_e2e.sharding import AcceptanceFailed, estimate, manifest, partition, reconcile
+from jam_e2e.sharding import BATCH_COUNTS, AcceptanceFailed, estimate, manifest, matrix, partition, reconcile
 
 
 def reports(tmp_path):
@@ -119,7 +119,7 @@ def test_long_and_remote_journeys_are_balanced_with_local_work_before_guest_use(
     ids = [case.id for case in CASES]
     remote = {c.id for c in CASES if (c.fixture or "").startswith(
         ("remote-", "update-required", "usage-remote-"))}
-    for count in (2, 4, 8, 14):
+    for count in (2, 4, 8, BATCH_COUNTS[platform]):
         batches = [partition(ids, i, count, platform) for i in range(count)]
         assert sorted(key for batch in batches for key in batch) == sorted(ids)
         for batch in batches:
@@ -149,10 +149,14 @@ def test_ci_summary_includes_each_platform_and_rejects_missing_batches(tmp_path)
 
     ids = [case.id for case in CASES]
     for platform, runner in (("macos", "macos-26"), ("linux", "ubuntu-24.04")):
-        for i in range(4):
+        jobs = matrix(platform)
+        assert jobs.pop() == {"shard": "transport"}
+        assert len(jobs) == BATCH_COUNTS[platform]
+        for job in jobs:
+            i = job["shard"]
             folder = tmp_path / f"desktop-acceptance-{runner}-shard-{i}"
             folder.mkdir()
-            receipt = manifest(ids, i, 4, platform, "revision", "run")
+            receipt = manifest(ids, i, job["count"], platform, "revision", "run")
             (folder / "shard.json").write_text(json.dumps(receipt))
             suite = ElementTree.Element("testsuite")
             for key in receipt["selected"]:
@@ -160,7 +164,7 @@ def test_ci_summary_includes_each_platform_and_rejects_missing_batches(tmp_path)
             ElementTree.ElementTree(suite).write(folder / "acceptance.xml")
     output = tmp_path / "summary.md"
     command = [sys.executable, "-m", "jam_e2e.sharding", str(tmp_path),
-               "--revision", "revision", "--producer", "run", "--count", "4"]
+               "--revision", "revision", "--producer", "run"]
 
     def check(code):
         result = subprocess.run(command, cwd=Path(__file__).parents[1], capture_output=True,

@@ -35,9 +35,10 @@ The Check workflow runs on pull requests, pushes to main and manual dispatch.
 The release workflow pins its own source revision and verifies production packages.
 The desktop jobs check the same revision and consume signed test releases from that run.
 `scripts/e2e/release_fixtures.py` compiles the desktop and server variants independently.
-The packaging step verifies their identities and signs the installations. Each platform
-runs 14 desktop batches. The planner accounts for the higher cost of SSH on an
-emulated guest, installation changes, and scenario steps. Standalone input and
+The packaging step verifies their identities and signs the installations. Linux runs 14
+desktop batches and macOS runs 19. The planner distributes the 37 SSH journeys
+across the Mac batches so each starts at most two guests. It also accounts for
+server timeouts, display changes, installation changes, and scenario steps. Standalone input and
 stock release checks run while the apps build. Each platform runs its SSH transport
 and dependency checks alongside the desktop batches.
 Reconciliation compares every shard's XML with its planned IDs, platform, producer and
