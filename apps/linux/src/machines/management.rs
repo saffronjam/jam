@@ -37,7 +37,12 @@ impl Machine {
         if self.control.busy.get() {
             return;
         }
-        if self.endpoint.is_empty() {
+        // The connection monitor observes a dropped SSH path before the next
+        // server inspection. Keep Retry tied to the existing connection.
+        if self.endpoint.is_empty()
+            || self.control.info.borrow()["state"] == "inspection_failed"
+            || (self.offline.get() && !self.home.borrow().is_empty() && !self.paused.get())
+        {
             self.inspect(desktop);
         } else {
             super::inspection::open(desktop, Some(self));
