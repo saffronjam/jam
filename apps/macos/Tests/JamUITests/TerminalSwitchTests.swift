@@ -359,6 +359,7 @@ struct WorktreeListFixture: View {
 
   static func checkControls() throws {
     try MainActor.assumeIsolated { try checkThemedContextMenus() }
+    checkFirstServerObservation()
     try checkMachineConfirmation()
     try checkWorkspaceDialogs()
     try checkSSHDialog()
@@ -2720,6 +2721,20 @@ struct WorktreeListFixture: View {
     print(
       "Settings upgrade passed: disabled for development, enabled after release check, nested confirmation preserves Settings on Cancel."
     )
+  }
+
+  static func checkFirstServerObservation() {
+    let store = Store()
+    let host = ["incarnation": "first"]
+    store.stateRevisions[""] = 1
+    store.observeServer(host, endpoint: "")
+    assert(!store.pendingServerRecovery.contains(""), "The launch workspace is already live")
+    store.observeServer(["incarnation": "second"], endpoint: "")
+    assert(store.pendingServerRecovery.contains(""), "A replacement daemon needs recovery")
+
+    store.stateRevisions["remote"] = 1
+    store.observeServer(host, endpoint: "remote")
+    assert(store.pendingServerRecovery.contains("remote"), "A remote snapshot may be stale")
   }
 
   static func checkServerRecovery(

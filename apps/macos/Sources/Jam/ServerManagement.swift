@@ -78,7 +78,13 @@ extension Store {
   func observeServer(_ host: [String: Any]?, endpoint: String) {
     guard let incarnation = host?["incarnation"] as? String else { return }
     if serverIncarnations[endpoint] != incarnation {
-      pendingServerRecovery.insert(endpoint)
+      // Opening a directory can publish live state before the first HostInfo
+      // poll. In that case select() already resumed the launch workspace.
+      // Remote state can be a cached snapshot and still needs recovery.
+      let hasLocalState = endpoint.isEmpty && stateRevisions[endpoint] != nil
+      if serverIncarnations[endpoint] != nil || !hasLocalState {
+        pendingServerRecovery.insert(endpoint)
+      }
       stateRevisions.removeValue(forKey: endpoint)
       appliedPolls.removeValue(forKey: endpoint)
       serverIncarnations[endpoint] = incarnation
