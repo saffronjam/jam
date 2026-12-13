@@ -25,7 +25,7 @@ def screenshot(ui, prefix, region, terminal=False):
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if not terminal:
         if ui.platform == "macos":
-            displays = ui.session.execute_script("macos: listDisplays", {})
+            displays = ui.session.displays()
             assert len(displays) == 1, "Desktop pixel targeting requires its isolated single display"
             display = next(iter(displays.values()))["rect"]
         else:

@@ -14,7 +14,8 @@ final class NativeInputProbe: NSObject, NSApplicationDelegate {
   var menuActions = 0
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    record(["type": "capability", "post_event_access": CGPreflightPostEventAccess()])
+    record(["type": "capability", "post_event_access": CGPreflightPostEventAccess(),
+            "reduced_motion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
     // Ordinary AppKit field editors route Command-A/C/V through the Edit menu.
     let menu = NSMenu()
     let appItem = NSMenuItem()

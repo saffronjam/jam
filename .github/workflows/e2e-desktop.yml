@@ -68,7 +68,6 @@ jobs:
       E2E_SOURCE_REVISION: ${{ inputs.ref }}
       E2E_FIXTURE_PRODUCER: ${{ github.run_id }}
       E2E_SHARD_COUNT: ${{ strategy.job-total }}
-      APPIUM_HOME: ${{ github.workspace }}/.cache/appium-home
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -151,31 +150,11 @@ jobs:
           .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
             --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
             --fixture-bundle .cache/current-bundle/manifest.json --junitxml=e2e/artifacts/dependencies.xml
-      - name: Provision Mac2 in the native graphical session
+      - name: Verify native accessibility, event delivery and screen capture
         if: runner.os == 'macOS'
-        shell: bash
         run: |
-          npm install --prefix .cache/appium appium@3.9.1
-          .cache/appium/node_modules/.bin/appium driver install mac2@4.6.1
-          python3 e2e/environments/macos/prepare_driver.py "$APPIUM_HOME/node_modules/appium-mac2-driver"
-          sudo automationmodetool enable-automationmode-without-authentication
-          .cache/appium/node_modules/.bin/appium driver doctor mac2
-          mkdir -p e2e/artifacts
-          .cache/appium/node_modules/.bin/appium --address 127.0.0.1 --port 4723 --log "$PWD/e2e/artifacts/appium.log" &
-          python3 - <<'PY'
-          import time
-          from urllib.request import urlopen
-          deadline = time.monotonic() + 30
-          while True:
-              try:
-                  with urlopen('http://127.0.0.1:4723/status', timeout=1) as response:
-                      assert response.status == 200
-                  break
-              except OSError:
-                  if time.monotonic() >= deadline:
-                      raise
-                  time.sleep(.2)
-          PY
+          PYTHONPATH=e2e .cache/e2e-bootstrap/bin/uv run --project e2e --locked python -c \
+            'from jam_e2e.macos import preflight; preflight()'
       - name: Check native input, display and process attachment
         if: runner.os == 'macOS' && matrix.shard == 0
         run: |

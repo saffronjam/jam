@@ -4,7 +4,7 @@ import Darwin
 import Foundation
 
 // Read only the visible window geometry of this private bundle's accessory
-// helper. Unlike XCTest's bundle lookup, process ownership is unambiguous.
+// helper. Match the process by its full bundle path and activation policy.
 let target = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath().path
 let helpers = Set(NSWorkspace.shared.runningApplications.compactMap { app -> Int32? in
   guard !app.isTerminated, kill(app.processIdentifier, 0) == 0,

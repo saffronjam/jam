@@ -698,7 +698,7 @@ done
         if args[0] == "high":
             ui.higher_display_scale()
         elif args[0] == "normal":
-            ui.restore_display_scale()
+            ui.display_scale_state.normal()
         else:
             raise ValueError("Unknown native display scale " + args[0])
     elif op == "native_scale":

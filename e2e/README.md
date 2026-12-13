@@ -69,16 +69,14 @@ Remote usage tests forward the test HTTPS endpoint over SSH.
 
 ## macOS
 
-Use the repository SDK, a graphical session, full Xcode for Mac2, Tesseract with English
-data, and QEMU for SSH cases. Allow Accessibility and event delivery for the runner.
-Run the following from the root to start the installed-app driver.
+Use the repository SDK, a graphical session, Tesseract with English data and
+QEMU for SSH cases. Allow Accessibility, event delivery and Screen Recording
+for the runner. The driver reads the owned process through macOS Accessibility
+and sends keyboard and pointer events through WindowServer. Check the session
+before preparing any fixtures.
 
 ```sh
-npm install --global appium@3.9.1
-appium driver install mac2@4.6.1
-python3 e2e/environments/macos/prepare_driver.py "${APPIUM_HOME:-$HOME/.appium}/node_modules/appium-mac2-driver"
-appium driver doctor mac2
-appium --address 127.0.0.1 --port 4723
+PYTHONPATH=e2e uv run --project e2e --locked python -c 'from jam_e2e.macos import preflight; preflight()'
 ```
 
 Set `JAM_UI_INSTALLATION` to the application bundle and `JAM_UI_FIXTURE_BUNDLE` to the

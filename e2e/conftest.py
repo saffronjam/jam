@@ -227,7 +227,7 @@ def capture(item, jam, phase="call"):
                 errors.append(f"daemon sample: {error}")
     operations = [("layout.json", lambda: json.dumps(jam.profile.layout(), indent=2))]
     if jam.ui.platform == "macos" and jam.ui.dialog_active:
-        errors.append("XCTest snapshots are ambiguous for the same-bundle native prompt; actual desktop OCR/PNGs retained.")
+        errors.append("The accessory process owns the prompt. Desktop OCR and screenshots are retained.")
     else:
         operations += [("ui.xml", jam.ui.tree), ("visible.txt", jam.ui.texts)]
     for name, operation in operations:
@@ -294,15 +294,19 @@ def capture(item, jam, phase="call"):
 
 @pytest.fixture(scope="session")
 def native_driver_ready(pytestconfig, request):
-    endpoint = pytestconfig.getoption("--webdriver-url").rstrip("/")
-    try:
-        with urlopen(endpoint + "/status", timeout=3) as response:
-            status = json.load(response)
-        ready = status["value"]["ready"]
-        # The pinned AT-SPI server serializes its ready boolean as text.
-        assert ready is True or ready == "true", "WebDriver reports that it is not ready"
-    except Exception as error:
-        pytest.fail(f"Native WebDriver is unavailable before fixture provisioning: {error}")
+    if pytestconfig.getoption("--platform") == "macos":
+        from jam_e2e.macos import preflight
+        preflight()
+    else:
+        endpoint = pytestconfig.getoption("--webdriver-url").rstrip("/")
+        try:
+            with urlopen(endpoint + "/status", timeout=3) as response:
+                status = json.load(response)
+            ready = status["value"]["ready"]
+            # The pinned AT-SPI server serializes its ready boolean as text.
+            assert ready is True or ready == "true", "WebDriver reports that it is not ready"
+        except Exception as error:
+            pytest.fail(f"Native WebDriver is unavailable before fixture provisioning: {error}")
 
     from jam_e2e.bundle import warming_guest
     from jam_e2e.cases import Case
@@ -310,7 +314,7 @@ def native_driver_ready(pytestconfig, request):
     selected = [case.fixture for item in request.session.items
                 if isinstance(case := getattr(getattr(item, "callspec", None), "params", {}).get("case"), Case)]
     # Avoid a second VM launch for a single focused run. In a full batch
-    # Appium can exercise local windows during the slow cloud-init boot.
+    # the native driver can exercise local windows during the slow cloud-init boot.
     if len(selected) > 1 and pytestconfig.getoption("--platform") == "macos":
         with warming_guest(pytestconfig.getoption("--fixture-bundle"), selected) as ready:
             yield ready
@@ -358,7 +362,7 @@ def jam(request, case):
             app = Path(temporary) / "installation/Jam.app"
             app.parent.mkdir()
             if archive is None:
-                subprocess.run(["/usr/bin/ditto", str(original), str(app)], check=True, timeout=60)
+                subprocess.run(["/bin/cp", "-cR", str(original), str(app)], check=True, timeout=60)
             else:
                 subprocess.run(["/usr/bin/ditto", "-xk", str(archive), str(app.parent)],
                                check=True, timeout=60)
@@ -389,7 +393,8 @@ def jam(request, case):
                 from jam_e2e.bundle import prepare
 
                 resources = prepare(options.getoption("--fixture-bundle"), case.fixture, profile)
-            ui.launch(externally_owned=case.fixture in {"remote-password-required", "remote-host-untrusted"})
+            ui.reduce_motion = case.fixture == "native-reduced-motion"
+            ui.launch()
             if (platform == "macos" and os.environ.get("GITHUB_ACTIONS") == "true"
                     and "JAM_E2E_REMOTE_ARCHIVE" in profile.env):
                 ui.allow_runner_network_consent()
@@ -401,7 +406,8 @@ def jam(request, case):
                         source = consent.with_suffix("." + extension)
                         if source.exists():
                             shutil.copy2(source, evidence / source.name)
-            if platform == "macos" and not ui.external_app:
+            # A native authentication prompt can already own focus at launch.
+            if platform == "macos" and case.fixture not in {"remote-password-required", "remote-host-untrusted"}:
                 ui.fit_initial_window()
             if not case.fixture:
                 client.focus_initial_shell()

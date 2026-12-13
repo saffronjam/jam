@@ -1,7 +1,6 @@
 """A disconnected native driver must fail once instead of replaying HTTP commands."""
 
 import json
-import plistlib
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,7 +50,7 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
             if self.path == "/session":
                 launches.append(json.loads(body)["capabilities"]["alwaysMatch"])
             self.reply(
-                {"sessionId": "native-session", "capabilities": {"platformName": "mac"}}
+                {"sessionId": "native-session", "capabilities": {"platformName": "linux"}}
                 if self.path == "/session"
                 else None
             )
@@ -71,38 +70,43 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
             self.end_headers()
             self.wfile.write(data)
 
-    app = tmp_path / "Probe.app"
-    (app / "Contents").mkdir(parents=True)
-    (app / "Contents/Info.plist").write_bytes(
-        plistlib.dumps({"CFBundleIdentifier": "fixture.native-probe"})
-    )
+    app = tmp_path / "Jam"
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         ui = Desktop(
-            "macos",
+            "linux",
             f"http://127.0.0.1:{server.server_port}",
             app,
-            SimpleNamespace(root=tmp_path, repo=tmp_path, env={}),
+            SimpleNamespace(root=tmp_path, repo=tmp_path, env={"KWIN_PID": "1"}),
         )
-        if attach_existing:
-            ui.external_app = True
-            ui.wda_port = 10101
-            # This transport check owns no macOS application on either OS.
-            ui.application_pids = lambda: set()
         try:
-            ui.launch(attach_existing=attach_existing)
+            ui.launch(linux_pid=123 if attach_existing else None)
             assert len(launches) == 1
             if attach_existing:
-                assert launches[0]["appium:skipAppKill"] is True
-                assert launches[0]["appium:systemPort"] == 10101
-                assert not {"appium:appPath", "appium:bundleId", "appium:arguments", "appium:environment"} & launches[0].keys()
+                assert launches[0]["appium:app"] == "123"
             else:
-                assert launches[0]["appium:appPath"] == str(app)
+                assert launches[0]["appium:app"].startswith(str(app) + " --directory ")
             with pytest.raises(ProtocolError):
                 ui.tree()
             assert requests == ["/session/native-session/source"]
         finally:
+            ui.attached_linux_pid = None  # The HTTP stub owns no processes.
             ui.quit()
             server.shutdown()
             thread.join(timeout=2)
+
+
+def test_ssh_prompt_does_not_inherit_the_attachment_timeout(monkeypatch):
+    from unittest.mock import Mock
+
+    ui = Desktop("linux", "http://127.0.0.1:4723", Mock(), Mock())
+    ui.session = Mock()
+    ui.client_pid = Mock(side_effect=[123, 456])
+    ui.application_pids = Mock(return_value={123, 456})
+    ui.expect = Mock()
+    prompt = Mock()
+    monkeypatch.setattr("jam_e2e.driver.webdriver.Remote", Mock(return_value=prompt))
+    ui.dialog("SSH Authentication")
+    prompt.execute.assert_called_once_with("atspiImplicitWait", {"ms": 5})
+    ui.expect.assert_called_once_with("SSH Authentication")

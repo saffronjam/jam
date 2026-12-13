@@ -39,11 +39,13 @@ static void stop(int value) { stopped = value; }
 
 int main(int argc, const char **argv) {
   @autoreleasepool {
-    if (argc != 2) return 2;
+    if (argc != 3) return 2;
+    int scale = atoi(argv[2]);
+    if (scale != 1 && scale != 2) return 2;
     signal(SIGTERM, stop);
     signal(SIGINT, stop);
     CGVirtualDisplayDescriptor *descriptor = [CGVirtualDisplayDescriptor new];
-    descriptor.name = [NSString stringWithFormat:@"Jam E2E Retina %d", getpid()];
+    descriptor.name = [NSString stringWithFormat:@"Jam E2E Display %d", getpid()];
     descriptor.vendorID = 0x4a41;
     descriptor.productID = 1;
     descriptor.serialNum = descriptor.serialNumber = (unsigned int)getpid();
@@ -58,10 +60,10 @@ int main(int argc, const char **argv) {
     __attribute__((objc_precise_lifetime)) CGVirtualDisplay *display =
       [[CGVirtualDisplay alloc] initWithDescriptor:descriptor];
     CGVirtualDisplaySettings *settings = [CGVirtualDisplaySettings new];
-    settings.hiDPI = 1;
+    settings.hiDPI = scale == 2;
     settings.modes = @[[[CGVirtualDisplayMode alloc] initWithWidth:1280 height:800 refreshRate:60]];
     if (!display || ![display applySettings:settings]) {
-      fprintf(stderr, "WindowServer could not create the owned Retina display\n");
+      fprintf(stderr, "WindowServer could not create the owned display\n");
       return 1;
     }
     CGDirectDisplayID identifier = display.displayID;
@@ -88,8 +90,8 @@ int main(int argc, const char **argv) {
       return 1;
     }
     CGDisplayModeRef mode = CGDisplayCopyDisplayMode(identifier);
-    if (!mode || CGDisplayModeGetPixelWidth(mode) != 2 * CGDisplayModeGetWidth(mode)) {
-      fprintf(stderr, "The owned output is not Retina: pixels=%zu points=%zu\n",
+    if (!mode || CGDisplayModeGetPixelWidth(mode) != scale * CGDisplayModeGetWidth(mode)) {
+      fprintf(stderr, "Unexpected display density: pixels=%zu points=%zu\n",
               mode ? CGDisplayModeGetPixelWidth(mode) : 0,
               mode ? CGDisplayModeGetWidth(mode) : 0);
       if (mode) CGDisplayModeRelease(mode);
@@ -97,7 +99,7 @@ int main(int argc, const char **argv) {
     }
     CGRect rect = CGDisplayBounds(identifier);
     NSDictionary *ready = @{
-      @"pid": @(getpid()), @"display": @(identifier), @"scale": @2,
+      @"pid": @(getpid()), @"display": @(identifier), @"scale": @(scale),
       @"rect": @{@"x": @(rect.origin.x), @"y": @(rect.origin.y),
                  @"width": @(rect.size.width), @"height": @(rect.size.height)},
       @"pixel_width": @(CGDisplayModeGetPixelWidth(mode)),

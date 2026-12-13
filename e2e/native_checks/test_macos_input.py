@@ -39,7 +39,8 @@ def native_ui(request, tmp_path):
     artifacts = Path(request.config.getoption("--artifacts-dir")) / request.node.name
     artifacts.mkdir(parents=True, exist_ok=True)
     try:
-        ui.launch(externally_owned=True)
+        ui.reduce_motion = request.node.get_closest_marker("reduced_motion") is not None
+        ui.launch()
         yield ui
     finally:
         failures = []
@@ -84,13 +85,18 @@ def test_native_keyboard_layout_in_a_standard_text_field(native_ui, layout):
          "exact native punctuation in a standard AppKit text field")
 
 
+@pytest.mark.reduced_motion
 def test_native_reduced_motion_setting_is_observed(native_ui):
     from jam_e2e.preferences import require_reduced_motion
 
     require_reduced_motion(native_ui)
+    events = native_ui.profile.repo / "native-input.jsonl"
+    capability = json.loads(events.read_text().splitlines()[0])
+    assert capability["type"] == "capability" and capability["reduced_motion"] is True
     native_ui.click("Probe text", "field")
     native_ui.type("native-reduced-motion-input")
-    assert native_ui.field_value("Probe text") == "native-reduced-motion-input"
+    wait(lambda: native_ui.field_value("Probe text") == "native-reduced-motion-input",
+         "AppKit consumes the submitted key events")
 
 
 def test_native_query_replacement_uses_one_physical_event_stream(native_ui):
@@ -112,7 +118,13 @@ def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
             # then exercise the same raw typing path as the terminal case.
             ui.fill("Probe text", "")
             ui.type(expected)
-            actual = ui.field_value("Probe text")
+            def submitted():
+                value = ui.field_value("Probe text")
+                with receipt.open("a") as log:
+                    log.write(json.dumps({"round": round_number, "observed": value}) + "\n")
+                return value if value == expected else None
+
+            actual = wait(submitted, "AppKit consumes one text submission")
             with receipt.open("a") as log:
                 log.write(json.dumps({"round": round_number, "actual": actual}) + "\n")
             assert actual == expected, (round_number, expected, actual)
@@ -177,7 +189,7 @@ def test_real_japanese_input_method_in_a_standard_text_field(native_ui, commit):
     ui.restore_input_source()
     ui.click("Probe text", "field")
     ui.type("x")
-    assert ui.field_value("Probe text") == ("かなx" if commit else "x")
+    wait(lambda: ui.field_value("Probe text") == ("かなx" if commit else "x"), "AppKit consumes the submitted key events")
 
 
 @pytest.mark.parametrize("alias", [False, True], ids=["canonical", "symlink"])
@@ -196,7 +208,7 @@ def test_native_accessory_process_can_return_to_the_same_main_app(native_ui, ali
     assert ui.client_pid() == main and helper != main
     ui.click("Probe text", "field")
     ui.type("after-native-prompt")
-    assert ui.field_value("Probe text") == "after-native-prompt"
+    wait(lambda: ui.field_value("Probe text") == "after-native-prompt", "AppKit consumes the submitted key events")
     events = ui.profile.repo / "native-input.jsonl"
     wait(lambda: any(event.get("helper_pid") == helper and event.get("helper_status") == 1
                      for event in map(json.loads, events.read_text().splitlines())),
@@ -225,9 +237,9 @@ def test_native_retina_output_and_input(native_ui):
     assert ui.display_scale_state.observe()["scale"] == 2
     ui.click("Probe text", "field")
     ui.type("native-retina-input")
-    assert ui.field_value("Probe text") == "native-retina-input"
+    wait(lambda: ui.field_value("Probe text") == "native-retina-input", "AppKit consumes the submitted key events")
     ui.resize(700, 400)
-    ui.restore_display_scale()
+    ui.display_scale_state.normal()
     assert ui.display_scale_state.observe()["scale"] == 1
 
 

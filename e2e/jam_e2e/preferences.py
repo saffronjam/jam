@@ -7,10 +7,16 @@ from pathlib import Path
 from .swift import observer
 
 
+def appkit_preferences(ui):
+    # NSArgumentDomain is private to the launched process. Exercise the
+    # native preference without writing the user's accessibility settings.
+    return ["-reduceMotion", "YES"] if ui.reduce_motion else []
+
+
 def require_reduced_motion(ui):
     native = Path(__file__).parents[1] / "native"
     if ui.platform == "macos":
-        command = [observer(native / "macos/preferences.swift")]
+        command = [observer(native / "macos/preferences.swift"), *appkit_preferences(ui)]
         environment = ui.profile.env
     else:
         command = ["/usr/bin/python3", str(native / "linux/preferences.py")]

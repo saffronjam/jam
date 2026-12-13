@@ -17,7 +17,6 @@ def reduced_motion(root, environment):
 
 
 if __name__ == "__main__":
-    # macOS supplies its actual NSWorkspace accessibility setting. The case
-    # observes it and fails if the native session was not configured for it.
+    # AppKit uses per-process NSArgumentDomain settings at launch.
     if sys.platform == "linux":
         reduced_motion(sys.argv[1], os.environ)

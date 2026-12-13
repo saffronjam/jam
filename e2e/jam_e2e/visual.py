@@ -46,7 +46,7 @@ def surface_sampler(ui, name, role, index=None):
     surface = ui.element(name, role, index=index)
     bounds = surface.rect
     if ui.platform == "macos":
-        # XCTest's element screenshot handles native point/pixel scaling.
+        # WindowServer supplies physical pixels for the logical bounds.
         return lambda: surface.screenshot_as_png, bounds
     # AT-SPI bounds are logical points; the real compositor screenshot contains
     # physical output pixels, including fractional scaling.

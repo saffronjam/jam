@@ -21,7 +21,7 @@ def test_failed_automation_reconnection_still_cleans_the_owned_native_app(tmp_pa
         "print('ready',flush=True); time.sleep(30)",
     ], stdout=subprocess.PIPE, text=True)
     ui = Desktop("macos", "unused", app, SimpleNamespace(root=tmp_path))
-    ui.external_app = ui.dialog_active = True
+    ui.dialog_active = True
     ui.application_pids = lambda: {child.pid} if child.poll() is None else set()
     try:
         assert child.stdout.readline().strip() == "ready"

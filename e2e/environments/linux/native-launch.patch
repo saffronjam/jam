@@ -14,7 +14,8 @@
              while datetime.now() < end_time:
 +                if self.native:
 +                    self.native.check_running()
-                 time.sleep(1) # do not overwhelm the bus with queries, wait a bit
+-                time.sleep(1) # do not overwhelm the bus with queries, wait a bit
++                time.sleep(0.08)  # Check the bus promptly without busy polling.
                  for desktop_index in range(pyatspi.Registry.getDesktopCount()):
                      desktop = pyatspi.Registry.getDesktop(desktop_index)
 @@ -234,24 +237,33 @@

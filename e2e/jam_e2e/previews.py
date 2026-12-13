@@ -79,10 +79,10 @@ def open_file(jam, recipe, remote=False):
     (profile.repo / "file-link-click.json").write_text(json.dumps({"x": x, "y": y, "file": filename}))
     if ui.platform == "macos":
         ui.activate_owned_client(inspect=True)
-        # XCTest applies the Control modifier to the same native click event.
-        ui.session.execute_script("macos: click", {"x": x, "y": y, "keyModifierFlags": 1 << 2})
+        # Apply the Control modifier to the same native click event.
+        ui.session.click(x, y, control=True)
     else:
-        actions = ui._actions(desktop=True)
+        actions = ui._actions()
         actions.pointer_action.move_to_location(x, y).click()
         actions.key_action.key_down(Keys.CONTROL).pause().pause().key_up(Keys.CONTROL)
         actions.perform()
@@ -114,14 +114,15 @@ def preview_pixels(jam, color, reveal_controls=False):
     x, y, size = wait(frame, f"{color} preview frame", timeout=25)
     if reveal_controls:
         if ui.platform == "macos":
-            displays = ui.session.execute_script("macos: listDisplays", {})
+            displays = ui.session.displays()
             (display,) = displays.values()
             bounds = display["rect"]
             x = bounds["x"] + x * bounds["width"] / size[0]
             y = bounds["y"] + y * bounds["height"] / size[1]
-        else:
-            x, y = x / ui.capture_scale, y / ui.capture_scale
-        actions = ui._actions(desktop=True)
+            ui.session.hover(x, y)
+            return
+        x, y = x / ui.capture_scale, y / ui.capture_scale
+        actions = ui._actions()
         actions.pointer_action.move_to_location(round(x), round(y))
         actions.perform()
 

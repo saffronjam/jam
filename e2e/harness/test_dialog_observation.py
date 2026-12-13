@@ -40,7 +40,7 @@ def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, mo
     png = io.BytesIO()
     Image.new("RGB", (1024, 768), "white").save(png, format="PNG")
     ui.session.get_screenshot_as_png.return_value = png.getvalue()
-    ui.session.execute_script.return_value = {
+    ui.session.displays.return_value = {
         "display": {"rect": {"x": 0, "y": 0, "width": 1024, "height": 768}},
     }
     tiny = {"pid": 456, "rect": {"x": 502, "y": 251, "width": 20, "height": 12}}
@@ -95,7 +95,7 @@ def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, tit
     png = io.BytesIO()
     Image.new("RGB", (1024, 768), "white").save(png, format="PNG")
     ui.session.get_screenshot_as_png.return_value = png.getvalue()
-    ui.session.execute_script.return_value = {
+    ui.session.displays.return_value = {
         "display": {"rect": {"x": 0, "y": 0, "width": 1024, "height": 768}},
     }
     ui.dialog_window = Mock(return_value={
@@ -107,6 +107,4 @@ def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, tit
     assert ui.native_input_command.call_args.args[0][-2:] == [str(tmp_path / "dialog-button-window.png"), title]
     with Image.open(tmp_path / "dialog-button-window.png") as crop:
         assert crop.size == (200, 100)
-    actions = ui._actions.return_value
-    actions.pointer_action.move_to_location.assert_called_once_with(555, 290)
-    actions.perform.assert_called_once_with()
+    ui.session.click.assert_called_once_with(555, 290)

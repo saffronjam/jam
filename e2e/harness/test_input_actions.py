@@ -1,4 +1,4 @@
-"""Regression for the action sequence rejected by real Mac2 in TERM-001."""
+"""Observation can retry. Each physical action must be dispatched only once."""
 
 from unittest.mock import Mock, PropertyMock, call
 
@@ -56,17 +56,13 @@ def test_native_dialog_keys_use_the_explicit_desktop_stream():
     assert actions[0]["id"] == "desktop-keyboard"
 
 
-def test_layout_punctuation_releases_option_and_shift_before_ordinary_input():
+def test_layout_punctuation_reaches_the_native_keyboard_as_a_single_stream():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.session = Mock()
-    ui.layout_keys = {"[": {"key": "(", "shift": True}}
     ui.type("[x")
     events = ui.session.execute.call_args.args[1]["actions"][0]["actions"]
     assert [(event["type"], event["value"]) for event in events] == [
-        ("keyDown", "\ue00a"), ("keyDown", "\ue008"),
-        ("keyDown", "("), ("keyUp", "("),
-        ("keyUp", "\ue008"), ("keyUp", "\ue00a"),
-        ("keyDown", "x"), ("keyUp", "x"),
+        ("keyDown", "["), ("keyUp", "["), ("keyDown", "x"), ("keyUp", "x"),
     ]
 
 
@@ -108,15 +104,9 @@ def test_observed_macos_process_uses_desktop_input_after_reading_element_bounds(
     ui.click("Probe text", "field")
     ui.type("after-native-prompt")
     target.click.assert_not_called()
-    assert ui.activate_owned_client.call_count == 2
-    assert all(call.kwargs == {"inspect": True}
-               for call in ui.activate_owned_client.call_args_list)
-    calls = ui.session.execute.call_args_list
-    pointer = calls[0].args[1]["actions"][0]
-    assert pointer["id"] == "desktop-pointer"
-    assert pointer["actions"][0]["origin"] == "viewport"
-    assert (pointer["actions"][0]["x"], pointer["actions"][0]["y"]) == (50, 35)
-    assert calls[1].args[1]["actions"][0]["id"] == "desktop-keyboard"
+    ui.session.click.assert_called_once_with(50, 35, 0)
+    ui.session.execute.assert_called_once()
+    assert ui.session.execute.call_args.args[1]["actions"][0]["id"] == "desktop-keyboard"
 
 
 def test_disabled_item_can_be_replaced_during_its_state_read():
@@ -139,12 +129,7 @@ def test_macos_menu_uses_enabled_target_bounds_and_one_desktop_click():
     ui.click("Reconnect", "menu")
     target.click.assert_not_called()
     target.is_enabled.assert_called_once_with()
-    ui.activate_owned_client.assert_called_once_with(inspect=True)
-    sources = ui.session.execute.call_args.args[1]["actions"]
-    assert len(sources) == 1 and sources[0]["id"] == "desktop-pointer"
-    move, down, up = sources[0]["actions"]
-    assert (move["origin"], move["duration"], move["x"], move["y"]) == ("viewport", 10, 180, 599)
-    assert down["type"] == "pointerDown" and up["type"] == "pointerUp"
+    ui.session.click.assert_called_once_with(180, 599)
 
 
 def test_macos_menu_refresh_between_enabled_check_and_bounds_sends_one_click():
@@ -162,11 +147,7 @@ def test_macos_menu_refresh_between_enabled_check_and_bounds_sends_one_click():
 
     assert ui._find_element.call_args_list == [call("Reconnect", "menu", None)] * 2
     current.is_enabled.assert_called_once_with()
-    ui.session.execute.assert_called_once()
-    [pointer] = ui.session.execute.call_args.args[1]["actions"]
-    move, down, up = pointer["actions"]
-    assert (move["x"], move["y"]) == (228, 611)
-    assert [down["type"], up["type"]] == ["pointerDown", "pointerUp"]
+    ui.session.click.assert_called_once_with(228.5, 611)
 
 
 def test_macos_menu_click_is_not_replayed_after_dispatch():
@@ -176,29 +157,29 @@ def test_macos_menu_click_is_not_replayed_after_dispatch():
     target = Mock(rect={"x": 132, "y": 598, "width": 153, "height": 26})
     target.is_enabled.return_value = True
     ui._find_element = Mock(return_value=target)
-    ui.session.execute.side_effect = StaleElementReferenceException("menu closed during click")
+    ui.session.click.side_effect = StaleElementReferenceException("menu closed during click")
 
     with pytest.raises(StaleElementReferenceException, match="menu closed during click"):
         ui.click("Reconnect", "menu")
 
-    ui.session.execute.assert_called_once()
+    ui.session.click.assert_called_once()
 
 
 def test_native_terminal_focus_does_not_require_an_enabled_command_control():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.session = Mock()
-    terminal = Mock()
+    terminal = Mock(rect={"x": 20, "y": 45, "width": 120, "height": 50})
     terminal.is_enabled.return_value = False
     ui.element = Mock(return_value=terminal)
     ui.click("Terminal", "terminal", index=0)
-    terminal.click.assert_called_once_with()
+    ui.session.click.assert_called_once_with(80, 70, 0)
     terminal.is_enabled.assert_not_called()
 
 
 def test_empty_field_input_deletes_the_selection_without_an_empty_action_request():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.session = Mock(page_source="<Application/>")
-    ui.element = Mock(return_value=Mock())
+    ui.element = Mock(return_value=Mock(rect={"x": 0, "y": 0, "width": 60, "height": 20}))
     ui.fill("Shortcut", "")
     calls = ui.session.execute.call_args_list
     assert len(calls) == 2
@@ -216,17 +197,7 @@ def test_macos_drag_uses_native_gesture_with_accessible_coordinates():
     target = Mock(rect={"x": 100, "y": 20, "width": 100, "height": 30})
     ui.element = Mock(side_effect=[source, target])
     ui.drag("source", "target", target_x=0.75, target_y=0.25)
-    ui.session.execute_script.assert_called_once_with(
-        "macos: clickAndDragAndHold",
-        {
-            "startX": 50,
-            "startY": 35,
-            "endX": 175,
-            "endY": 27.5,
-            "duration": 0.5,
-            "holdDuration": 0.6,
-        },
-    )
+    ui.session.drag.assert_called_once_with(50, 35, 175, 27.5, hold=.6)
     ui.session.execute.assert_not_called()
 
 
@@ -236,22 +207,16 @@ def test_secondary_display_drag_has_explicit_viewport_coordinates_and_no_pause_i
     ui.display_origin = {"x": 1920, "y": 0}
     ui.window_rect = Mock(return_value={"x": 1940, "y": 40, "width": 600, "height": 400})
     ui._window_drag(2240, 52, 2340, 52)
-    actions = ui.session.execute.call_args.args[1]["actions"]
-    assert len(actions) == 1 and actions[0]["id"] == "desktop-pointer"
-    events = actions[0]["actions"]
-    assert [event["type"] for event in events] == ["pointerMove", "pointerDown", "pointerMove", "pointerUp"]
-    assert events[0]["origin"] == events[2]["origin"] == "viewport"
-    assert (events[0]["x"], events[2]["x"]) == (2240, 2340)
+    ui.session.drag.assert_called_once_with(2240, 52, 2340, 52)
 
 
-def test_retina_position_corrects_the_measured_shortfall():
+def test_retina_position_waits_for_the_window_before_resizing():
     ui = Desktop("macos", "unused", Mock(), Mock())
     ui.display_origin = {"x": 1920, "y": 0}
     initial = {"x": 1940, "y": 40, "width": 600, "height": 272}
     target = dict(initial, x=2040)
-    ui.window_rect = Mock(side_effect=[initial, target])
-    ui._window_drag = Mock(side_effect=[dict(initial, x=2029), target])
+    ui.session = Mock()
+    ui.window_rect = Mock(side_effect=[initial, dict(initial, x=2029), target])
     ui._move_window(2040, 40)
-    assert ui._window_drag.call_args_list == [
-        call(2055, 52, 2155, 52), call(2144, 52, 2155, 52),
-    ]
+    ui.session.position_window.assert_called_once_with(2040, 40)
+    assert ui.window_rect.call_count == 3

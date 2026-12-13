@@ -19,7 +19,7 @@ just design list --platform macos --stale
 just design capture --platform macos --stale
 ```
 
-The macOS UI suite also needs a native run. Exercise Find across panes and close it with Escape, rename a chip and submit it, drop a pane and a tab, retry a failed preview, and cancel a managed upgrade during download and at consent. The repository’s [desktop acceptance guide](../../e2e/README.md) lists the Mac2 setup.
+The macOS UI suite also needs a native run. Exercise Find across panes and close it with Escape, rename a chip and submit it, drop a pane and a tab, retry a failed preview, and cancel a managed upgrade during download and at consent. The repository’s [desktop acceptance guide](../../e2e/README.md) lists the macOS session requirements.
 
 ### Decisions that affect multiple screens
 

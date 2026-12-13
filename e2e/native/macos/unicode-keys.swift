@@ -39,7 +39,9 @@ for scalar in text.unicodeScalars {
     }
     event.post(tap: .cghidEventTap)
     count += 1
-    RunLoop.current.run(until: Date().addingTimeInterval(0.015))
+    // Repeated Unicode events use the same virtual key. Let the input server
+    // release that key before the next character, including surrogate pairs.
+    RunLoop.current.run(until: Date().addingTimeInterval(0.005))
   }
 }
 precondition(selectedSource() == originalSource, "Unicode input changed the native source")
