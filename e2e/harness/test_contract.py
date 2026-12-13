@@ -111,6 +111,28 @@ def test_noop_server_restart_cannot_pass_on_an_existing_terminal_label(tmp_path,
     ui.has.assert_not_called()
 
 
+def test_new_pid_cannot_end_restart_while_the_mac_sheet_is_open(tmp_path, monkeypatch):
+    from jam_e2e import steps
+
+    receipt = tmp_path / "release.json"
+    server = {"build": "fixture", "protocol": "fixture"}
+    receipt.write_text(json.dumps(dict(server, pid=os.getppid())))
+
+    def publish(name, role):
+        if (name, role) == ("Restart Server", "button"):
+            receipt.write_text(json.dumps(dict(server, pid=os.getpid())))
+
+    ui = Mock(platform="macos")
+    ui.click.side_effect = publish
+    ui.has.return_value = True  # The existing terminal is visible behind the sheet.
+    ui._find_element.return_value = object()
+    jam = SimpleNamespace(ui=ui, profile=SimpleNamespace(socket=tmp_path / "jam.sock", repo=tmp_path))
+    monkeypatch.setattr(steps, "wait", lambda check, label: wait(check, label, timeout=0))
+    with pytest.raises(AssertionError, match="restart sheet"):
+        execute(jam, ("restart_server",), {})
+    ui.has.assert_not_called()
+
+
 def test_wait_times_out_instead_of_succeeding():
     with pytest.raises(AssertionError, match="Timed out"):
         wait(lambda: False, "broken control", timeout=0)
