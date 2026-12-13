@@ -1262,7 +1262,7 @@ impl Desktop {
         }
         let current = self.workspace.borrow();
         let layout = self.layout.borrow();
-        let Some(w) = layout.workspaces.iter().find(|w| &w.id == &*current) else {
+        let Some(w) = layout.workspaces.iter().find(|w| w.id == *current) else {
             return false;
         };
         if self.starting.get() || self.removing.borrow().contains_key(&w.id) {

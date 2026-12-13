@@ -28,10 +28,6 @@ pub enum Event {
     ReorderFailed(String),
 }
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "The bounded input queue keeps requests inline to avoid allocating on every keystroke"
-)]
 enum Action {
     RetryStart,
     Request(Request),
