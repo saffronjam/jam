@@ -98,6 +98,9 @@ impl Terminal {
         modifiers: Vec<u64>,
         notify: jam_core::client::FrameNotifier,
     ) -> anyhow::Result<Self> {
+        // GTK calls this on its display thread. Vulkan driver enumeration must finish
+        // here before a render worker can race GDK creating or resizing a swapchain.
+        Renderer::prepare_headless_device()?;
         let output = if modifiers.is_empty() {
             Output::Pixels
         } else {

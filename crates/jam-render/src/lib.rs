@@ -218,22 +218,23 @@ impl Renderer {
     pub fn headless(width: u32, height: u32) -> Result<Self> {
         Self::with_surface(instance(), None, width, height)
     }
-    pub fn with_surface(
-        instance: wgpu::Instance,
-        surface: Option<wgpu::Surface<'static>>,
-        width: u32,
-        height: u32,
-    ) -> Result<Self> {
+    /// Discover the shared offscreen device on the thread that owns the native display.
+    pub fn prepare_headless_device() -> Result<()> {
+        Self::device_for_surface(&instance(), None).map(drop)
+    }
+
+    fn device_for_surface(
+        instance: &wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue)> {
         let mut cached = GPU.lock().unwrap();
         let compatible = cached.as_ref().is_some_and(|(adapter, _, _)| {
-            surface
-                .as_ref()
-                .is_none_or(|s| !s.get_capabilities(adapter).formats.is_empty())
+            surface.is_none_or(|s| !s.get_capabilities(adapter).formats.is_empty())
         });
         if !compatible {
             let adapter =
                 pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                    compatible_surface: surface.as_ref(),
+                    compatible_surface: surface,
                     ..Default::default()
                 }))?;
             #[cfg(target_os = "linux")]
@@ -248,8 +249,15 @@ impl Renderer {
             };
             *cached = Some((adapter, device, queue));
         }
-        let (adapter, device, queue) = cached.as_ref().unwrap().clone();
-        drop(cached);
+        Ok(cached.as_ref().unwrap().clone())
+    }
+    pub fn with_surface(
+        instance: wgpu::Instance,
+        surface: Option<wgpu::Surface<'static>>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self> {
+        let (adapter, device, queue) = Self::device_for_surface(&instance, surface.as_ref())?;
         let config = if let Some(s) = &surface {
             let mut config = s
                 .get_default_config(&adapter, width.max(1), height.max(1))

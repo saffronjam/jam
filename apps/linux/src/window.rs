@@ -1642,7 +1642,14 @@ impl Desktop {
             _ => self.focus.borrow().get(&t.id).cloned(),
         };
         if let Err(e) = self.show(t, preferred.as_ref().or(w.active_pane.as_ref())) {
-            self.error(&e.to_string());
+            self.error_with_retry(
+                &e.to_string(),
+                glib::clone!(
+                    #[weak(rename_to = desktop)]
+                    self,
+                    move || desktop.select(Selection::Keep)
+                ),
+            );
             return;
         }
         self.rendered.replace(Some((t.id.clone(), t.root.clone())));

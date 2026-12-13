@@ -307,7 +307,7 @@ fn start_session(
     directory: Option<&Path>,
     settings: &jam_core::config::HostSettings,
 ) -> Result<Event> {
-    jam_client::start(daemon)?;
+    jam_core::server_control::start_desktop(daemon)?;
     if let Message::HostInfo { incarnation, .. } = call(Request::HostInfo)? {
         input::observe_server(&socket(), &incarnation);
     }
