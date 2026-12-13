@@ -28,7 +28,10 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
 
-def literal(text):
+def literal(text, platform="linux"):
+    if platform == "macos":
+        # Foundation's XPath parser resolves XML entity references inside literals.
+        text = text.replace("&", "&amp;")
     if "'" not in text:
         return "'" + text + "'"
     if '"' not in text:
@@ -679,7 +682,7 @@ class Desktop:
             ),
         }
         tag = roles[role][self.platform == "linux"] if role else "*"
-        value = literal(name)
+        value = literal(name, self.platform)
         screen = "[not(ancestor::XCUIElementTypeTouchBar)]" if self.platform == "macos" else ""
         query = f"//{tag}{screen}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value} or @help={value}]"
         if self.platform == "linux" and role is None:
@@ -722,7 +725,7 @@ class Desktop:
             ]
         if self.platform == "macos" and role == "menu":
             themed = self.session.find_elements(By.XPATH,
-                f"//XCUIElementTypeButton[@identifier={literal('context-menu.' + name)}]")
+                f"//XCUIElementTypeButton[@identifier={literal('context-menu.' + name, self.platform)}]")
             matches = [element for element in themed if element.is_displayed()] or matches
         if self.platform == "macos" and role == "menu" and len(matches) > 1:
             # Closed menu-bar actions are still in XCTest's tree with
@@ -751,7 +754,7 @@ class Desktop:
                         value = child.get(key, "")
                         if value == name or value.startswith(name + ", "):
                             targets.append(
-                                f"//XCUIElementTypeScrollView/{child.tag}[@{key}={literal(value)}]"
+                                f"//XCUIElementTypeScrollView/{child.tag}[@{key}={literal(value, self.platform)}]"
                             )
                             break
             if not targets:
@@ -835,7 +838,7 @@ class Desktop:
         # Both the machine heading and a project can have the same name.
         # The workspace row also displays its current Git branch.
         def text(value):
-            term = literal(value)
+            term = literal(value, self.platform)
             return f"@name={term} or @label={term} or @value={term} or @description={term}"
 
         query = f"//{row}[({text(name)}) or .//*[{text(name)}]][.//*[{text(branch)}]]"

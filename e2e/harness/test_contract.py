@@ -121,7 +121,9 @@ def test_wait_does_not_hide_driver_errors():
         wait(Mock(side_effect=ConnectionError("driver lost")), "control", timeout=0)
 
 
-@pytest.mark.parametrize("text", ["simple", "with'quote", "both'and\"quotes", "日本語"])
+@pytest.mark.parametrize(
+    "text", ["simple", "with'quote", "both'and\"quotes", "日本語", "Install & Connect", "literal &amp; text"]
+)
 def test_xpath_literals(text):
     from lxml import etree
 

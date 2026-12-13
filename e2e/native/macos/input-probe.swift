@@ -98,7 +98,7 @@ final class NativeInputProbe: NSObject, NSApplicationDelegate {
 
   @objc func openMenu() {
     let menu = NSMenu(title: "Native menu control")
-    let item = NSMenuItem(title: "Set native marker", action: #selector(selectMenu), keyEquivalent: "")
+    let item = NSMenuItem(title: "Set marker & close", action: #selector(selectMenu), keyEquivalent: "")
     item.target = self
     menu.addItem(item)
     menu.popUp(positioning: nil, at: .zero, in: menuButton)

@@ -122,7 +122,7 @@ def test_native_menu_item_uses_one_physical_selection(native_ui):
     ui = native_ui
     pid = ui.client_pid()
     ui.click("Open native menu", "button")
-    ui.click("Set native marker", "menu")
+    ui.click("Set marker & close", "menu")
     ui.element("Native menu selected", "button")
     assert ui.client_pid() == pid
     events = ui.profile.repo / "native-input.jsonl"
