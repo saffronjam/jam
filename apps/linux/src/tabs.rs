@@ -196,3 +196,52 @@ pub fn bind(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &Tab) {
     ));
     button.add_controller(click);
 }
+
+#[gtk::test]
+fn active_tab_keeps_its_width_and_overflow_reveals_both_ends() {
+    adw::init().unwrap();
+    crate::install_style(&adw::Application::default());
+    let strip = Strip::new();
+    let window = gtk::Window::builder()
+        .default_width(480)
+        .default_height(90)
+        .child(&strip.page)
+        .build();
+    let buttons: Vec<_> = (0..15)
+        .map(|index| {
+            let button = mount(
+                &strip.row,
+                &format!("Tab {index} — long working title"),
+                false,
+            );
+            button.add_css_class("flat");
+            button
+        })
+        .collect();
+    window.present();
+    let context = glib::MainContext::default();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while buttons[0].width() == 0 || !buttons[0].is_mapped() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "GTK failed to lay out the tab strip"
+        );
+        context.iteration(false);
+    }
+    let measure = || buttons[0].measure(gtk::Orientation::Horizontal, -1);
+    let inactive = measure();
+    buttons[0].remove_css_class("flat");
+    buttons[0].add_css_class("raised");
+    assert_eq!(inactive, measure());
+    let scroll = strip.scroll.hadjustment();
+    assert!(scroll.upper() > scroll.page_size());
+    assert!(strip.add.is_mapped());
+    for idx in [14, 0] {
+        reveal(&buttons[idx], &strip.row);
+        let bounds = buttons[idx].compute_bounds(&strip.row).unwrap();
+        let left = f64::from(bounds.x()) + f64::from(strip.row.margin_start());
+        assert!(left >= scroll.value() - 0.5);
+        assert!(left + f64::from(bounds.width()) <= scroll.value() + scroll.page_size() + 0.5);
+    }
+    window.close();
+}

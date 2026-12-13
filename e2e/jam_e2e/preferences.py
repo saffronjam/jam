@@ -4,11 +4,13 @@ import json
 import subprocess
 from pathlib import Path
 
+from .swift import observer
+
 
 def require_reduced_motion(ui):
     native = Path(__file__).parents[1] / "native"
     if ui.platform == "macos":
-        command = ["/usr/bin/swift", str(native / "macos/preferences.swift")]
+        command = [observer(native / "macos/preferences.swift")]
         environment = ui.profile.env
     else:
         command = ["/usr/bin/python3", str(native / "linux/preferences.py")]

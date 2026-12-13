@@ -988,9 +988,7 @@ done
             )
 
         wait(matches, f"preserved user JSON {args[0]}")
-    elif op in {"output", "output_repo", "output_regex"}:
-        import re
-
+    elif op in {"output", "output_repo"}:
         # macOS /var is a symlink to /private/var. The shell reports its
         # physical path, and terminal capture inserts newlines at soft wraps.
         expected = str(profile.repo.resolve()) if op == "output_repo" else args[0]
@@ -999,8 +997,6 @@ done
             text = "\n".join(profile.capture(p["id"]) for p in profile.layout()["panes"])
             if op == "output_repo":
                 text = text.replace("\r", "").replace("\n", "")
-            if op == "output_regex":
-                return re.search(expected, text)
             return expected in text
 
         wait(matches, f"terminal {op}: {expected}")
@@ -1036,7 +1032,7 @@ done
         if op == "restart_server":
             before = json.loads(receipt.read_text())
             ui.context("Local", "machine")
-            ui.click("Restart Server…")
+            ui.click("Restart Server…", "menu")
             ui.click("Restart Server", "button")
         else:
             before = memory["local_server"]

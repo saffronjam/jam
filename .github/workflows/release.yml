@@ -47,6 +47,9 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
   checks:
     needs: preflight
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/check.yml
     with:
       ref: ${{ needs.preflight.outputs.sha }}

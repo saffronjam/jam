@@ -10,10 +10,12 @@ case "${1:-}" in
   --compile-only) mode=compile; shift ;;
   --package-only) mode=package; shift ;;
 esac
-if [[ $# == 1 && $1 == --fixture-services && $mode == all ]]; then
+fixture=false
+if [[ $# == 1 && $1 == --fixture-services && $mode != package ]]; then
+  fixture=true
   set -- --features jam-core/fixture-services
 elif [[ $# != 0 ]]; then
-  echo 'Usage: build-macos.sh [--compile-only | --package-only | --fixture-services]' >&2
+  echo 'Usage: build-macos.sh [--compile-only [--fixture-services] | --package-only | --fixture-services]' >&2
   exit 2
 fi
 package_args=(--release --prebuilt-server)
@@ -24,7 +26,15 @@ if [[ $mode != package ]]; then
   export JAM_NATIVE_LIB_DIR="$PWD/target/release"
   # SwiftPM does not track the external Rust static library.
   touch apps/macos/Sources/CJam/shim.c
-  (cd apps/macos && swift build -c release)
+  if [[ $fixture == true ]]; then
+    # Some Command Line Tools releases substitute the minimum OS for the
+    # selected SDK in LC_BUILD_VERSION. Pass the pinned SDK to the linker.
+    (cd apps/macos && swift build -c release -Xswiftc -Onone --disable-index-store --sdk "$SDKROOT" \
+      -Xlinker -platform_version -Xlinker macos -Xlinker "$MACOSX_DEPLOYMENT_TARGET" \
+      -Xlinker "$(xcrun --sdk "$SDKROOT" --show-sdk-version)")
+  else
+    (cd apps/macos && swift build -c release)
+  fi
   python3 scripts/release/notices.py
   if [[ $mode == compile || $(uname -m) == arm64 ]]; then
     python3 scripts/package-macos.py --produce-server

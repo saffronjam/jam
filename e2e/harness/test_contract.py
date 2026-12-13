@@ -27,7 +27,6 @@ def test_unique_cases_have_assertions():
                 "output",
                 "output_repo",
                 "shell_cwd",
-                "output_regex",
                 "count",
                 "settle_count",
                 "visible",
@@ -107,6 +106,7 @@ def test_noop_server_restart_cannot_pass_on_an_existing_terminal_label(tmp_path,
     monkeypatch.setattr(steps, "wait", lambda check, label: wait(check, label, timeout=0))
     with pytest.raises(AssertionError, match="a new live daemon"):
         execute(jam, ("restart_server",), {})
+    ui.click.assert_any_call("Restart Server…", "menu")
     assert ui.click.call_count == 2
     ui.has.assert_not_called()
 
@@ -129,3 +129,13 @@ def test_xpath_literals(text):
 
     node = etree.Element("node", name=text)
     assert node.xpath(f"boolean(self::*[@name={literal(text)}])")
+
+
+def test_split_preview_uses_the_current_window():
+    # A compositor is free to constrain placement. Only the relative width of
+    # the live terminal before and during the pending split is significant.
+    split = next(case for case in CASES if case.id == "LAYOUT-003")
+    operations = [step[0] for step in split.steps]
+    assert "resize" not in operations
+    assert (operations.index("remember_terminal_width") < operations.index("suspend_daemon")
+            < operations.index("narrower_terminal") < operations.index("resume_daemon"))

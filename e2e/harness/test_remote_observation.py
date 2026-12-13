@@ -44,6 +44,9 @@ def test_observer_does_not_inherit_boot_poll_limits(tmp_path, monkeypatch, healt
     assert effective["connectionattempts"] == "1"
     assert effective["hostname"] == "127.0.0.1"
     assert effective["stricthostkeychecking"] in {"true", "yes"}
+    assert effective["controlmaster"] == "auto"
+    assert effective["controlpath"] == str(tmp_path / "observer.sock")
+    assert "ControlMaster" not in config.read_text()
     assert effective["batchmode"] in {"true", "yes"}
     assert effective["identitiesonly"] in {"true", "yes"}
     assert len(calls) == 1 and calls[0]["timeout"] == 20

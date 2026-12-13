@@ -101,17 +101,10 @@ else
 fi
 
 seat=localhost/jam-e2e-wayland
-if [[ ${JAM_UI_VM:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
-    seat=localhost/jam-e2e-wayland-vm
-    "${build[@]}" -f "$environment/Dockerfile.acceptance" -t "$seat" \
-        --build-arg 'QEMU_PACKAGES=qemu-system-x86-core seabios-bin' \
-        --build-arg QEMU_BINARY=qemu-system-x86_64 \
-        --build-arg VM_FIRMWARE=/usr/share/seabios/bios-256k.bin "$environment"
-fi
+peers=()
 if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
-    image="$PWD/.cache/debian-bookworm-amd64.qcow2"
-    python3 e2e/fixtures/fetch_vm_image.py --arch amd64 "$image"
-    vm=(-v "$image:/mnt/guest.qcow2:ro")
+    seat=localhost/jam-e2e-wayland-ssh
+    "${build[@]}" -f "$environment/Dockerfile.acceptance" -t "$seat" "$environment"
     archive=$(realpath -e "$JAM_UI_REMOTE_ARCHIVE")
     extras=()
     mounts=()
@@ -122,22 +115,21 @@ if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
             extras+=("--remote-$variant-archive" "/mnt/$variant.tar.gz")
         fi
     done
-    "${run[@]}" --user=0 "${vm[@]}" "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
+    "${run[@]}" --user=0 "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
         e2e/fixtures/build_bundle.py /work/build/remote-fixtures --trust /work/build/e2e-trust \
-        --remote-archive /mnt/server.tar.gz --vm-image /mnt/guest.qcow2 \
-        --qemu /usr/bin/qemu-system-x86_64 --qemu-img /usr/bin/qemu-img \
-        --vm-firmware /usr/share/seabios/bios-256k.bin "${extras[@]}" "${release_args[@]}"
-    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json "${vm[@]}")
-    if [[ -r /dev/kvm && -w /dev/kvm ]]; then fixture_run+=(--device /dev/kvm); fi
+        --remote-archive /mnt/server.tar.gz --peer-socket /run/jam-peer.sock "${extras[@]}" "${release_args[@]}"
+    peers=(python3 scripts/e2e/with_ssh_peers.py)
+    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json
+                 --network host -v '{peer}:/run/jam-peer.sock:ro')
 fi
 
 status=0
-"${run[@]}" --userns=keep-id --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
+"${peers[@]}" "${run[@]}" --userns=keep-id --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
     -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
     -e PYTEST_ADDOPTS='-o cache_dir=/tmp/pytest-terminal-cache' \
     -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
     -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-terminal/session \
-    "${fixture_run[@]}" "$seat" bash e2e/environments/linux/run-terminal-milestone.sh "$@" || status=$?
+    "${fixture_run[@]}" "$seat" bash e2e/environments/linux/run-local.sh "$@" || status=$?
 log="$artifacts/session/appium_artifact_bash_kwin_stdout.log"
 if [[ -f "$log" ]]; then
     tail -n 12 "$log"

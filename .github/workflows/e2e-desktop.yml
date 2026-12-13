@@ -1,0 +1,232 @@
+name: Desktop acceptance
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      platform:
+        type: string
+        required: true
+      shards:
+        type: string
+        required: true
+      runner:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-macos
+        if: runner.os == 'macOS'
+      - name: Select OpenSSL for fixture signatures
+        if: runner.os == 'macOS'
+        run: |
+          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fixture-release-trust
+          path: build/e2e-trust
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: fixture-remote-*
+          merge-multiple: true
+          path: build/e2e-input
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: compiled-${{ runner.os }}
+          path: build
+      - name: Package and sign the baseline, update and rollback installations
+        run: python3 scripts/e2e/release_fixtures.py package
+      - shell: bash
+        run: git rev-parse HEAD > build/e2e-input/source-revision
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: releases-${{ inputs.platform }}
+          path: |
+            build/e2e-input/
+            !build/e2e-input/**/remote/**
+          compression-level: 0
+          if-no-files-found: error
+  desktop:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.runner == 'macos-26' && 360 || 240 }}
+    env:
+      E2E_SHARD_INDEX: ${{ matrix.shard }}
+      E2E_SOURCE_REVISION: ${{ inputs.ref }}
+      E2E_FIXTURE_PRODUCER: ${{ github.run_id }}
+      E2E_SHARD_COUNT: ${{ strategy.job-total }}
+      APPIUM_HOME: ${{ github.workspace }}/.cache/appium-home
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/setup-macos
+        if: runner.os == 'macOS'
+      - name: Install fixture prerequisites
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          arch=x86_64
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            arch=aarch64
+            python3 -m venv .cache/e2e-bootstrap
+            .cache/e2e-bootstrap/bin/python -m pip install uv==0.13.5
+            python3 e2e/fixtures/fetch_vm_image.py .cache/debian-bookworm-arm64.qcow2
+            brew list tesseract >/dev/null 2>&1 || brew install tesseract
+            brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+            brew list qemu >/dev/null 2>&1 || brew install qemu
+            echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          else
+            if ! command -v podman >/dev/null; then
+              sudo apt-get update -qq
+              sudo apt-get install -y podman
+            fi
+          fi
+          gh release download v0.0.4 --repo saffronjam/jam --pattern "jam-v0.0.4-linux-$arch.tar.gz" --dir .cache/previous-server
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: runner.os == 'Linux'
+        with:
+          name: wayland
+          path: ${{ runner.temp }}
+      - name: Load the isolated Wayland image
+        if: runner.os == 'Linux'
+        run: zstd -dc "$RUNNER_TEMP/wayland.tar.zst" | docker load
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fixture-release-trust
+          path: .cache/e2e-bundle/trust
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: releases-${{ inputs.platform }}
+          path: .cache/e2e-bundle/releases
+      - name: Verify the managed fixture installation
+        shell: bash
+        run: |
+          test "$(cat .cache/e2e-bundle/releases/source-revision)" = "$(git rev-parse HEAD)"
+          ssh_fixture=()
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app="$PWD/.cache/e2e-bundle/installation/Jam.app"
+            ditto -xk .cache/e2e-bundle/releases/v0.0.4/Jam-v0.0.4-macos-arm64.zip "$(dirname "$app")"
+            codesign --verify --deep --strict "$app"
+            echo "E2E_CLI=$app/Contents/Resources/bin/jam" >> "$GITHUB_ENV"
+            echo "E2E_DAEMON=$app/Contents/MacOS/jamd" >> "$GITHUB_ENV"
+            ssh_fixture=(
+              --remote-archive "$PWD/.cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-aarch64.tar.gz"
+              --remote-legacy-archive "$PWD/.cache/previous-server/jam-v0.0.4-linux-aarch64.tar.gz"
+              --remote-previous-archive "$PWD/.cache/e2e-bundle/releases/previous/jam-previous-linux-aarch64.tar.gz"
+              --remote-limited-archive "$PWD/.cache/e2e-bundle/releases/limited/jam-limited-linux-aarch64.tar.gz"
+              --remote-next-archive "$PWD/.cache/e2e-bundle/releases/v0.0.5/jam-v0.0.5-linux-aarch64.tar.gz"
+              --remote-incompatible-archive "$PWD/.cache/e2e-bundle/releases/incompatible/jam-incompatible-linux-aarch64.tar.gz"
+              --vm-template "$RUNNER_TEMP/clean-guest"
+              --vm-image "$PWD/.cache/debian-bookworm-arm64.qcow2"
+              --qemu "$(command -v qemu-system-aarch64)" --qemu-img "$(command -v qemu-img)"
+              --vm-firmware "$(brew --prefix qemu)/share/qemu/edk2-aarch64-code.fd"
+            )
+          else
+            mkdir -p build/fixture-server build/linux
+            tar -xzf .cache/e2e-bundle/releases/v0.0.4/Jam-v0.0.4-linux-desktop-x86_64.tar.gz --strip-components=1 -C build/linux
+            tar -xzf .cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz -C build/fixture-server
+            exit 0
+          fi
+          python3 e2e/fixtures/build_bundle.py .cache/current-bundle \
+            --trust .cache/e2e-bundle/trust --releases .cache/e2e-bundle/releases "${ssh_fixture[@]}"
+      - name: Verify external provider and release dependencies
+        if: runner.os == 'macOS' && matrix.shard == 0
+        shell: bash
+        run: |
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
+            --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
+            --fixture-bundle .cache/current-bundle/manifest.json --junitxml=e2e/artifacts/dependencies.xml
+      - name: Provision Mac2 in the native graphical session
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          npm install --prefix .cache/appium appium@3.9.1
+          .cache/appium/node_modules/.bin/appium driver install mac2@4.6.1
+          python3 e2e/environments/macos/prepare_driver.py "$APPIUM_HOME/node_modules/appium-mac2-driver"
+          sudo automationmodetool enable-automationmode-without-authentication
+          .cache/appium/node_modules/.bin/appium driver doctor mac2
+          mkdir -p e2e/artifacts
+          .cache/appium/node_modules/.bin/appium --address 127.0.0.1 --port 4723 --log "$PWD/e2e/artifacts/appium.log" &
+          python3 - <<'PY'
+          import time
+          from urllib.request import urlopen
+          deadline = time.monotonic() + 30
+          while True:
+              try:
+                  with urlopen('http://127.0.0.1:4723/status', timeout=1) as response:
+                      assert response.status == 200
+                  break
+              except OSError:
+                  if time.monotonic() >= deadline:
+                      raise
+                  time.sleep(.2)
+          PY
+      - name: Check native input, display and process attachment
+        if: runner.os == 'macOS' && matrix.shard == 0
+        run: |
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml \
+            e2e/native_checks/test_macos_input.py e2e/native_checks/test_macos_attachment.py \
+            --app "$PWD/.cache/e2e-bundle/installation/Jam.app" --platform macos \
+            --artifacts-dir e2e/artifacts/probe --junitxml=e2e/artifacts/probe.xml
+      - name: Check the published installation
+        if: runner.os == 'macOS' && matrix.shard == 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.0.18 --repo saffronjam/jam --pattern Jam-v0.0.18-macos-arm64.zip --dir .cache/stock
+          ditto -xk .cache/stock/Jam-v0.0.18-macos-arm64.zip .cache/stock
+          codesign --verify --deep --strict .cache/stock/Jam.app
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/installed \
+            --app "$PWD/.cache/stock/Jam.app" --platform macos \
+            --artifacts-dir e2e/artifacts/stock --junitxml=e2e/artifacts/stock.xml
+      - name: Exercise macOS SSH and systemd persistence
+        if: runner.os == 'macOS' && matrix.shard == 2
+        run: |
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/transport \
+            --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
+            --fixture-bundle .cache/current-bundle/manifest.json \
+            --artifacts-dir e2e/artifacts/macos-ssh --junitxml=e2e/artifacts/macos-ssh.xml
+      - name: Run the complete shared desktop contract
+        shell: bash
+        run: |
+          E2E_SOURCE_REVISION=$(git rev-parse HEAD)
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app="$PWD/.cache/e2e-bundle/installation/Jam.app"
+            platform=macos
+          else
+            mkdir -p e2e/artifacts
+            python3 scripts/e2e/with_ssh_peers.py docker run --rm --network host \
+              -v '{peer}:/run/jam-peer.sock:ro' -v "$PWD:/work" -e E2E_SHARD_COUNT \
+              -e E2E_SHARD_INDEX -e E2E_SOURCE_REVISION -e E2E_FIXTURE_PRODUCER \
+              -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
+              -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-desktop \
+              jam-e2e-acceptance sh e2e/environments/linux/run-acceptance.sh
+            exit $?
+          fi
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -v -c e2e/pyproject.toml e2e/tests \
+            --app "$app" --platform "$platform" \
+            --fixture-bundle "$PWD/.cache/current-bundle/manifest.json" \
+            --shard-index "$E2E_SHARD_INDEX" --shard-count "$E2E_SHARD_COUNT" \
+            --source-revision "$E2E_SOURCE_REVISION" --fixture-producer "$E2E_FIXTURE_PRODUCER" \
+            --junitxml=e2e/artifacts/acceptance.xml
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: desktop-acceptance-${{ inputs.runner }}-shard-${{ matrix.shard }}
+          path: e2e/artifacts/
+          if-no-files-found: error

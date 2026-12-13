@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from jam_e2e.driver import Desktop, wait
+from jam_e2e.swift import observer
 
 
 @pytest.fixture
@@ -25,8 +26,7 @@ def native_ui(request, tmp_path):
         "CFBundlePackageType": "APPL", "NSHighResolutionCapable": True,
     }))
     source = Path(__file__).parents[1] / "native/macos/input-probe.swift"
-    subprocess.run(["/usr/bin/swiftc", str(source), "-o", str(contents / "MacOS/NativeProbe")],
-                   check=True, capture_output=True, text=True, timeout=60)
+    shutil.copy2(observer(source), contents / "MacOS/NativeProbe")
     subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)],
                    check=True, capture_output=True, text=True, timeout=15)
     home = tmp_path / "home"
@@ -211,7 +211,7 @@ def test_explicit_attachment_rejects_a_terminated_main_process(native_ui):
     ui.attach_process(pid)
     ui.element("Probe text", "field")
     helper = Path(__file__).parents[1] / "native/macos/terminate.swift"
-    subprocess.run(["/usr/bin/swift", str(helper), str(ui.app), str(pid)],
+    subprocess.run([observer(helper), str(ui.app), str(pid)],
                    check=True, capture_output=True, text=True, timeout=30)
     wait(lambda: not ui.application_pids(), "the explicitly attached process really exits")
     with pytest.raises(WebDriverException, match="application under test is not running"):

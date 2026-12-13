@@ -85,7 +85,8 @@ def test_native_dialog_observation_rejects_a_replacement_prompt(tmp_path, monkey
 
 
 @pytest.mark.parametrize("title", ["Cancel", "Trust Host", "Continue"])
-def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, title):
+def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, title, monkeypatch):
+    monkeypatch.setattr(dialogs, "observer", lambda path: str(path.with_suffix("")))
     ui = Desktop("macos", "unused", tmp_path / "Jam.app", SimpleNamespace(repo=tmp_path))
     ui.dialog_active, ui.dialog_pid = True, 456
     ui.application_pids = Mock(return_value={123})

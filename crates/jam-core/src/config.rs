@@ -196,6 +196,10 @@ impl Config {
         Ok(())
     }
 }
+pub fn encode(config: &Config) -> Result<String> {
+    Ok(toml::to_string_pretty(config)?)
+}
+
 pub fn decode(text: &str) -> Result<Config> {
     let mut c: Config = toml::from_str(text)?;
     for keys in c.bindings.values_mut() {
@@ -298,7 +302,7 @@ fn save_checked_at(path: &std::path::Path, c: &Config, expected: Option<&str>) -
         if let Ok(m) = std::fs::metadata(&p) {
             file.set_permissions(m.permissions())?;
         }
-        file.write_all(toml::to_string_pretty(c)?.as_bytes())?;
+        file.write_all(encode(c)?.as_bytes())?;
         file.sync_all()?;
         if revision_at(path)? != before {
             bail!("Settings changed outside this window. Close and reopen Settings before saving.")

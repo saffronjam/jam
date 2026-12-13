@@ -89,6 +89,7 @@ struct WorktreeListFixture: View {
     let workspaceOnly = CommandLine.arguments.contains("--workspace-only")
     let previewsOnly = CommandLine.arguments.contains("--previews-only")
     if !workspaceOnly && !previewsOnly {
+      try checkDeliveryLabels()
       try checkControls()
     }
     if !CommandLine.arguments.contains("--controls-only") {
@@ -402,6 +403,7 @@ struct WorktreeListFixture: View {
     try checkUpgradeChip(store: store)
     try checkUpdateSettingsControls(store: store)
     try checkSettings(store: store)
+    try checkShortcutFields()
   }
 
   static func checkWorkspaceWindow(runPreviews: Bool, runWorkspaces: Bool) throws {

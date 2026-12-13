@@ -10,6 +10,7 @@ import subprocess
 from PIL import Image
 
 from .driver import wait
+from .swift import observer
 
 
 def screenshot(ui, prefix, region, terminal=False):
@@ -51,7 +52,7 @@ def prompt_button_bounds(ui, title):
         rect = ui._dialog_region()
         screenshot(ui, "dialog-button", rect)
         crop = ui.profile.repo / "dialog-button-window.png"
-        result = ui.native_input_command(["/usr/bin/swift", str(helper), str(crop), title])
+        result = ui.native_input_command([observer(helper), str(crop), title])
         matches = json.loads(result.stdout)
         assert len(matches) <= 1, f"Ambiguous visible prompt button {title!r}: {matches}"
         if not matches:

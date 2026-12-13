@@ -28,6 +28,42 @@ extension Store {
   }
 }
 
+struct CoordinationTaskRow: View {
+  let task: [String: Any]
+
+  private func taskState(_ task: [String: Any]) -> String {
+    if task["archived"] as? Bool == true { return task["state"] as? String ?? "Archived" }
+    if task["state"] as? String == "review" {
+      return task["review_policy"] as? String == "coordinator"
+        ? "Awaiting coordinator acceptance" : "Independent review required"
+    }
+    switch task["delivery_status"] as? String {
+    case "waiting_for_agent": return "Waiting for agent readiness"
+    case "queued": return "Queued for delivery"
+    case "sending": return "Sending assignment…"
+    case "awaiting_peer_notification": return "Waiting for coordinator to notify worker"
+    case "notification_sent", "transport_accepted": return "Sent · awaiting acknowledgement"
+    case "unacknowledged": return "Worker acknowledgement overdue"
+    case "acknowledged": return "Acknowledged by agent"
+    case "delivery_failed": return "Delivery failed"
+    default: return task["state"] as? String ?? ""
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text(task["objective"] as? String ?? "")
+      Text(
+        (task["archived"] as? Bool == true ? "Archived · " : "") + taskState(task)
+      ).font(.caption).foregroundStyle(.secondary)
+      if let error = task["delivery_error"] as? String { ErrorNotice(message: error) }
+      if let result = task["result"] as? String {
+        Text(result).font(.caption).textSelection(.enabled)
+      }
+    }
+  }
+}
+
 struct CoordinationView: View {
   /// List row identities span sections. The daemon supplies stable IDs for
   /// agents, messages and tasks even when their positions change.
@@ -109,24 +145,6 @@ struct CoordinationView: View {
       }
     }
   }
-  private func taskState(_ task: [String: Any]) -> String {
-    if task["archived"] as? Bool == true { return task["state"] as? String ?? "Archived" }
-    if task["state"] as? String == "review" {
-      return task["review_policy"] as? String == "coordinator"
-        ? "Awaiting coordinator acceptance" : "Independent review required"
-    }
-    switch task["delivery_status"] as? String {
-    case "waiting_for_agent": return "Waiting for agent readiness"
-    case "queued": return "Queued for delivery"
-    case "sending": return "Sending assignment…"
-    case "awaiting_peer_notification": return "Waiting for coordinator to notify worker"
-    case "notification_sent", "transport_accepted": return "Sent · awaiting acknowledgement"
-    case "unacknowledged": return "Worker acknowledgement overdue"
-    case "acknowledged": return "Acknowledged by agent"
-    case "delivery_failed": return "Delivery failed"
-    default: return task["state"] as? String ?? ""
-    }
-  }
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       HStack {
@@ -184,17 +202,7 @@ struct CoordinationView: View {
         }
         Section("Tasks") {
           ForEach(tasks.compactMap(Row.init)) { row in
-            let task = row.fields
-            VStack(alignment: .leading) {
-              Text(task["objective"] as? String ?? "")
-              Text(
-                (task["archived"] as? Bool == true ? "Archived · " : "") + taskState(task)
-              ).font(.caption).foregroundStyle(.secondary)
-              if let error = task["delivery_error"] as? String { ErrorNotice(message: error) }
-              if let result = task["result"] as? String {
-                Text(result).font(.caption).textSelection(.enabled)
-              }
-            }
+            CoordinationTaskRow(task: row.fields)
           }
         }
       }

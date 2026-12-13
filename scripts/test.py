@@ -6,6 +6,7 @@ from pathlib import Path
 import platform
 import re
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -14,6 +15,23 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
+
+
+def native_results(result):
+    print(result.stdout, end='', flush=True)
+    result.check_returncode()
+    sys.path.insert(0, str(ROOT / "e2e"))
+    from jam_e2e.coverage import native_cases
+    expected = native_cases()
+    actual = re.findall(r"^Passed ([A-Z]+-\d+)$", result.stdout, re.MULTILINE)
+    if not expected or sorted(actual) != sorted(expected):
+        raise RuntimeError(f"Missing or duplicate native cases: {actual}, expected {expected}")
+
+
+def linux_native():
+    command = ["bash", "scripts/build-linux-desktop", "--test"]
+    native_results(subprocess.run(command, cwd=ROOT, text=True, stdout=subprocess.PIPE,
+                                    env=dict(os.environ, GSETTINGS_BACKEND="memory")))
 
 
 def macos_tests():
@@ -48,7 +66,7 @@ def macos_tests():
             '    NSApplication.shared.setActivationPolicy(.prohibited)\n' + calls + '\n  }\n}\n'
         )
         executable = Path(temporary) / 'jam-tests'
-        run('xcrun', 'swiftc', '-Onone',
+        run('xcrun', 'swiftc', '-Onone', '-whole-module-optimization',
             *(str(sources / name) for name in dependencies),
             *(str(path) for path in tests), str(runner), '-o', str(executable))
         run(str(executable))
@@ -68,7 +86,7 @@ def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only',
             '@main struct JamApp', 'struct JamApp', 1))
         executable = directory / 'terminal-tests'
         frameworks = ['Metal', 'QuartzCore', 'CoreGraphics', 'CoreText', 'Security', 'SystemConfiguration']
-        run('xcrun', 'swiftc', '-Onone', '-I', str(directory),
+        run('xcrun', 'swiftc', '-Onone', '-whole-module-optimization', '-I', str(directory),
             '-L', str(ROOT / 'target/debug'), '-ljam_native', '-lc++',
             *(flag for name in frameworks for flag in ('-framework', name)),
             *(str(path) for path in sorted(sources.glob('*.swift')) if path.name != 'Jam.swift'),
@@ -125,7 +143,12 @@ def run_macos_ui_suite(executable, tools, fixture, suite):
             if daemon.poll() is not None or time.monotonic() >= deadline:
                 raise RuntimeError('Test daemon did not start')
             time.sleep(0.01)
-        subprocess.run([str(executable), '--preview', suite], cwd=ROOT, env=env, check=True, timeout=40)
+        command = [str(executable), '--preview', suite]
+        if suite == '--controls-only':
+            native_results(subprocess.run(command, cwd=ROOT, env=env, text=True,
+                                            stdout=subprocess.PIPE, timeout=40))
+        else:
+            subprocess.run(command, cwd=ROOT, env=env, check=True, timeout=40)
     finally:
         # A lifecycle test may have replaced the original daemon process.
         # Stop whichever instance now owns this private fixture socket.
@@ -145,13 +168,24 @@ def run_macos_ui_suite(executable, tools, fixture, suite):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote', 'mac-ssh', 'mac-ui'], default='all')
+    parser.add_argument('mode', nargs='?', choices=['all', 'core', 'remote', 'mac-ssh', 'native', 'desktop'], default='all')
     parser.add_argument('remote', nargs='?', default='')
     args = parser.parse_args()
-    if args.mode == 'mac-ui':
-        if platform.system() != 'Darwin' or args.remote:
-            parser.error('mac-ui requires a macOS graphical session')
-        macos_ui_tests()
+    if args.mode == 'native':
+        if args.remote:
+            parser.error('Use just verify ID for focused tests')
+        if platform.system() == 'Darwin':
+            macos_ui_tests()
+        elif platform.system() == 'Linux':
+            linux_native()
+        else:
+            parser.error('Native tests require Linux or macOS')
+        return
+    if args.mode == 'desktop':
+        if args.remote:
+            parser.error('Use just verify ID for focused tests')
+        from verify import desktop
+        desktop([])
         return
     if args.mode == 'mac-ssh':
         if platform.system() != 'Darwin' or platform.machine() != 'arm64' or args.remote:

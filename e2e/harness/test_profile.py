@@ -15,11 +15,16 @@ from jam_e2e.profile import Profile
 
 
 def test_fixture_never_reuses_personal_profile(tmp_path, monkeypatch):
+    identity = {"CODEX_THREAD_ID", "CODEX_SESSION_ID", "JAM_PANE_ID", "JAM_PANE_GENERATION",
+                "JAM_AGENT_ID", "JAM_AGENT_RUN_ID", "JAM_SKILL_PATH", "CLAUDECODE"}
+    for key in identity:
+        monkeypatch.setenv(key, "personal")
     monkeypatch.setenv("OPENAI_API_KEY", "must-not-inherit")
     monkeypatch.setenv("SSH_AUTH_SOCK", "/personal/agent")
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/isolated-compositor")
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-fixture")
     profile = Profile(tmp_path, Path("/bin/true"), Path("/bin/true"))
+    assert identity.isdisjoint(profile.env)
     assert "OPENAI_API_KEY" not in profile.env
     assert "SSH_AUTH_SOCK" not in profile.env
     assert profile.env["HOME"] == str(tmp_path / "home")

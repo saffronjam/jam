@@ -9,14 +9,13 @@ class Case:
     title: str
     steps: tuple
     fixture: str | None = None
-    behavior_ids: tuple[str, ...] = ()
 
 
 CASES = []
 
 
-def case(id, title, *steps, fixture=None, behavior_ids=()):
-    CASES.append(Case(id, title, steps, fixture, tuple(behavior_ids)))
+def case(id, title, *steps, fixture=None):
+    CASES.append(Case(id, title, steps, fixture))
 
 
 case(
@@ -25,25 +24,10 @@ case(
     ("shell_cwd", "launch-directory.txt"),
 )
 case(
-    "TERM-003",
-    "Colored Unicode output survives terminal capture",
-    # Emit exact UTF-8 bytes through ASCII shell input. Physical text entry has
-    # separate INPUT cases, including ordinary clipboard paste below.
-    ("run", "printf '\\033[31m" + "".join(f"\\{byte:03o}" for byte in "日本語 café é 🚀".encode()) + "\\033[0m\\n'"),
-    ("output", "日本語 café é 🚀"),
-)
-case("TERM-005", "Large output reaches its final line", ("run", "seq 1 10000"), ("output", "10000"))
-case(
     "TERM-009",
     "Accessible terminal text updates after a shell command",
     ("run", "printf '\\naccessible-output\\n'"),
     ("visible", "accessible-output"),
-)
-case(
-    "TERM-006",
-    "Terminal geometry reaches the PTY",
-    ("run", "stty size"),
-    ("output_regex", r"\b[1-9]\d* [1-9]\d*\b"),
 )
 case(
     "TERM-007",
@@ -53,13 +37,6 @@ case(
     ("interrupted",),
     ("run", "printf 'after-interrupt'"),
     ("output", "after-interrupt"),
-)
-case(
-    "TERM-008",
-    "Alternate screen exits without losing history",
-    ("run", "printf 'before-alt\\n\\033[?1049halternate\\033[?1049lafter-alt'"),
-    ("output", "after-alt"),
-    ("output", "before-alt"),
 )
 
 layout_sample = "[azerty] {123}: y-z @|"
@@ -461,18 +438,6 @@ case("AGENT-001", "Integrations identifies missing providers",
 case("AGENT-005", "Integrations offers to update an outdated skill",
      ("command", "Agent Integrations"), ("visible", "Update"), fixture="provider-outdated")
 
-for i, (recipe, expected) in enumerate((
-    ("queued-task", "Queued for delivery"),
-    ("waiting-agent", "Waiting for agent readiness"),
-    ("accepted-task", "awaiting acknowledgement"),
-    ("acknowledged-task", "Acknowledged by agent"),
-    ("failed-task", "Delivery failed"),
-    ("completed-task", "fixture-result"),
-), 1):
-    case(f"COORD-{i:03}", recipe.replace("-", " "),
-         ("command", "Settings"), ("click", "Tasks and Agents"), ("visible", expected),
-         fixture=recipe)
-
 case(
     "REMOTE-015", "Inspecting a new SSH machine leaves it untouched until Install & Connect",
     ("click", "Add Machine", "button"), ("fill", "Name", "New machine"),
@@ -503,7 +468,7 @@ case(
     ("no_control", "Add Remote…", "menu"),
     ("click", "New Workspace", "menu"),
     ("created_workspace", ".", False),
-    fixture="remote-blank", behavior_ids=("diagnostics",),
+    fixture="remote-blank",
 )
 case(
     "REMOTE-002", "A machine offline at launch offers a reconnect and disables restart",
@@ -512,7 +477,7 @@ case(
     ("enabled", "Reconnect", "menu"), ("disabled", "Restart Server…", "menu"),
     ("enabled", "Remove Remote", "menu"), ("click", "Remove Remote", "menu"),
     ("machine_absent", "Fixture"),
-    fixture="remote-offline", behavior_ids=("diagnostics",),
+    fixture="remote-offline",
 )
 case(
     "REMOTE-003", "A rejected public key leaves the remote offline without prompting",
@@ -520,7 +485,7 @@ case(
     ("remote_rejected", "Permission denied"),
     ("context", "Fixture", "machine"), ("enabled", "Reconnect", "menu"),
     ("key", "ESCAPE"), ("remote_workspace_preserved",),
-    fixture="remote-auth-rejected", behavior_ids=("diagnostics",),
+    fixture="remote-auth-rejected",
 )
 case(
     "REMOTE-005", "An incompatible server requires explicit takeover",
@@ -598,45 +563,31 @@ case(
 )
 
 # Different chords make a field wired to its neighbor observable in the saved file.
-shortcut_groups = (
-    ("BIND-001", "search and commands", (
-        ("find", "Find in Tab History", "ctrl+alt+a"),
-        ("find_next", "Find Next", "ctrl+alt+b"),
-        ("find_previous", "Find Previous", "ctrl+alt+c"),
-        ("palette", "Command Palette", "ctrl+alt+d"),
-        ("settings", "Settings", "ctrl+alt+e"),
-        ("agent_integrations", "Agent Integrations", "ctrl+alt+f"),
-    )),
-    ("BIND-009", "workspaces and worktrees", (
-        ("new_workspace", "New Workspace", "ctrl+alt+g"),
-        ("open_workspace", "Open Workspace", "ctrl+alt+h"),
-        ("new_worktree", "New Worktree", "ctrl+alt+i"),
-        ("open_worktree", "Open Worktree", "ctrl+alt+j"),
-        ("close_workspace", "Close Workspace", "ctrl+alt+k"),
-    )),
-    ("BIND-013", "tabs and panes", (
-        ("new_tab", "New Tab", "ctrl+alt+l"),
-        ("split_right", "Split Right", "ctrl+alt+m"),
-        ("split_down", "Split Down", "ctrl+alt+n"),
-        ("close_pane", "Close Pane", "ctrl+alt+o"),
-    )),
+# Keep a full save and restart here. Other command groups exercise the same
+# fields in the native control suites, including explicit unbinding.
+commands = (
+    ("find", "Find in Tab History", "ctrl+alt+a"),
+    ("find_next", "Find Next", "ctrl+alt+b"),
+    ("find_previous", "Find Previous", "ctrl+alt+c"),
+    ("palette", "Command Palette", "ctrl+alt+d"),
+    ("settings", "Settings", "ctrl+alt+e"),
+    ("agent_integrations", "Agent Integrations", "ctrl+alt+f"),
 )
-for case_id, group, commands in shortcut_groups:
-    steps = [("settings", "Keyboard")]
-    for _, title, chord in commands:
-        steps.append(("fill", title, chord))
-    steps.append(("save",))
-    steps += [("config", "bindings." + key, [chord]) for key, _, chord in commands]
-    steps += [("relaunch",), ("settings", "Keyboard")]
-    for _, title, chord in commands:
-        steps += [("field_value", title, chord), ("fill", title, "")]
-    steps.append(("save",))
-    steps += [("config", "bindings." + key, []) for key, _, _ in commands]
-    steps += [("relaunch",), ("settings", "Keyboard")]
-    steps += [("field_value", title, "") for _, title, _ in commands]
-    case(
-        case_id, f"Keyboard settings persist assignments and explicit unbinding for {group}", *steps,
-    )
+steps = [("settings", "Keyboard")]
+for _, title, chord in commands:
+    steps.append(("fill", title, chord))
+steps.append(("save",))
+steps += [("config", "bindings." + key, [chord]) for key, _, chord in commands]
+steps += [("relaunch",), ("settings", "Keyboard")]
+for _, title, chord in commands:
+    steps += [("field_value", title, chord), ("fill", title, "")]
+steps.append(("save",))
+steps += [("config", "bindings." + key, []) for key, _, _ in commands]
+steps += [("relaunch",), ("settings", "Keyboard")]
+steps += [("field_value", title, "") for _, title, _ in commands]
+case(
+    "BIND-001", "Search and command bindings persist across application restarts", *steps,
+)
 
 model_roles = (("Coordinator", "coordinator"), ("Worker", "worker"),
                ("Reviewer", "reviewer"), ("Complex work", "complex_work"))
@@ -767,7 +718,6 @@ case(
     ("target_visible", LONG_TAB_NAME, "button"),
     ("same_layout",),
     ("same_pids",),
-    behavior_ids=("rendering",),
 )
 
 for i, (source, destination) in enumerate((("Tab 1", "Tab 2"), ("Tab 2", "Tab 1")), 1):
@@ -1061,14 +1011,7 @@ INTEGRATION = [
 for id, recipe, steps in INTEGRATION:
     if id.startswith("RECOVERY-"):
         steps = [("click", "Coordinator", "row"), *steps]
-    behaviors = {"USAGE": ("accounts",), "UPDATE": ("update-settings",)}
-    mapped = behaviors.get(id.split("-")[0], ())
-    if id == "UPDATE-004":
-        mapped += ("update-notices",)
-    if id in {"WT-008", "WT-009"}:
-        mapped = ("creation",)
-    case(id, recipe.replace("-", " ") + " external user workflow", *steps, fixture=recipe,
-         behavior_ids=mapped)
+    case(id, recipe.replace("-", " ") + " external user workflow", *steps, fixture=recipe)
 
 case(
     "REMOTE-014",
@@ -1261,7 +1204,6 @@ for index, appearance in enumerate(("Light", "Dark"), 1):
         ("visual_text", rendered_text, appearance.lower()),
         ("same_layout",),
         ("same_pids",),
-        behavior_ids=("rendering",),
     )
 
 case(
@@ -1276,7 +1218,6 @@ case(
     ("visual_text", "RENDER AFTER RESIZE 5837"),
     ("same_layout",),
     ("same_pids",),
-    behavior_ids=("rendering",),
 )
 
 case(
@@ -1602,7 +1543,6 @@ for index, (reported, provider, label) in enumerate(
         ("pane_field", "agent_source", None),
         ("run", "printf identity-returned-to-shell"),
         ("output", "identity-returned-to-shell"),
-        behavior_ids=("identity",),
     )
 
 case(
@@ -1614,7 +1554,6 @@ case(
     ("pane_field", "agent_role", None),
     ("run", "printf title-is-not-an-agent"),
     ("output", "title-is-not-an-agent"),
-    behavior_ids=("identity",),
 )
 
 case(
@@ -1635,7 +1574,6 @@ case(
     ("pane_field", "agent_source", None),
     ("run", "printf restarted-plain-shell"),
     ("output", "restarted-plain-shell"),
-    behavior_ids=("identity",),
 )
 
 case(
@@ -1647,7 +1585,6 @@ case(
     ("agent_field", "provider", "codex"),
     ("registered_pane_fields", {"agent_provider": "codex", "agent_source": "registered",
                                "agent_role": "coordinator"}),
-    behavior_ids=("identity",),
     fixture="single-coordinator",
 )
 
@@ -1665,7 +1602,6 @@ for case_id, kind, remote in (("IMAGE-002", "tiff", False), ("IMAGE-003", "png",
         ("key", "ENTER"),
         ("image_paste_result", kind, remote),
         fixture="remote-connected" if remote else None,
-        behavior_ids=("images",),
     )
 
 case(
@@ -1678,7 +1614,6 @@ case(
     ("type_terminal", "queued-after-image"),
     ("key", "ENTER"),
     ("image_paste_result", "png", False),
-    behavior_ids=("images", "identity"),
 )
 
 case(
@@ -1691,7 +1626,6 @@ case(
     ("probe_no_input",),
     ("probe_key", "x"),
     ("probe_hex", "78"),
-    behavior_ids=("images",),
 )
 
 case(
@@ -1704,7 +1638,6 @@ case(
     ("remote_shell", "printf image-error-shell-usable"),
     ("remote_workspace_preserved",),
     fixture="remote-limited",
-    behavior_ids=("images",),
 )
 
 case(
@@ -1725,7 +1658,6 @@ case(
     ("home_file_text", "wt/Project ü with spaces/creation-retry/creation-result.txt", "new-worktree-ready"),
     ("settle_count", "workspaces", 2),
     ("git_branch", "creation-retry"),
-    behavior_ids=("creation",),
 )
 
 case(
@@ -1745,7 +1677,6 @@ case(
     ("git_no_branch", "creation-dismiss"),
     ("run", "printf creation-dismissed"),
     ("output", "creation-dismissed"),
-    behavior_ids=("creation",),
 )
 
 case(
@@ -1759,7 +1690,6 @@ case(
     ("key", "ENTER"),
     ("remote_file_text", "creation-result.txt", "/home/fixture:remote-creation-ready"),
     fixture="remote-limited",
-    behavior_ids=("creation", "creation-recovery"),
 )
 
 case(
@@ -1786,7 +1716,6 @@ case(
     ("remote_shell", "printf y >> takeover-executions"),
     ("remote_file_text", "takeover-executions", "xy"),
     fixture="remote-legacy",
-    behavior_ids=("takeover",),
 )
 
 case(
@@ -1818,7 +1747,6 @@ case(
     ("same_pids",),
     ("run", "printf daemon-recovered-without-restart"),
     ("output", "daemon-recovered-without-restart"),
-    behavior_ids=("diagnostics",),
 )
 
 case(
@@ -1844,7 +1772,6 @@ case(
     ("remote_shell",),
     ("remote_workspace_preserved",),
     fixture="remote-creation-transport",
-    behavior_ids=("diagnostics",),
 )
 
 case(
@@ -1865,7 +1792,6 @@ case(
     ("same_layout",),
     ("same_pids",),
     fixture="update-available",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -1882,7 +1808,6 @@ case(
     ("run", "printf configured-account-shell-usable"),
     ("output", "configured-account-shell-usable"),
     fixture="usage-configured-login",
-    behavior_ids=("accounts",),
 )
 
 for index, mode in enumerate(("complete", "timeout"), 1):
@@ -1895,7 +1820,6 @@ for index, mode in enumerate(("complete", "timeout"), 1):
         ("run", "printf input-after-synchronized-output"),
         ("output", "input-after-synchronized-output"),
         ("same_pids",),
-        behavior_ids=("rendering",),
     )
 
 case(
@@ -1906,7 +1830,6 @@ case(
     ("run", "printf input-after-cursor-changes"),
     ("output", "input-after-cursor-changes"),
     ("same_pids",),
-    behavior_ids=("rendering",),
 )
 
 case(
@@ -1923,7 +1846,6 @@ case(
     ("absent", "Server unavailable"),
     ("remote_workspace_preserved",),
     fixture="remote-long-sidebar",
-    behavior_ids=("rendering", "diagnostics"),
 )
 
 for index, interrupted in enumerate((False, True), 4):
@@ -1948,7 +1870,6 @@ for index, interrupted in enumerate((False, True), 4):
         ("home_file_text", "wt/Project ü with spaces/pending-creation/creation-result.txt",
          "pending-worktree-ready"),
         ("settle_count", "workspaces", 2),
-        behavior_ids=("creation", "creation-recovery") if interrupted else ("creation",),
     )
 
 case(
@@ -1966,7 +1887,6 @@ case(
     ("absent", "Close project and its open worktrees?"),
     ("settle_count", "workspaces", 0),
     ("file_text", "tracked.txt", "first\nsecond\n"),
-    behavior_ids=("focus-close",),
 )
 
 for index, world in enumerate(("dirty-checkout", "single-coordinator"), 2):
@@ -1999,7 +1919,6 @@ for index, world in enumerate(("dirty-checkout", "single-coordinator"), 2):
         *((("file_text", "../Fixture checkout/dirty.txt", "Keep this uncommitted work\n"),
            ("git_branch", "feature/existing")) if child else ()),
         fixture=world,
-        behavior_ids=("focus-close",),
     )
 
 case(
@@ -2024,7 +1943,6 @@ case(
     ("file_text", "../Fixture checkout/dirty.txt", "Keep this uncommitted work\n"),
     ("git_branch", "feature/existing"),
     fixture="dirty-checkout",
-    behavior_ids=("focus-close",),
 )
 
 case(
@@ -2034,7 +1952,6 @@ case(
     ("clipboard_image", "png", True, False),
     ("chord", "ctrl+v"),
     ("probe_hex", "16"),
-    behavior_ids=("images",),
 )
 
 case(
@@ -2049,7 +1966,6 @@ case(
     ("clipboard_storage_unchanged",),
     ("probe_key", "x"),
     ("probe_hex", "78"),
-    behavior_ids=("images",),
 )
 
 case(
@@ -2065,7 +1981,6 @@ case(
     ("same_layout",),
     ("same_pids",),
     ("settle_count", "workspaces", 2),
-    behavior_ids=("creation",),
 )
 
 case(
@@ -2086,7 +2001,6 @@ case(
     ("click", "Open Workspace", "button"),
     ("created_workspace", "/home/fixture/opened-directory", True),
     fixture="remote-connected",
-    behavior_ids=("creation",),
 )
 
 case(
@@ -2106,7 +2020,6 @@ case(
     ("remote_workspace_preserved",),
     ("remote_server_stable", 2),
     fixture="update-required",
-    behavior_ids=("takeover", "update-settings"),
 )
 
 case(
@@ -2127,7 +2040,6 @@ case(
     ("remembered_pane_field", "agent_provider", "codex"),
     ("program_phase", "exit"),
     ("remembered_pane_field", "agent_provider", None),
-    behavior_ids=("focus-close", "identity"),
 )
 
 case(
@@ -2156,7 +2068,6 @@ case(
     ("program_phase", "exit"),
     ("close_client", "second"),
     ("same_pids",),
-    behavior_ids=("focus-close", "identity"),
 )
 
 case(
@@ -2178,7 +2089,6 @@ case(
     ("key", "ESCAPE"),
     ("remote_workspace_preserved",),
     fixture="usage-remote-account",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2209,7 +2119,6 @@ case(
     ("key", "ESCAPE"),
     ("remote_workspace_preserved",),
     fixture="usage-remote-other-account",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2221,7 +2130,6 @@ case(
     ("usage_page_cycle", ("67%", "25%", "38%")),
     ("remote_workspace_preserved",),
     fixture="usage-remote-other-organization",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2240,7 +2148,6 @@ case(
     ("run", "printf terminal-available-with-integration-disabled"),
     ("output", "terminal-available-with-integration-disabled"),
     fixture="usage-configured-login",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2256,7 +2163,6 @@ case(
     ("absent", "Next usage account"),
     ("remote_workspace_preserved",),
     fixture="usage-remote-account",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2274,7 +2180,6 @@ case(
     ("key", "ESCAPE"),
     ("remote_workspace_preserved",),
     fixture="usage-remote-auth-error",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2291,7 +2196,6 @@ case(
     ("enabled", "Try Again", "button"),
     ("click", "Cancel", "button"),
     fixture="remote-takeover-failure",
-    behavior_ids=("takeover",),
 )
 
 case(
@@ -2320,7 +2224,6 @@ case(
     ("remote_run", "printf y >> recovery-executions"),
     ("remote_file_text", "recovery-executions", "xy"),
     fixture="remote-update-available",
-    behavior_ids=("takeover",),
 )
 
 case(
@@ -2346,7 +2249,6 @@ case(
     ("remote_shell", "printf y >> takeover-executions"),
     ("remote_file_text", "takeover-executions", "xy"),
     fixture="remote-legacy",
-    behavior_ids=("takeover",),
 )
 
 case(
@@ -2369,7 +2271,6 @@ case(
     ("run", "printf y >> local-takeover-executions"),
     ("file_text", "local-takeover-executions", "xy"),
     fixture="update-foreign-server",
-    behavior_ids=("takeover",),
 )
 
 case(
@@ -2389,7 +2290,6 @@ case(
     ("tab_name", "AFTER 2846"),
     ("run_focused", "printf rename-returned-terminal-focus"),
     ("output", "rename-returned-terminal-focus"),
-    behavior_ids=("rendering", "focus-close"),
 )
 
 case(
@@ -2408,7 +2308,6 @@ case(
     ("run", "printf original-selection-kept > selection-result.txt"),
     ("file_text", "selection-result.txt", "original-selection-kept"),
     ("settle_count", "workspaces", 2),
-    behavior_ids=("creation",),
 )
 
 case(
@@ -2440,7 +2339,6 @@ case(
     ("peer_checkout", "transport-creation"),
     ("remote_server_stable", 2),
     fixture="remote-creation-transport",
-    behavior_ids=("creation", "creation-recovery"),
 )
 
 case(
@@ -2451,7 +2349,6 @@ case(
     ("run", "[ \"$PWD\" = \"$HOME\" ] && printf home-shell-ready > new-workspace.txt"),
     ("home_file_text", "new-workspace.txt", "home-shell-ready"),
     ("settle_count", "workspaces", 2),
-    behavior_ids=("creation",),
 )
 
 case(
@@ -2476,7 +2373,6 @@ case(
     ("settle_count", "workspaces", 3),
     ("run", "printf reordered-selection-ready > selected-workspace.txt"),
     ("home_file_text", "Second workspace/selected-workspace.txt", "reordered-selection-ready"),
-    behavior_ids=("creation",),
 )
 
 for index, completed in enumerate((True, False), 12):
@@ -2516,7 +2412,6 @@ for index, completed in enumerate((True, False), 12):
         )),
         ("peer_checkout", branch),
         fixture="remote-creation-transport",
-        behavior_ids=("creation", "creation-recovery"),
     )
 
 case(
@@ -2534,7 +2429,6 @@ case(
     ("key", "ENTER"),
     ("remote_file_text", "open-branch.txt", "/home/fixture/remote-existing\npeer-existing\n"),
     fixture="remote-creation-transport",
-    behavior_ids=("creation",),
 )
 
 case(
@@ -2558,7 +2452,6 @@ case(
     ("click", "Project ü with spaces", "row"),
     ("probe_key", "x"),
     ("probe_hex", "78"),
-    behavior_ids=("creation", "focus-close"),
 )
 
 case(
@@ -2579,7 +2472,6 @@ case(
     ("same_layout",),
     ("same_pids",),
     fixture="update-slow-prepare",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -2600,7 +2492,6 @@ case(
     ("same_pids",),
     ("installed_version", "0.0.4"),
     fixture="update-foreign-server",
-    behavior_ids=("update-settings", "takeover"),
 )
 
 case(
@@ -2619,7 +2510,6 @@ case(
     ("same_layout",),
     ("same_pids",),
     fixture="update-unmanaged",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -2636,7 +2526,6 @@ case(
     ("remote_workspace_preserved",),
     ("remote_server_stable", 2),
     fixture="update-required-without-compatible-release",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -2655,7 +2544,6 @@ case(
     ("visible", "Automatically check for updates"),
     ("installed_version", "0.0.4"),
     fixture="update-available",
-    behavior_ids=("update-settings", "update-notices"),
 )
 
 case(
@@ -2676,7 +2564,6 @@ case(
     ("same_layout",),
     ("same_pids",),
     fixture="update-interrupted",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -2689,7 +2576,6 @@ case(
     ("absent", "Up to date", 5),
     ("enabled", "Check for Updates…", "button"),
     fixture="update-current",
-    behavior_ids=("update-settings",),
 )
 
 case(
@@ -2718,7 +2604,6 @@ case(
     ("theme_pixels", "restored-midnight", "midnight", "same"),
     ("run", "printf shell-survives-theme-changes"),
     ("output", "shell-survives-theme-changes"),
-    behavior_ids=("theme-and-selection",),
 )
 
 case(
@@ -2734,13 +2619,11 @@ case(
     ("clipboard_equals", "SELECTION"),
     ("absent", "Copied to clipboard", 3),
     ("config_default", "copy_on_select", True),
-    behavior_ids=("theme-and-selection",),
 )
 
 case(
     "LAYOUT-003",
     "A split previews geometry before an unavailable daemon can commit it",
-    ("resize", 1100, 650),
     ("remember_pane",),
     ("remember_pids",),
     ("remember_terminal_width",),
@@ -2754,7 +2637,6 @@ case(
     ("absent", "Starting terminal"),
     ("run_focused", "printf committed-split-terminal"),
     ("output", "committed-split-terminal"),
-    behavior_ids=("optimistic-layout", "render-lifecycle"),
 )
 
 case(
@@ -2771,7 +2653,6 @@ case(
     ("remaining_original_pids",),
     ("run", "printf optimistic-tab-now-live"),
     ("output", "optimistic-tab-now-live"),
-    behavior_ids=("optimistic-layout",),
 )
 
 case(
@@ -2789,7 +2670,6 @@ case(
     ("count", "panes", 2),
     ("run_focused", "printf 'NEAREST PANE %s' 3524"),
     ("remembered_output", "NEAREST PANE 3524"),
-    behavior_ids=("optimistic-layout",),
 )
 
 case(
@@ -2807,7 +2687,6 @@ case(
     ("target_visible", "Terminal", "terminal"),
     ("run_focused", "printf 'restored-shell-%d' 42"),
     ("output", "restored-shell-42"),
-    behavior_ids=("optimistic-layout", "render-lifecycle"),
 )
 
 case(
@@ -2837,7 +2716,6 @@ case(
     ("no_registered_agents",),
     ("same_layout",),
     fixture="provider-detected",
-    behavior_ids=("agent-recovery",),
 )
 
 case(
@@ -2860,7 +2738,6 @@ case(
     ("same_pids",),
     ("no_registered_agents",),
     fixture="provider-detected",
-    behavior_ids=("agent-recovery",),
 )
 
 case(
@@ -2878,7 +2755,6 @@ case(
     ("visible", "50%"),
     ("usage_requests_unchanged",),
     fixture="usage-configured-login",
-    behavior_ids=("persistent-usage",),
 )
 
 case(
@@ -2904,7 +2780,6 @@ case(
     ("absent", "Usage service rate limited. Retrying later"),
     ("usage_requests_unchanged",),
     fixture="usage-rate-limited",
-    behavior_ids=("accounts", "persistent-usage"),
 )
 
 case(
@@ -2913,7 +2788,6 @@ case(
     ("usage_login", "Claude", "Local"),
     ("absent", "Usage service rate limited. Retrying later"),
     fixture="usage-throttled-invalid-login",
-    behavior_ids=("accounts",),
 )
 
 case(
@@ -2929,7 +2803,6 @@ case(
     ("click", "Cancel", "button"),
     ("installed_version", "0.0.4"),
     fixture="update-interrupted",
-    behavior_ids=("update-notices",),
 )
 
 case(
@@ -2943,7 +2816,6 @@ case(
     ("enabled", "Upgrade available", "button"),
     ("installed_version", "0.0.4"),
     fixture="update-available",
-    behavior_ids=("update-notices", "update-settings"),
 )
 
 case(
@@ -2963,7 +2835,6 @@ case(
     ("click", "Close preview", "button"),
     ("run_focused", "printf drawer-restored-shell"),
     ("output", "drawer-restored-shell"),
-    behavior_ids=("file-previews", "toolbar-tabs"),
 )
 case(
     "PREVIEW-002",
@@ -2973,7 +2844,6 @@ case(
     ("click", "Close preview", "button"),
     ("run_focused", "printf markdown-shell-alive"),
     ("output", "markdown-shell-alive"),
-    behavior_ids=("file-previews",),
 )
 case(
     "PREVIEW-003",
@@ -2984,7 +2854,6 @@ case(
     ("count", "tabs", 2),
     ("click", "Tab 1", "button"),
     ("visible", "**Source marker**"),
-    behavior_ids=("file-previews",),
 )
 case(
     "PREVIEW-004",
@@ -2996,7 +2865,6 @@ case(
     ("absent", "First page"),
     ("scroll_source_to", "First page", "up"),
     ("visible", "First page"),
-    behavior_ids=("file-previews",),
 )
 case(
     "PREVIEW-005",
@@ -3009,7 +2877,6 @@ case(
     ("preview_pixels", "magenta"),
     ("click", "Close preview", "button"),
     ("enabled", "Expand preview", "button"),
-    behavior_ids=("file-previews",),
 )
 for number, recipe in ((6, "movie"), (7, "quicktime")):
     case(
@@ -3024,7 +2891,6 @@ for number, recipe in ((6, "movie"), (7, "quicktime")):
         ("preview_pixels", "cyan"),
         ("click", "Close preview", "button"),
         ("enabled", "Expand preview", "button"),
-        behavior_ids=("file-previews",),
     )
 case(
     "PREVIEW-013", "A published pane link can be renamed, copied and removed from its header",
@@ -3036,7 +2902,6 @@ case(
     ("clipboard_equals", "http://localhost:9000/manual"),
     ("context", "Documentation", "button"), ("click", "Remove Chip", "menu"),
     ("absent", "Documentation"), ("run", "echo link-removed"), ("output", "link-removed"),
-    behavior_ids=("file-previews",),
 )
 case(
     "PREVIEW-008",
@@ -3055,7 +2920,6 @@ case(
     ("click", "Close preview", "button"),
     ("remote_workspace_preserved",),
     fixture="remote-connected",
-    behavior_ids=("file-previews",),
 )
 case(
     "PREVIEW-009",
@@ -3068,7 +2932,6 @@ case(
     ("click", "Check again", "button"),
     ("preview_integrations", "Available"),
     ("click", "Cancel", "button"),
-    behavior_ids=("file-previews",),
 )
 for number, recipe, description, checks in (
     (11, "git_modified", "A modified file opens a split comparison or explains renderer availability",
@@ -3086,7 +2949,6 @@ for number, recipe, description, checks in (
         ("visible", "working preview marker"),
         ("click", "Close preview", "button"),
         ("enabled", "Expand preview", "button"),
-        behavior_ids=("file-previews",),
     )
 case(
     "PROGRESS-001",
@@ -3107,7 +2969,6 @@ case(
     ("program_phase", "exit"),
     ("run", "printf progress-cleared"),
     ("output", "progress-cleared"),
-    behavior_ids=("pane-progress",),
 )
 case(
     "PROGRESS-002",
@@ -3123,7 +2984,6 @@ case(
     ("no_control", "Upload"),
     ("click", "Tab 1", "button"),
     ("control_value", "Upload", "40 percent"),
-    behavior_ids=("pane-progress",),
 )
 case(
     "TAB-005",
@@ -3137,7 +2997,6 @@ case(
     ("count", "tabs", 1),
     ("target_visible", "Tab 2", "button"),
     ("output", "toolbar-keyboard-owner"),
-    behavior_ids=("toolbar-tabs",),
 )
 case(
     "TAB-006",
@@ -3164,7 +3023,6 @@ case(
     ("no_control", "Tab 1", "button"),
     ("run_focused", "printf '%s' \"$slot\" > after-background"),
     ("file_text", "after-background", "two"),
-    behavior_ids=("toolbar-tabs", "focus-close"),
 )
 case(
     "TAB-007",
@@ -3190,7 +3048,6 @@ case(
     ("target_visible", "Tab 3", "button"),
     ("target_visible", "New Tab", "button"),
     fixture="single-coordinator",
-    behavior_ids=("toolbar-tabs",),
 )
 case(
     "CLOSE-005",
@@ -3207,7 +3064,6 @@ case(
     ("settle_count", "workspaces", 0),
     ("file_text", "../Fixture checkout/dirty.txt", "Keep this uncommitted work\n"),
     fixture="dirty-checkout",
-    behavior_ids=("workspace-removal",),
 )
 case(
     "UPDATE-016",
@@ -3225,7 +3081,6 @@ case(
     ("same_release_downloads",),
     ("click", "Cancel", "button"),
     ("count", "panes", 2),
-    behavior_ids=("staged-upgrade",),
     fixture="update-available",
 )
 
@@ -3243,7 +3098,6 @@ case(
     ("click", "Cancel", "button"),
     ("remote_workspace_preserved",),
     fixture="remote-limited",
-    behavior_ids=("file-previews",),
 )
 
 for number, provider, kind in ((1, "Codex", "listed"), (2, "Codex", "count"), (3, "Claude", "claude")):
@@ -3271,7 +3125,6 @@ for number, provider, kind in ((1, "Codex", "listed"), (2, "Codex", "count"), (3
         ("click", "Done", "button"),
         ("visible", "7%"),
         fixture="usage-configured-login",
-        behavior_ids=("free-resets",),
     )
 case(
     "RESET-004",
@@ -3291,7 +3144,6 @@ case(
     ("visible", "13%"),
     ("reset_receipts", "codex", 2, "unconfirmed"),
     fixture="usage-configured-login",
-    behavior_ids=("free-resets",),
 )
 case(
     "RESET-005",
@@ -3307,7 +3159,6 @@ case(
     ("same_reset_reads",),
     ("reset_receipts", "codex", 0, "listed"),
     fixture="usage-configured-login",
-    behavior_ids=("free-resets",),
 )
 case(
     "RESET-006",
@@ -3322,7 +3173,6 @@ case(
     ("visible", "Use reset…"),
     ("enabled", "Use reset…", "button"),
     fixture="usage-configured-login",
-    behavior_ids=("free-resets",),
 )
 
 case(
@@ -3345,7 +3195,6 @@ case(
     ("one_launch_continuation",),
     ("same_layout",),
     fixture="provider-detected",
-    behavior_ids=("agent-recovery",),
 )
 for number, privileged in ((1, False), (2, True)):
     case(
@@ -3359,7 +3208,6 @@ for number, privileged in ((1, False), (2, True)):
         ("click", "Worker", "row"),
         ("visible", "fixture-agent-resumed"),
         fixture="provider-detected",
-        behavior_ids=("worker-permissions",),
     )
 
 case(
@@ -3385,7 +3233,6 @@ case(
     ("same_remote_tabs",),
     ("remote_file_text", "remote-tabs", "xyz"),
     fixture="remote-connected",
-    behavior_ids=("toolbar-tabs", "optimistic-layout"),
 )
 
 case(
@@ -3397,7 +3244,6 @@ case(
     ("run_focused", "printf sidebar-home > sidebar-home.txt"),
     ("home_file_text", "sidebar-home.txt", "sidebar-home"),
     ("settle_count", "workspaces", 2),
-    behavior_ids=("creation",),
 )
 case(
     "KEY-008",
@@ -3407,5 +3253,4 @@ case(
     ("target_visible", "Branch name", "field"),
     ("click", "Cancel", "button"),
     ("settle_count", "workspaces", 1),
-    behavior_ids=("creation",),
 )

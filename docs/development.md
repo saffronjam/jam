@@ -18,10 +18,10 @@ On Linux, this reuses available server bundles. Use `just dev --build-remote-bun
 | `just check` | Run workspace tests, lint, formatting checks, and the app build on macOS |
 | `just test core` | Run the Rust core, client, and CLI tests |
 | `just preview` | Open the macOS UI preview |
-| `just test mac-ui` | Run foreground macOS window and input checks |
-| `just linux-ui-test` | Run Linux desktop tests in a private KWin session |
+| `just test native` | Run native GTK or AppKit controls and window checks |
+| `just verify TAB-001` | Run one scenario by its coverage ID |
 | `just design list` | Browse the [design references](design/README.md) and available screenshot cases |
-| `just linux-ui-parity` | Run the full Linux suite with SSH and signed update fixtures |
+| `just verify` | Run local checks, native tests and the installed desktop suite |
 | `just remote-build` | Build both Linux server architectures |
 | `just bundle` | Package the app with its remote servers |
 

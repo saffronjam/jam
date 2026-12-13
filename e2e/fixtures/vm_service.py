@@ -2,8 +2,7 @@
 
 import argparse
 import json
-import os
-import shlex
+import shutil
 import signal
 import socket
 import subprocess
@@ -48,21 +47,12 @@ def seed_iso(directory, target):
         )
 
 
-def serve(root, qemu, qemu_img, image, firmware, ready):
-    stopped = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: stopped.set())
-    signal.signal(signal.SIGINT, lambda *_: stopped.set())
-    guest = root / "vm"
-    guest.mkdir(mode=0o700)
-    ssh = root / "home/.ssh"
-    ssh.mkdir(mode=0o700)
+def seed_guest(guest, ssh, qemu_img, image):
     for key in (ssh / "id_ed25519", guest / "host-key"):
         command("/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
     seed = guest / "seed"
     seed.mkdir()
     boot_marker = "jam-e2e-ready-" + uuid.uuid4().hex
-    console = root / "fixture-service-vm-console.log"
-    serial_device = "/dev/ttyS0" if Path(qemu).name == "qemu-system-x86_64" else "/dev/ttyAMA0"
     config = {
         "hostname": "jam-fixture",
         "users": [
@@ -97,7 +87,7 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
             ["systemctl", "daemon-reload"],
             ["systemctl", "enable", "--now", "jam-fixture-https.service"],
             ["touch", "/var/lib/jam-fixture-ready"],
-            ["sh", "-c", f"printf '\\n%s\\n' {boot_marker} > {serial_device}"],
+            ["sh", "-c", f"printf '\\n%s\\n' {boot_marker} > /dev/ttyAMA0"],
         ],
     }
     (seed / "user-data").write_text("#cloud-config\n" + json.dumps(config))
@@ -106,6 +96,64 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
     overlay = guest / "disk.qcow2"
     command(qemu_img, "create", "-f", "qcow2", "-F", "qcow2", "-b", image, overlay)
     command(qemu_img, "resize", overlay, "+2G")
+    return boot_marker
+
+
+def checkpoint(monitor, guest, ssh, template):
+    """Stop before copying the snapshot so no scenario can write into it."""
+    with socket.socket(socket.AF_UNIX) as control:
+        control.settimeout(45)
+        control.connect(str(monitor))
+        with control.makefile("rb") as stream:
+            def request(name, **args):
+                message = {"execute": name, "arguments": args}
+                control.sendall(json.dumps(message).encode() + b"\n")
+                while True:
+                    reply = json.loads(stream.readline())
+                    if "event" in reply:
+                        continue
+                    if "error" in reply:
+                        raise RuntimeError(f"QEMU {name}: {reply['error']}")
+                    return reply["return"]
+
+            if "QMP" not in json.loads(stream.readline()):
+                raise RuntimeError("Missing QEMU monitor greeting")
+            request("qmp_capabilities")
+            request("stop")
+            result = request("human-monitor-command", **{"command-line": "savevm clean"})
+            if result.strip():
+                raise RuntimeError(f"Cannot checkpoint guest: {result}")
+            for name in ("seed.iso", "host-key.pub"):
+                shutil.copyfile(guest / name, template / name)
+            shutil.copy(ssh / "id_ed25519", template / "id_ed25519")
+            # Publish last, including the complete memory snapshot.
+            shutil.copyfile(guest / "disk.qcow2", template / "partial")
+            (template / "partial").replace(template / "disk.qcow2")
+            request("cont")
+
+
+def restore(template, guest, ssh):
+    for name in ("seed.iso", "host-key.pub", "disk.qcow2"):
+        shutil.copyfile(template / name, guest / name)
+    shutil.copy(template / "id_ed25519", ssh / "id_ed25519")
+
+
+def serve(root, qemu, qemu_img, image, firmware, ready, template, checkpoint_only=False):
+    stopped = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopped.set())
+    signal.signal(signal.SIGINT, lambda *_: stopped.set())
+    guest = root / "vm"
+    guest.mkdir(mode=0o700)
+    ssh = root / "home/.ssh"
+    ssh.mkdir(mode=0o700)
+    console = root / "fixture-service-vm-console.log"
+    overlay = guest / "disk.qcow2"
+    monitor = guest / "qmp"
+    if (template / "disk.qcow2").exists():
+        restore(template, guest, ssh)
+        boot_marker = None
+    else:
+        boot_marker = seed_guest(guest, ssh, qemu_img, image)
     with socket.socket() as reserve:
         reserve.bind(("127.0.0.1", 0))
         port = reserve.getsockname()[1]
@@ -117,18 +165,11 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
         "  StrictHostKeyChecking yes\n  UpdateHostKeys no\n  ConnectTimeout 3\n"
     )
     (ssh / "config").chmod(0o600)
-    # The guest only sees its private overlay. x86 Linux can use the user's
-    # KVM device; the ARM guest also works on hosts without virtualization.
-    if Path(qemu).name == "qemu-system-x86_64":
-        kvm = os.access("/dev/kvm", os.R_OK | os.W_OK)
-        machine = ["-machine", "q35,accel=" + ("kvm" if kvm else "tcg"),
-                   "-cpu", "host" if kvm else "max"]
-    else:
-        machine = ["-machine", "virt,accel=tcg", "-cpu", "cortex-a72"]
+    # Hosted Macs cannot assume nested virtualization is available.
     process = subprocess.Popen(
         [
             str(qemu),
-            *machine,
+            "-machine", "virt,accel=tcg", "-cpu", "cortex-a72",
             "-smp",
             "1",
             "-m",
@@ -137,8 +178,9 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
             str(firmware),
             "-display",
             "none",
-            "-monitor",
-            "none",
+            "-qmp",
+            f"unix:{monitor},server=on,wait=off",
+            *(["-loadvm", "clean"] if not boot_marker else []),
             "-no-reboot",
             "-boot",
             "strict=on",
@@ -162,8 +204,8 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
         # Each successful SSH handshake creates a PAM session in the guest.
         # Wait for cloud-init to finish installing packages through the serial
         # console before running the first authenticated readiness check.
-        marker = boot_marker.encode()
-        while not console.is_file() or marker not in console.read_bytes().splitlines():
+        while boot_marker and (not console.is_file()
+                               or boot_marker.encode() not in console.read_bytes().splitlines()):
             if process.poll() is not None:
                 raise AssertionError(f"SSH guest exited during boot: {process.returncode}")
             if time.monotonic() >= deadline:
@@ -171,6 +213,10 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
             if stopped.wait(2):
                 raise InterruptedError("SSH guest stopped during boot")
 
+        if boot_marker:
+            checkpoint(monitor, guest, ssh, template)
+        if checkpoint_only:
+            return
         while True:
             if process.poll() is not None:
                 raise AssertionError(f"SSH guest exited during boot: {process.returncode}")
@@ -216,21 +262,10 @@ def serve(root, qemu, qemu_img, image, firmware, ready):
                 raise AssertionError("SSH guest required forced termination")
 
 
-def host_command(root, *args):
-    """Control only the owned guest OS; never invoke a Jam test controller."""
-    return command(
-        "/usr/bin/ssh",
-        "-F",
-        root / "home/.ssh/config",
-        "-oBatchMode=yes",
-        "jam-fixture",
-        "sudo -n " + shlex.join(args),
-    )
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("root", "qemu", "qemu-img", "image", "firmware", "ready"):
+    for name in ("root", "qemu", "qemu-img", "image", "firmware", "ready", "template"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--checkpoint-only", action="store_true")
     args = parser.parse_args()
-    serve(args.root, args.qemu, args.qemu_img, args.image, args.firmware, args.ready)
+    serve(args.root, args.qemu, args.qemu_img, args.image, args.firmware, args.ready, args.template, args.checkpoint_only)

@@ -1759,8 +1759,54 @@ fn tabs_receive_distinct_numbered_default_names() {
     assert_eq!(names, ["Tab 1", "Tab 2", "Tab 3"]);
 }
 
+impl Daemon {
+    fn shell_output(&self, command: &str) -> String {
+        let pane = &self.create().panes[0].id;
+        // Never accept the terminal echo of the command as its output.
+        self.send(pane, "stty -echo && printf 'echo-''disabled\\n'\r");
+        self.until(|| self.capture(pane).contains("echo-disabled"));
+        self.send(
+            pane,
+            &format!("{command} && printf '\\ncommand-finished\\n'\r"),
+        );
+        self.until(|| self.capture(pane).contains("command-finished"));
+        self.capture(pane)
+    }
+}
+
 #[test]
-fn only_last_focused_client_changes_terminal_size() {
+fn term_003_colored_unicode_survives_terminal_capture() {
+    let sample = "日本語 café é 🚀";
+    let bytes = sample
+        .as_bytes()
+        .iter()
+        .map(|b| format!("\\{b:03o}"))
+        .collect::<String>();
+    let output = Daemon::start().shell_output(&format!("printf '\\033[31m{bytes}\\033[0m\\n'"));
+    assert!(output.contains(sample), "{output}");
+}
+
+#[test]
+fn term_005_large_output_reaches_its_last_line() {
+    let output = Daemon::start().shell_output("seq 1 10000");
+    assert!(
+        output.lines().any(|line| line.trim() == "10000"),
+        "{output}"
+    );
+}
+
+#[test]
+fn term_008_alternate_screen_restores_history() {
+    let output = Daemon::start()
+        .shell_output("printf 'before-alt\\n\\033[?1049halternate\\033[?1049lafter-alt'");
+    assert!(
+        output.contains("before-alt") && output.contains("after-alt"),
+        "{output}"
+    );
+}
+
+#[test]
+fn term_006_only_last_focused_client_changes_terminal_size() {
     let d = Daemon::start();
     let pane = d.create().panes[0].id.clone();
     let client = |name: &str, request| {

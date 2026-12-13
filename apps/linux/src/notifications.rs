@@ -473,3 +473,24 @@ fn warning_summary(clean: &str) -> String {
     }
     summary
 }
+
+#[gtk::test]
+fn warning_icon_is_centered_and_dismissible() {
+    adw::init().unwrap();
+    let window = adw::ApplicationWindow::builder().build();
+    let overlay = gtk::Overlay::new();
+    let size = gtk::DrawingArea::new();
+    overlay.set_child(Some(&size));
+    window.set_content(Some(&overlay));
+    let notices = Notifications::install(&window, &overlay, &size);
+    notices.warning("Could not load preview", None);
+    let view = &notices.warning.view;
+    assert!(view.reveals_child());
+    let row = view.child().unwrap().first_child().unwrap();
+    let icon = row.first_child().unwrap().downcast::<gtk::Image>().unwrap();
+    assert_eq!(icon.valign(), Align::Center);
+    let close = row.last_child().unwrap().downcast::<gtk::Button>().unwrap();
+    close.emit_clicked();
+    assert!(!view.reveals_child());
+    window.close();
+}

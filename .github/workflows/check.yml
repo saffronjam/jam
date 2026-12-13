@@ -1,7 +1,7 @@
 name: Check
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 concurrency:
   group: check-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref || 'current' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !inputs.release }}
 jobs:
   mobile:
     runs-on: ubuntu-24.04
@@ -26,23 +26,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.ref || github.sha }}
-          fetch-depth: 0
-      - id: changes
-        name: Check mobile inputs
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          FORCE: ${{ inputs.release || github.event_name == 'workflow_dispatch' }}
-        run: |
-          if [[ "$FORCE" != true ]] && git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null &&
-             git diff --no-renames --quiet "$BASE" HEAD -- apps/mobile crates/jam-vt crates/jam-core \
-               Cargo.toml Cargo.lock rust-toolchain.toml .cargo assets scripts/bootstrap.py scripts/release \
-               .github/actions/check-mobile .github/workflows/check.yml .github/workflows/release.yml; then
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: ./.github/actions/check-mobile
-        if: steps.changes.outputs.run == 'true'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: inputs.release
         with:
@@ -72,7 +56,7 @@ jobs:
       - name: Verify signing toolchain
         run: openssl version | grep -E '^OpenSSL 3\.'
       - run: just test core
-      - run: just test mac-ui
+      - run: just test native
       - if: inputs.release
         run: just test mac-ssh
       - name: Exercise signed upgrade rollback with isolated trust
@@ -108,3 +92,108 @@ jobs:
         with:
           just-version: 1.58.0
       - run: just linux-check
+
+  linux-native:
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_TEST_DEBUG: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.97.1
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
+        with:
+          just-version: 1.58.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: gtk-tests
+          cache-bin: 'false'
+      - name: Run real GTK controls under Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev dbus-x11 xvfb xauth
+          just test native
+  harness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: ./.github/actions/setup-macos
+        if: runner.os == 'macOS'
+      - name: Install pinned test bootstrap
+        run: |
+          python3 -m venv .cache/e2e-bootstrap
+          .cache/e2e-bootstrap/bin/python -m pip install uv==0.13.5
+          if [ "$RUNNER_OS" = macOS ]; then
+            brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+            echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Verify external harness and failure policy
+        run: |
+          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/harness --allow-subset --junitxml=e2e/artifacts/harness.xml
+          cd e2e
+          python3 -m jam_e2e.coverage --check
+      - name: Type-check native operating-system observers
+        if: runner.os == 'macOS'
+        run: |
+          for helper in e2e/native/macos/*.swift; do
+            swiftc -typecheck "$helper"
+          done
+          clang -fobjc-arc -fsyntax-only e2e/native/macos/virtual-display.m
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: e2e-harness-${{ matrix.os }}
+          path: e2e/artifacts/
+          if-no-files-found: error
+
+  desktop:
+    # The release workflow checks its own packaged binaries and signatures.
+    if: ${{ !inputs.release }}
+    uses: ./.github/workflows/e2e-acceptance.yml
+    with:
+      ref: ${{ inputs.ref || github.sha }}
+  validation:
+    if: always()
+    needs: [mobile, macos-build, linux-gpu, linux-native, harness, desktop]
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: ${{ !inputs.release }}
+        with:
+          ref: ${{ github.sha }}
+      - name: Measure validation excluding runner waits
+        if: ${{ !inputs.release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_timing.py "$GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+      - name: Require every validation job
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          RELEASE: ${{ inputs.release || false }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          jobs = json.loads(os.environ["RESULTS"])
+          release = os.environ["RELEASE"] == "true"
+          failed = []
+          for name, result in jobs.items():
+              expected = "skipped" if name == "desktop" and release else "success"
+              if result["result"] != expected:
+                  failed.append(f'{name} was {result["result"]}, expected {expected}')
+          if failed:
+              sys.exit("\n".join(failed))
+          PY

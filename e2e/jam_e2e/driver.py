@@ -27,6 +27,8 @@ from selenium.webdriver.common.actions.pointer_input import PointerInput
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 
+from .swift import observer
+
 
 def literal(text, platform="linux"):
     if platform == "macos":
@@ -155,7 +157,7 @@ class Desktop:
                     assert len(pids) <= 1, "Normal quit requires one owned main process"
                     if pids:
                         helper = Path(__file__).parents[1] / "native/macos/terminate.swift"
-                        subprocess.run(["/usr/bin/swift", str(helper), str(self.app), str(next(iter(pids)))],
+                        subprocess.run([observer(helper), str(self.app), str(next(iter(pids)))],
                                        check=True, capture_output=True, text=True, timeout=30)
                         wait(lambda: not self.application_pids(), "normal owned native client quit")
                 except Exception as error:
@@ -207,7 +209,7 @@ class Desktop:
         if self.platform == "macos":
             helper = Path(__file__).parents[1] / "native/macos/applications.swift"
             result = subprocess.run(
-                ["/usr/bin/swift", str(helper), str(self.app)],
+                [observer(helper), str(self.app)],
                 check=True, capture_output=True, text=True, timeout=30,
             )
             return set(json.loads(result.stdout))
@@ -243,7 +245,7 @@ class Desktop:
         pid = self.client_pid()
         if self.observed_process is not None:
             assert pid == self.observed_process, "The explicitly observed native client changed"
-        result = subprocess.run(["/usr/bin/swift", str(helper), str(self.app), str(pid),
+        result = subprocess.run([observer(helper), str(self.app), str(pid),
                                  *(["--inspect"] if inspect else [])],
                                 check=True, capture_output=True, text=True, timeout=30)
         observation = json.loads(result.stdout)
@@ -257,9 +259,9 @@ class Desktop:
             identifiers = {"French": "com.apple.keylayout.French", "German": "com.apple.keylayout.German",
                            "Japanese": "com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"}
             helper = Path(__file__).parents[1] / "native/macos/input-source.swift"
-            before = self.native_input_command(["/usr/bin/swift", str(helper), identifiers[name], "--inspect"])
+            before = self.native_input_command([observer(helper), identifiers[name], "--inspect"])
             self.input_sources.append(json.loads(before.stdout))
-            result = self.native_input_command(["/usr/bin/swift", str(helper), identifiers[name]])
+            result = self.native_input_command([observer(helper), identifiers[name]])
             observation = json.loads(result.stdout)
             self.native_input_method = observation["selected"] if name == "Japanese" else None
             self.read_layout_keys()
@@ -283,7 +285,7 @@ class Desktop:
             previous = self.input_sources[-1]
             if self.platform == "macos":
                 helper = Path(__file__).parents[1] / "native/macos/input-source.swift"
-                command = ["/usr/bin/swift", str(helper), previous["before"]]
+                command = [observer(helper), previous["before"]]
                 command.extend(reversed(previous["restore_disable"]))
                 result = self.native_input_command(command)
                 observation = json.loads(result.stdout)
@@ -302,7 +304,7 @@ class Desktop:
 
     def read_layout_keys(self):
         helper = Path(__file__).parents[1] / "native/macos/layout-keys.swift"
-        result = self.native_input_command(["/usr/bin/swift", str(helper)])
+        result = self.native_input_command([observer(helper)])
         self.layout_keys = json.loads(result.stdout)
         self.observations.append({"action": "native_layout_keys", "keys": self.layout_keys})
 
@@ -384,7 +386,7 @@ class Desktop:
         helper = Path(__file__).parents[1] / "native/macos/dialog-window.swift"
 
         def visible():
-            result = subprocess.run(["/usr/bin/swift", str(helper), str(self.app)],
+            result = subprocess.run([observer(helper), str(self.app)],
                                     check=True, capture_output=True, text=True, timeout=30)
             windows = json.loads(result.stdout)
             assert len(windows) <= 1, f"Ambiguous owned native prompt windows: {windows}"
@@ -994,7 +996,7 @@ class Desktop:
             request = {"key": special[text]} if text in special else {"text": text}
             helper = Path(__file__).parents[1] / "native/macos/physical-keys.swift"
             result = self.native_input_command([
-                "/usr/bin/swift", str(helper), str(self.app), str(self.client_pid()),
+                observer(helper), str(self.app), str(self.client_pid()),
                 self.native_input_method, json.dumps(request),
             ])
             self.observations.append({"action": "native_physical_input", **json.loads(result.stdout)})
@@ -1043,7 +1045,7 @@ class Desktop:
         pid = self.dialog_pid if self.dialog_active else self.client_pid()
         helper = Path(__file__).parents[1] / "native/macos/unicode-keys.swift"
         result = self.native_input_command([
-            "/usr/bin/swift", str(helper), str(self.app), str(pid), text,
+            observer(helper), str(self.app), str(pid), text,
         ])
         self.observations.append({"action": "native_unicode_input", **json.loads(result.stdout)})
 
@@ -1314,7 +1316,7 @@ class Desktop:
     def _mac_clipboard(self, action, data=None):
         helper = Path(__file__).parents[1] / "native/macos/clipboard.swift"
         result = subprocess.run(
-            ["/usr/bin/swift", str(helper), action],
+            [observer(helper), action],
             input=json.dumps(data) if data is not None else None,
             text=True,
             capture_output=True,

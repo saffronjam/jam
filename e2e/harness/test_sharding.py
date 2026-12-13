@@ -110,3 +110,19 @@ def test_real_pytest_shards_execute_the_entire_missing_app_contract(tmp_path):
     assert rejected.value.report["cases"] == rejected.value.report["missing_application"] == len(CASES)
     assert rejected.value.report["errors"] == len(CASES)
     assert rejected.value.report["passed"] == rejected.value.report["skipped"] == 0
+
+
+def test_long_and_remote_journeys_are_balanced_without_reordering_the_catalog():
+    from jam_e2e.cases import CASES
+
+    ids = [case.id for case in CASES]
+    remote = {c.id for c in CASES if (c.fixture or "").startswith(
+        ("remote-", "update-required", "usage-remote-"))}
+    for count in (2, 4):
+        batches = [partition(ids, i, count) for i in range(count)]
+        assert sorted(key for batch in batches for key in batch) == sorted(ids)
+        assert all(batch == sorted(batch, key=ids.index) for batch in batches)
+        peers = [len(remote.intersection(batch)) for batch in batches]
+        assert max(peers) - min(peers) <= 1
+        steps = [sum(len(c.steps) for c in CASES if c.id in batch) for batch in batches]
+        assert max(steps) < min(steps) * 1.10

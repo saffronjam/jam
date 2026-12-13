@@ -20,7 +20,26 @@ def partition(ids, index, count):
         raise ValueError("Shard indices and counts must be integers")
     if not 1 <= count <= len(ids) or not 0 <= index < count:
         raise ValueError("Invalid or empty shard")
-    return ids[index::count]
+    from .cases import CASES
+
+    # Start with the longest SSH journeys. Each batch gets a similar number of
+    # guests, then local cases fill the remaining gaps in estimated work.
+    known = {case.id: case for case in CASES}
+    loads = [0] * count
+    guests = [0] * count
+    assigned = {}
+    def cost(key):
+        case = known.get(key)
+        remote = case and (case.fixture or "").startswith(("remote-", "update-required", "usage-remote-"))
+        return bool(remote), 4 + (len(case.steps) if case else 0)
+
+    for key in sorted(ids, key=cost, reverse=True):
+        remote, weight = cost(key)
+        batch = min(range(count), key=lambda i: (guests[i] if remote else 0, loads[i]))
+        assigned[key] = batch
+        loads[batch] += weight
+        guests[batch] += int(remote)
+    return [key for key in ids if assigned[key] == index]
 
 
 def manifest(ids, index, count, platform, revision, producer):

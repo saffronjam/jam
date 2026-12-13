@@ -1,0 +1,8 @@
+[
+  {"id":"COORD-001", "task":{"delivery_status":"queued"}, "label":"Queued for delivery"},
+  {"id":"COORD-002", "task":{"delivery_status":"waiting_for_agent"}, "label":"Waiting for agent readiness"},
+  {"id":"COORD-003", "task":{"delivery_status":"transport_accepted"}, "label":"Sent · awaiting acknowledgement"},
+  {"id":"COORD-004", "task":{"delivery_status":"acknowledged"}, "label":"Acknowledged by agent"},
+  {"id":"COORD-005", "task":{"delivery_status":"delivery_failed"}, "label":"Delivery failed"},
+  {"id":"COORD-006", "task":{"state":"completed", "result":"fixture-result"}, "label":"fixture-result"}
+]

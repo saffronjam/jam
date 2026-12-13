@@ -62,6 +62,11 @@ class Profile:
                 self.env.pop(key)
         self.env.pop("SSH_AUTH_SOCK", None)
         for key in (
+            "CODEX_THREAD_ID",
+            "CODEX_SESSION_ID",
+            "CLAUDECODE",
+            "JAM_PANE_GENERATION",
+            "JAM_SKILL_PATH",
             "JAM_AGENT_ID",
             "JAM_AGENT_RUN_ID",
             "JAM_PANE_ID",

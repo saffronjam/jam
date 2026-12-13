@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if pkg-config --exists 'gtk4 >= 4.14' 'libadwaita-1 >= 1.5' gstreamer-base-1.0 2>/dev/null; then
-    exec python3 scripts/package-linux.py --prefix build/linux
+case "${1:-}" in
+    --test) command=(dbus-run-session -- xvfb-run -a cargo test --locked
+                     -p jam-linux --features desktop --bin Jam -- --nocapture) ;;
+    "") command=(python3 scripts/package-linux.py --prefix build/linux) ;;
+    *) echo "usage: scripts/build-linux-desktop [--test]" >&2; exit 2 ;;
+esac
+if pkg-config --exists 'gtk4 >= 4.14' 'libadwaita-1 >= 1.5' gstreamer-base-1.0 2>/dev/null &&
+    { [[ ${1:-} != --test ]] || { command -v xvfb-run && command -v dbus-run-session; } >/dev/null; }; then
+    exec "${command[@]}"
 fi
 
 # Atomic desktops can use the same host toolchain inside a rootless GTK SDK.
@@ -27,4 +34,7 @@ podman run --rm --user=0 --security-opt label=disable \
     -v "$(rustc --print sysroot):/opt/rust:ro" -v "$(realpath .cache/zig):/opt/zig:ro" \
     -v "$cargo_volume:/home/tester/.cargo" -v "$PWD/target/linux-desktop:/target" \
     -e CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" -e CARGO_HOME=/home/tester/.cargo -e CARGO_TARGET_DIR=/target \
-    --entrypoint /bin/bash "$image" -ec 'export PATH=/opt/rust/bin:/opt/zig:$PATH; python3 scripts/package-linux.py --prefix build/linux'
+    -e GSETTINGS_BACKEND -e CARGO_PROFILE_TEST_DEBUG=0 -e CARGO_PROFILE_DEV_DEBUG=0 \
+    --entrypoint /bin/bash "$image" -ec 'export PATH=/opt/rust/bin:/opt/zig:$PATH
+        export XDG_RUNTIME_DIR=$(mktemp -d)
+        exec "$@"' bash "${command[@]}"

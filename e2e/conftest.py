@@ -73,7 +73,8 @@ def pytest_collection_modifyitems(config, items):
     folder = Path(config.getoption("--artifacts-dir"))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "shard.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    items[:] = items[index::count]
+    selected = set(receipt["selected"])
+    items[:] = [item for key, item in zip(ids, items, strict=True) if key in selected]
 
 
 def pytest_deselected(items):
@@ -292,7 +293,7 @@ def capture(item, jam, phase="call"):
 
 
 @pytest.fixture(scope="session")
-def native_driver_ready(pytestconfig):
+def native_driver_ready(pytestconfig, request):
     endpoint = pytestconfig.getoption("--webdriver-url").rstrip("/")
     try:
         with urlopen(endpoint + "/status", timeout=3) as response:
@@ -302,6 +303,19 @@ def native_driver_ready(pytestconfig):
         assert ready is True or ready == "true", "WebDriver reports that it is not ready"
     except Exception as error:
         pytest.fail(f"Native WebDriver is unavailable before fixture provisioning: {error}")
+
+    from jam_e2e.bundle import warming_guest
+    from jam_e2e.cases import Case
+
+    selected = [case.fixture for item in request.session.items
+                if isinstance(case := getattr(getattr(item, "callspec", None), "params", {}).get("case"), Case)]
+    # Avoid a second VM launch for a single focused run. In a full batch
+    # Appium can exercise local windows during the slow cloud-init boot.
+    if len(selected) > 1 and pytestconfig.getoption("--platform") == "macos":
+        with warming_guest(pytestconfig.getoption("--fixture-bundle"), selected) as ready:
+            yield ready
+    else:
+        yield lambda _: None
 
 
 @pytest.fixture
@@ -332,7 +346,8 @@ def jam(request, case):
             pytest.fail(f"Required executable missing: {binary}")
     # A missing automation service must fail before preparing real SSH VMs or
     # other worlds. Cache the session failure; every case still reports error.
-    request.getfixturevalue("native_driver_ready")
+    ready = request.getfixturevalue("native_driver_ready")
+    ready(case.fixture)
     # Short private paths also work with macOS's Unix socket path limit.
     with tempfile.TemporaryDirectory(prefix="je-") as temporary:
         if platform == "macos":
