@@ -280,6 +280,7 @@ def capture(item, jam, phase="call"):
     except Exception as error:  # noqa: BLE001 - diagnostics must not mask the test failure
         errors.append(f"pane captures: {error}")
     for source in (
+        jam.profile.root / "app.log",
         *jam.profile.root.glob("fixture-*.log"),
         *jam.profile.root.glob("*.events"),
         jam.profile.home / "provider-events.jsonl",
@@ -441,7 +442,7 @@ def jam(request, case):
             except Exception:
                 failures.append("Native evidence retention:\n" + traceback.format_exc())
             callbacks = [profile.release_checkout, profile.resume_daemon, client.close_clients,
-                         ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
+                         ui.restore_sidebar, ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
                          lambda: ui.quit(cleanup_installation=True), profile.stop]
             if resources:
                 callbacks.append(resources.stop)

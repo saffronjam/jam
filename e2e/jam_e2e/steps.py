@@ -642,6 +642,8 @@ done
             previous = current
         assert previous == first and visited == set(values)
     elif op == "type_terminal":
+        if ui.platform == "macos":
+            ui.session.wait_for_text_area("Terminal")
         ui.type(args[0])
     elif op == "type_shell_command":
         ui.type_shell_command(args[0])
@@ -915,6 +917,8 @@ done
         ui.key("ENTER")
         wait(lambda: output.with_suffix(".ready").exists(), "raw PTY probe ready")
     elif op == "probe_key":
+        if ui.platform == "macos":
+            ui.session.wait_for_text_area("Terminal")
         if "+" in args[0]:
             ui.chord(args[0])
         elif args[0].isupper():

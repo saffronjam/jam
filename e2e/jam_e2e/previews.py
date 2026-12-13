@@ -73,6 +73,8 @@ def open_file(jam, recipe, remote=False):
         jam.remote_shell(command)
     else:
         jam.run(command)
+    if recipe in {"movie", "quicktime"}:
+        ui.make_room_for_player()
     anchor = screen_target(ui, "PREVIEW", prefix="file-link", bounds=True, terminal=True)
     x = round(anchor["x"] + anchor["width"] * 12 / 7)
     y = round(anchor["y"] + anchor["height"] / 2)
@@ -96,9 +98,15 @@ def preview_pixels(jam, color, reveal_controls=False):
         png = ui.session.get_screenshot_as_png()
         image = Image.open(io.BytesIO(png)).convert("RGB")
         small = image.resize((image.width // 4, image.height // 4), Image.Resampling.NEAREST)
+        # The same cyan video frame has red=130 on a wide-gamut Mac display
+        # and red=68 in sRGB. Compare to the fixture in its own color space.
+        if profile := image.info.get("icc_profile"):
+            from PIL import ImageCms
+
+            small = ImageCms.profileToProfile(
+                small, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile("sRGB")
+            )
         r, g, b = small.split()
-        # ColorSync and YUV decoding shift the dark channel of the movie's
-        # magenta frame to about 52 on a real macOS display.
         mask = ImageChops.darker(r.point(lambda v: 255 if abs(v - red) < 75 else 0),
                                 g.point(lambda v: 255 if abs(v - green) < 75 else 0))
         mask = ImageChops.darker(mask, b.point(lambda v: 255 if v > 205 else 0))
@@ -251,6 +259,9 @@ def check_integrations(ui, expected):
 def scroll_source_to(ui, marker, direction):
     source = ui.element("File source", "terminal")
     ui._click_element(source)
+    if ui.platform == "macos":
+        ui.session.wait_for_text_area("File source")
+
     def reached():
         if ui.has(marker):
             return True

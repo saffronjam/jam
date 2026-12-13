@@ -97,13 +97,25 @@ def screenshot(rect=None):
 
 
 class Element:
-    def __init__(self, handle, data):
+    def __init__(self, handle, role, data, viewport=None, popover=False):
         self.handle = handle
         self.data = data
+        self.viewport = viewport
+        self.role = role
+        self.popover = popover
 
     @property
     def rect(self):
-        return rectangle(attr(self.handle, "AXPosition"), attr(self.handle, "AXSize"))
+        bounds = rectangle(attr(self.handle, "AXPosition"), attr(self.handle, "AXSize"))
+        if self.viewport is not None:
+            # AppKit reports the full document bounds for a scrollable text
+            # view. Its midpoint can be tens of thousands of points offscreen.
+            viewport = self.viewport.rect
+            for origin, size in (("x", "width"), ("y", "height")):
+                end = min(bounds[origin] + bounds[size], viewport[origin] + viewport[size])
+                bounds[origin] = max(bounds[origin], viewport[origin])
+                bounds[size] = max(0, end - bounds[origin])
+        return bounds
 
     def dismissed(self):
         # A parent sheet may have an identically labelled button. Observe
@@ -144,8 +156,10 @@ def snapshot(root):
         if depth > 64:
             raise RuntimeError("Cyclic accessibility hierarchy")
         status, values = AX.AXUIElementCopyMultipleAttributeValues(handle, ATTRIBUTES, 0, None)
-        if status in (AX.kAXErrorInvalidUIElement, AX.kAXErrorCannotComplete):
-            raise StaleElementReferenceException("The accessibility tree changed")
+        # A detached SwiftUI child can return illegalArgument for a bulk
+        # attribute read. Rebuild the entire snapshot within the read deadline.
+        if status in (AX.kAXErrorInvalidUIElement, AX.kAXErrorCannotComplete, AX.kAXErrorIllegalArgument):
+            raise StaleElementReferenceException(f"The accessibility tree changed ({status})")
         if status:
             raise RuntimeError(f"AXUIElementCopyMultipleAttributeValues failed: {status}")
         role, children, position, size, enabled, *labels = values
@@ -160,7 +174,9 @@ def snapshot(root):
                 text = str(int(value)) if isinstance(value, bool) else str(value)
                 data[key] = "".join(c for c in text if ord(c) >= 32 or c in "\t\r\n")
         item = etree.SubElement(parent, role, data)
-        elements[item] = Element(handle, data)
+        viewport = elements[parent] if role == "AXTextArea" and parent.tag == "AXScrollArea" else None
+        popover = role == "AXButton" and next(item.iterancestors("AXPopover"), None) is not None
+        elements[item] = Element(handle, role, data, viewport, popover)
         if CF.CFGetTypeID(children) == CF.CFArrayGetTypeID():
             for child in children:
                 visit(child, item, depth + 1)
@@ -216,12 +232,16 @@ class Session:
         def registered():
             if self.child.poll() is not None:
                 raise RuntimeError(f"Application exited during launch ({self.child.returncode})")
+            pump()
+            process = NSRunningApplication.runningApplicationWithProcessIdentifier_(self.pid)
+            if process is None or process.isTerminated() or not process.isFinishedLaunching():
+                return False
             return self.pid in running(app)
 
-        wait(registered, "application registered with Launch Services")
+        wait(registered, f"private app {self.pid} to finish launching")
         self.attach(self.pid)
-        self.activate()
         wait(self.main_window, "main AppKit window")
+        self.activate()
 
     def attach(self, pid):
         assert pid in running(self.desktop.app), "Only an observed private process may be attached"
@@ -258,11 +278,65 @@ class Session:
                 self.activate()
                 return
 
+    def wait_for_text_area(self, name):
+        # A row selection can briefly leave focus on the previous workspace's
+        # terminal. Observe the same native text view on consecutive polls.
+        previous = None
+
+        def focused():
+            nonlocal previous
+            current = attr(self.root, "AXFocusedUIElement")
+            if (current is None or attr(current, "AXRole") != "AXTextArea"
+                    or attr(current, "AXDescription") != name):
+                previous = None
+                return False
+            stable = previous is not None and CF.CFEqual(previous, current)
+            previous = current
+            return stable
+
+        wait(focused, f"keyboard focus in {name}")
+
+    def target_ready(self, item, bounds):
+        # A menu or moving sidebar can expose its final accessibility
+        # frame before WindowServer places the button under that point.
+        if item.role != "AXButton":
+            return True
+        x, y = bounds["x"] + bounds["width"]/2, bounds["y"] + bounds["height"]/2
+        # The accessibility frame jumps to its destination at the start of
+        # a SwiftUI animation. The visible control can still be moving. Wait
+        # for matching pixels, including the end of a popover's fade-in.
+        patch = dict(x=x-12, y=y-12, width=24, height=24)
+        pixels = screenshot(patch)
+        for _ in range(3 if item.popover else 1):
+            time.sleep(.075)
+            if screenshot(patch) != pixels or item.rect != bounds:
+                return False
+        status, hit = AX.AXUIElementCopyElementAtPosition(self.root, x, y, None)
+        if status:
+            return False
+        # AppKit can expose the hosting group for a SwiftUI toolbar button.
+        # Only accept the button's own group, never another toolbar item.
+        if hit is not None and attr(hit, "AXRole") == "AXGroup":
+            parent = attr(item.handle, "AXParent")
+            if parent is not None and CF.CFEqual(hit, parent):
+                return item.rect == bounds
+        while hit is not None and attr(hit, "AXRole") not in ("AXApplication", "AXWindow"):
+            if CF.CFEqual(hit, item.handle):
+                return item.rect == bounds
+            hit = attr(hit, "AXParent")
+        return False
+
     def check_front(self):
-        pump()
         expected = self.desktop.dialog_pid if self.desktop.dialog_active else self.pid
-        current = NSWorkspace.sharedWorkspace().frontmostApplication()
-        assert current and current.processIdentifier() == expected, f"Native input lost focus for {expected}"
+
+        def foreground():
+            pump()
+            current = NSWorkspace.sharedWorkspace().frontmostApplication()
+            return current is not None and current.processIdentifier() == expected
+
+        # A window transition can briefly leave no frontmost application.
+        # Never raise another window or dispatch input while waiting.
+        wait(foreground, f"native input focus for {expected}", timeout=2)
 
     def activate(self):
         app = self.application()

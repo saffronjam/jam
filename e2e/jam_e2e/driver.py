@@ -67,6 +67,7 @@ class Desktop:
         self.display_origin = None
         self.display_scale_state = None
         self.reduce_motion = False
+        self.hidden_sidebar = False
         self.observed_process = None
 
     def launch(self, directory=None, linux_pid=None):
@@ -286,6 +287,21 @@ class Desktop:
         assert self.display_scale_state is None or self.display_scale_state.original is None
         self.display_scale_state = DisplayScale(self, surface)
         self.display_scale_state.start()
+
+    def make_room_for_player(self):
+        # AVKit drops Play from a narrow player even when its timeline fits.
+        if self.platform == "macos" and self.has("Hide Sidebar"):
+            self.click("Hide Sidebar", "button")
+            self.hidden_sidebar = True
+            self.expect("Show Sidebar")
+            wait(lambda: self.element("Terminal", "terminal", index=0).rect["width"]
+                 > self.window_rect()["width"] * .9, "terminal fills the content area")
+
+    def restore_sidebar(self):
+        if self.hidden_sidebar:
+            self.click("Show Sidebar", "button")
+            self.expect("Hide Sidebar")
+            self.hidden_sidebar = False
 
     def restore_display_scale(self):
         if self.display_scale_state is not None:
@@ -645,22 +661,29 @@ class Desktop:
         notification_action = role == "notification_action"
         if notification_action:
             role = "button"
-        if self.platform == "macos" and role == "menu":
-            def enabled_bounds():
+        if self.platform == "macos" and role in {"menu", "button"}:
+            def enabled_target():
                 item = self._find_element(name, role, index)
                 if item is not None and item.is_enabled():
                     bounds = item.rect
-                    if bounds["width"] > 0 and bounds["height"] > 0:
-                        return bounds
+                    if (bounds["width"] > 0 and bounds["height"] > 0
+                            and self.session.target_ready(item, bounds)):
+                        return item, bounds
 
-            # A live menu can replace an item between is_enabled() and rect.
-            # Repeat only the observation. Dispatch the physical click once.
-            bounds = wait(enabled_bounds, f"enabled menu item {name!r} with visible bounds")
+            # Repeat only observations. Dispatch the physical click once.
+            element, bounds = wait(enabled_target, f"enabled {role} {name!r} with visible bounds")
             self.session.click(bounds["x"] + bounds["width"]/2, bounds["y"] + bounds["height"]/2)
-            return
-        if self.platform == "linux" and role in {"button", "toggle"} and index is None:
-            self._reveal_control(name, role)
-        element = self.element(name, role, index=index, enabled=True if role in {"menu", "button"} else None)
+        else:
+            if self.platform == "linux" and role in {"button", "toggle"} and index is None:
+                self._reveal_control(name, role)
+            element = self.element(name, role, index=index, enabled=True if role in {"menu", "button"} else None)
+            self._click_control(element, name, role, notification_action)
+        if self.platform == "macos" and name == "Cancel":
+            # WindowServer queues a click. A subsequent shortcut can still
+            # reach the closing sheet until AppKit removes its controls.
+            wait(element.dismissed, "the cancelled dialog to close")
+
+    def _click_control(self, element, name, role, notification_action):
         if self.platform == "linux" and role == "menu":
             # KWin starts a new input synthesizer at (0, 0) for each request.
             # Interpolating from that fictional point leaves the open submenu.
@@ -686,10 +709,6 @@ class Desktop:
             actions.perform()
         else:
             self._click_element(element)
-            if self.platform == "macos" and name == "Cancel":
-                # WindowServer queues a click. A subsequent shortcut can still
-                # reach the closing sheet until AppKit removes its controls.
-                wait(element.dismissed, "the cancelled dialog to close")
 
     def click_workspace_row(self, name, branch):
         row = ("AXCell" if self.platform == "macos"

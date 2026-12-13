@@ -220,3 +220,39 @@ def test_retina_position_waits_for_the_window_before_resizing():
     ui._move_window(2040, 40)
     ui.session.position_window.assert_called_once_with(2040, 40)
     assert ui.window_rect.call_count == 3
+
+
+def test_macos_waits_for_the_visible_button_before_dispatching_a_single_click():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    first = Mock(rect={"x": 130, "y": 625, "width": 140, "height": 22})
+    ready = Mock(rect={"x": 130, "y": 600, "width": 140, "height": 22})
+    ui._find_element = Mock(side_effect=[first, ready])
+    ui.session.target_ready.side_effect = [False, True]
+    ui.click("Save", "button")
+    ui.session.click.assert_called_once_with(200, 611)
+
+
+def test_source_navigation_waits_for_focus_before_sending_keys():
+    from jam_e2e.previews import scroll_source_to
+
+    ui = Mock(platform="macos")
+    ui.has.side_effect = [False, True]
+    scroll_source_to(ui, "Later source marker", "down")
+    ui._click_element.assert_called_once_with(ui.element.return_value)
+    ui.assert_has_calls([
+        call._click_element(ui.element.return_value),
+        call.session.wait_for_text_area("File source"),
+        call.has("Later source marker"),
+        call.chord("cmd+down"),
+    ])
+
+
+@pytest.mark.parametrize("step", ["probe_key", "type_terminal"])
+def test_macos_waits_for_terminal_focus_without_sending_input_twice(step):
+    from jam_e2e.steps import execute
+
+    jam = Mock()
+    jam.ui.platform = "macos"
+    execute(jam, (step, "x"), {})
+    assert jam.ui.mock_calls == [call.session.wait_for_text_area("Terminal"), call.type("x")]
