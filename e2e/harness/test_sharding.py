@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from jam_e2e.sharding import AcceptanceFailed, manifest, partition, reconcile
+from jam_e2e.sharding import AcceptanceFailed, estimate, manifest, partition, reconcile
 
 
 def reports(tmp_path):
@@ -29,7 +29,7 @@ def reports(tmp_path):
 
 def test_complete_disjoint_shards_reconcile(tmp_path):
     ids, folders = reports(tmp_path)
-    assert partition(ids, 0, 2) == ["A-001", "C-001"]
+    assert partition(ids, 0, 2, "linux") == ["A-001", "C-001"]
     assert reconcile(folders, ids, "macos", "source", "producer")["cases"] == 3
 
 
@@ -64,7 +64,7 @@ def test_incomplete_or_failed_shards_cannot_be_green(tmp_path, corruption):
 @pytest.mark.parametrize("index,count", [(None, 2), (0, 0), (-1, 2), (2, 2), (0, 4)])
 def test_invalid_partitions_fail(index, count):
     with pytest.raises((ValueError, TypeError)):
-        partition(["A", "B", "C"], index, count)
+        partition(["A", "B", "C"], index, count, "linux")
 
 
 def test_real_pytest_shards_execute_the_entire_missing_app_contract(tmp_path):
@@ -112,21 +112,22 @@ def test_real_pytest_shards_execute_the_entire_missing_app_contract(tmp_path):
     assert rejected.value.report["passed"] == rejected.value.report["skipped"] == 0
 
 
-def test_long_and_remote_journeys_are_balanced_with_local_work_before_guest_use():
+@pytest.mark.parametrize("platform", ["linux", "macos"])
+def test_long_and_remote_journeys_are_balanced_with_local_work_before_guest_use(platform):
     from jam_e2e.cases import CASES
 
     ids = [case.id for case in CASES]
     remote = {c.id for c in CASES if (c.fixture or "").startswith(
         ("remote-", "update-required", "usage-remote-"))}
-    for count in (2, 4, 8):
-        batches = [partition(ids, i, count) for i in range(count)]
+    for count in (2, 4, 8, 14):
+        batches = [partition(ids, i, count, platform) for i in range(count)]
         assert sorted(key for batch in batches for key in batch) == sorted(ids)
         for batch in batches:
             assert batch == sorted(batch, key=lambda key: (key in remote, ids.index(key)))
         peers = [len(remote.intersection(batch)) for batch in batches]
         assert max(peers) - min(peers) <= 1
-        steps = [sum(len(c.steps) for c in CASES if c.id in batch) for batch in batches]
-        assert max(steps) < min(steps) * 1.10
+        loads = [sum(estimate(c, platform)[1] for c in CASES if c.id in batch) for batch in batches]
+        assert max(loads) < min(loads) * 1.05
 
 
 def test_timing_separates_parallel_elapsed_time_and_runner_work(tmp_path):

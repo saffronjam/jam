@@ -23,27 +23,49 @@ class TimingTests(unittest.TestCase):
             job("desktop / linux-tests / desktop (0)", 125, 40),
             job("desktop / linux-tests / desktop (1)", 130, 45),
             job("desktop / compile-macos", 100, 25),
-            job("desktop / linux-tests / package", 110, 12),
-            job("desktop / macos-tests / package", 130, 9),
+            job("desktop / package-linux", 110, 12),
+            job("desktop / package-macos", 130, 9),
             job("desktop / macos-tests / desktop (0)", 1000, 50),
             job("desktop / reconcile", 1051, 4),
             dict(name="validation", status="in_progress"),
         ])
+        self.assertEqual(report["seconds"], 159)
+        self.assertEqual(report["path"], ["wayland", "linux-tests", "reconcile"])
+        self.assertEqual(report["wall"], 1055)
+        self.assertEqual(report["total"], 510)
+
+    def test_past_measurements_charge_setup_before_nested_package(self):
+        report = durations([
+            job("desktop / wayland", 0, 110),
+            job("desktop / linux-tests / package", 110, 12),
+            job("desktop / linux-tests / desktop (1)", 130, 45),
+            job("desktop / reconcile", 1051, 4),
+            job("validation", 1060, 8),
+        ])
         self.assertEqual(report["seconds"], 171)
         self.assertEqual(report["path"], ["wayland", "package-linux", "linux-tests", "reconcile"])
         self.assertEqual(report["wall"], 1055)
-        self.assertEqual(report["total"], 510)
 
     def test_slow_server_blocks_both_packages_but_independent_builds_overlap(self):
         report = durations([
             job("desktop / trust", 0, 3), job("desktop / servers (arm)", 5, 65),
             job("desktop / compile-macos", 20, 45),
-            job("desktop / macos-tests / package", 100, 10),
+            job("desktop / package-macos", 100, 10),
             job("desktop / macos-tests / desktop (2)", 350, 16),
             job("desktop / reconcile", 390, 2),
         ])
         self.assertEqual(report["seconds"], 96)
         self.assertEqual(report["path"], ["trust", "servers", "package-macos", "macos-tests", "reconcile"])
+
+    def test_desktop_build_overlaps_the_clean_guest_boot(self):
+        report = durations([
+            job("desktop / guest", 0, 120), job("desktop / compile-macos", 5, 65),
+            job("desktop / package-macos", 210, 10),
+            job("desktop / macos-tests / desktop (2)", 350, 16),
+            job("desktop / reconcile", 390, 2),
+        ])
+        self.assertEqual(report["seconds"], 138)
+        self.assertEqual(report["path"], ["guest", "macos-tests", "reconcile"])
 
     def test_empty_or_invalid_evidence_does_not_report_zero(self):
         for jobs in [[], [job("mobile", 0, -3)]]:

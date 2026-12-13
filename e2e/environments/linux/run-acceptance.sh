@@ -11,7 +11,7 @@ python3 e2e/fixtures/build_bundle.py .cache/linux-desktop-bundle \
   --remote-next-archive .cache/e2e-bundle/releases/v0.0.5/jam-v0.0.5-linux-x86_64.tar.gz \
   --remote-incompatible-archive .cache/e2e-bundle/releases/incompatible/jam-incompatible-linux-x86_64.tar.gz \
   --peer-socket /run/jam-peer.sock
-if [ "${E2E_SHARD_INDEX:-0}" = 0 ]; then
+if [ "${E2E_SHARD_INDEX:-}" = transport ]; then
   /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/driver_checks \
     -o cache_dir=/tmp/pytest-driver-cache --artifacts-dir e2e/artifacts/linux-driver \
     --junitxml=e2e/artifacts/linux-driver.xml
@@ -21,17 +21,15 @@ if [ "${E2E_SHARD_INDEX:-0}" = 0 ]; then
     --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
     --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
     --artifacts-dir e2e/artifacts/linux-native --junitxml=e2e/artifacts/linux-native.xml
-elif [ "$E2E_SHARD_INDEX" = transport ]; then
-  /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/transport \
-    --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
-    --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
-    --artifacts-dir e2e/artifacts/linux-ssh --junitxml=e2e/artifacts/linux-ssh.xml
-    exit 0
-elif [ "$E2E_SHARD_INDEX" = 1 ]; then
   /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
     --cli /work/build/fixture-server/jam --daemon /work/build/fixture-server/jamd \
     --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
     --junitxml=e2e/artifacts/dependencies.xml
+  /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/transport \
+    --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
+    --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
+    --artifacts-dir e2e/artifacts/linux-ssh --junitxml=e2e/artifacts/linux-ssh.xml
+  exit 0
 fi
 set --
 if [ -n "${E2E_SHARD_INDEX:-}" ]; then

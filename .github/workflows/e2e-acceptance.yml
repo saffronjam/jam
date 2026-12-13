@@ -26,7 +26,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - id: plan
         run: |
-          count=8
+          count=14
           echo "count=$count" >> "$GITHUB_OUTPUT"
           matrix=$(jq -cn --argjson n "$count" '[range($n) | {shard: ., count: $n}] + [{shard:"transport"}]')
           echo "shards=$matrix" >> "$GITHUB_OUTPUT"
@@ -101,6 +101,23 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/setup-macos
       - uses: ./.github/actions/compile-desktop-fixtures
+  guest:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Boot the Linux guest once before any SSH connection
+        run: |
+          brew list qemu >/dev/null 2>&1 || brew install qemu
+          bash scripts/e2e/macos-guest.sh boot
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: macos-guest
+          path: ${{ runner.temp }}/guest.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
   wayland:
     runs-on: ubuntu-24.04
     steps:
@@ -123,20 +140,34 @@ jobs:
           path: ${{ runner.temp }}/wayland.tar.zst
           compression-level: 0
           if-no-files-found: error
+  package-linux:
+    needs: [compile-linux, servers]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/package-desktop-fixtures
+  package-macos:
+    needs: [compile-macos, servers]
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: ./.github/actions/package-desktop-fixtures
   linux-tests:
-    needs: [trust, compile-linux, servers, wayland]
+    needs: [trust, package-linux, wayland]
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       ref: ${{ inputs.ref }}
-      platform: linux
       shards: ${{ needs.trust.outputs.shards }}
       runner: ubuntu-24.04
   macos-tests:
-    needs: [trust, compile-macos, servers]
+    needs: [trust, package-macos, guest]
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       ref: ${{ inputs.ref }}
-      platform: macos
       shards: ${{ needs.trust.outputs.shards }}
       runner: macos-26
   reconcile:

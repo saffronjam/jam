@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 
 from prepare_variant import prepare
 
@@ -58,11 +59,14 @@ def compile_servers(base, target):
         shutil.copy2(source / "fixture-variant.json", directory / f"fixture-variant-{arch}.json")
 
 
-def compile_variant(sources, version, broken, archive):
+def compile_variant(sources, version, broken, archive, scratch):
     name = "rollback" if broken else version
     source, env = prepare_source(sources, name, version, failing_daemon=broken)
     files = ["Cargo.toml", "fixture-variant.json", "build/DEPENDENCIES.txt"]
     if MAC:
+        # Only Rust differs across the three installations. Keep the Swift
+        # object private to this build, then link it against each native library.
+        env["JAM_FIXTURE_SWIFT_DIR"] = scratch
         run("scripts/release/build-macos.sh", "--compile-only", "--fixture-services", cwd=source, env=env)
         files += ["apps/macos/.build/release/Jam", "build/signed-server",
                   "build/remote", "target/release/examples/snapshot_fixture"]
@@ -114,9 +118,10 @@ def main():
         return compile_servers(base, target)
     if args.stage == "compile":
         run("cargo", "fetch", "--locked")
-        with tarfile.open(ARCHIVE, "w", dereference=True) as archive:
+        with (tempfile.TemporaryDirectory(dir=ROOT / "build") as scratch,
+              tarfile.open(ARCHIVE, "w", dereference=True) as archive):
             for version, broken in variants:
-                compile_variant(ROOT / ".cache/variants", version, broken, archive)
+                compile_variant(ROOT / ".cache/variants", version, broken, archive, scratch)
         return
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     sources = ROOT / "build/desktops"

@@ -36,9 +36,10 @@ The release workflow pins its own source revision and verifies production packag
 The desktop jobs check the same revision and consume signed test releases from that run.
 `scripts/e2e/release_fixtures.py` compiles the desktop and server variants independently.
 The packaging step verifies their identities and signs the installations. Each platform
-runs eight desktop batches, balancing SSH guests and scenario steps. Local cases
-run first so they overlap with guest startup. The independent SSH transport suite
-runs in parallel with the desktop batches.
+runs 14 desktop batches. The planner accounts for the higher cost of SSH on an
+emulated guest, installation changes, and scenario steps. Standalone input and
+stock release checks run while the apps build. Each platform runs its SSH transport
+and dependency checks alongside the desktop batches.
 Reconciliation compares every shard's XML with its planned IDs, platform, producer and
 source revision. A selected local run cannot supply complete CI evidence.
 
@@ -86,11 +87,12 @@ matching manifest for service and upgrade cases. Without an explicit installatio
 the runner builds the local app. Use a disposable login for physical input and display
 tests. They change focus, input sources and display scale, then restore them.
 
-During a desktop batch, a digest-checked Debian image boots alongside the first
-local checks. The harness checkpoints the guest before its first SSH connection.
-Each SSH test restores a private copy with a new loopback port. A focused test
-can boot directly. Locally the template and key live only for the process.
-Each runner owns its own clean template.
+CI boots the pinned Debian image once alongside compilation and takes a snapshot
+before the first SSH connection. The snapshot contains a disposable fixture key
+and stays within the run as a one-day artifact. Each Mac runner verifies the image
+digest and QEMU version before restoring it. Each test gets a new writable copy
+and loopback port. Local batches overlap guest boot with the first local checks.
+A focused test can boot directly. Local templates live only for the test process.
 Swift observers compile once per process.
 
 ## Fixture contract

@@ -5,9 +5,6 @@ on:
       ref:
         type: string
         required: true
-      platform:
-        type: string
-        required: true
       shards:
         type: string
         required: true
@@ -17,46 +14,7 @@ on:
 permissions:
   contents: read
 jobs:
-  package:
-    runs-on: ${{ inputs.runner }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: ./.github/actions/setup-macos
-        if: runner.os == 'macOS'
-      - name: Select OpenSSL for fixture signatures
-        if: runner.os == 'macOS'
-        run: |
-          brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
-          echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: fixture-release-trust
-          path: build/e2e-trust
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: fixture-remote-*
-          merge-multiple: true
-          path: build/e2e-input
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: compiled-${{ runner.os }}
-          path: build
-      - name: Package and sign the baseline, update and rollback installations
-        run: python3 scripts/e2e/release_fixtures.py package
-      - shell: bash
-        run: git rev-parse HEAD > build/e2e-input/source-revision
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: releases-${{ inputs.platform }}
-          path: |
-            build/e2e-input/
-            !build/e2e-input/**/remote/**
-          compression-level: 0
-          if-no-files-found: error
   desktop:
-    needs: package
     strategy:
       fail-fast: false
       matrix:
@@ -110,8 +68,13 @@ jobs:
           path: .cache/e2e-bundle/trust
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: releases-${{ inputs.platform }}
+          name: releases-${{ runner.os }}
           path: .cache/e2e-bundle/releases
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: runner.os == 'macOS'
+        with:
+          name: macos-guest
+          path: ${{ runner.temp }}
       - name: Verify the managed fixture installation
         shell: bash
         run: |
@@ -136,43 +99,31 @@ jobs:
               --vm-firmware "$(brew --prefix qemu)/share/qemu/edk2-aarch64-code.fd"
             )
           else
-            mkdir -p build/fixture-server build/linux
+            mkdir -p build/linux
             tar -xzf .cache/e2e-bundle/releases/v0.0.4/Jam-v0.0.4-linux-desktop-x86_64.tar.gz --strip-components=1 -C build/linux
-            tar -xzf .cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz -C build/fixture-server
+            if [[ "$E2E_SHARD_INDEX" == transport ]]; then
+              mkdir -p build/fixture-server
+              tar -xzf .cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz -C build/fixture-server
+            fi
             exit 0
           fi
           python3 e2e/fixtures/build_bundle.py .cache/current-bundle \
             --trust .cache/e2e-bundle/trust --releases .cache/e2e-bundle/releases "${ssh_fixture[@]}"
+          bash scripts/e2e/macos-guest.sh restore
       - name: Verify external provider and release dependencies
-        if: runner.os == 'macOS' && matrix.shard == 0
+        if: runner.os == 'macOS' && matrix.shard == 'transport'
         shell: bash
         run: |
           .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
             --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
             --fixture-bundle .cache/current-bundle/manifest.json --junitxml=e2e/artifacts/dependencies.xml
-      - name: Verify native accessibility, event delivery and screen capture
-        if: runner.os == 'macOS'
-        run: |
-          PYTHONPATH=e2e .cache/e2e-bootstrap/bin/uv run --project e2e --locked python -c \
-            'from jam_e2e.macos import preflight; preflight()'
-      - name: Check native input, display and process attachment
-        if: runner.os == 'macOS' && matrix.shard == 0
+      - name: Check native process attachment
+        if: runner.os == 'macOS' && matrix.shard == 'transport'
         run: |
           .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml \
-            e2e/native_checks/test_macos_input.py e2e/native_checks/test_macos_attachment.py \
+            e2e/native_checks/test_macos_attachment.py \
             --app "$PWD/.cache/e2e-bundle/installation/Jam.app" --platform macos \
             --artifacts-dir e2e/artifacts/probe --junitxml=e2e/artifacts/probe.xml
-      - name: Check the published installation
-        if: runner.os == 'macOS' && matrix.shard == 1
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v0.0.18 --repo saffronjam/jam --pattern Jam-v0.0.18-macos-arm64.zip --dir .cache/stock
-          ditto -xk .cache/stock/Jam-v0.0.18-macos-arm64.zip .cache/stock
-          codesign --verify --deep --strict .cache/stock/Jam.app
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/installed \
-            --app "$PWD/.cache/stock/Jam.app" --platform macos \
-            --artifacts-dir e2e/artifacts/stock --junitxml=e2e/artifacts/stock.xml
       - name: Exercise macOS SSH and systemd persistence
         if: runner.os == 'macOS' && matrix.shard == 'transport'
         run: |

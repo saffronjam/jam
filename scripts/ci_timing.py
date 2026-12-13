@@ -12,8 +12,9 @@ def durations(jobs):
     times = {}
     runners = 0
     limits = []
+    nested_packages = set()
     for job in jobs:
-        if job["status"] != "completed" or job["conclusion"] == "skipped":
+        if job["status"] != "completed" or job["conclusion"] == "skipped" or job["name"] == "validation":
             continue
         start, end = [datetime.fromisoformat(job[key].replace("Z", "+00:00"))
                       for key in ("started_at", "completed_at")]
@@ -27,7 +28,10 @@ def durations(jobs):
         if node == "desktop" and len(name) > 1:
             node = name[-2]
         elif node == "package" and len(name) > 1:
+            # Older runs put packaging *after* environment setup. Preserve
+            # their actual dependency graph when comparing measurements.
             node = "package-" + name[-2].removesuffix("-tests")
+            nested_packages.add(node)
         times[node] = max(times.get(node, 0), seconds)
 
     if not limits:
@@ -37,12 +41,16 @@ def durations(jobs):
         "servers": ("trust",),
         "compile-linux": ("trust",),
         "compile-macos": ("trust",),
-        "package-linux": ("compile-linux", "servers", "wayland"),
+        "package-linux": ("compile-linux", "servers"),
         "package-macos": ("compile-macos", "servers"),
-        "linux-tests": ("package-linux",),
-        "macos-tests": ("package-macos",),
+        "linux-tests": ("package-linux", "wayland"),
+        "macos-tests": ("package-macos", "guest"),
         "reconcile": ("linux-tests", "macos-tests"),
     }
+
+    if "package-linux" in nested_packages:
+        dependencies["package-linux"] += ("wayland",)
+        dependencies["linux-tests"] = ("package-linux",)
 
     def chain(node):
         if node not in times:

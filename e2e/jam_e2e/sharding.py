@@ -14,7 +14,20 @@ class AcceptanceFailed(ValueError):
         self.report = report
 
 
-def partition(ids, index, count):
+def estimate(case, platform):
+    # Approximate setup and step costs from installed-app JUnit durations.
+    # A restored, emulated Debian peer still takes longer than a local container.
+    fixture = (case.fixture or "") if case else ""
+    remote = fixture.startswith(("remote-", "update-required", "usage-remote-"))
+    weight = 5 + (len(case.steps) if case else 0)
+    if remote:
+        weight += 40 if platform == "macos" else 5
+    if fixture.startswith("update-"):
+        weight += 10
+    return remote, weight
+
+
+def partition(ids, index, count, platform):
     if len(ids) != len(set(ids)) or not ids:
         raise ValueError("Catalog must be nonempty and unique")
     if type(index) is not int or type(count) is not int:
@@ -26,27 +39,23 @@ def partition(ids, index, count):
     # Start with the longest SSH journeys. Each batch gets a similar number of
     # guests, then local cases fill the remaining gaps in estimated work.
     known = {case.id: case for case in CASES}
+    costs = {key: estimate(known.get(key), platform) for key in ids}
     loads = [0] * count
     guests = [0] * count
     assigned = {}
-    def cost(key):
-        case = known.get(key)
-        remote = case and (case.fixture or "").startswith(("remote-", "update-required", "usage-remote-"))
-        return bool(remote), 4 + (len(case.steps) if case else 0)
-
-    for key in sorted(ids, key=cost, reverse=True):
-        remote, weight = cost(key)
+    for key in sorted(ids, key=costs.__getitem__, reverse=True):
+        remote, weight = costs[key]
         batch = min(range(count), key=lambda i: (guests[i] if remote else 0, loads[i]))
         assigned[key] = batch
         loads[batch] += weight
         guests[batch] += int(remote)
-    # Run every local case while the Mac guest boots. Keep catalog order
+    # Local runs can boot a guest during the first cases. Keep catalog order
     # within each group so JUnit and the planned receipt agree exactly.
-    return sorted((key for key in ids if assigned[key] == index), key=lambda key: cost(key)[0])
+    return sorted((key for key in ids if assigned[key] == index), key=lambda key: costs[key][0])
 
 
 def manifest(ids, index, count, platform, revision, producer):
-    selected = partition(ids, index, count)
+    selected = partition(ids, index, count, platform)
     if not revision or not producer:
         raise ValueError("Shard evidence requires source and fixture identities")
     return dict(schema=1, platform=platform, revision=revision, producer=producer,
