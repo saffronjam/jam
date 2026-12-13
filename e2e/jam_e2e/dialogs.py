@@ -87,9 +87,11 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
                 lambda value: 0 if value >= 210 else 255)))
         for variant, pixels in inputs:
             stem = prefix + variant + "-ocr"
-            pixels.save(root / (stem + ".png"))
+            # Leptonica on macOS cannot reopen a PNG via the /tmp symlink.
+            image_path = (root / (stem + ".png")).resolve()
+            pixels.save(image_path)
             result = subprocess.run(
-                [executable, str(root / (stem + ".png")), "stdout", "-l", "eng", "--psm",
+                [executable, str(image_path), "stdout", "-l", "eng", "--psm",
                  mode or ("6" if terminal else "11"), "tsv"],
                 check=True, capture_output=True, text=True, timeout=15,
             )

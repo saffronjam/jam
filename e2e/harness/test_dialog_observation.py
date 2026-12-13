@@ -1,6 +1,7 @@
 """A native alert's first animation frame must not freeze the OCR crop."""
 
 import io
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -30,7 +31,11 @@ def test_sheet_count_uses_dialog_ownership(tmp_path):
 
 
 def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, monkeypatch):
-    ui = Desktop("macos", "unused", Mock(), SimpleNamespace(repo=tmp_path))
+    physical = tmp_path / "private"
+    physical.mkdir()
+    temporary_alias = tmp_path / "temporary"
+    temporary_alias.symlink_to(physical, target_is_directory=True)
+    ui = Desktop("macos", "unused", Mock(), SimpleNamespace(repo=temporary_alias))
     ui.session = Mock()
     png = io.BytesIO()
     Image.new("RGB", (1024, 768), "white").save(png, format="PNG")
@@ -46,6 +51,7 @@ def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, mo
     monkeypatch.setattr(dialogs.shutil, "which", lambda name: "/fixture/tesseract")
 
     def ocr(command, **kwargs):
+        assert Path(command[1]).parent == physical.resolve()
         with Image.open(command[1]) as image:
             expanded = image.size == (744, 488)
         header = "level\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\ttext\n"
@@ -59,7 +65,7 @@ def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, mo
     assert ui.dialog_pid == 456 and ui.dialog_primary == {123}
     assert ui.session.get_screenshot_as_png.call_count == 2
     assert ui.dialog_window.call_count == 3
-    with Image.open(tmp_path / "dialog-window.png") as crop:
+    with Image.open(physical / "dialog-window.png") as crop:
         assert crop.size == (372, 244)
     ui.session.execute.assert_not_called()  # Observation never repeats an input action.
 
