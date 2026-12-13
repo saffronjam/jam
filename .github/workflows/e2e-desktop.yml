@@ -81,8 +81,6 @@ jobs:
             app="$PWD/.cache/e2e-bundle/installation/Jam.app"
             ditto -xk .cache/e2e-bundle/releases/v0.0.4/Jam-v0.0.4-macos-arm64.zip "$(dirname "$app")"
             codesign --verify --deep --strict "$app"
-            echo "E2E_CLI=$app/Contents/Resources/bin/jam" >> "$GITHUB_ENV"
-            echo "E2E_DAEMON=$app/Contents/MacOS/jamd" >> "$GITHUB_ENV"
             ssh_fixture=(
               --remote-archive "$PWD/.cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-aarch64.tar.gz"
               --remote-legacy-archive "$PWD/.cache/previous-server/jam-v0.0.4-linux-aarch64.tar.gz"
@@ -107,27 +105,11 @@ jobs:
           python3 e2e/fixtures/build_bundle.py .cache/current-bundle \
             --trust .cache/e2e-bundle/trust --releases .cache/e2e-bundle/releases "${ssh_fixture[@]}"
           bash scripts/e2e/macos-guest.sh restore
-      - name: Verify external provider and release dependencies
-        if: runner.os == 'macOS' && matrix.shard == 'transport'
-        shell: bash
-        run: |
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
-            --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
-            --fixture-bundle .cache/current-bundle/manifest.json --junitxml=e2e/artifacts/dependencies.xml
-      - name: Check native process attachment
+      - name: Exercise macOS SSH, provider dependencies and native attachment
         if: runner.os == 'macOS' && matrix.shard == 'transport'
         run: |
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml \
-            e2e/native_checks/test_macos_attachment.py \
-            --app "$PWD/.cache/e2e-bundle/installation/Jam.app" --platform macos \
-            --artifacts-dir e2e/artifacts/probe --junitxml=e2e/artifacts/probe.xml
-      - name: Exercise macOS SSH and systemd persistence
-        if: runner.os == 'macOS' && matrix.shard == 'transport'
-        run: |
-          .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/transport \
-            --cli "$E2E_CLI" --daemon "$E2E_DAEMON" \
-            --fixture-bundle .cache/current-bundle/manifest.json \
-            --artifacts-dir e2e/artifacts/macos-ssh --junitxml=e2e/artifacts/macos-ssh.xml
+          bash scripts/e2e/macos-transport.sh "$PWD/.cache/e2e-bundle/installation/Jam.app" \
+            "$PWD/.cache/current-bundle/manifest.json"
       - name: Run the isolated Linux tests or the macOS desktop batch
         if: runner.os == 'Linux' || matrix.shard != 'transport'
         shell: bash
