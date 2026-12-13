@@ -969,9 +969,6 @@ INTEGRATION = [
             ("count", "workspaces", 2),
         ],
     ),
-    ("GIT-001", "git-diff", [("visible", "+3"), ("visible", "−2")]),
-    ("GIT-002", "github-review", [("visible", "#42")]),
-    ("GIT-003", "gitlab-review", [("visible", "!42")]),
     (
         "AGENT-006",
         "provider-detected",

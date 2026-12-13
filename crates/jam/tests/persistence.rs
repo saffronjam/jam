@@ -12,10 +12,15 @@ struct Daemon {
 }
 impl Daemon {
     fn start() -> Self {
+        Self::start_with(|_, _| {})
+    }
+    fn start_with(configure: impl FnOnce(&mut Command, &std::path::Path)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let socket = dir.path().join("jamd.sock");
-        let child = Self::launch(&socket, dir.path());
+        let mut command = Self::command(&socket, dir.path());
+        configure(&mut command, dir.path());
+        let child = command.spawn().unwrap();
         let d = Self { child, dir, socket };
         d.until(|| {
             matches!(
@@ -26,13 +31,16 @@ impl Daemon {
         d
     }
     fn launch(socket: &std::path::Path, dir: &std::path::Path) -> Child {
-        Command::new(env!("CARGO_BIN_EXE_jamd"))
+        Self::command(socket, dir).spawn().unwrap()
+    }
+    fn command(socket: &std::path::Path, dir: &std::path::Path) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jamd"));
+        command
             .env("JAM_SOCKET", socket)
             .env("JAM_STATE_DIR", dir.join("state"))
             .env("TMPDIR", dir)
-            .env("SHELL", "/bin/sh")
-            .spawn()
-            .unwrap()
+            .env("SHELL", "/bin/sh");
+        command
     }
     #[track_caller]
     fn until(&self, mut check: impl FnMut() -> bool) {
@@ -3144,4 +3152,87 @@ fn hosted_preview_cleanup_recovers_after_daemon_crash() {
     });
     d.until(|| !running(pid) && !receipt.exists());
     assert!(d.state().panes.iter().all(|p| p.links.is_empty()));
+}
+
+#[test]
+fn git_summary_matches_native_workspace_rows() {
+    // Exercise both public hosting CLI protocols without using the developer's credentials.
+    let daemon = Daemon::start_with(|command, root| {
+        let bin = root.join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        for name in ["gh", "glab"] {
+            let path = bin.join(name);
+            std::fs::write(&path, include_bytes!("fixtures/review_provider.py")).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        command
+            .env("HOME", root)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+    });
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../e2e/git-summaries.json")).unwrap();
+    for case in cases {
+        let repo = daemon.dir.path().join(case["id"].as_str().unwrap());
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .current_dir(&repo)
+                .env("HOME", daemon.dir.path())
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        };
+        git(&["init", "-b", "main"]);
+        let tracked = repo.join("tracked.txt");
+        std::fs::write(&tracked, "first\nsecond\n").unwrap();
+        git(&["add", "tracked.txt"]);
+        git(&[
+            "-c",
+            "user.name=Jam",
+            "-c",
+            "user.email=fixture@example.org",
+            "commit",
+            "-m",
+            "Fixture",
+        ]);
+        if let Some(provider) = case["summary"]["review"]["provider"].as_str() {
+            git(&[
+                "remote",
+                "add",
+                "origin",
+                &format!("https://{provider}.com/fixture/project.git"),
+            ]);
+        } else {
+            std::fs::write(&tracked, "one\ntwo\nthree\n").unwrap();
+        }
+        let name = case["id"].as_str().unwrap();
+        let Message::State(state) = daemon.request(Request::CreateWorkspace {
+            path: repo.display().to_string(),
+            name: name.into(),
+        }) else {
+            panic!("failed to create {name}")
+        };
+        let workspace = &state.workspaces.iter().find(|w| w.name == name).unwrap().id;
+        daemon.until(|| {
+            let Message::GitSummary(summary) = daemon.request(Request::GitSummary {
+                workspace: workspace.clone(),
+            }) else {
+                panic!("missing git summary for {name}")
+            };
+            if summary.review.is_none() && case["summary"].get("review").is_some() {
+                return false;
+            }
+            assert_eq!(
+                serde_json::to_value(summary).unwrap(),
+                case["summary"],
+                "{name}"
+            );
+            true
+        });
+    }
 }

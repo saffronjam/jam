@@ -90,6 +90,7 @@ struct WorktreeListFixture: View {
     let previewsOnly = CommandLine.arguments.contains("--previews-only")
     if !workspaceOnly && !previewsOnly {
       try checkDeliveryLabels()
+      try checkGitSummaryLabels()
       try checkControls()
     }
     if !CommandLine.arguments.contains("--controls-only") {
@@ -2435,6 +2436,35 @@ struct WorktreeListFixture: View {
     print(
       "Native worktree navigation: median \(durations[durations.count / 2]) ms, p95 \(durations[95]) ms; 1,000 rows, no selection reloads."
     )
+  }
+
+  static func checkGitSummaryLabels() throws {
+    struct Scenario: Decodable {
+      struct Summary: Decodable {
+        let added: Int
+        let removed: Int
+        let review: ReviewRequest?
+      }
+      let id: String
+      let summary: Summary
+      let labels: [String]
+    }
+    let source = URL(fileURLWithPath: "e2e/git-summaries.json")
+    let cases = try JSONDecoder().decode([Scenario].self, from: Data(contentsOf: source))
+    for item in cases {
+      let summary = item.summary
+      let cell = WorkspaceCell(
+        name: "Fixture", branch: "main", tint: nil, symbol: "folder",
+        diff: GitSummary(added: summary.added, removed: summary.removed, review: summary.review))
+      cell.setFrameSize(NSSize(width: 280, height: 36))
+      cell.layoutSubtreeIfNeeded()
+      let labels = cell.titleRow.subviews.compactMap { view -> String? in
+        guard view !== cell.nameField, !view.isHidden, view.frame.width > 0 else { return nil }
+        return (view as? NSTextField)?.stringValue ?? (view as? NSButton)?.title
+      }
+      assert(labels == item.labels, "Expected \(item.labels), got \(labels)")
+      print("Passed \(item.id)")
+    }
   }
 
   static func checkReviewBadge(store: Store, window: NSWindow) throws {

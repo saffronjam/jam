@@ -1,7 +1,7 @@
+#!/usr/bin/env python3
 """Hosting CLI protocol simulator; it performs no network requests."""
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -12,8 +12,6 @@ def main():
     if sys.argv[1:6] != ["api", "--hostname", host, "--method", "GET"] or len(sys.argv) != 7:
         raise SystemExit("Unexpected hosting CLI request")
     route = sys.argv[-1]
-    with (Path(os.environ["HOME"]) / "review-events.jsonl").open("a") as log:
-        log.write(json.dumps({"tool": tool, "route": route}) + "\n")
     if tool == "gh":
         if route == "repos/fixture/project":
             value = {"full_name": "fixture/project"}

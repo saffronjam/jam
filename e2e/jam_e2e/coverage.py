@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def native_cases():
-    return [case["id"] for name in ("task-states.json", "shortcut-states.json")
+    return [case["id"] for name in ("task-states.json", "shortcut-states.json", "git-summaries.json")
             for case in json.loads((ROOT / name).read_text())]
 
 

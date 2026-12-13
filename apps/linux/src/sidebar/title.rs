@@ -138,3 +138,36 @@ fn compact(n: u64) -> String {
     };
     format!("{}{suffix}", digits.trim_end_matches(".0"))
 }
+
+#[gtk::test]
+fn git_summary_labels() {
+    adw::init().unwrap();
+    let row = WorkspaceTitle::new("Fixture");
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../../e2e/git-summaries.json")).unwrap();
+    for case in cases {
+        let summary = serde_json::from_value(case["summary"].clone()).unwrap();
+        row.set_summary(Some(&summary));
+        row.allocate(280, 32, -1, None);
+        let mut labels = Vec::new();
+        let imp = row.imp();
+        if imp.counts.is_child_visible() {
+            for widget in imp.counts.observe_children().iter::<glib::Object>() {
+                let text = widget.unwrap().downcast::<gtk::Label>().unwrap();
+                labels.push(text.text().to_string());
+            }
+        }
+        if imp.review.is_child_visible() {
+            let link = imp
+                .review
+                .first_child()
+                .unwrap()
+                .downcast::<gtk::LinkButton>()
+                .unwrap();
+            assert_eq!(link.uri(), summary.review.unwrap().url);
+            labels.push(link.label().unwrap().to_string());
+        }
+        assert_eq!(serde_json::json!(labels), case["labels"]);
+        println!("Passed {}", case["id"].as_str().unwrap());
+    }
+}

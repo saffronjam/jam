@@ -27,6 +27,13 @@ class VerifyTests(unittest.TestCase):
             call("bash", "scripts/linux-ui-test", "LAYOUT-003"),
         ])
 
+    def test_git_labels_also_verify_the_live_daemon_response(self):
+        self.assertEqual(self.invoke("GIT-001", "GIT-003"), [
+            call("cargo", "test", "--locked", "-p", "jam", "--test", "persistence", "--", "--exact",
+                 "git_summary_matches_native_workspace_rows"),
+            call("just", "test", "native"),
+        ])
+
     def test_signed_fixture_build_is_only_requested_when_needed(self):
         self.assertEqual(self.invoke("REMOTE-014", "UPDATE-007"), [
             call("bash", "scripts/linux-ui-test", "--with-release-fixtures", "REMOTE-014", "UPDATE-007"),

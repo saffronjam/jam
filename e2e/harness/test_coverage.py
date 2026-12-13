@@ -10,6 +10,7 @@ def test_every_behavior_has_executable_coverage():
     assert owners["BIND-009"] == owners["BIND-013"] == "native"
     assert owners["BIND-001"] == "desktop"
     assert owners["TERM-005"] == "pty"
+    assert all(owners[key] == "native" for key in ("GIT-001", "GIT-002", "GIT-003"))
     assert owners["COORD-001"] == "native"
     assert owners["COORD-012"] == "desktop"
     assert len(owners) == len({case for row in ledger["behaviors"] for case in row["cases"]})

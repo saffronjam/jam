@@ -67,6 +67,8 @@ def main():
             run("just", "test", "mac-ssh")
     tests = persistence_tests()
     selected = [tests[key] for key in args.cases if key in tests]
+    if any(key.startswith("GIT-") for key in args.cases):
+        selected.append("git_summary_matches_native_workspace_rows")
     if selected:
         run("cargo", "test", "--locked", "-p", "jam", "--test", "persistence", "--", "--exact", *selected)
     if not args.cases or any(owners[key] == "native" for key in args.cases):

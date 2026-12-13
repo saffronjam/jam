@@ -19,8 +19,10 @@ scenario IDs and test suite for each guarantee. Edit `e2e/coverage.json` alongsi
 executable checks. Each ID must have one owner. A behavior can involve multiple suites.
 PTY test IDs come from named Rust integration tests in `crates/jam/tests/persistence.rs`.
 Each one uses the real daemon and a fresh shell. Native tests on both platforms consume
-`e2e/task-states.json` and `e2e/shortcut-states.json`. Both runners check that every case
-ran exactly once. A focused native ID runs the containing native suite.
+`e2e/task-states.json`, `e2e/shortcut-states.json` and `e2e/git-summaries.json`.
+Both runners check that every case ran exactly once. A focused native ID runs the
+containing native suite. Git cases also compare the summaries with a real daemon
+reading temporary repositories through the GitHub and GitLab CLI fixtures.
 
 Installed journeys live in `e2e/jam_e2e/cases.py`. They exercise real input and inspect
 the resulting window, terminal, OS, server and filesystem. Each case gets private
