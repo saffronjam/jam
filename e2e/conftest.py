@@ -73,8 +73,8 @@ def pytest_collection_modifyitems(config, items):
     folder = Path(config.getoption("--artifacts-dir"))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "shard.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    selected = set(receipt["selected"])
-    items[:] = [item for key, item in zip(ids, items, strict=True) if key in selected]
+    by_id = dict(zip(ids, items, strict=True))
+    items[:] = [by_id[key] for key in receipt["selected"]]
 
 
 def pytest_deselected(items):

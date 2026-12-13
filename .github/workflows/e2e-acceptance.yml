@@ -26,9 +26,10 @@ jobs:
           ref: ${{ inputs.ref }}
       - id: plan
         run: |
-          count=4
+          count=8
           echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "shards=$(jq -cn --argjson n "$count" '[range($n)]')" >> "$GITHUB_OUTPUT"
+          matrix=$(jq -cn --argjson n "$count" '[range($n) | {shard: ., count: $n}] + [{shard:"transport"}]')
+          echo "shards=$matrix" >> "$GITHUB_OUTPUT"
       - name: Generate per-run fixture trust
         run: python3 e2e/fixtures/prepare_trust.py build/e2e-trust
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

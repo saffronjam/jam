@@ -36,7 +36,9 @@ The release workflow pins its own source revision and verifies production packag
 The desktop jobs check the same revision and consume signed test releases from that run.
 `scripts/e2e/release_fixtures.py` compiles the desktop and server variants independently.
 The packaging step verifies their identities and signs the installations. Each platform
-runs four batches, balancing the number of SSH guests and the number of steps.
+runs eight desktop batches, balancing SSH guests and scenario steps. Local cases
+run first so they overlap with guest startup. The independent SSH transport suite
+runs in parallel with the desktop batches.
 Reconciliation compares every shard's XML with its planned IDs, platform, producer and
 source revision. A selected local run cannot supply complete CI evidence.
 
@@ -88,7 +90,7 @@ During a desktop batch, a digest-checked Debian image boots alongside the first
 local checks. The harness checkpoints the guest before its first SSH connection.
 Each SSH test restores a private copy with a new loopback port. A focused test
 can boot directly. Locally the template and key live only for the process.
-In CI the transport and UI suites share one clean template per runner.
+Each runner owns its own clean template.
 Swift observers compile once per process.
 
 ## Fixture contract

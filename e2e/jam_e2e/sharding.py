@@ -40,7 +40,9 @@ def partition(ids, index, count):
         assigned[key] = batch
         loads[batch] += weight
         guests[batch] += int(remote)
-    return [key for key in ids if assigned[key] == index]
+    # Run every local case while the Mac guest boots. Keep catalog order
+    # within each group so JUnit and the planned receipt agree exactly.
+    return sorted((key for key in ids if assigned[key] == index), key=lambda key: cost(key)[0])
 
 
 def manifest(ids, index, count, platform, revision, producer):

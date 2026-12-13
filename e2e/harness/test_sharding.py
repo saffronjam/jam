@@ -112,16 +112,17 @@ def test_real_pytest_shards_execute_the_entire_missing_app_contract(tmp_path):
     assert rejected.value.report["passed"] == rejected.value.report["skipped"] == 0
 
 
-def test_long_and_remote_journeys_are_balanced_without_reordering_the_catalog():
+def test_long_and_remote_journeys_are_balanced_with_local_work_before_guest_use():
     from jam_e2e.cases import CASES
 
     ids = [case.id for case in CASES]
     remote = {c.id for c in CASES if (c.fixture or "").startswith(
         ("remote-", "update-required", "usage-remote-"))}
-    for count in (2, 4):
+    for count in (2, 4, 8):
         batches = [partition(ids, i, count) for i in range(count)]
         assert sorted(key for batch in batches for key in batch) == sorted(ids)
-        assert all(batch == sorted(batch, key=ids.index) for batch in batches)
+        for batch in batches:
+            assert batch == sorted(batch, key=lambda key: (key in remote, ids.index(key)))
         peers = [len(remote.intersection(batch)) for batch in batches]
         assert max(peers) - min(peers) <= 1
         steps = [sum(len(c.steps) for c in CASES if c.id in batch) for batch in batches]

@@ -21,12 +21,13 @@ if [ "${E2E_SHARD_INDEX:-0}" = 0 ]; then
     --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
     --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
     --artifacts-dir e2e/artifacts/linux-native --junitxml=e2e/artifacts/linux-native.xml
-elif [ "${E2E_SHARD_INDEX:-1}" = 1 ]; then
+elif [ "$E2E_SHARD_INDEX" = transport ]; then
   /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/transport \
     --cli /work/build/linux/bin/jam --daemon /work/build/linux/bin/jamd \
     --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
     --artifacts-dir e2e/artifacts/linux-ssh --junitxml=e2e/artifacts/linux-ssh.xml
-elif [ "$E2E_SHARD_INDEX" = 2 ]; then
+    exit 0
+elif [ "$E2E_SHARD_INDEX" = 1 ]; then
   /opt/atspi/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/checks \
     --cli /work/build/fixture-server/jam --daemon /work/build/fixture-server/jamd \
     --fixture-bundle /work/.cache/linux-desktop-bundle/manifest.json \
