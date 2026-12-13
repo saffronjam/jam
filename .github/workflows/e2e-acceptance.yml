@@ -114,8 +114,7 @@ jobs:
           persist-credentials: false
       - name: Build the isolated Linux desktop and SSH environment
         run: |
-          docker build --memory=2g --build-arg TEST_UID="$(id -u)" -t jam-e2e-wayland e2e/environments/linux
-          docker build --memory=2g -f e2e/environments/linux/Dockerfile.acceptance -t jam-e2e-acceptance e2e/environments/linux
+          docker build --memory=2g --build-arg TEST_UID="$(id -u)" -t jam-e2e-acceptance e2e/environments/linux
           docker save jam-e2e-acceptance | zstd -T0 -1 > "$RUNNER_TEMP/wayland.tar.zst"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

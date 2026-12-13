@@ -13,6 +13,7 @@ RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture
       xorg-x11-server-Xvfb \
       ruby ruby-bundled-gems which libcap procps-ng dbus-daemon dbus-tools pipewire wireplumber \
       mesa-dri-drivers mesa-vulkan-drivers dejavu-sans-fonts vulkan-loader \
+      webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav openssh-clients openssl \
       tesseract tesseract-langpack-eng \
     && dnf clean all \
     && if ! command -v ruby >/dev/null; then ln -s /usr/bin/ruby-mri /usr/local/bin/ruby; fi
@@ -33,11 +34,16 @@ RUN protocol="$(pkg-config --variable=pkgdatadir wayland-protocols)/staging/ext-
 COPY headless_screenshot.py /usr/local/share/selenium-webdriver-at-spi/headless_screenshot.py
 COPY run-wayland.sh /usr/local/bin/jam-e2e-wayland-run
 RUN chmod 755 /usr/local/bin/jam-e2e-wayland-run
+COPY native_launch.py /usr/local/share/selenium-webdriver-at-spi/native_launch.py
+COPY native-launch.patch /opt/native-launch.patch
+COPY input-ticks.patch /opt/input-ticks.patch
 COPY upstream /opt/atspi-src
 RUN test "$(git -C /opt/atspi-src rev-parse HEAD)" = "$ATSPI_REV" \
     && /opt/atspi/bin/pip install -r /opt/atspi-src/requirements.txt \
     && touch /tmp/selenium-requirements-installed \
     && git -C /opt/atspi-src apply --unidiff-zero /opt/allow-gtk.patch \
+    && git -C /opt/atspi-src apply /opt/native-launch.patch \
+    && git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
     && ruby -c /opt/atspi-src/run.rb \
     && /opt/atspi/bin/python -m py_compile /opt/atspi-src/selenium-webdriver-at-spi.py /usr/local/share/selenium-webdriver-at-spi/gtk_geometry.py \
     && PATH="/opt/atspi/bin:$PATH" cmake -S /opt/atspi-src -B /opt/atspi-build -G Ninja \
@@ -58,17 +64,6 @@ RUN ruby -rfileutils -rlogger -rshellwords -rtmpdir -rnet/http -e 'puts RUBY_VER
     && command -v ibus-daemon \
     && command -v ibus \
     && /opt/atspi/bin/flask --version
-# Native GTK file previews use the desktop's WebKit and GStreamer backends.
-RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates \
-      install -y --setopt=install_weak_deps=False webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav \
-    && dnf clean all
-COPY native_launch.py /usr/local/share/selenium-webdriver-at-spi/native_launch.py
-COPY native-launch.patch /opt/native-launch.patch
-COPY input-ticks.patch /opt/input-ticks.patch
-RUN git -C /opt/atspi-src apply /opt/native-launch.patch \
-    && git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
-    && cmake --build /opt/atspi-build --parallel 1 \
-    && cmake --install /opt/atspi-build
 USER tester
 WORKDIR /work
 ENTRYPOINT ["jam-e2e-wayland-run"]

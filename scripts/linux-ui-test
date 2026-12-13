@@ -26,7 +26,9 @@ fi
 
 build=(podman build --layers --jobs=1 --memory=2g --cpu-period=100000 --cpu-quota=200000)
 "${build[@]}" --build-arg "TEST_UID=$(id -u)" -t localhost/jam-e2e-wayland "$environment"
-"${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+build_desktop_sdk() {
+    "${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+}
 
 # Build against the runner's libraries so newer hosts can use the same image.
 toolchain=$(rustc --print sysroot)
@@ -56,8 +58,32 @@ if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI
     fi
 fi
 if [[ $prepare_releases == true ]]; then
-    source scripts/e2e/linux-parity-fixtures
-    prepare_linux_parity_fixtures
+    revision=$(git rev-parse HEAD)
+    trust_key=$(cat "$trust/ca.pem" "$trust/update-public-key.hex" | sha256sum | cut -c1-16)
+    root="$stage/releases-$revision-$trust_key"
+    if [[ ! -d "$root" ]]; then
+        podman build --jobs=1 -t localhost/jam-e2e-server-build - < scripts/Remote.Dockerfile
+        build_desktop_sdk
+        python3 scripts/e2e/local_linux.py "$stage" "$revision" "$root" "$toolchain" "$zig"
+    fi
+    legacy="$stage/legacy-server/jam-v0.0.4-linux-x86_64.tar.gz"
+    legacy_digest=0e473b5e361d0cc902c96a21a3d212299c4ff69416c6888eb11318cbfa7c83cb
+    if ! printf '%s  %s\n' "$legacy_digest" "$legacy" | sha256sum --check --status; then
+        mkdir -p "$(dirname "$legacy")"
+        curl --fail --location --retry 2 --output "$legacy.part" \
+            https://github.com/saffronjam/jam/releases/download/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz
+        printf '%s  %s\n' "$legacy_digest" "$legacy.part" | sha256sum --check
+        mv "$legacy.part" "$legacy"
+    fi
+
+    JAM_UI_INSTALLATION="$root/desktop"
+    JAM_UI_RELEASES="$root/releases"
+    JAM_UI_REMOTE_ARCHIVE="$JAM_UI_RELEASES/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_NEXT_ARCHIVE="$JAM_UI_RELEASES/v0.0.5/jam-v0.0.5-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_PREVIOUS_ARCHIVE="$JAM_UI_RELEASES/previous/jam-previous-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_LIMITED_ARCHIVE="$JAM_UI_RELEASES/limited/jam-limited-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_INCOMPATIBLE_ARCHIVE="$JAM_UI_RELEASES/incompatible/jam-incompatible-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_LEGACY_ARCHIVE="$legacy"
 fi
 if [[ -n ${JAM_UI_RELEASES:-} ]]; then
     releases=$(realpath -e "$JAM_UI_RELEASES")
@@ -87,6 +113,7 @@ if [[ -n ${JAM_UI_INSTALLATION:-} ]]; then
     for binary in Jam jam jamd; do test -x "$installation/bin/$binary"; done
     run+=(-v "$installation:/work/build/linux:ro")
 else
+    build_desktop_sdk
     source_tree=$(realpath -e "${JAM_UI_SOURCE:-$PWD}")
     # Cargo uses both source paths and mtimes in its fingerprints. Two archived
     # revisions can have identical mtimes even when their daemon sources differ.
@@ -103,8 +130,6 @@ fi
 seat=localhost/jam-e2e-wayland
 peers=()
 if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
-    seat=localhost/jam-e2e-wayland-ssh
-    "${build[@]}" -f "$environment/Dockerfile.acceptance" -t "$seat" "$environment"
     archive=$(realpath -e "$JAM_UI_REMOTE_ARCHIVE")
     extras=()
     mounts=()

@@ -52,8 +52,9 @@ The installed app runs under KWin with a private Wayland display, the pinned KDE
 AT-SPI driver and Mesa software Vulkan. The local script prepares the KDE checkout.
 Set `CONTAINERS_STORAGE_CONF` for a separate Podman store.
 
-Local-only cases build the working tree. Remote and update cases build the matching
-signed releases from the current Git commit and reuse them by revision and trust identity.
+Local-only cases build the working tree. Remote and update cases run the same release
+builder as CI in rootless containers. They use the current Git commit and reuse signed
+packages only for the same revision and trust keys.
 To test existing fixtures, set `JAM_UI_INSTALLATION` to the installation root,
 `JAM_UI_REMOTE_ARCHIVE` to the x86-64 server, `JAM_UI_SERVERS` to its server directory
 and `JAM_UI_RELEASES` to the release tree. Supply other server versions through
