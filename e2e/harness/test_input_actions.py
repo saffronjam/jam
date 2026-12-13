@@ -143,7 +143,7 @@ def test_macos_menu_uses_enabled_target_bounds_and_one_desktop_click():
     sources = ui.session.execute.call_args.args[1]["actions"]
     assert len(sources) == 1 and sources[0]["id"] == "desktop-pointer"
     move, down, up = sources[0]["actions"]
-    assert (move["origin"], move["duration"], move["x"], move["y"]) == ("viewport", 0, 180, 599)
+    assert (move["origin"], move["duration"], move["x"], move["y"]) == ("viewport", 1, 180, 599)
     assert down["type"] == "pointerDown" and up["type"] == "pointerUp"
 
 

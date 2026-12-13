@@ -781,10 +781,9 @@ class Desktop:
         if notification_action:
             role = "button"
         if self.platform == "macos" and role == "menu":
-            # The popup belongs to a separate native panel. Interpolating a
-            # pointer move through its rows can leave the destination highlighted
-            # with the menu still open after the click.
-            actions = self._actions(desktop=True, duration=0)
+            # Use Mac2's minimum move duration so the pointer reaches the
+            # target without activating other rows as it crosses the popup.
+            actions = self._actions(desktop=True, duration=1)
 
             def enabled_bounds():
                 item = self._find_element(name, role, index)
