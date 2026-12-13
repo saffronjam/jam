@@ -35,7 +35,7 @@ runs:
           zstd -T2 -1 --long=29 > "$RUNNER_TEMP/releases.tar.zst"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
-        name: releases-${{ runner.os }}
+        name: desktop-input-${{ runner.os }}-releases
         path: ${{ runner.temp }}/releases.tar.zst
         compression-level: 0
         if-no-files-found: error

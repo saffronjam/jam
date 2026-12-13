@@ -50,9 +50,9 @@ jobs:
           fi
           gh release download v0.0.4 --repo saffronjam/jam --pattern "jam-v0.0.4-linux-$arch.tar.gz" --dir .cache/previous-server
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: runner.os == 'Linux'
         with:
-          name: wayland
+          pattern: desktop-input-${{ runner.os }}-*
+          merge-multiple: true
           path: ${{ runner.temp }}
       - name: Load the isolated Wayland image
         if: runner.os == 'Linux'
@@ -61,15 +61,6 @@ jobs:
         with:
           name: fixture-release-trust
           path: .cache/e2e-bundle/trust
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: releases-${{ runner.os }}
-          path: ${{ runner.temp }}
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: runner.os == 'macOS'
-        with:
-          name: macos-guest
-          path: ${{ runner.temp }}
       - name: Verify the managed fixture installation
         shell: bash
         run: |
