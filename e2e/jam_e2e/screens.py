@@ -1,6 +1,7 @@
 import json
 import tomllib
 import uuid
+import xml.etree.ElementTree as ET
 
 from .driver import wait
 from .processes import pane_processes
@@ -21,7 +22,14 @@ class Jam:
         if self.ui.platform == "linux":
             # Repository inspection and server capability discovery can finish
             # while the filtered result is visible. Press Return once it is ready.
-            self.ui.element(title, "row", enabled=True)
+            def selected_result_ready():
+                tree = ET.fromstring(self.ui.tree())
+                rows = tree.findall(".//dialog[@name='Command Palette']//list_item")
+                return any(row.get("name") == title
+                           and {"selected", "sensitive"} <= set(row.get("states", "").split(", "))
+                           for row in rows)
+
+            wait(selected_result_ready, f"selected and enabled palette command {title!r}")
         self.ui.key("ENTER")
 
     def terminal(self):
