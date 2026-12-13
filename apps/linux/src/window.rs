@@ -63,6 +63,7 @@ pub(super) struct Desktop {
     find: Rc<crate::find::FindBar>,
     pub(super) updates: Rc<crate::updates::Updates>,
     pub(super) usage: Rc<crate::usage::Usage>,
+    pub(super) palette: crate::palette::Palette,
     pub(super) sidebar: crate::sidebar::Sidebar,
     pub(super) view: adw::ToolbarView,
     pub(super) creations: crate::creation::Creations,
@@ -309,6 +310,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let desktop = Rc::new(Desktop {
         updates,
         usage,
+        palette: Default::default(),
         daemon,
         launch_directory: directory,
         theme_css,
@@ -1367,6 +1369,11 @@ impl Desktop {
     }
 
     pub(super) fn select(self: &Rc<Self>, target: Selection) {
+        self.render_selection(target);
+        self.palette.refresh_commands(self);
+    }
+
+    fn render_selection(self: &Rc<Self>, target: Selection) {
         if self.creations.select(&target) {
             self.rendered.take();
             self.sidebar.sync(

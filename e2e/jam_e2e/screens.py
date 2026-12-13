@@ -18,6 +18,10 @@ class Jam:
     def command(self, title):
         self.ui.chord("ctrl+shift+p")
         self.ui.fill("Search commands, workspaces, tabs, and panes", title)
+        if self.ui.platform == "linux":
+            # Repository inspection and server capability discovery can finish
+            # while the filtered result is visible. Press Return once it is ready.
+            self.ui.element(title, "row", enabled=True)
         self.ui.key("ENTER")
 
     def terminal(self):

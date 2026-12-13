@@ -143,3 +143,29 @@ def test_workspace_metadata_and_pane_card_layout(jam, pytestconfig):
     gap = controls[1]["y"] - (terminals[0]["y"] + terminals[0]["height"])
     assert gap >= 5, "The split must leave a visible gutter between pane cards"
     ui.session.save_screenshot(str(root / "workspace-pane-cards.png"))
+
+
+def test_open_worktree_palette_result_tracks_repository_readiness(jam):
+    ui, profile = jam.ui, jam.profile
+    metadata = profile.repo / ".git"
+    parked = profile.root / "parked-git-metadata"
+
+    def repository_ready(present):
+        context = profile.layout()["workspaces"][0].get("context")
+        return context and context["ready"] and bool(context["repository"]) == present
+
+    metadata.rename(parked)
+    try:
+        wait(lambda: repository_ready(False), "workspace inspection sees an ordinary directory")
+        ui.chord("ctrl+shift+p")
+        ui.fill("Search commands, workspaces, tabs, and panes", "Open Worktree")
+        ui.element("Open Worktree", "row", enabled=False)
+        ui.key("ENTER")
+        ui.element("Open Worktree", "row", enabled=False)
+    finally:
+        parked.rename(metadata)
+
+    wait(lambda: repository_ready(True), "workspace inspection discovers the Git repository")
+    ui.element("Open Worktree", "row", enabled=True)
+    ui.key("ENTER")
+    ui.element("Filter by branch or path", "field")
