@@ -1037,6 +1037,8 @@ final class Store: ObservableObject {
     guard canSplit(vertical, pane: target) else { return }
     let pending = PendingPaneSplit(
       tab: tab.id, source: target, vertical: vertical, previousPanes: tab.root.ids)
+    // Publishing the layout edit can render the pane tree immediately.
+    pendingPaneSplits[tab.id] = pending
     let accepted = submitLayout(
       ["Split": ["pane": target, "vertical": vertical]],
       endpoint: WorkspaceSelection.endpoint(of: target),
@@ -1053,7 +1055,7 @@ final class Store: ObservableObject {
           self.focusTerminal()
         }
       })
-    if accepted { pendingPaneSplits[tab.id] = pending }
+    if !accepted { pendingPaneSplits.removeValue(forKey: tab.id) }
   }
   func close(_ pane: String) {
     guard currentRemoval == nil, !Self.layoutPlaceholder(pane) else { return }
