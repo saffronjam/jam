@@ -126,3 +126,50 @@ def test_long_and_remote_journeys_are_balanced_without_reordering_the_catalog():
         assert max(peers) - min(peers) <= 1
         steps = [sum(len(c.steps) for c in CASES if c.id in batch) for batch in batches]
         assert max(steps) < min(steps) * 1.10
+
+
+def test_timing_separates_parallel_elapsed_time_and_runner_work(tmp_path):
+    ids, folders = reports(tmp_path)
+    for folder, times in zip(folders, [(4, 9), (11,)], strict=True):
+        xml = folder / "acceptance.xml"
+        doc = ElementTree.parse(xml)
+        for test, seconds in zip(doc.iter("testcase"), times, strict=True):
+            test.set("time", str(seconds))
+        doc.write(xml)
+
+    timing = reconcile(folders, ids, "macos", "source", "producer")["timing"]
+    assert timing["batches"] == [13, 11]
+    assert timing["slowest"] == [("B-001", 11), ("C-001", 9), ("A-001", 4)]
+
+
+def test_ci_summary_includes_each_platform_and_rejects_missing_batches(tmp_path):
+    from jam_e2e.cases import CASES
+
+    ids = [case.id for case in CASES]
+    for platform, runner in (("macos", "macos-26"), ("linux", "ubuntu-24.04")):
+        for i in range(4):
+            folder = tmp_path / f"desktop-acceptance-{runner}-shard-{i}"
+            folder.mkdir()
+            receipt = manifest(ids, i, 4, platform, "revision", "run")
+            (folder / "shard.json").write_text(json.dumps(receipt))
+            suite = ElementTree.Element("testsuite")
+            for key in receipt["selected"]:
+                ElementTree.SubElement(suite, "testcase", name=f"test_user_journey[{key}]", time="2.25")
+            ElementTree.ElementTree(suite).write(folder / "acceptance.xml")
+    output = tmp_path / "summary.md"
+    command = [sys.executable, "-m", "jam_e2e.sharding", str(tmp_path),
+               "--revision", "revision", "--producer", "run", "--count", "4"]
+
+    def check(code):
+        result = subprocess.run(command, cwd=Path(__file__).parents[1], capture_output=True,
+                                text=True, env=dict(os.environ, GITHUB_STEP_SUMMARY=str(output)))
+        assert result.returncode == code, result.stderr + result.stdout
+        return json.loads((tmp_path / "summary.json").read_text())
+
+    report = check(0)
+    assert set(report) == {"macos", "linux"}
+    assert output.read_text().count("The longest batch took") == 2
+    assert sum(report["linux"]["timing"]["batches"]) == 2.25 * len(ids)
+    (folder / "acceptance.xml").unlink()
+    assert "error" in check(1)["linux"]
+    assert "Incomplete test evidence" in output.read_text()

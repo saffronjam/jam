@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -54,6 +55,7 @@ def manifest(ids, index, count, platform, revision, producer):
 def reconcile(folders, expected, platform, revision, producer, count=2):
     """Require all cases exactly once, including setup/teardown success."""
     seen, indices = [], set()
+    elapsed, batches = {}, [0.0] * count
     outcomes = dict(passed=0, failures=0, errors=0, skipped=0, missing_application=0)
     for folder in map(Path, folders):
         receipt = json.loads((folder / "shard.json").read_text())
@@ -70,7 +72,9 @@ def reconcile(folders, expected, platform, revision, producer, count=2):
                for c in cases]
         if ids != receipt["selected"]:
             raise ValueError("JUnit cases differ from the assigned shard")
-        for case in cases:
+        for name, case in zip(ids, cases, strict=True):
+            elapsed[name] = float(case.get("time", 0))
+            batches[index] += elapsed[name]
             failure = case.find("failure")
             error = case.find("error")
             skip = case.find("skipped")
@@ -83,25 +87,61 @@ def reconcile(folders, expected, platform, revision, producer, count=2):
         seen.extend(ids)
     if indices != set(range(count)) or len(seen) != len(expected) or set(seen) != set(expected):
         raise ValueError("Missing, duplicate or incomplete catalog evidence")
-    report = dict(platform=platform, cases=len(seen), revision=revision, producer=producer, **outcomes)
+    timing = dict(batches=[round(seconds, 3) for seconds in batches],
+                  slowest=sorted(elapsed.items(), key=lambda item: -item[1])[:10])
+    report = dict(platform=platform, cases=len(seen), revision=revision, producer=producer,
+                  timing=timing, **outcomes)
     if outcomes["passed"] != len(seen):
         raise AcceptanceFailed(report)
     return report
+
+
+def desktop_summary(results, output):
+    print("### Installed desktop tests", file=output)
+    print("Case times include setup and teardown. Batches can run in parallel.", file=output)
+    for platform, result in results.items():
+        print(f"\n#### {platform}", file=output)
+        if "timing" not in result:
+            print("Incomplete test evidence. See the reconciliation log.", file=output)
+            continue
+        timing = result["timing"]
+        batches = timing["batches"]
+        print(f"{result['passed']} of {result['cases']} passed. "
+              f"The longest batch took {max(batches):.1f}s. "
+              f"All batches used {sum(batches):.1f}s of runner time.", file=output)
+        print("\n| Slowest cases | Seconds |\n| --- | ---: |", file=output)
+        for key, seconds in timing["slowest"]:
+            print(f"| {key} | {seconds:.1f} |", file=output)
 
 
 def main():
     from .cases import CASES
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folders", nargs="+")
-    parser.add_argument("--platform", required=True, choices=("macos", "linux"))
+    parser.add_argument("root", type=Path)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--producer", required=True)
-    parser.add_argument("--count", type=int, default=2)
+    parser.add_argument("--count", type=int, required=True)
     args = parser.parse_args()
-    print(json.dumps(reconcile(args.folders, [c.id for c in CASES], args.platform,
-                               args.revision, args.producer, args.count)))
+    results = {}
+    for platform, runner in (("macos", "macos-26"), ("linux", "ubuntu-24.04")):
+        folders = [args.root / f"desktop-acceptance-{runner}-shard-{i}" for i in range(args.count)]
+        try:
+            results[platform] = reconcile(folders, [case.id for case in CASES], platform,
+                                          args.revision, args.producer, args.count)
+        except AcceptanceFailed as error:
+            results[platform] = {**error.report, "error": str(error)}
+        except Exception as error:
+            results[platform] = {"error": str(error)}
+    report = json.dumps(results, indent=2)
+    args.root.mkdir(parents=True, exist_ok=True)
+    (args.root / "summary.json").write_text(report + "\n")
+    print(report)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a") as output:
+            desktop_summary(results, output)
+    return int(any("error" in result for result in results.values()))
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

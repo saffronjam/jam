@@ -18,13 +18,17 @@ jobs:
   trust:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ inputs.ref }}
       - id: plan
-        run: echo 'shards=[0,1,2,3]' >> "$GITHUB_OUTPUT"
+        run: |
+          count=4
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          echo "shards=$(jq -cn --argjson n "$count" '[range($n)]')" >> "$GITHUB_OUTPUT"
       - name: Generate per-run fixture trust
         run: python3 e2e/fixtures/prepare_trust.py build/e2e-trust
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -149,33 +153,12 @@ jobs:
           path: build/acceptance-shards
       - name: Reconcile every required case and platform
         env:
-          SHARDS: ${{ needs.trust.outputs.shards }}
+          COUNT: ${{ needs.trust.outputs.count }}
           PRODUCER: ${{ github.run_id }}
         run: |
           cd e2e
-          python3 - <<'PYCODE'
-          import json, os, subprocess, sys
-          from pathlib import Path
-          from jam_e2e.cases import CASES
-          from jam_e2e.sharding import AcceptanceFailed, reconcile
-          revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-          results = {}
-          root = Path('../build/acceptance-shards')
-          shards = json.loads(os.environ["SHARDS"])
-          platforms = [('macos', 'macos-26'), ('linux', 'ubuntu-24.04')]
-          for platform, runner in platforms:
-              try:
-                  results[platform] = reconcile(
-                      [root / f'desktop-acceptance-{runner}-shard-{i}' for i in shards],
-                      [case.id for case in CASES], platform, revision, os.environ['PRODUCER'], len(shards))
-              except AcceptanceFailed as error:
-                  results[platform] = {**error.report, 'error': str(error)}
-              except Exception as error:
-                  results[platform] = {'error': str(error)}
-          (root / 'summary.json').write_text(json.dumps(results, indent=2) + '\n')
-          print(json.dumps(results, indent=2))
-          sys.exit(any('error' in result for result in results.values()))
-          PYCODE
+          python3 -m jam_e2e.sharding ../build/acceptance-shards \
+            --revision "$(git rev-parse HEAD)" --producer "$PRODUCER" --count "$COUNT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

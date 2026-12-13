@@ -38,7 +38,9 @@ runs four batches, balancing the number of SSH guests and the number of steps.
 Reconciliation compares every shard's XML with its planned IDs, platform, producer and
 source revision. A selected local run cannot supply complete CI evidence.
 
-The job summary shows the longest dependency path, elapsed span and combined runner time.
+The validation summary shows the longest dependency path, elapsed span and combined runner time.
+The reconciliation summary lists the ten slowest journeys per platform, the longest
+batch and the total time spent in installed-app cases, including setup and teardown.
 The 15-minute budget includes setup and artifact transfer. Scheduling gaps are excluded.
 Recreate the summary for this workflow with `python3 scripts/ci_timing.py RUN_ID`.
 
