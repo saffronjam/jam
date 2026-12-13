@@ -781,9 +781,9 @@ class Desktop:
         if notification_action:
             role = "button"
         if self.platform == "macos" and role == "menu":
-            # Use Mac2's minimum move duration so the pointer reaches the
-            # target without activating other rows as it crosses the popup.
-            actions = self._actions(desktop=True, duration=1)
+            # XCTest requires more than 1 ms. Keep the move short so hovering
+            # over another row does not change the menu before the click.
+            actions = self._actions(desktop=True, duration=10)
 
             def enabled_bounds():
                 item = self._find_element(name, role, index)
