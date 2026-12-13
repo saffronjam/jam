@@ -386,7 +386,12 @@ done
 
         check_integrations(ui, args[0])
     elif op == "target_visible":
-        ui.element(*args)
+        target = ui.element(*args)
+        if ui.platform == "macos" and target.popover:
+            # AppKit exposes Done during the opening animation, before
+            # Escape can dismiss the popover and return focus to the shell.
+            wait(lambda: ui.session.target_ready(target, target.rect),
+                 f"visible popover control {args[0]!r}")
     elif op == "absent":
         text, *deadline = args
         wait(lambda: not ui.has(text), f"absence of {text}", *deadline)
