@@ -1058,6 +1058,11 @@ done
             return after
 
         after = wait(restarted, "a new live daemon after the confirmed action")
+        if op == "restart_server" and ui.platform == "macos":
+            # The replacement daemon publishes its PID while the restart sheet
+            # can still be modal. AppKit defers Quit while that sheet is open.
+            wait(lambda: ui._find_element("Restart Server", "button", None) is None,
+                 "the restart sheet to close")
         (profile.repo / "server-restart.json").write_text(json.dumps({"before": before, "after": after}))
         wait(lambda: ui.has("Terminal"), "fresh terminal after server restart")
     elif op == "git_branch":

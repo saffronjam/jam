@@ -2373,6 +2373,7 @@ case(
     ("workspace_prefix", "Project ü with spaces", "Second workspace"),
     ("release_worktree_checkout",),
     ("created_workspace", "wt/Project ü with spaces/reorder-creation", False),
+    ("worktree_progress", "absent", "reorder-creation"),
     ("drag", "Second workspace", "Project ü with spaces", 0.5, 0.12, "row"),
     ("workspace_prefix", "Second workspace", "Project ü with spaces"),
     ("settle_count", "workspaces", 3),
