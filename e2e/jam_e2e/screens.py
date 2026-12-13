@@ -36,6 +36,9 @@ class Jam:
         self.ui.click("Terminal", "terminal", index=0)
 
     def focus_initial_shell(self):
+        # The app can show its first window while its private daemon is starting.
+        wait(self.profile.socket.is_socket, "initial daemon socket (see the captured jamd.log)")
+
         def shell_is_ready():
             state = self.profile.layout()
             panes = state["panes"]
