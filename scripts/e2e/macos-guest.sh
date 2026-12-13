@@ -5,9 +5,24 @@ set -euo pipefail
 image="$PWD/.cache/debian-bookworm-arm64.qcow2"
 template="$RUNNER_TEMP/clean-guest"
 archive="$RUNNER_TEMP/guest.tar.zst"
+
+# Download the pinned disk while Homebrew prepares the emulator. Both
+# must succeed before the bundle can reference the verified image.
+prepare() {
+    python3 e2e/fixtures/fetch_vm_image.py "$image" &
+    local download=$!
+    if ! command -v qemu-system-aarch64 >/dev/null; then
+        brew install qemu
+    fi
+    wait "$download"
+}
+
 case "$1" in
+  prepare)
+    prepare
+    ;;
   boot)
-    python3 e2e/fixtures/fetch_vm_image.py "$image"
+    prepare
     root=$(mktemp -d /tmp/jam-boot.XXXXXXXX)
     trap 'rm -rf "$root"' EXIT
     mkdir -m 700 "$template" "$root/home"
@@ -27,5 +42,5 @@ case "$1" in
     # The producer's checkout can be mounted at a different absolute path.
     qemu-img rebase -u -f qcow2 -F qcow2 -b "$image" "$template/disk.qcow2"
     ;;
-  *) echo "Usage: $0 boot|restore" >&2; exit 2 ;;
+  *) echo "Usage: $0 prepare|boot|restore" >&2; exit 2 ;;
 esac

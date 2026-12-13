@@ -108,9 +108,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - name: Boot the Linux guest once before any SSH connection
-        run: |
-          brew list qemu >/dev/null 2>&1 || brew install qemu
-          bash scripts/e2e/macos-guest.sh boot
+        run: bash scripts/e2e/macos-guest.sh boot
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: macos-guest
