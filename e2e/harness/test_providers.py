@@ -98,6 +98,42 @@ def test_native_provider_identity_and_signal_cleanup(tmp_path):
         process.stdout.close()
 
 
+def test_codex_queue_uses_the_recipient_profile_across_working_directories(tmp_path):
+    from jam_e2e.driver import wait
+
+    # Darwin can spell a temporary HOME under /var and getcwd() under /private/var.
+    real_profile = tmp_path / "private" / "profile"
+    home = real_profile / "home"
+    home.mkdir(parents=True)
+    (real_profile / "bin").mkdir()
+    profile = tmp_path / "profile"
+    profile.symlink_to(real_profile, target_is_directory=True)
+    provision = Path(__file__).parents[1] / "fixtures/provision_provider.py"
+    subprocess.run([sys.executable, str(provision), str(profile), "--world",
+                    '{"acknowledge":false}'], check=True, timeout=30)
+    # Both processes have unrelated checkouts deeper than a Unix socket address.
+    receiver_dir = tmp_path.joinpath("receiver", *(["nested"] * 40))
+    sender_dir = tmp_path.joinpath("sender", *(["nested"] * 40))
+    receiver_dir.mkdir(parents=True)
+    sender_dir.mkdir(parents=True)
+    session = str(uuid.uuid4())
+    provider = str(profile / "bin/codex")
+    env = dict(os.environ, HOME=str(profile / "home"), JAM_E2E_CLI="/usr/bin/true")
+    with subprocess.Popen([provider, "resume", session], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          text=True, cwd=receiver_dir, env=env) as worker:
+        try:
+            assert select.select([worker.stdout], [], [], 5)[0]
+            assert worker.stdout.readline().strip() == "fixture-agent-resumed"
+            subprocess.run([provider, "queue", "--thread", session, "--message", "queued turn"],
+                           cwd=sender_dir, env=env, check=True, timeout=5)
+            events = home / "provider-events.jsonl"
+            wait(lambda: any(json.loads(line).get("message") == "queued turn"
+                             for line in events.read_text().splitlines()),
+                 "foreground provider received the queued turn", timeout=5)
+        finally:
+            worker.communicate("exit\n", timeout=5)
+
+
 def test_unconfirmed_reset_requires_the_original_attempt(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
