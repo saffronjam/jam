@@ -40,13 +40,9 @@ jobs:
           arch=x86_64
           if [[ "$RUNNER_OS" == macOS ]]; then
             arch=aarch64
-            python3 -m venv .cache/e2e-bootstrap
-            .cache/e2e-bootstrap/bin/python -m pip install uv==0.13.5
+            bash scripts/e2e/setup-harness.sh
             python3 e2e/fixtures/fetch_vm_image.py .cache/debian-bookworm-arm64.qcow2
-            brew list tesseract >/dev/null 2>&1 || brew install tesseract
-            brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
             brew list qemu >/dev/null 2>&1 || brew install qemu
-            echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
           else
             if ! command -v podman >/dev/null; then
               sudo apt-get update -qq

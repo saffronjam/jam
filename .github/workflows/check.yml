@@ -129,14 +129,8 @@ jobs:
           ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/setup-macos
         if: runner.os == 'macOS'
-      - name: Install pinned test bootstrap
-        run: |
-          python3 -m venv .cache/e2e-bootstrap
-          .cache/e2e-bootstrap/bin/python -m pip install uv==0.13.5
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
-            echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
-          fi
+      - name: Install desktop test tools
+        run: bash scripts/e2e/setup-harness.sh
       - name: Verify external harness and failure policy
         run: |
           .cache/e2e-bootstrap/bin/uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/harness --allow-subset --junitxml=e2e/artifacts/harness.xml
