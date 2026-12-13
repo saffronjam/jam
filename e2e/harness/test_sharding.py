@@ -130,6 +130,20 @@ def test_long_and_remote_journeys_are_balanced_with_local_work_before_guest_use(
         assert max(loads) < min(loads) * 1.05
 
 
+def test_macos_remote_upgrade_never_competes_with_another_guest():
+    from jam_e2e.cases import CASES
+
+    ids = [case.id for case in CASES]
+    upgrades = {case.id for case in CASES if case.fixture == "remote-update-available"}
+    guests = {case.id for case in CASES if estimate(case, "macos")[0]}
+    count = BATCH_COUNTS["macos"]
+    for index in range(count):
+        batch = set(partition(ids, index, count, "macos"))
+        if upgrades.intersection(batch):
+            assert len(guests.intersection(batch)) == 1
+        assert len(guests.intersection(batch)) <= 2
+
+
 def test_timing_separates_parallel_elapsed_time_and_runner_work(tmp_path):
     ids, folders = reports(tmp_path)
     for folder, times in zip(folders, [(4, 9), (11,)], strict=True):

@@ -8,9 +8,19 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
-# Keep the plan and the required number of receipts in one place. Nineteen
-# Mac batches give each emulator at most two of the 37 SSH journeys.
-BATCH_COUNTS = {"linux": 14, "macos": 19}
+# Keep scheduling and the required number of receipts in one place.
+BATCH_COUNTS = {"linux": 14, "macos": 24}
+
+# Approximate extra seconds observed in hosted macOS JUnit results.
+MACOS_WAIT_COST = {
+    "server_unresponsive": 60,
+    "display_scale": 28,
+    "takeover_rolled_back": 38,
+    "upgrade_rolled_back": 25,
+    "interrupt_remote_install": 34,
+    "input_source": 15,
+    "native_reduced_motion": 24,
+}
 
 
 def matrix(platform):
@@ -33,9 +43,12 @@ def estimate(case, platform):
     if remote:
         weight += 62 if platform == "macos" else 5
     if platform == "macos" and case:
-        # These operations include real timeout, display and rollback waits.
-        waits = {"server_unresponsive": 50, "display_scale": 28, "takeover_rolled_back": 38}
-        weight += sum(waits.get(step[0], 0) for step in case.steps)
+        # Replacing a server under emulation takes much longer than connecting.
+        weight += 2 + sum(MACOS_WAIT_COST.get(step[0], 0) for step in case.steps)
+        if fixture == "remote-update-available":
+            weight += 120
+        elif fixture == "remote-legacy":
+            weight += 50
     if fixture.startswith("update-"):
         weight += 10
     return remote, weight
