@@ -62,8 +62,11 @@ RUN ruby -rfileutils -rlogger -rshellwords -rtmpdir -rnet/http -e 'puts RUBY_VER
 RUN dnf --disablerepo='*' --enablerepo=jam-fixture-base --enablerepo=jam-fixture-updates \
       install -y --setopt=install_weak_deps=False webkitgtk6.0 gstreamer1-plugins-good gstreamer1-plugin-libav \
     && dnf clean all
+COPY native_launch.py /usr/local/share/selenium-webdriver-at-spi/native_launch.py
+COPY native-launch.patch /opt/native-launch.patch
 COPY input-ticks.patch /opt/input-ticks.patch
-RUN git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
+RUN git -C /opt/atspi-src apply /opt/native-launch.patch \
+    && git -C /opt/atspi-src apply --unidiff-zero /opt/input-ticks.patch \
     && cmake --build /opt/atspi-build --parallel 1 \
     && cmake --install /opt/atspi-build
 USER tester
