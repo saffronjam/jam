@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import signal
 import shutil
 import stat
@@ -72,6 +73,10 @@ class Profile:
             (str(root / "bin"), str(cli.parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin")
         )
         (root / "bin").mkdir()
+        if sys.platform == "darwin":
+            # macOS path_helper puts system-wide providers ahead of the fixture
+            # in Bash login shells, including Jam's headless provider launches.
+            (self.home / ".bash_profile").write_text("export PATH=" + shlex.quote(self.env["PATH"]) + "\n")
         self.env.pop("CLAUDE_CONFIG_DIR", None)
         self.env["CODEX_HOME"] = str(self.home / ".codex")
         self.env["CLAUDE_CONFIG_DIR"] = str(self.home / ".claude")

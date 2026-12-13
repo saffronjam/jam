@@ -30,6 +30,11 @@ def test_fixture_never_reuses_personal_profile(tmp_path, monkeypatch):
     assert profile.git("status", "--porcelain") == ""
     assert profile.socket.parent.stat().st_mode & 0o077 == 0
     assert profile.env["JAM_DEFAULTS_SUITE"].startswith("dev.saffronjam.e2e.")
+    if sys.platform == "darwin":
+        login_path = subprocess.check_output(
+            [profile.env["SHELL"], "-lc", 'printf %s "$PATH"'], env=profile.env, text=True
+        )
+        assert login_path == profile.env["PATH"]
 
 
 def test_terminal_probe_observes_real_pty_input(tmp_path):
