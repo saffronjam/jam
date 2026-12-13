@@ -2012,6 +2012,17 @@ struct WorktreeListFixture: View {
     plain.coordinator = nil
     item.workspace = plain
     assert(sidebar.menu(item).item(withTitle: "Add Coordinator")?.isEnabled == true)
+    func providerEnabled(_ title: String) -> Bool {
+      let submenu = sidebar.menu(item).item(withTitle: "Add Coordinator")?.submenu
+      return submenu?.item(withTitle: title)?.isEnabled == true
+    }
+    store.availableAgents[""] = nil
+    assert(
+      providerEnabled("Claude") && providerEnabled("Codex"), "Pending detection blocked launch")
+    store.availableAgents[""] = ["claude"]
+    assert(providerEnabled("Claude") && !providerEnabled("Codex"))
+    store.availableAgents[""] = []
+    assert(!providerEnabled("Claude") && !providerEnabled("Codex"))
     print(
       "Coordinator surfaces passed: workspace/worktree children, attention status, no tabs, remembered terminal selection, close fallback, duplicate prevention."
     )

@@ -709,8 +709,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
           self.store.addCoordinator(w.id, provider: provider)
         }
         choice.image = AgentBrand.image(provider)
-        choice.isEnabled = store.availableAgents[endpoint]?.contains(provider) == true
-        if !choice.isEnabled { choice.toolTip = "Not detected on this machine" }
+        // The menu can open before the first host poll. Until detection
+        // finishes, let the selected machine check the provider at launch.
+        if let detected = store.availableAgents[endpoint], !detected.contains(provider) {
+          choice.isEnabled = false
+          choice.toolTip = "Not detected on this machine"
+        }
         choices.addItem(choice)
       }
       coordinator.submenu = choices
