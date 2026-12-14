@@ -38,8 +38,7 @@ guard let source = CGEventSource(stateID: .privateState) else {
   fatalError("Cannot create the native Unicode keyboard event source")
 }
 var count = 0
-for scalar in text.unicodeScalars {
-  let units = Array(String(scalar).utf16)
+func post(_ units: [UInt16]) {
   for down in [true, false] {
     requireForeground()
     precondition(selectedSource() == originalSource, "Unicode input changed the native source")
@@ -53,10 +52,23 @@ for scalar in text.unicodeScalars {
     event.post(tap: .cghidEventTap)
     count += 1
     // Repeated Unicode events use the same virtual key. Let the input server
-    // release that key before the next character, including surrogate pairs.
+    // release that key before the next event.
     RunLoop.current.run(until: Date().addingTimeInterval(0.005))
   }
 }
+// Setup commands are committed text. AppKit accepts a short string in a
+// single key event. Keep each scalar intact and raw typing one key at a time.
+let shellCommand = CommandLine.arguments.dropFirst(4).first == "--shell-command"
+var pending = [UInt16]()
+for scalar in text.unicodeScalars {
+  let units = String(scalar).utf16
+  if !pending.isEmpty && (!shellCommand || pending.count + units.count > 16) {
+    post(pending)
+    pending.removeAll(keepingCapacity: true)
+  }
+  pending.append(contentsOf: units)
+}
+if !pending.isEmpty { post(pending) }
 precondition(selectedSource() == originalSource, "Unicode input changed the native source")
 FileHandle.standardOutput.write(
   try JSONSerialization.data(withJSONObject: [

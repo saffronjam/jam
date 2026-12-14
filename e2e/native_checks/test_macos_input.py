@@ -130,6 +130,20 @@ def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
             assert actual == expected, (round_number, expected, actual)
 
 
+def test_shell_setup_preserves_quotes_in_bounded_native_events(native_ui):
+    # Include a surrogate pair across a UTF-16 batch boundary and the quoted
+    # completion marker used by the terminal tests. Post the command once.
+    command = (
+        "printf '%s' 'ab🙂'; printf '\\033]0;codex build report\\007'; "
+        "echo; echo JAM_RESULT_8'4f82d95317548239b1c27c48b9db1f7'"
+    )
+    native_ui.click("Probe text", "field")
+    native_ui.type_shell_command(command)
+    wait(lambda: native_ui.field_value("Probe text") == command, "complete shell command")
+    event = next(e for e in reversed(native_ui.observations) if e["action"] == "native_unicode_input")
+    assert 0 < event["key_events"] <= 16
+
+
 def test_native_menu_item_uses_one_physical_selection(native_ui):
     ui = native_ui
     pid = ui.client_pid()

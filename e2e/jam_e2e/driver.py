@@ -911,19 +911,20 @@ class Desktop:
         # Post committed text through the native input path on macOS. Cases
         # about physical keys continue to use type, key or chord.
         if self.platform == "macos":
-            self._type_unicode(text)
+            self._type_unicode(text, shell_command=True)
         else:
             self.type(text)
 
-    def _type_unicode(self, text):
+    def _type_unicode(self, text, *, shell_command=False):
         # Committed Unicode and physical IME events follow separate input paths.
         if not self.dialog_active:
             self.activate_owned_client(inspect=True)
         pid = self.dialog_pid if self.dialog_active else self.client_pid()
         helper = Path(__file__).parents[1] / "native/macos/unicode-keys.swift"
-        result = self.native_input_command([
-            observer(helper), str(self.app), str(pid), text,
-        ])
+        command = [observer(helper), str(self.app), str(pid), text]
+        if shell_command:
+            command.append("--shell-command")
+        result = self.native_input_command(command)
         self.observations.append({"action": "native_unicode_input", **json.loads(result.stdout)})
 
     def query_burst(self, name, queries):
