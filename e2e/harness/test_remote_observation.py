@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 from types import SimpleNamespace
 
@@ -86,3 +87,50 @@ def test_last_shell_exit_requires_the_original_pane_to_exit(tmp_path, monkeypatc
 
     monkeypatch.setattr(remote, "wait", observe)
     remote.wait_for_exited_sessions(profile)
+
+
+def test_upgrade_waits_for_matching_committed_transaction_before_querying_daemon(tmp_path, monkeypatch):
+    profile = SimpleNamespace(root=tmp_path, env={"JAM_E2E_REMOTE_ARCHIVE": str(tmp_path / "current")})
+    (tmp_path / "fixture-ids.json").write_text(json.dumps({
+        "remote_build": "old", "remote_incarnation": "before", "remote_workspace": "w",
+        "remote_tabs": ["tab"], "remote_sessions": {"pane": "stopped"},
+    }))
+    (tmp_path / "builds.json").write_text(json.dumps({
+        "current": "updated", "archives": {"current": {"build": "package"}},
+    }))
+    events = []
+
+    def installation(*args):
+        events.append(args[1:])
+
+    def cli(_, *command):
+        assert events == [("package", "committed")]
+        if command == ("daemon", "info"):
+            return {"HostInfo": {"incarnation": "after", "build": "updated"}}
+        if command == ("workspace", "list"):
+            return {"State": {"workspaces": [{"id": "w", "tabs": [{"id": "tab"}]}],
+                              "panes": [{"id": "pane", "session_generation": "live", "exited": False}]}}
+        assert command == ("pane", "capture", "--pane", "pane")
+        return {"Capture": "fixture $ "}
+
+    monkeypatch.setattr(remote, "wait_for_transaction", installation)
+    monkeypatch.setattr(remote, "peer_call", cli)
+    remote.server_changed(profile, "update")
+
+
+def test_transaction_observer_checks_build_and_final_phase(tmp_path, monkeypatch):
+    folder = tmp_path / ".local/share/jam/servers/transactions"
+    folder.mkdir(parents=True)
+    for build, phase in [("prior", "committed"), ("candidate", "rolled_back")]:
+        (folder / f"{build}.json").write_text(json.dumps({"new_build": build, "phase": phase}))
+
+    def in_guest(_, command, *, timeout):
+        return subprocess.check_output(shlex.split(command), text=True, timeout=3,
+                                       env={**os.environ, "HOME": str(tmp_path)})
+
+    monkeypatch.setattr(remote, "peer_command", in_guest)
+    assert len(remote.server_transactions(None)) == 2
+    receipt = remote.wait_for_transaction(None, "candidate", "rolled_back")
+    assert receipt["new_build"] == "candidate"
+    with pytest.raises(AssertionError, match="rolled_back"):
+        remote.wait_for_transaction(None, "candidate", "committed")
