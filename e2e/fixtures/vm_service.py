@@ -75,6 +75,14 @@ def seed_guest(guest, ssh, qemu_img, image):
         },
         "packages": ["git", "socat"],
         "write_files": [
+            # Only binary indexes are needed. Avoid fetching source indexes
+            # and translations or recompressing the package lists under TCG.
+            {
+                "path": "/etc/apt/apt.conf.d/99-jam-fixture",
+                "content": 'Acquire::Languages "none";\n'
+                           'Acquire::IndexTargets::deb-src::Sources::DefaultEnabled "false";\n'
+                           'Acquire::GzipIndexes "true";\n',
+            },
             {
                 "path": "/etc/systemd/system/jam-fixture-https.service",
                 "content": "[Unit]\nAfter=network-online.target\n[Service]\n"
