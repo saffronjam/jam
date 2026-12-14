@@ -1724,7 +1724,8 @@ fn hook_ready(input: &Value) -> Option<bool> {
     match input["hook_event_name"].as_str()? {
         "Stop" => Some(true),
         "SessionStart" => Some(input["source"].as_str() != Some("compact")),
-        "UserPromptSubmit" => Some(false),
+        // A stopped session cannot accept delivery while Resume starts its replacement.
+        "UserPromptSubmit" | "SessionEnd" => Some(false),
         _ => None,
     }
 }
@@ -2191,6 +2192,36 @@ mod tests {
         );
         assert_eq!(hook_ready(&json!({"hook_event_name":"Stop"})), Some(true));
     }
+    #[test]
+    fn resume_cannot_send_to_the_exited_coordinator_before_relaunch() {
+        let d = tempfile::tempdir().unwrap();
+        let mut board = Board::at(&d.path().join("board")).unwrap();
+        let id = crate::id();
+        board
+            .put(
+                "agent",
+                &json!({
+                    "id":id,"role":"coordinator","provider":"claude","pane":"p",
+                    "session":"saved","verified_launch":true,"activity":"cancelled",
+                    "run_id":"old","ready":true,"ready_version":1
+                }),
+            )
+            .unwrap();
+        board
+            .action(json!({"action":"register","event":"SessionEnd",
+                "pane":"p","run_id":"old","session":"saved","reason":"prompt_input_exit",
+                "ready":hook_ready(&json!({"hook_event_name":"SessionEnd"}))
+            }))
+            .unwrap();
+        board.action(json!({"action":"resume","agent":id})).unwrap();
+        // Force the background delivery tick between Resume and begin_launch.
+        crate::recovery::deliver(&mut board).unwrap();
+        let agent = board.get(&id).unwrap();
+        assert_eq!(agent["recovery"]["state"], "pending");
+        assert_eq!(agent["ready"], false);
+        assert_eq!(agent["ready_version"], 2);
+    }
+
     #[test]
     fn delivery_cannot_overwrite_acknowledgement_or_newer_readiness() {
         let d = tempfile::tempdir().unwrap();
