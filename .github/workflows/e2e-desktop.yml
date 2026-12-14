@@ -44,8 +44,7 @@ jobs:
             bash scripts/e2e/macos-guest.sh prepare
           else
             if ! command -v podman >/dev/null; then
-              sudo apt-get update -qq
-              sudo apt-get install -y podman
+              sudo scripts/ci-ubuntu-install podman
             fi
           fi
           gh release download v0.0.4 --repo saffronjam/jam --pattern "jam-v0.0.4-linux-$arch.tar.gz" --dir .cache/previous-server
