@@ -18,6 +18,7 @@ from jam_e2e.driver import Desktop
 @pytest.mark.parametrize("error", [
     WebDriverException("atspi_error: No such interface org.a11y.atspi.Accessible on object /dev/jam/a11y/1"),
     WebDriverException("atspi_error: Object does not exist at path /dev/jam/a11y/1"),
+    WebDriverException("atspi_error: The application no longer exists (0)"),
     WebDriverException("", stacktrace=["in locator", "in Accessible_getitem", "IndexError"]),
 ])
 def test_linux_snapshot_survives_disappearing_accessible(error):

@@ -469,7 +469,10 @@ class Desktop:
                 # tree. Retiring a tab in between invalidates that path as well.
                 removed_child = ("in locator" in message and "in Accessible_getitem" in message
                                  and "IndexError" in message)
-                transient = ((self.platform == "linux" and (gone or removed_child)) or
+                # After relaunch AT-SPI can still enumerate the previous
+                # application. Retry only the tree read within this deadline.
+                retired_app = "atspi_error: The application no longer exists" in message
+                transient = ((self.platform == "linux" and (gone or removed_child or retired_app)) or
                              (self.platform == "macos" and isinstance(error, StaleElementReferenceException)))
                 if not transient or time.monotonic() >= deadline:
                     raise
