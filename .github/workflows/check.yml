@@ -21,14 +21,20 @@ concurrency:
   cancel-in-progress: ${{ !inputs.release }}
 jobs:
   mobile:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [tests, apk]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/check-mobile
+        with:
+          task: ${{ matrix.task }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: inputs.release
+        if: inputs.release && matrix.task == 'apk'
         with:
           name: android-arm64-unsigned
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
