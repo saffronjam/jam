@@ -3,13 +3,15 @@
 import json
 import socket
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from selenium.common.exceptions import WebDriverException
 from urllib3.exceptions import ProtocolError
 
+from fixtures.services import LoopbackHTTPServer
 from jam_e2e.driver import Desktop
 
 
@@ -37,7 +39,10 @@ def test_linux_snapshot_survives_disappearing_accessible(error):
 
 
 @pytest.mark.parametrize("attach_existing", [False, True], ids=["normal", "automation-only"])
-def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
+def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing, monkeypatch):
+    # Reverse lookups can open a macOS local network permission dialog
+    # over the next native probe, even for a loopback-only HTTP server.
+    monkeypatch.setattr(socket, "getfqdn", Mock(side_effect=AssertionError("unexpected reverse DNS")))
     requests = []
     launches = []
 
@@ -71,7 +76,7 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
             self.wfile.write(data)
 
     app = tmp_path / "Jam"
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with LoopbackHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         ui = Desktop(
@@ -98,8 +103,6 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
 
 
 def test_ssh_prompt_does_not_inherit_the_attachment_timeout(monkeypatch):
-    from unittest.mock import Mock
-
     ui = Desktop("linux", "http://127.0.0.1:4723", Mock(), Mock())
     ui.session = Mock()
     ui.client_pid = Mock(side_effect=[123, 456])
