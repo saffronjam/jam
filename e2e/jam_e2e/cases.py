@@ -795,6 +795,8 @@ case(
 # The app downloads, unpacks and verifies a signed release before enabling
 # this button. Use the same deadline as the installed-version check.
 UPGRADE_READY = ("enabled", "Upgrade and Restart", "button", 90)
+# The progress sheet takes the release title only after verification.
+UPGRADE_CONFIRMATION = (UPGRADE_READY, ("single_sheet", "Jam 0.0.5"))
 
 # Full integration cases use prepared external worlds, then perform real UI actions.
 INTEGRATION = [
@@ -1786,8 +1788,7 @@ case(
     ("visible", "0.0.5 is available"),
     ("enabled", "Upgrade…", "button"),
     ("click", "Upgrade…", "button"),
-    ("single_sheet", "Jam 0.0.5"),
-    UPGRADE_READY,
+    *UPGRADE_CONFIRMATION,
     ("click", "Cancel", "button"),
     ("no_control", "Upgrade and Restart", "button"),
     ("installed_version", "0.0.4"),
@@ -2022,7 +2023,7 @@ case(
     ("disabled", "Update Server…", "menu"),
     ("key", "ESCAPE"),
     ("click", "Upgrade available"),
-    ("single_sheet", "Jam 0.0.5"),
+    *UPGRADE_CONFIRMATION,
     ("visible", "Fixture"),
     ("visible", "1 running terminal"),
     ("click", "Cancel", "button"),
@@ -2548,8 +2549,7 @@ case(
     ("visible", "0.0.5 is available"),
     ("enabled", "Upgrade…", "button"),
     ("click", "Upgrade…", "button"),
-    ("single_sheet", "Jam 0.0.5"),
-    UPGRADE_READY,
+    *UPGRADE_CONFIRMATION,
     ("click", "Cancel", "button"),
     ("visible", "Automatically check for updates"),
     ("installed_version", "0.0.4"),
