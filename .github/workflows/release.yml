@@ -145,6 +145,8 @@ jobs:
         with:
           toolchain: 1.97.1
       - uses: ./.github/actions/cache-macos-dependencies
+        with:
+          profile: release
       - name: Compile the Mac app and snapshot reader
         run: scripts/release/build-macos.sh --compile-only
       - name: Preserve the compiled executables for packaging

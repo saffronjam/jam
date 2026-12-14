@@ -53,8 +53,9 @@ jobs:
         with:
           toolchain: 1.97.1
           components: rustfmt, clippy
-      - id: dependencies
-        uses: ./.github/actions/cache-macos-dependencies
+      - uses: ./.github/actions/cache-macos-dependencies
+        with:
+          profile: debug
       - name: Select OpenSSL 3 for release signature tests
         run: |
           brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
@@ -83,11 +84,26 @@ jobs:
       - if: ${{ !inputs.release }}
         run: just lint
       - run: just format-check
-      # Release tags can read the default branch's cache. Prime the optimized
-      # dependencies on a miss alongside the debug dependencies used above.
+  # Tags can restore the default branch's optimized dependencies. Prepare them
+  # independently so a cold release build never delays the native checks.
+  macos-release-cache:
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: ./.github/actions/setup-macos
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.97.1
+      - id: dependencies
+        uses: ./.github/actions/cache-macos-dependencies
+        with:
+          profile: release
       - name: Warm Rust release dependencies
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.dependencies.outputs.cache-hit == 'false'
-        run: PATH="$PWD/.cache/zig:$PATH" cargo build --release --workspace --locked --lib --bins --example snapshot_fixture
+        if: steps.dependencies.outputs.cache-hit != 'true'
+        run: |
+          python3 scripts/bootstrap.py
+          PATH="$PWD/.cache/zig:$PATH" cargo build --release --workspace --locked --lib --bins --example snapshot_fixture
   linux-gpu:
     runs-on: ubuntu-latest
     steps:
@@ -185,7 +201,7 @@ jobs:
       ref: ${{ inputs.ref || github.sha }}
   validation:
     if: always()
-    needs: [mobile, macos-build, linux-gpu, linux-native, harness, desktop]
+    needs: [mobile, macos-build, macos-release-cache, linux-gpu, linux-native, harness, desktop]
     permissions:
       contents: read
       actions: read
@@ -205,14 +221,19 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           RELEASE: ${{ inputs.release || false }}
+          PRIME: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
         run: |
           python3 - <<'PY'
           import json, os, sys
           jobs = json.loads(os.environ["RESULTS"])
-          release = os.environ["RELEASE"] == "true"
+          skipped = set()
+          if os.environ["RELEASE"] == "true":
+              skipped.add("desktop")
+          if os.environ["PRIME"] != "true":
+              skipped.add("macos-release-cache")
           failed = []
           for name, result in jobs.items():
-              expected = "skipped" if name == "desktop" and release else "success"
+              expected = "skipped" if name in skipped else "success"
               if result["result"] != expected:
                   failed.append(f'{name} was {result["result"]}, expected {expected}')
           if failed:
