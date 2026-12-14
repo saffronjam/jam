@@ -139,8 +139,6 @@ def main():
     if MAC:
         app = sources / base / "build/packaging/Jam.app"
         daemon = app / "Contents/MacOS/jamd"
-        run("python3", "scripts/tests/upgrade_transaction.py", "--cli", app / "Contents/Resources/bin/jam",
-            "--signing-key", TRUST / "update-key.pem")
         unmanaged = RELEASES / "unmanaged"
         unmanaged.mkdir()
         copy = sources / "unmanaged/Jam.app"

@@ -14,6 +14,10 @@ tests=(e2e/.venv/bin/python -m pytest -c e2e/pyproject.toml
     --junitxml=e2e/artifacts/macos-ssh.xml &
 transport=$!
 status=0
+# Check the installed CLI while the private guests start. This test creates
+# its own signed upgrade and does not need to hold up every desktop batch.
+python3 scripts/tests/upgrade_transaction.py --cli "$app/Contents/Resources/bin/jam" \
+    --signing-key "$(dirname "$bundle")/trust/update-key.pem" || status=$?
 "${tests[@]}" e2e/checks e2e/native_checks/test_macos_attachment.py \
     --app "$app" --platform macos --artifacts-dir e2e/artifacts/probe \
     --junitxml=e2e/artifacts/dependencies.xml || status=$?
