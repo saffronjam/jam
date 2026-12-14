@@ -1,5 +1,6 @@
 """Compile each desktop alongside the Linux servers, then assemble matching releases."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import platform
@@ -128,8 +129,13 @@ def main():
     sources.mkdir()
     with tarfile.open(ARCHIVE) as archive:
         archive.extractall(sources, filter="data")
-    for version, broken in variants:
-        package_variant(sources, version, broken, revision)
+    # Each compiled variant has its own source and release directories.
+    # Wait for all three verifications before signing a shared manifest.
+    with ThreadPoolExecutor(max_workers=len(variants)) as pool:
+        builds = [pool.submit(package_variant, sources, version, broken, revision)
+                  for version, broken in variants]
+        for build in builds:
+            build.result()
     if MAC:
         app = sources / base / "build/packaging/Jam.app"
         daemon = app / "Contents/MacOS/jamd"
