@@ -761,23 +761,31 @@ done
     elif op in {"geometry_record", "geometry_matches", "geometry_differs"}:
         output = profile.repo / "geometry.json"
 
-        def current():
-            return json.loads(output.read_text())[-1]
-
+        # The second window can publish its launch size before its requested
+        # resize reaches the PTY. During the handoff the primary must stay out.
+        # The next geometry_record and every refocus require one exact size.
+        differs = op == "geometry_differs"
         if op == "geometry_record":
-            expected = memory.setdefault("geometry_sizes", {})[args[0]] = current()
+            samples = json.loads(output.read_text())
+            reference = memory.setdefault("geometry_sizes", {})[args[0]] = samples[-1]
         else:
-            recorded = memory["geometry_sizes"][args[0]]
-            wait(lambda: (current() == recorded) == (op == "geometry_matches"),
-                 f"focused client PTY size {op} {args[0]}")
-            expected = current()
-        assert expected["rows"] > 0 and expected["columns"] > 0
-        start = len(json.loads(output.read_text())) - 1
+            reference = memory["geometry_sizes"][args[0]]
+
+            def focused():
+                samples = json.loads(output.read_text())
+                return samples if (samples[-1] != reference) == differs else None
+
+            samples = wait(focused, f"focused client PTY size {op} {args[0]}")
+
+        start = len(samples) - 1
         until = time.monotonic() + 2
-        while time.monotonic() < until:
+        while True:
             observations = json.loads(output.read_text())[start:]
-            assert all(value == expected for value in observations), (
+            assert all(value["rows"] > 0 and value["columns"] > 0 for value in observations)
+            assert all((value != reference) == differs for value in observations), (
                 "Inactive client changed the focused terminal's PTY geometry", observations)
+            if time.monotonic() >= until:
+                break
             time.sleep(0.1)
     elif op == "geometry_stop":
         ui.type("exit")

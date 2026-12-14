@@ -8,7 +8,11 @@ import subprocess
 import sys
 import termios
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+
+from jam_e2e import steps
 from jam_e2e.driver import wait
 
 
@@ -45,3 +49,46 @@ def test_geometry_probe_observes_the_actual_pty_resize(tmp_path):
             child.kill()
             wait(lambda: child.poll() is not None, "geometry observer cleanup", timeout=5)
         os.close(master)
+
+
+@pytest.fixture
+def resize_sequence(tmp_path, monkeypatch):
+    # The second window initially reports its launch size. GTK delivers
+    # SIGWINCH for the requested size after the native window has resized.
+    primary = {"rows": 29, "columns": 93}
+    launch = {"rows": 27, "columns": 88}
+    resized = {"rows": 25, "columns": 80}
+    output = tmp_path / "geometry.json"
+    output.write_text(json.dumps([primary, launch]))
+    memory = {"geometry_sizes": {"primary": primary}}
+    jam = SimpleNamespace(ui=None, profile=SimpleNamespace(repo=tmp_path))
+    clock = SimpleNamespace(now=0, pending=[resized])
+
+    def advance(seconds):
+        clock.now += seconds
+        if clock.pending:
+            output.write_text(json.dumps(json.loads(output.read_text()) + clock.pending))
+            clock.pending.clear()
+
+    monkeypatch.setattr(steps, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=advance))
+    return jam, memory, clock
+
+
+def test_new_client_records_the_resized_pty_after_the_initial_handoff(resize_sequence):
+    jam, memory, _ = resize_sequence
+    steps.execute(jam, ("geometry_differs", "primary"), memory)
+    steps.execute(jam, ("geometry_record", "second"), memory)
+    assert memory["geometry_sizes"]["second"] == {"rows": 25, "columns": 80}
+
+
+def test_inactive_client_cannot_reclaim_the_pty_during_resize(resize_sequence):
+    jam, memory, clock = resize_sequence
+    clock.pending.extend([memory["geometry_sizes"]["primary"], clock.pending[0]])
+    with pytest.raises(AssertionError, match="Inactive client"):
+        steps.execute(jam, ("geometry_differs", "primary"), memory)
+
+
+def test_recorded_pty_must_remain_stable_even_at_another_non_primary_size(resize_sequence):
+    jam, memory, _ = resize_sequence
+    with pytest.raises(AssertionError, match="Inactive client"):
+        steps.execute(jam, ("geometry_record", "second"), memory)
