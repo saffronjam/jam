@@ -11,6 +11,11 @@ dependencies = [
     "pyobjc-framework-Quartz>=12.2,<14; sys_platform == 'darwin'",
 ]
 
+[project.optional-dependencies]
+transport = [
+    "pytest-xdist>=3.8,<4",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-config --strict-markers -ra"

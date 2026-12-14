@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# The SSH suite uses private QEMU peers. Only the local suite owns the
+# Each SSH test restores its own QEMU peer. Only the local suite owns the
 # desktop and the test release HTTPS port. Never run two UI suites at once.
 set -euo pipefail
 
 app=$1
 bundle=$2
-.cache/e2e-bootstrap/bin/uv sync --project e2e --locked
+.cache/e2e-bootstrap/bin/uv sync --project e2e --locked --extra transport
 tests=(e2e/.venv/bin/python -m pytest -c e2e/pyproject.toml
        --cli "$app/Contents/Resources/bin/jam" --daemon "$app/Contents/MacOS/jamd"
        --fixture-bundle "$bundle")
 
-"${tests[@]}" e2e/transport --artifacts-dir e2e/artifacts/macos-ssh \
+"${tests[@]}" e2e/transport -n 2 --max-worker-restart=0 --artifacts-dir e2e/artifacts/macos-ssh \
     --junitxml=e2e/artifacts/macos-ssh.xml &
 transport=$!
 status=0

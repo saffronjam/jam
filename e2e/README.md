@@ -93,7 +93,9 @@ CI boots the pinned Debian image once alongside compilation and takes a snapshot
 before the first SSH connection. The snapshot contains a disposable fixture key
 and stays within the run as a one-day artifact. Each Mac runner verifies the image
 digest and QEMU version before restoring it. Each test gets a new writable copy
-and loopback port. Local batches overlap guest boot with the first local checks.
+and loopback port. The macOS SSH transport job runs two isolated guests at a
+time with the optional `transport` dependencies. Only one suite drives the
+desktop. Local batches overlap guest boot with the first local checks.
 A focused test can boot directly. Local templates live only for the test process.
 The desktop batches share Swift observers compiled during guest boot. Each
 runner checks the source digest before using a helper. Local tests compile
