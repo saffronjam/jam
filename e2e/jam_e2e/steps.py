@@ -275,6 +275,9 @@ done
         ui.click_workspace_row(*args)
     elif op == "dismiss_upgrade_error":
         ui.click("Dismiss warning" if ui.platform == "linux" else "Cancel", "button")
+    elif op == "hover":
+        rect = ui.element(*args).rect
+        ui.hover(rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2)
     elif op == "click":
         ui.click(*args)
     elif op == "context":

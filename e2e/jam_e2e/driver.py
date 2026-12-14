@@ -663,6 +663,14 @@ class Desktop:
         assert self.platform == "macos"
         self.session.allow_runner_network_consent()
 
+    def hover(self, x, y):
+        if self.platform == "macos":
+            self.session.hover(x, y)
+            return
+        actions = self._actions()
+        actions.pointer_action.move_to_location(round(x), round(y))
+        actions.perform()
+
     def click(self, name, role=None, index=None):
         notification_action = role == "notification_action"
         if notification_action:

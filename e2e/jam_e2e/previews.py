@@ -127,12 +127,9 @@ def preview_pixels(jam, color, reveal_controls=False):
             bounds = display["rect"]
             x = bounds["x"] + x * bounds["width"] / size[0]
             y = bounds["y"] + y * bounds["height"] / size[1]
-            ui.session.hover(x, y)
-            return
-        x, y = x / ui.capture_scale, y / ui.capture_scale
-        actions = ui._actions()
-        actions.pointer_action.move_to_location(round(x), round(y))
-        actions.perform()
+        else:
+            x, y = x / ui.capture_scale, y / ui.capture_scale
+        ui.hover(x, y)
 
 
 def set_playback(ui, playing):

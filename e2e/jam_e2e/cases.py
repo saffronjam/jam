@@ -792,6 +792,10 @@ case(
     ("same_layout",),
 )
 
+# The app downloads, unpacks and verifies a signed release before enabling
+# this button. Use the same deadline as the installed-version check.
+UPGRADE_READY = ("enabled", "Upgrade and Restart", "button", 90)
+
 # Full integration cases use prepared external worlds, then perform real UI actions.
 INTEGRATION = [
     (
@@ -892,7 +896,7 @@ INTEGRATION = [
             ("remember_layout",),
             ("remember_client",),
             ("click", "Upgrade available"),
-            ("enabled", "Upgrade and Restart", "button"),
+            UPGRADE_READY,
             ("click", "Upgrade and Restart", "button"),
             ("installed_version", "0.0.5"),
             ("client_restarted",),
@@ -923,7 +927,7 @@ INTEGRATION = [
             ("remember_layout",),
             ("remember_client",),
             ("click", "Upgrade available"),
-            ("enabled", "Upgrade and Restart", "button"),
+            UPGRADE_READY,
             ("click", "Upgrade and Restart", "button"),
             ("upgrade_rolled_back",),
             ("installed_version", "0.0.4"),
@@ -1222,7 +1226,7 @@ case(
     "UPDATE-013",
     "A new terminal in another client invalidates the prepared upgrade confirmation",
     ("click", "Upgrade available"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("open_client", "second"),
     ("command", "New Tab"),
     ("count", "tabs", 2),
@@ -1783,7 +1787,7 @@ case(
     ("enabled", "Upgrade…", "button"),
     ("click", "Upgrade…", "button"),
     ("single_sheet", "Jam 0.0.5"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("click", "Cancel", "button"),
     ("no_control", "Upgrade and Restart", "button"),
     ("installed_version", "0.0.4"),
@@ -2545,7 +2549,7 @@ case(
     ("enabled", "Upgrade…", "button"),
     ("click", "Upgrade…", "button"),
     ("single_sheet", "Jam 0.0.5"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("click", "Cancel", "button"),
     ("visible", "Automatically check for updates"),
     ("installed_version", "0.0.4"),
@@ -2801,6 +2805,8 @@ case(
     "Expiry hides the interrupted-upgrade notice while Settings still offers recovery",
     ("visible", "A Jam upgrade was interrupted"),
     ("enabled", "Recover…", "button"),
+    # The expiry timer pauses while the pointer is over the notice.
+    ("hover", "Terminal", "terminal"),
     ("absent", "A Jam upgrade was interrupted", 15),
     ("absent", "Recover…"),
     ("settings", "General"),
@@ -2817,7 +2823,7 @@ case(
     ("enabled", "Upgrade available", "button"),
     ("stable_visible", "Upgrade available", 10, "any"),
     ("click", "Upgrade available", "button"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("click", "Cancel", "button"),
     ("enabled", "Upgrade available", "button"),
     ("installed_version", "0.0.4"),
@@ -3078,14 +3084,14 @@ case(
     "UPDATE-016",
     "Reopening a verified upgrade reuses the downloads and refreshes the session plan",
     ("click", "Upgrade available", "button"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("remember_release_downloads",),
     ("click", "Cancel", "button"),
     ("enabled", "Upgrade available", "button"),
     ("command", "New Tab"),
     ("count", "tabs", 2),
     ("click", "Upgrade available", "button"),
-    ("enabled", "Upgrade and Restart", "button"),
+    UPGRADE_READY,
     ("visible", "2 running terminals"),
     ("same_release_downloads",),
     ("click", "Cancel", "button"),
