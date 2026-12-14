@@ -1,0 +1,15 @@
+[
+  {"id":"BIND-009", "commands":[
+    {"key":"new_workspace","title":"New Workspace","chord":"ctrl+alt+g"},
+    {"key":"open_workspace","title":"Open Workspace","chord":"ctrl+alt+h"},
+    {"key":"new_worktree","title":"New Worktree","chord":"ctrl+alt+i"},
+    {"key":"open_worktree","title":"Open Worktree","chord":"ctrl+alt+j"},
+    {"key":"close_workspace","title":"Close Workspace","chord":"ctrl+alt+k"}
+  ]},
+  {"id":"BIND-013", "commands":[
+    {"key":"new_tab","title":"New Tab","chord":"ctrl+alt+l"},
+    {"key":"split_right","title":"Split Right","chord":"ctrl+alt+m"},
+    {"key":"split_down","title":"Split Down","chord":"ctrl+alt+n"},
+    {"key":"close_pane","title":"Close Pane","chord":"ctrl+alt+o"}
+  ]}
+]

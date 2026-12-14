@@ -56,6 +56,15 @@ extension Store {
     remoteMessages[id] = "Disconnected"
     DispatchQueue.global().async { _ = remoteCommand(["action": "disconnect", "id": id]) }
   }
+  func observePersistence(_ reply: [String: Any], endpoint: String, previous: Bool?) {
+    // Enable Persistence may have completed while this probe ran.
+    if remotePersistence[endpoint] == previous, let persistent = reply["persistent"] as? Bool,
+      previous != persistent
+    {
+      remotePersistence[endpoint] = persistent
+    }
+  }
+
   func enableRemotePersistence(_ id: String) {
     guard enablingPersistence.insert(id).inserted else { return }
     DispatchQueue.global().async {
@@ -119,6 +128,7 @@ extension Store {
     remoteConnectionGenerations[id, default: 0] &+= 1
     let connectionGeneration = remoteConnectionGenerations[id, default: 0]
     capabilitiesByEndpoint.removeValue(forKey: id)
+    let persistence = remotePersistence[id]
     DispatchQueue.global().async {
       let result = remoteCommand([
         "action": "connect", "id": remote.id,
@@ -137,9 +147,7 @@ extension Store {
         {
           self.appUpgrade.requireClientUpgrade(endpoint: id, minimum: minimum, manual: true)
         }
-        if let persistent = result["persistent"] as? Bool {
-          self.remotePersistence[id] = persistent
-        }
+        self.observePersistence(result, endpoint: id, previous: persistence)
         if result["error"] == nil {
           self.appUpgrade.forgetRequirement(endpoint: id)
           self.observeServer(result["HostInfo"] as? [String: Any], endpoint: id)
@@ -161,6 +169,7 @@ extension Store {
       remoteLoading.insert(remote.id)
       if remoteMessages[remote.id] != "Connected" { remoteConnecting.insert(remote.id) }
       let connectionGeneration = remoteConnectionGenerations[remote.id, default: 0]
+      let persistence = remotePersistence[remote.id]
       let orderGeneration = workspaceOrderGeneration
       let creationEpoch = workspaceCreationEpochs[remote.id] ?? 0
       let settings = config?.hostSettings
@@ -209,11 +218,7 @@ extension Store {
             if let agents, self.availableAgents[remote.id] != agents {
               self.availableAgents[remote.id] = agents
             }
-            if let persistent = connection["persistent"] as? Bool,
-              self.remotePersistence[remote.id] != persistent
-            {
-              self.remotePersistence[remote.id] = persistent
-            }
+            self.observePersistence(connection, endpoint: remote.id, previous: persistence)
             if !self.ready { self.ready = true }
             self.remoteDelay[remote.id] = 0.5
             self.remoteNext[remote.id] = Date().addingTimeInterval(0.6)

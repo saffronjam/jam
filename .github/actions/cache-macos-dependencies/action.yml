@@ -1,5 +1,9 @@
 name: Cache macOS build dependencies
 description: Reuse the pinned Zig toolchain, Cargo downloads and compiled dependencies
+inputs:
+  profile:
+    description: Cargo artifacts for debug checks or optimized release builds
+    required: true
 outputs:
   cache-hit:
     description: Whether the dependency cache exactly matched this build
@@ -20,7 +24,7 @@ runs:
         RUSTUP_HOME: ${{ runner.temp }}/jam-cache-rustup
         RUSTUP_TOOLCHAIN: jam-cache
       with:
-        shared-key: macos-${{ hashFiles('scripts/bootstrap.py', 'scripts/macos-toolchain.json') }}
+        shared-key: macos-${{ inputs.profile }}-${{ hashFiles('scripts/bootstrap.py', 'scripts/macos-toolchain.json') }}
         env-vars: SDKROOT MACOSX_DEPLOYMENT_TARGET
         cache-bin: 'false'
         cache-directories: |

@@ -254,3 +254,45 @@ async fn query(machine: String, args: Value) -> anyhow::Result<Value> {
         _ => anyhow::bail!("Coordination unavailable"),
     }
 }
+
+#[gtk::test]
+fn task_delivery_rows() {
+    adw::init().unwrap();
+    let tasks = Rc::new(Tasks {
+        workspace: "workspace".into(),
+        archived: gtk::CheckButton::new(),
+        list: gtk::Box::new(Orientation::Vertical, 0),
+        info: gtk::Label::new(None),
+        generation: Cell::new(0),
+    });
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("../../../e2e/task-states.json")).unwrap();
+    for case in cases {
+        let mut task = case["task"].clone();
+        task["root"] = json!("workspace");
+        task["objective"] = json!("Example");
+        tasks.show(json!({"tasks": [task, {"root": "another", "objective":"Hidden"}]}));
+        let children = tasks.list.observe_children();
+        let widgets = children
+            .iter::<glib::Object>()
+            .map(Result::unwrap)
+            .collect::<Vec<_>>();
+        let rows: Vec<_> = widgets
+            .iter()
+            .filter_map(|w| w.downcast_ref::<adw::ActionRow>())
+            .collect();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].title(), "Example");
+        let label = field(&case, "label");
+        assert!(
+            rows[0].subtitle().as_deref() == Some(label)
+                || widgets
+                    .iter()
+                    .filter_map(|w| w.downcast_ref::<gtk::Label>())
+                    .any(|l| l.text() == label),
+            "missing {label} in {}",
+            case["id"]
+        );
+        println!("Passed {}", field(&case, "id"));
+    }
+}

@@ -308,11 +308,18 @@ extension Store {
       self.editingTab == nil, self.draggingTab == nil,
       !self.busy,
       !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
-      !self.showWorktree, self.worktreePicker == nil, self.usageSelection == nil,
+      !self.showWorktree, self.worktreePicker == nil,
       !(event.window is NSColorPanel), event.window?.sheetParent == nil,
       event.window?.attachedSheet == nil, event.window == keyWindow
     else { return false }
     let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
+    // A usage popover can leave the terminal as first responder. Consume
+    // Escape here before the terminal input gate discards it.
+    if usageSelection != nil {
+      guard event.keyCode == 53, flags.isEmpty else { return false }
+      usageSelection = nil
+      return true
+    }
     var parts: [String] = []
     if flags.contains(.control) { parts.append("ctrl") }
     if flags.contains(.shift) { parts.append("shift") }

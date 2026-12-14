@@ -19,6 +19,7 @@ class DisplayScale:
         self.original = None
         self.window = None
         self.display_id = None
+        self.secondary = None
 
     def observe(self):
         from .visual import surface_pixels
@@ -38,46 +39,69 @@ class DisplayScale:
             output.write(json.dumps(observation) + "\n")
         return observation
 
+    def _create_display(self, scale):
+        helper = Path(__file__).parents[1] / "native/macos/virtual-display.m"
+        binary = self.ui.profile.root / "native-display"
+        subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-framework", "AppKit", "-framework",
+                        "CoreGraphics", str(helper), "-o", str(binary)],
+                       check=True, capture_output=True, text=True, timeout=30)
+        ready = self.ui.profile.repo / "scale-display.json"
+        self.log = (self.ui.profile.repo / "scale-display.log").open("wb")
+        self.process = subprocess.Popen([str(binary), str(ready), str(scale)], stdout=self.log, stderr=self.log)
+
+        def created():
+            assert self.process.poll() is None, "Native display helper exited; inspect scale-display.log"
+            return json.loads(ready.read_text()) if ready.exists() else False
+
+        display = wait(created, "owned WindowServer display", timeout=20)
+        assert display["pid"] == self.process.pid and display["scale"] == scale
+        self.display_id = display["display"]
+        self.secondary = display["rect"]
+
+    def _move_to_display(self, rect, scale):
+        # The primary display may already be Retina. Cross the boundary with
+        # the same physical drag in either direction and verify real pixels.
+        self.ui.display_origin = rect
+        current = self.ui.window_rect()
+        x, y = rect["x"] + 20, rect["y"] + 40
+        self.ui._window_drag(current["x"] + 115, current["y"] + 12, x + 115, y + 12)
+
+        def on_output():
+            actual = self.ui.window_rect()
+            return (rect["x"] <= actual["x"] + actual["width"] / 2 < rect["x"] + rect["width"]
+                    and rect["y"] <= actual["y"] + actual["height"] / 2 < rect["y"] + rect["height"])
+
+        wait(on_output, "window center on the target display")
+        wait(lambda: abs(self.observe()["scale"] - scale) < .05, f"real {scale}x output")
+
     def start(self):
         assert self.original is None, "A native display change is already owned"
-        original = self.observe()
-        assert abs(original["scale"] - 1) < .05, "Use the isolated scale-1 runner for display transitions"
-        self.original = original
+        self.original = self.observe()
         self.window = self.ui.window_rect()
         if self.ui.platform == "macos":
-            helper = Path(__file__).parents[1] / "native/macos/virtual-display.m"
-            binary = self.ui.profile.root / "native-retina-display"
-            subprocess.run(["/usr/bin/clang", "-fobjc-arc", "-framework", "AppKit", "-framework",
-                            "CoreGraphics", str(helper), "-o", str(binary)],
-                           check=True, capture_output=True, text=True, timeout=30)
-            ready = self.ui.profile.repo / "scale-display.json"
-            self.log = (self.ui.profile.repo / "scale-display.log").open("wb")
-            self.process = subprocess.Popen([str(binary), str(ready)], stdout=self.log, stderr=self.log)
-
-            def created():
-                assert self.process.poll() is None, "Native Retina display helper exited; inspect scale-display.log"
-                return json.loads(ready.read_text()) if ready.exists() else False
-
-            display = wait(created, "owned WindowServer Retina display", timeout=20)
-            assert display["pid"] == self.process.pid and display["scale"] == 2
-            self.display_id = display["display"]
-            self.ui.display_origin = display["rect"]
-            current = self.ui.window_rect()
-            x, y = display["rect"]["x"] + 20, display["rect"]["y"] + 40
-            self.ui._window_drag(current["x"] + current["width"] / 2, current["y"] + 12,
-                                 x + current["width"] / 2, y + 12)
-            # AppKit adjusts the drag anchor when crossing backing scales.
-            # Require the actual window center on the owned output, then
-            # independently require a Retina screenshot below.
-            actual = self.ui.window_rect()
-            rect = display["rect"]
-            assert rect["x"] <= actual["x"] + actual["width"] / 2 < rect["x"] + rect["width"]
-            assert rect["y"] <= actual["y"] + actual["height"] / 2 < rect["y"] + rect["height"]
+            initial = round(self.original["scale"])
+            assert initial in (1, 2) and abs(self.original["scale"] - initial) < .05
+            self._create_display(3 - initial)
+            if initial == 2:
+                self._move_to_display(self.secondary, 1)
+                primary = next(item["rect"] for item in self.ui.session.displays().values()
+                               if item["rect"]["x"] == item["rect"]["y"] == 0)
+                self._move_to_display(primary, 2)
+            else:
+                self._move_to_display(self.secondary, 2)
         else:
+            assert abs(self.original["scale"] - 1) < .05, "Use a scale-1 Wayland runner"
             self.ui.session.execute_script("linux: outputScale", {"scale": 1.25})
             self.ui.capture_scale = 1.25
-        wait(lambda: abs(self.observe()["scale"] - (2 if self.ui.platform == "macos" else 1.25)) < .05,
-             "real higher-density native terminal output")
+            wait(lambda: abs(self.observe()["scale"] - 1.25) < .05,
+                 "real higher-density native terminal output")
+
+    def normal(self):
+        # Keep the 1x display alive for input assertions until fixture cleanup.
+        if self.ui.platform == "macos" and round(self.original["scale"]) == 2:
+            self._move_to_display(self.secondary, 1)
+        else:
+            self.restore()
 
     def restore(self):
         if self.original is None:
@@ -101,8 +125,7 @@ class DisplayScale:
                         assert self.process.returncode == 0, "Owned native display cleanup failed"
                     if self.display_id is not None:
                         wait(lambda: self.display_id not in {
-                            display["id"] for display in self.ui.session.execute_script(
-                                "macos: listDisplays", {}).values()
+                            display["id"] for display in self.ui.session.displays().values()
                         }, "WindowServer removes the exited helper's owned display", timeout=15)
                 if self.window is not None:
                     self.ui._move_window(self.window["x"], self.window["y"])

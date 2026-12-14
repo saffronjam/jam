@@ -215,8 +215,6 @@ impl Machine {
         let status = gtk::Label::new(None);
         status.add_css_class("jam-machine-detail");
         status.set_single_line_mode(true);
-        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        status.set_max_width_chars(14);
         self.status
             .bind_property("label", &status, "label")
             .sync_create()
@@ -384,6 +382,7 @@ impl Machine {
                 }
                 let endpoint = machine.endpoint.clone();
                 let generation = machine.generation.get();
+                let warned = machine.warning_slide.reveals_child();
                 let interactive = machine.interactive.get();
                 let config = desktop.host_settings();
                 let settings_changed = last_config.as_ref() != Some(&config);
@@ -466,7 +465,10 @@ impl Machine {
                             desktop.set_machine_connected(&machine.endpoint, true);
                         }
                         machine.show_server_status();
-                        transition::show(&machine.warning_slide, persistent == Some(false));
+                        // Enable Persistence may have completed while this probe ran.
+                        if machine.warning_slide.reveals_child() == warned {
+                            transition::show(&machine.warning_slide, persistent == Some(false));
+                        }
                         machine.last_error.take();
                         let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
                         desktop.refresh_state(&machine.endpoint, layout, replaced);

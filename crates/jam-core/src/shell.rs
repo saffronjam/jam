@@ -71,6 +71,8 @@ impl Handoff {
         for key in [
             "TERM_PROGRAM_VERSION",
             "HERDR_PANE_ID",
+            "CODEX_THREAD_ID",
+            "CLAUDECODE",
             "JAM_AGENT_ID",
             "JAM_AGENT_RUN_ID",
         ] {
@@ -183,6 +185,8 @@ impl Handoff {
         match self.listener.accept() {
             Ok((mut stream, _)) => {
                 stream.set_nonblocking(false)?;
+                // Set both timeouts before the helper can answer and close.
+                stream.set_read_timeout(Some(Duration::from_secs(2)))?;
                 stream.set_write_timeout(Some(Duration::from_secs(2)))?;
                 crate::write_frame(&mut stream, &self.job)?;
                 Ok(Some(stream))
@@ -224,6 +228,7 @@ fn wait_foreground(command: &mut Command) -> Result<i32> {
 }
 
 pub fn foreground(dir: &Path) -> Result<()> {
+    use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
     use std::os::unix::fs::MetadataExt;
     let metadata = fs::symlink_metadata(dir)?;
     ensure!(
@@ -232,9 +237,14 @@ pub fn foreground(dir: &Path) -> Result<()> {
             && metadata.mode() & 0o077 == 0,
         "Invalid shell handoff directory"
     );
-    let mut stream = UnixStream::connect(dir.join("launch"))
-        .context("Shell handoff expired or already claimed")?;
+    // The daemon may send the job and close as soon as we connect. Darwin
+    // rejects socket options on that closed peer even with a complete job buffered.
+    let address = SocketAddrUnix::new(dir.join("launch"))?;
+    let socket = rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None)?;
+    rustix::io::fcntl_setfd(&socket, rustix::io::FdFlags::CLOEXEC)?;
+    let mut stream = UnixStream::from(socket);
     stream.set_read_timeout(Some(STARTUP_TIMEOUT))?;
+    rustix::net::connect(&stream, &address).context("Shell handoff expired or already claimed")?;
     let job = crate::read_frame(&mut stream)?;
     match job {
         Job::Agent {
@@ -303,7 +313,6 @@ impl Environment {
         let result = (|| {
             loop {
                 if let Some(mut stream) = handoff.accept(child.try_wait()?.is_some())? {
-                    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
                     let bytes: Vec<(Vec<u8>, Vec<u8>)> = crate::read_frame(&mut stream)?;
                     return Ok(Self(
                         bytes

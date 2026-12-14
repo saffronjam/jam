@@ -20,7 +20,7 @@ struct MachineList: View {
         } label: {
           Image(systemName: "plus")
             .frame(width: 28, height: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Add Machine")
+        }.buttonStyle(.plain).accessibilityLabel("Add Machine").help("Add Machine")
       }.padding(.leading, 12).padding(.trailing, 4).padding(.top, 2)
       ScrollView {
         VStack(spacing: 2) {

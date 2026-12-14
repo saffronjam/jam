@@ -172,10 +172,12 @@ struct DesignScene: Decodable {
     return png
   }
 
-  static func view<T: NSView>(_ type: T.Type, in root: NSView?) -> T? {
-    if let match = root as? T { return match }
+  static func view<T: NSView>(
+    _ type: T.Type, in root: NSView?, matching predicate: (T) -> Bool = { _ in true }
+  ) -> T? {
+    if let match = root as? T, predicate(match) { return match }
     for child in root?.subviews ?? [] {
-      if let match = view(type, in: child) { return match }
+      if let match = view(type, in: child, matching: predicate) { return match }
     }
     return nil
   }

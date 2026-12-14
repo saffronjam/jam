@@ -151,3 +151,76 @@ pub fn pages(hosts: &BTreeMap<String, Host>, enabled: &[String]) -> Vec<Page> {
     pages.sort_by(|a, b| (&a.label, &a.id).cmp(&(&b.label, &b.id)));
     pages
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn report(provider: Provider, account: &str, email: &str, active_sessions: u32) -> Report {
+        Report {
+            provider,
+            profile_key: "default".into(),
+            account_key: Some(account.into()),
+            account_label: Some(email.into()),
+            active_sessions,
+            windows: vec![],
+            extra: None,
+            checking: false,
+            checked_at: Some(12),
+            last_success_at: Some(12),
+            error: None,
+        }
+    }
+
+    fn hosts(local: Vec<Report>, remote: Vec<Report>) -> BTreeMap<String, Host> {
+        [("", local), ("remote", remote)]
+            .into_iter()
+            .map(|(key, reports)| {
+                (
+                    key.to_owned(),
+                    Host {
+                        name: if key.is_empty() { "Local" } else { "Fixture" }.into(),
+                        reports,
+                        offline: false,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn one_account_across_hosts_combines_sessions_and_prefers_live_usage() {
+        let local = report(Provider::Codex, "personal", "fixture@example.invalid", 1);
+        let mut remote = local.clone();
+        remote.active_sessions = 2;
+        remote.last_success_at = Some(13);
+        let claude = report(Provider::Claude, "other", " FIXTURE@example.invalid ", 0);
+        let mut hosts = hosts(vec![local, claude], vec![remote]);
+        for (disconnected, endpoint) in [(false, "remote"), (true, "")] {
+            hosts.get_mut("remote").unwrap().offline = disconnected;
+            let grouped = pages(&hosts, &["codex".into(), "claude".into()]);
+            assert_eq!(grouped.len(), 1);
+            let page = &grouped[0];
+            assert_eq!(page.label, "fixture@example.invalid");
+            assert_eq!(page.endpoints, BTreeSet::from(["".into(), "remote".into()]));
+            assert_eq!(page.providers.len(), 2);
+            assert_eq!(page.providers[0].report.active_sessions, 3);
+            assert_eq!(page.providers[0].endpoint, endpoint);
+            assert_eq!(page.providers[1].report.provider, Provider::Claude);
+            assert_eq!(pages(&hosts, &["codex".into()])[0].providers.len(), 1);
+        }
+    }
+
+    #[test]
+    fn organization_and_email_are_distinct_usage_identities() {
+        let local = report(Provider::Codex, "first", "fixture@example.invalid", 0);
+        for email in ["second@example.invalid", "fixture@example.invalid"] {
+            let other = report(Provider::Codex, "second", email, 0);
+            let hosts = hosts(vec![local.clone()], vec![other]);
+            let grouped = pages(&hosts, &["codex".into()]);
+            assert_eq!(grouped.len(), 2);
+            assert_ne!(grouped[0].id, grouped[1].id);
+            assert!(grouped.iter().all(|p| p.endpoints.len() == 1));
+        }
+    }
+}

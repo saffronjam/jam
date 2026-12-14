@@ -1,44 +1,48 @@
-import copy
-import hashlib
-from dataclasses import replace
+from copy import deepcopy
 
 import pytest
 
-from jam_e2e.cases import Case
-from jam_e2e.coverage import validate
+from jam_e2e.coverage import inventory, validate
 
 
-def example():
-    return ({"behaviors": [{"id": "image", "reviewed": True, "cases": ["IMG-001"],
-                             "assertions": ["Exact bytes on the target host"]}],
-             "changed_files": [{"path": "app", "classification": "ui", "behaviors": ["image"],
-                                "reviewed": True, "reason": "Adds image upload"}],
-             "changed_paths_sha256": hashlib.sha256(b"app").hexdigest()},
-            [Case("IMG-001", "Image paste", (("file_exists", "image.png"),),
-                  behavior_ids=("image",))])
+def test_every_behavior_has_executable_coverage():
+    ledger, owners = inventory()
+    assert owners["BIND-009"] == owners["BIND-013"] == "native"
+    assert owners["BIND-001"] == "desktop"
+    assert owners["TERM-005"] == "pty"
+    assert all(owners[key] == "native" for key in ("GIT-001", "GIT-002", "GIT-003"))
+    assert owners["COORD-001"] == "native"
+    assert owners["COORD-012"] == "desktop"
+    assert len(owners) == len({case for row in ledger["behaviors"] for case in row["cases"]})
 
 
-def test_reviewed_bidirectional_mapping():
-    ledger, cases = example()
-    assert validate(ledger, cases) == 1
-
-
-@pytest.mark.parametrize("defect", ["unreviewed", "no-cases", "no-assertions", "empty-assertion", "unknown-case",
-                                   "unknown-behavior", "reverse-mapping", "duplicate", "file", "missing-file",
-                                   "file-behavior"])
-def test_uncovered_behavior_never_counts_as_complete(defect):
-    ledger, cases = example()
-    row = ledger["behaviors"][0]
-    if defect == "unreviewed": row["reviewed"] = False
-    elif defect == "no-cases": row["cases"] = []
-    elif defect == "no-assertions": row["assertions"] = []
-    elif defect == "empty-assertion": row["assertions"] = [" "]
-    elif defect == "unknown-case": row["cases"] = ["MISSING"]
-    elif defect == "unknown-behavior": cases = [replace(cases[0], behavior_ids=("missing",))]
-    elif defect == "reverse-mapping": cases.append(replace(cases[0], id="IMG-002"))
-    elif defect == "duplicate": ledger["behaviors"].append(copy.deepcopy(row))
-    elif defect == "missing-file": ledger["changed_files"][0]["path"] = "different"
-    elif defect == "file-behavior": ledger["changed_files"][0]["behaviors"] = []
-    else: ledger["changed_files"][0]["reviewed"] = False
+@pytest.mark.parametrize("defect", [
+    "duplicate-behavior", "missing-native", "missing-desktop", "unmapped", "duplicate-owner",
+    "duplicate-case", "no-cases", "empty-assertion", "no-assertions", "schema",
+])
+def test_incomplete_behavior_inventory_fails(defect):
+    desktop, native = ["TAB-001"], ["COORD-001"]
+    row = dict(id="tasks", cases=desktop + native, assertions=["Task label is visible"])
+    ledger = dict(schema=2, behaviors=[row])
+    if defect == "duplicate-behavior":
+        ledger["behaviors"].append(deepcopy(row))
+    elif defect == "missing-native":
+        native.clear()
+    elif defect == "missing-desktop":
+        desktop.clear()
+    elif defect == "unmapped":
+        desktop.append("NEW-001")
+    elif defect == "duplicate-owner":
+        native.extend(desktop)
+    elif defect == "duplicate-case":
+        row["cases"].extend(native)
+    elif defect == "no-cases":
+        row["cases"].clear()
+    elif defect == "empty-assertion":
+        row["assertions"] = [" "]
+    elif defect == "no-assertions":
+        row["assertions"].clear()
+    elif defect == "schema":
+        ledger["schema"] = 1
     with pytest.raises(ValueError):
-        validate(ledger, cases)
+        validate(ledger, desktop, native)

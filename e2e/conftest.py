@@ -73,7 +73,8 @@ def pytest_collection_modifyitems(config, items):
     folder = Path(config.getoption("--artifacts-dir"))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "shard.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    items[:] = items[index::count]
+    by_id = dict(zip(ids, items, strict=True))
+    items[:] = [by_id[key] for key in receipt["selected"]]
 
 
 def pytest_deselected(items):
@@ -226,7 +227,7 @@ def capture(item, jam, phase="call"):
                 errors.append(f"daemon sample: {error}")
     operations = [("layout.json", lambda: json.dumps(jam.profile.layout(), indent=2))]
     if jam.ui.platform == "macos" and jam.ui.dialog_active:
-        errors.append("XCTest snapshots are ambiguous for the same-bundle native prompt; actual desktop OCR/PNGs retained.")
+        errors.append("The accessory process owns the prompt. Desktop OCR and screenshots are retained.")
     else:
         operations += [("ui.xml", jam.ui.tree), ("visible.txt", jam.ui.texts)]
     for name, operation in operations:
@@ -279,6 +280,7 @@ def capture(item, jam, phase="call"):
     except Exception as error:  # noqa: BLE001 - diagnostics must not mask the test failure
         errors.append(f"pane captures: {error}")
     for source in (
+        jam.profile.root / "app.log",
         *jam.profile.root.glob("fixture-*.log"),
         *jam.profile.root.glob("*.events"),
         jam.profile.home / "provider-events.jsonl",
@@ -292,16 +294,33 @@ def capture(item, jam, phase="call"):
 
 
 @pytest.fixture(scope="session")
-def native_driver_ready(pytestconfig):
-    endpoint = pytestconfig.getoption("--webdriver-url").rstrip("/")
-    try:
-        with urlopen(endpoint + "/status", timeout=3) as response:
-            status = json.load(response)
-        ready = status["value"]["ready"]
-        # The pinned AT-SPI server serializes its ready boolean as text.
-        assert ready is True or ready == "true", "WebDriver reports that it is not ready"
-    except Exception as error:
-        pytest.fail(f"Native WebDriver is unavailable before fixture provisioning: {error}")
+def native_driver_ready(pytestconfig, request):
+    if pytestconfig.getoption("--platform") == "macos":
+        from jam_e2e.macos import preflight
+        preflight()
+    else:
+        endpoint = pytestconfig.getoption("--webdriver-url").rstrip("/")
+        try:
+            with urlopen(endpoint + "/status", timeout=3) as response:
+                status = json.load(response)
+            ready = status["value"]["ready"]
+            # The pinned AT-SPI server serializes its ready boolean as text.
+            assert ready is True or ready == "true", "WebDriver reports that it is not ready"
+        except Exception as error:
+            pytest.fail(f"Native WebDriver is unavailable before fixture provisioning: {error}")
+
+    from jam_e2e.bundle import warming_guest
+    from jam_e2e.cases import Case
+
+    selected = [case.fixture for item in request.session.items
+                if isinstance(case := getattr(getattr(item, "callspec", None), "params", {}).get("case"), Case)]
+    # Avoid a second VM launch for a single focused run. In a full batch
+    # the native driver can exercise local windows during the slow cloud-init boot.
+    if len(selected) > 1 and pytestconfig.getoption("--platform") == "macos":
+        with warming_guest(pytestconfig.getoption("--fixture-bundle"), selected) as ready:
+            yield ready
+    else:
+        yield lambda _: None
 
 
 @pytest.fixture
@@ -332,7 +351,8 @@ def jam(request, case):
             pytest.fail(f"Required executable missing: {binary}")
     # A missing automation service must fail before preparing real SSH VMs or
     # other worlds. Cache the session failure; every case still reports error.
-    request.getfixturevalue("native_driver_ready")
+    ready = request.getfixturevalue("native_driver_ready")
+    ready(case.fixture)
     # Short private paths also work with macOS's Unix socket path limit.
     with tempfile.TemporaryDirectory(prefix="je-") as temporary:
         if platform == "macos":
@@ -343,7 +363,7 @@ def jam(request, case):
             app = Path(temporary) / "installation/Jam.app"
             app.parent.mkdir()
             if archive is None:
-                subprocess.run(["/usr/bin/ditto", str(original), str(app)], check=True, timeout=60)
+                subprocess.run(["/bin/cp", "-cR", str(original), str(app)], check=True, timeout=60)
             else:
                 subprocess.run(["/usr/bin/ditto", "-xk", str(archive), str(app.parent)],
                                check=True, timeout=60)
@@ -374,7 +394,8 @@ def jam(request, case):
                 from jam_e2e.bundle import prepare
 
                 resources = prepare(options.getoption("--fixture-bundle"), case.fixture, profile)
-            ui.launch(externally_owned=case.fixture in {"remote-password-required", "remote-host-untrusted"})
+            ui.reduce_motion = case.fixture == "native-reduced-motion"
+            ui.launch()
             if (platform == "macos" and os.environ.get("GITHUB_ACTIONS") == "true"
                     and "JAM_E2E_REMOTE_ARCHIVE" in profile.env):
                 ui.allow_runner_network_consent()
@@ -386,7 +407,8 @@ def jam(request, case):
                         source = consent.with_suffix("." + extension)
                         if source.exists():
                             shutil.copy2(source, evidence / source.name)
-            if platform == "macos" and not ui.external_app:
+            # A native authentication prompt can already own focus at launch.
+            if platform == "macos" and case.fixture not in {"remote-password-required", "remote-host-untrusted"}:
                 ui.fit_initial_window()
             if not case.fixture:
                 client.focus_initial_shell()
@@ -420,7 +442,7 @@ def jam(request, case):
             except Exception:
                 failures.append("Native evidence retention:\n" + traceback.format_exc())
             callbacks = [profile.release_checkout, profile.resume_daemon, client.close_clients,
-                         ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
+                         ui.restore_sidebar, ui.restore_display_scale, ui.restore_input_source, ui.restore_clipboard,
                          lambda: ui.quit(cleanup_installation=True), profile.stop]
             if resources:
                 callbacks.append(resources.stop)

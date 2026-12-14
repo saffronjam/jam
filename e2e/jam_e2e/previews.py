@@ -6,12 +6,13 @@ import json
 import shlex
 import shutil
 import subprocess
+from functools import cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
 from selenium.webdriver.common.keys import Keys
 
-from .dialogs import screen_target
+from .dialogs import screen_target, screenshot
 from .driver import wait
 from .remote import peer_command
 
@@ -72,16 +73,18 @@ def open_file(jam, recipe, remote=False):
         jam.remote_shell(command)
     else:
         jam.run(command)
+    if recipe in {"movie", "quicktime"}:
+        ui.make_room_for_player()
     anchor = screen_target(ui, "PREVIEW", prefix="file-link", bounds=True, terminal=True)
     x = round(anchor["x"] + anchor["width"] * 12 / 7)
     y = round(anchor["y"] + anchor["height"] / 2)
     (profile.repo / "file-link-click.json").write_text(json.dumps({"x": x, "y": y, "file": filename}))
     if ui.platform == "macos":
         ui.activate_owned_client(inspect=True)
-        # XCTest applies the Control modifier to the same native click event.
-        ui.session.execute_script("macos: click", {"x": x, "y": y, "keyModifierFlags": 1 << 2})
+        # Apply the Control modifier to the same native click event.
+        ui.session.click(x, y, control=True)
     else:
-        actions = ui._actions(desktop=True)
+        actions = ui._actions()
         actions.pointer_action.move_to_location(x, y).click()
         actions.key_action.key_down(Keys.CONTROL).pause().pause().key_up(Keys.CONTROL)
         actions.perform()
@@ -95,9 +98,15 @@ def preview_pixels(jam, color, reveal_controls=False):
         png = ui.session.get_screenshot_as_png()
         image = Image.open(io.BytesIO(png)).convert("RGB")
         small = image.resize((image.width // 4, image.height // 4), Image.Resampling.NEAREST)
+        # The same cyan video frame has red=130 on a wide-gamut Mac display
+        # and red=68 in sRGB. Compare to the fixture in its own color space.
+        if profile := image.info.get("icc_profile"):
+            from PIL import ImageCms
+
+            small = ImageCms.profileToProfile(
+                small, ImageCms.ImageCmsProfile(io.BytesIO(profile)), ImageCms.createProfile("sRGB")
+            )
         r, g, b = small.split()
-        # ColorSync and YUV decoding shift the dark channel of the movie's
-        # magenta frame to about 52 on a real macOS display.
         mask = ImageChops.darker(r.point(lambda v: 255 if abs(v - red) < 75 else 0),
                                 g.point(lambda v: 255 if abs(v - green) < 75 else 0))
         mask = ImageChops.darker(mask, b.point(lambda v: 255 if v > 205 else 0))
@@ -113,16 +122,14 @@ def preview_pixels(jam, color, reveal_controls=False):
     x, y, size = wait(frame, f"{color} preview frame", timeout=25)
     if reveal_controls:
         if ui.platform == "macos":
-            displays = ui.session.execute_script("macos: listDisplays", {})
+            displays = ui.session.displays()
             (display,) = displays.values()
             bounds = display["rect"]
             x = bounds["x"] + x * bounds["width"] / size[0]
             y = bounds["y"] + y * bounds["height"] / size[1]
         else:
             x, y = x / ui.capture_scale, y / ui.capture_scale
-        actions = ui._actions(desktop=True)
-        actions.pointer_action.move_to_location(round(x), round(y))
-        actions.perform()
+        ui.hover(x, y)
 
 
 def set_playback(ui, playing):
@@ -151,11 +158,96 @@ def set_playback(ui, playing):
             ui.element("Play", "button")
 
 
+RENDERER_UNAVAILABLE = "Preview renderer unavailable on this desktop"
+
+
+@cache
+def supports_web_sandbox(platform):
+    if platform != "linux":
+        return True
+    # A working namespace requires the full rendering contract. When namespaces
+    # are restricted, some container runtimes can still run the system WebKit.
+    bwrap = shutil.which("bwrap")
+    if bwrap and subprocess.run(
+        [bwrap, "--unshare-user", "--ro-bind", "/", "/", "/usr/bin/true"],
+        capture_output=True, timeout=10,
+    ).returncode == 0:
+        return True
+    probe = Path(__file__).parents[1] / "environments/linux/check_webview.py"
+    result = subprocess.run(["/usr/bin/python3", str(probe)], capture_output=True, timeout=15)
+    if result.returncode > 1:
+        raise RuntimeError(f"WebKit environment probe failed: {result.stderr.decode(errors='replace')}")
+    return result.returncode == 0
+
+
+def check_raw_only(ui):
+    formatted = ui.element("Formatted", "preview_mode")
+    assert not formatted.is_enabled(), "Formatted should explain why the renderer cannot run"
+    assert formatted.get_attribute("description") == RENDERER_UNAVAILABLE
+    ui.element("Raw", "preview_mode", enabled=True)
+
+
+def check_markdown_modes(ui):
+    supported = supports_web_sandbox(ui.platform)
+    if supported:
+        ui.expect("Fixture heading")
+        ui.expect("Pear")
+        ui.click("Raw", "preview_mode")
+    else:
+        check_raw_only(ui)
+    ui.expect("| Fruit | Pear |")
+    ui.expect("North --> South")
+    if supported:
+        ui.click("Formatted", "preview_mode")
+        ui.expect("Fixture heading")
+        wait(lambda: not ui.has("| Fruit | Pear |"), "formatted table replaces its source")
+
+    # A clipped button can still report visible in both native trees.
+    window = ui.window_rect()
+    close = ui.element("Close preview", "button").rect
+    screenshot(ui, "preview-frame-markdown", window)
+    assert window["x"] <= close["x"] and close["x"] + close["width"] <= window["x"] + window["width"], (
+        "Close preview must fit inside the window", close, window)
+
+
+def check_remote_markdown(jam):
+    ui = jam.ui
+    ui.expect("Remote heading")
+    if supports_web_sandbox(ui.platform):
+        preview_pixels(jam, "magenta")
+    else:
+        check_raw_only(ui)
+        ui.expect('src="assets/image.png"')
+
+
+def check_git_comparison(ui):
+    if supports_web_sandbox(ui.platform):
+        ui.expect("HEAD")
+        ui.expect("Working Tree")
+    else:
+        ui.expect(RENDERER_UNAVAILABLE)
+
+
 def check_integrations(ui, expected):
     from xml.etree import ElementTree
 
+    needs_fallback = expected == "Available" and not supports_web_sandbox(ui.platform)
+
     def ready():
         root = ElementTree.fromstring(ui.tree())
+        if needs_fallback:
+            expected_rows = {
+                "Text": expected, "Images": expected,
+                "Formatted Markdown": RENDERER_UNAVAILABLE, "Mermaid diagrams": RENDERER_UNAVAILABLE,
+                "MP4 playback": expected, "MOV playback": expected,
+            }
+            visible_rows = [
+                {node.get("name") for node in row.iter()
+                 if "showing" in node.get("states", "").lower()}
+                for row in root.iter("list_item")
+            ]
+            return all(any({name, status} <= row for row in visible_rows)
+                       for name, status in expected_rows.items())
         rows = [node for node in root.iter()
                 if expected in (node.get("name"), node.get("label"), node.get("value"),
                                 node.get("description"))]
@@ -171,6 +263,9 @@ def check_integrations(ui, expected):
 def scroll_source_to(ui, marker, direction):
     source = ui.element("File source", "terminal")
     ui._click_element(source)
+    if ui.platform == "macos":
+        ui.session.wait_for_text_area("File source")
+
     def reached():
         if ui.has(marker):
             return True

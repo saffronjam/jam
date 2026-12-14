@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import signal
 import shutil
 import stat
@@ -9,6 +10,8 @@ import sys
 import time
 import uuid
 from pathlib import Path
+
+from fixtures.public_cli import invoke
 
 
 def fixture_shell():
@@ -61,6 +64,11 @@ class Profile:
                 self.env.pop(key)
         self.env.pop("SSH_AUTH_SOCK", None)
         for key in (
+            "CODEX_THREAD_ID",
+            "CODEX_SESSION_ID",
+            "CLAUDECODE",
+            "JAM_PANE_GENERATION",
+            "JAM_SKILL_PATH",
             "JAM_AGENT_ID",
             "JAM_AGENT_RUN_ID",
             "JAM_PANE_ID",
@@ -72,6 +80,10 @@ class Profile:
             (str(root / "bin"), str(cli.parent), "/usr/bin", "/bin", "/usr/sbin", "/sbin")
         )
         (root / "bin").mkdir()
+        if sys.platform == "darwin":
+            # macOS path_helper puts system-wide providers ahead of the fixture
+            # in Bash login shells, including Jam's headless provider launches.
+            (self.home / ".bash_profile").write_text("export PATH=" + shlex.quote(self.env["PATH"]) + "\n")
         self.env.pop("CLAUDE_CONFIG_DIR", None)
         self.env["CODEX_HOME"] = str(self.home / ".codex")
         self.env["CLAUDE_CONFIG_DIR"] = str(self.home / ".claude")
@@ -98,19 +110,7 @@ class Profile:
         ).stdout
 
     def call(self, *args):
-        try:
-            result = subprocess.run(
-                [str(self.cli), "--json", *args],
-                env=self.env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=True,
-            )
-        except subprocess.CalledProcessError as error:
-            error.add_note("Public CLI error: " + error.stderr)
-            raise
-        reply = json.loads(result.stdout)
+        reply = invoke(self.cli, args, env=self.env, timeout=30)
         rejected = isinstance(reply, dict) and ("Error" in reply or "error" in reply)
         if rejected or tuple(args[:2]) not in {
             ("pane", "capture"),

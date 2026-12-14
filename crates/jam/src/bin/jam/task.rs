@@ -28,6 +28,9 @@ pub(super) enum TaskCmd {
         new_worktree: Option<String>,
         #[arg(long)]
         independent_review: bool,
+        /// Launch this worker with full access and no approval prompts.
+        #[arg(long)]
+        yolo: bool,
         /// Use the configured complex-work model.
         #[arg(long, conflicts_with = "review_of")]
         complex: bool,
@@ -80,15 +83,29 @@ fn show(endpoint: &Path, remote: Option<&str>, id: &str) -> Result<Value> {
 
 pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: bool) -> Result<()> {
     let local = remote.is_none();
+    let Message::Capabilities(capabilities) = call_at(endpoint, Request::Capabilities)? else {
+        bail!("Could not read the destination daemon's capabilities");
+    };
     ensure!(
-        matches!(call_at(endpoint,Request::Capabilities)?,Message::Capabilities(c) if c.iter().any(|s|s=="task_runs_v1")),
+        capabilities.iter().any(|s| s == "task_runs_v1"),
         "Update this machine's Jam daemon to manage task runs"
     );
-    let caller = if local {
-        std::env::var("JAM_AGENT_ID").ok()
-    } else {
-        None
-    };
+    if matches!(cmd, TaskCmd::Start { yolo: true, .. }) {
+        ensure!(
+            capabilities.iter().any(|s| s == "agent_permission_restart"),
+            "Update the destination Jam daemon before starting a task with --yolo"
+        );
+    }
+    if let TaskCmd::Show { task } = cmd {
+        let task = show(endpoint, remote, &task)?;
+        return display(&task, json);
+    }
+    let identity = identity::caller()?;
+    let caller = identity.actor()?;
+    ensure!(
+        local || caller.is_none(),
+        "Run this agent action on the destination machine so Jam can verify its caller"
+    );
     let (req, wait) = match cmd {
         TaskCmd::Start {
             objective,
@@ -96,6 +113,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
             provider,
             new_worktree,
             independent_review,
+            yolo,
             complex,
             review_of,
             request_id,
@@ -105,16 +123,9 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 Some(id) => id,
                 None => {
                     ensure!(local, "Supply --workspace for a remote task");
-                    let pane = std::env::var("JAM_PANE_ID")
-                        .context("Supply --workspace outside a Jam pane")?;
-                    let Message::State(s) = call_at(endpoint, Request::State)? else {
-                        bail!("Workspace state unavailable")
-                    };
-                    s.panes
-                        .into_iter()
-                        .find(|p| p.id == pane)
-                        .context("Calling pane is no longer in this workspace")?
+                    identity
                         .workspace
+                        .context("Supply --workspace outside a verified Jam pane")?
                 }
             };
             (
@@ -126,6 +137,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                     new_worktree,
                     caller,
                     independent_review,
+                    yolo,
                     complex,
                     review_of,
                 },
@@ -201,6 +213,25 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
             "Task switched again while waiting for acknowledgement"
         );
     }
+    display(&task, json)?;
+    if mutation && task["status"] == "handoff_failed" {
+        bail!(
+            "Task handoff failed (request {})",
+            request_id.as_deref().unwrap_or("unknown")
+        );
+    }
+    if wait {
+        ensure!(
+            task["assignment_acknowledged"] == true,
+            "Assignment has not been acknowledged ({})",
+            task["status"]
+        );
+    }
+    Ok(())
+}
+
+fn display(task: &Value, json: bool) -> Result<()> {
+    let run = &task["run"];
     if json {
         println!("{}", serde_json::to_string_pretty(&task)?);
     } else {
@@ -219,7 +250,7 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 r["provider"].as_str().unwrap_or("—"),
                 if r["stopped"] == true {
                     "stopped"
-                } else if r["id"] == run {
+                } else if &r["id"] == run {
                     "current"
                 } else {
                     "previous"
@@ -239,19 +270,6 @@ pub(super) fn run(cmd: TaskCmd, endpoint: &Path, remote: Option<&str>, json: boo
                 println!("{key}: {value}");
             }
         }
-    }
-    if mutation && task["status"] == "handoff_failed" {
-        bail!(
-            "Task handoff failed (request {})",
-            request_id.as_deref().unwrap_or("unknown")
-        );
-    }
-    if wait {
-        ensure!(
-            task["assignment_acknowledged"] == true,
-            "Assignment has not been acknowledged ({})",
-            task["status"]
-        );
     }
     Ok(())
 }

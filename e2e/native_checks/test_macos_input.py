@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from jam_e2e.driver import Desktop, wait
+from jam_e2e.swift import observer
 
 
 @pytest.fixture
@@ -25,8 +26,7 @@ def native_ui(request, tmp_path):
         "CFBundlePackageType": "APPL", "NSHighResolutionCapable": True,
     }))
     source = Path(__file__).parents[1] / "native/macos/input-probe.swift"
-    subprocess.run(["/usr/bin/swiftc", str(source), "-o", str(contents / "MacOS/NativeProbe")],
-                   check=True, capture_output=True, text=True, timeout=60)
+    shutil.copy2(observer(source), contents / "MacOS/NativeProbe")
     subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)],
                    check=True, capture_output=True, text=True, timeout=15)
     home = tmp_path / "home"
@@ -39,7 +39,8 @@ def native_ui(request, tmp_path):
     artifacts = Path(request.config.getoption("--artifacts-dir")) / request.node.name
     artifacts.mkdir(parents=True, exist_ok=True)
     try:
-        ui.launch(externally_owned=True)
+        ui.reduce_motion = request.node.get_closest_marker("reduced_motion") is not None
+        ui.launch()
         yield ui
     finally:
         failures = []
@@ -84,18 +85,30 @@ def test_native_keyboard_layout_in_a_standard_text_field(native_ui, layout):
          "exact native punctuation in a standard AppKit text field")
 
 
+@pytest.mark.reduced_motion
 def test_native_reduced_motion_setting_is_observed(native_ui):
     from jam_e2e.preferences import require_reduced_motion
 
     require_reduced_motion(native_ui)
+    events = native_ui.profile.repo / "native-input.jsonl"
+    capability = json.loads(events.read_text().splitlines()[0])
+    assert capability["type"] == "capability" and capability["reduced_motion"] is True
     native_ui.click("Probe text", "field")
     native_ui.type("native-reduced-motion-input")
-    assert native_ui.field_value("Probe text") == "native-reduced-motion-input"
+    wait(lambda: native_ui.field_value("Probe text") == "native-reduced-motion-input",
+         "AppKit consumes the submitted key events")
 
 
 def test_native_query_replacement_uses_one_physical_event_stream(native_ui):
-    native_ui.query_burst("Probe text", ("first-query", "second-query", "final-query"))
-    assert native_ui.field_value("Probe text") == "final-query"
+    queries = ("first-query", "second-query", "final-query")
+    native_ui.query_burst("Probe text", queries)
+    wait(lambda: native_ui.field_value("Probe text") == queries[-1],
+         "AppKit consumes the final query replacement")
+    # Seeing the last value alone would miss a dropped or replayed earlier query.
+    events = native_ui.profile.repo / "native-input.jsonl"
+    presses = [event["characters"] for line in events.read_text().splitlines()
+               if (event := json.loads(line))["type"] == "down"]
+    assert "".join(presses) == "".join("a" + query for query in queries)  # Cmd+A before each query
 
 
 def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
@@ -112,17 +125,37 @@ def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
             # then exercise the same raw typing path as the terminal case.
             ui.fill("Probe text", "")
             ui.type(expected)
-            actual = ui.field_value("Probe text")
+            def submitted():
+                value = ui.field_value("Probe text")
+                with receipt.open("a") as log:
+                    log.write(json.dumps({"round": round_number, "observed": value}) + "\n")
+                return value if value == expected else None
+
+            actual = wait(submitted, "AppKit consumes one text submission")
             with receipt.open("a") as log:
                 log.write(json.dumps({"round": round_number, "actual": actual}) + "\n")
             assert actual == expected, (round_number, expected, actual)
+
+
+def test_shell_setup_preserves_quotes_in_bounded_native_events(native_ui):
+    # Include a surrogate pair across a UTF-16 batch boundary and the quoted
+    # completion marker used by the terminal tests. Post the command once.
+    command = (
+        "printf '%s' 'ab🙂'; printf '\\033]0;codex build report\\007'; "
+        "echo; echo JAM_RESULT_8'4f82d95317548239b1c27c48b9db1f7'"
+    )
+    native_ui.click("Probe text", "field")
+    native_ui.type_shell_command(command)
+    wait(lambda: native_ui.field_value("Probe text") == command, "complete shell command")
+    event = next(e for e in reversed(native_ui.observations) if e["action"] == "native_unicode_input")
+    assert 0 < event["key_events"] <= 16
 
 
 def test_native_menu_item_uses_one_physical_selection(native_ui):
     ui = native_ui
     pid = ui.client_pid()
     ui.click("Open native menu", "button")
-    ui.click("Set native marker", "menu")
+    ui.click("Set marker & close", "menu")
     ui.element("Native menu selected", "button")
     assert ui.client_pid() == pid
     events = ui.profile.repo / "native-input.jsonl"
@@ -177,7 +210,7 @@ def test_real_japanese_input_method_in_a_standard_text_field(native_ui, commit):
     ui.restore_input_source()
     ui.click("Probe text", "field")
     ui.type("x")
-    assert ui.field_value("Probe text") == ("かなx" if commit else "x")
+    wait(lambda: ui.field_value("Probe text") == ("かなx" if commit else "x"), "AppKit consumes the submitted key events")
 
 
 @pytest.mark.parametrize("alias", [False, True], ids=["canonical", "symlink"])
@@ -196,7 +229,7 @@ def test_native_accessory_process_can_return_to_the_same_main_app(native_ui, ali
     assert ui.client_pid() == main and helper != main
     ui.click("Probe text", "field")
     ui.type("after-native-prompt")
-    assert ui.field_value("Probe text") == "after-native-prompt"
+    wait(lambda: ui.field_value("Probe text") == "after-native-prompt", "AppKit consumes the submitted key events")
     events = ui.profile.repo / "native-input.jsonl"
     wait(lambda: any(event.get("helper_pid") == helper and event.get("helper_status") == 1
                      for event in map(json.loads, events.read_text().splitlines())),
@@ -211,7 +244,7 @@ def test_explicit_attachment_rejects_a_terminated_main_process(native_ui):
     ui.attach_process(pid)
     ui.element("Probe text", "field")
     helper = Path(__file__).parents[1] / "native/macos/terminate.swift"
-    subprocess.run(["/usr/bin/swift", str(helper), str(ui.app), str(pid)],
+    subprocess.run([observer(helper), str(ui.app), str(pid)],
                    check=True, capture_output=True, text=True, timeout=30)
     wait(lambda: not ui.application_pids(), "the explicitly attached process really exits")
     with pytest.raises(WebDriverException, match="application under test is not running"):
@@ -225,9 +258,9 @@ def test_native_retina_output_and_input(native_ui):
     assert ui.display_scale_state.observe()["scale"] == 2
     ui.click("Probe text", "field")
     ui.type("native-retina-input")
-    assert ui.field_value("Probe text") == "native-retina-input"
+    wait(lambda: ui.field_value("Probe text") == "native-retina-input", "AppKit consumes the submitted key events")
     ui.resize(700, 400)
-    ui.restore_display_scale()
+    ui.display_scale_state.normal()
     assert ui.display_scale_state.observe()["scale"] == 1
 
 

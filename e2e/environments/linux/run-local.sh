@@ -11,14 +11,12 @@ if [[ -n ${JAM_UI_FIXTURE_BUNDLE:-} ]]; then
 fi
 native=()
 if (( $# == 0 )); then
-  native+=(e2e/native_checks/test_linux_terminal.py)
-  set -- TERM-001 INPUT-001 TERM-006 TERM-007 TERM-009 TERM-010 KEY-001 IME-001 IME-002 SCALE-001
-fi
-if [[ " $* " == *" REMOTE-014 "* || " $* " == " --all " ]]; then
-  native+=(e2e/native_checks/test_linux_machine.py)
+  echo 'Pass --all or one or more test IDs' >&2
+  exit 2
 fi
 if [[ $# == 1 && $1 == --all ]]; then
   cases=(e2e/tests/test_acceptance.py)
+  native=(e2e/native_checks/test_linux_terminal.py e2e/native_checks/test_linux_machine.py)
   selection=()
 else
   for id in "$@"; do

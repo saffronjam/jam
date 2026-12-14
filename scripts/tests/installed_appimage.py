@@ -13,7 +13,7 @@ from appimage_previews import verify as verify_previews
 from installed_app import Profile, wait_for
 
 
-def exercise(image, root, *, fuse=False):
+def exercise(image, root, *, fuse=False, sandbox_unavailable=False):
     profile = Profile(root, image, image)
     profile.env["GTK_A11Y"] = "atspi"
     if not fuse:
@@ -45,7 +45,7 @@ def exercise(image, root, *, fuse=False):
                 current = wait_for(process, "a live terminal", session)
                 if i == 0:
                     original = current
-                    verify_previews(profile, process, current[0])
+                    verify_previews(profile, process, current[0], sandbox_unavailable=sandbox_unavailable)
                 elif current != original:
                     raise RuntimeError("The terminal changed after reopening the AppImage")
                 command = f'test -z "$JAM_HOST_GTK_PATH$APPDIR" && test -r "$JAM_SKILL_PATH" && printf "appimage-%d\\n" "$(({20 + i} * 2))"\r'
@@ -75,7 +75,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--fuse", action="store_true", help="use the normal AppImage mount")
+    parser.add_argument("--sandbox-unavailable", action="store_true", help="expect raw Markdown on a sandbox-restricted host")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="jam-appimage-") as tmp:
-        exercise(args.image.resolve(), Path(tmp).resolve(), fuse=args.fuse)
+        exercise(args.image.resolve(), Path(tmp).resolve(), fuse=args.fuse, sandbox_unavailable=args.sandbox_unavailable)
     print("Packaged file previews passed and the terminal session survived relaunch.")

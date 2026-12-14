@@ -94,20 +94,30 @@ def prepare_dev_servers(prefix, destination, required):
             stage_server(source, destination, arch, info)
 
 
-def package(prefix, fixture_services=False, servers=None, release_dir=None):
+def compile_desktop(fixture_services):
     args = ["cargo", "build", "--locked", "--release", "-p", "jam-linux", "-p", "jam",
             "--features", "jam-linux/desktop" + (",jam-core/fixture-services" if fixture_services else "")]
     subprocess.run(args, check=True, cwd=root)
     target = Path(os.environ.get("CARGO_TARGET_DIR", root / "target"))
     if not target.is_absolute():
         target = root / target
+    return target / "release"
+
+
+def package(prefix, fixture_services=False, servers=None, release_dir=None, prebuilt_fixture=False):
+    if prebuilt_fixture:
+        if not (fixture_services and servers and release_dir):
+            raise ValueError("Prebuilt fixtures require a full test release with server archives")
+        binaries = root / "target/release"
+    else:
+        binaries = compile_desktop(fixture_services)
     bindir = prefix / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
     for name in ("Jam", "jam", "jamd"):
         # A running desktop or daemon may still have the old executable mapped.
         with tempfile.TemporaryDirectory(dir=bindir) as stage:
             staged = Path(stage) / name
-            shutil.copy2(target / "release" / name, staged)
+            shutil.copy2(binaries / name, staged)
             os.replace(staged, bindir / name)
     shutil.copyfile(root / "skills/jam/SKILL.md", bindir / "SKILL.md")
     info = json.loads(subprocess.check_output([bindir / "jamd", "--build-info"], text=True))
@@ -140,11 +150,12 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None):
         marker = {"platform": "linux-desktop", "arch": "x86_64", "version": info["release_version"]}
         (resources / "release.json").write_text(json.dumps(marker) + "\n")
         shutil.copy2(root / "LICENSE", resources / "LICENSE")
-        subprocess.run(["python3", "scripts/release/notices.py"], check=True, cwd=root)
+        if not prebuilt_fixture:
+            subprocess.run(["python3", "scripts/release/notices.py"], check=True, cwd=root)
         shutil.copy2(root / "build/DEPENDENCIES.txt", resources / "DEPENDENCIES.txt")
         release_dir.mkdir(parents=True, exist_ok=True)
         target = release_dir / f'Jam-v{marker["version"]}-linux-desktop-x86_64.tar.gz'
-        with tarfile.open(target, "w:gz") as archive:
+        with tarfile.open(target, "w:gz", compresslevel=1 if fixture_services else 9) as archive:
             for relative in ("bin/Jam", "bin/jam", "bin/jamd", "bin/SKILL.md", "share/jam/file-preview",
                              *(f"share/jam/servers/{arch}.{suffix}" for arch in architectures
                                for suffix in ("tar.gz", "json")),
@@ -160,6 +171,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prefix", type=Path, default=root / "build/linux")
     parser.add_argument("--fixture-services", action="store_true")
+    parser.add_argument("--prebuilt-fixture", action="store_true", help="Package compiled test binaries and notices")
     parser.add_argument("--servers", type=Path, help="Directory of matching jamd release archives")
     parser.add_argument("--release-dir", type=Path, help="Write a managed desktop release archive")
     parser.add_argument("--dev-servers", choices=("available", "required"), help="Stage matching remote servers for a development build")
@@ -167,4 +179,4 @@ if __name__ == "__main__":
     if options.dev_servers:
         stage_dev_servers(options.prefix.resolve(), required=options.dev_servers == "required")
     else:
-        package(options.prefix.resolve(), options.fixture_services, options.servers, options.release_dir)
+        package(options.prefix.resolve(), options.fixture_services, options.servers, options.release_dir, options.prebuilt_fixture)

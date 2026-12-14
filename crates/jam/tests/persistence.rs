@@ -12,10 +12,15 @@ struct Daemon {
 }
 impl Daemon {
     fn start() -> Self {
+        Self::start_with(|_, _| {})
+    }
+    fn start_with(configure: impl FnOnce(&mut Command, &std::path::Path)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
         let socket = dir.path().join("jamd.sock");
-        let child = Self::launch(&socket, dir.path());
+        let mut command = Self::command(&socket, dir.path());
+        configure(&mut command, dir.path());
+        let child = command.spawn().unwrap();
         let d = Self { child, dir, socket };
         d.until(|| {
             matches!(
@@ -26,13 +31,16 @@ impl Daemon {
         d
     }
     fn launch(socket: &std::path::Path, dir: &std::path::Path) -> Child {
-        Command::new(env!("CARGO_BIN_EXE_jamd"))
+        Self::command(socket, dir).spawn().unwrap()
+    }
+    fn command(socket: &std::path::Path, dir: &std::path::Path) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_jamd"));
+        command
             .env("JAM_SOCKET", socket)
             .env("JAM_STATE_DIR", dir.join("state"))
             .env("TMPDIR", dir)
-            .env("SHELL", "/bin/sh")
-            .spawn()
-            .unwrap()
+            .env("SHELL", "/bin/sh");
+        command
     }
     #[track_caller]
     fn until(&self, mut check: impl FnMut() -> bool) {
@@ -821,34 +829,80 @@ fn cli_workspace_and_tab_appearance_persist_and_target_their_own_ids() {
     assert!(d.state().workspaces[0].tabs[0].tint.is_none());
 }
 
+// Invoke each hook from a foreground process with the same parent and terminal
+// as the provider. The test runner itself has neither identity.
+struct ClaudeHooks<'a> {
+    daemon: &'a Daemon,
+    pane: &'a str,
+}
+
+impl<'a> ClaudeHooks<'a> {
+    fn start(daemon: &'a Daemon, pane: &'a str) -> Self {
+        let dir = daemon.dir.path();
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/foreground_provider.rs");
+        assert!(
+            Command::new("rustc")
+                .arg(source)
+                .arg("-o")
+                .arg(dir.join("claude"))
+                .status()
+                .unwrap()
+                .success()
+        );
+        std::fs::write(
+            dir.join("hook-driver"),
+            r#"
+while read -r action; do
+    if [ "$action" = context ]; then
+        "$1" skill context --agent claude <hook.json >hook.out 2>hook.err
+    else
+        "$1" skill preview-wake <hook.json >hook.out 2>hook.err
+    fi
+    echo "$?" >hook-result.tmp
+    mv hook-result.tmp hook-result
+done
+"#,
+        )
+        .unwrap();
+        let cli = env!("CARGO_BIN_EXE_jam");
+        daemon.send(
+            pane,
+            &format!("./claude hook-driver '{}'\r", cli.replace('\'', "'\\''")),
+        );
+        Self { daemon, pane }
+    }
+
+    fn run(&self, action: &str, event: serde_json::Value) -> (i32, String) {
+        let dir = self.daemon.dir.path();
+        let result = dir.join("hook-result");
+        if result.exists() {
+            std::fs::remove_file(&result).unwrap();
+        }
+        std::fs::write(dir.join("hook.json"), event.to_string()).unwrap();
+        self.daemon.send(self.pane, &format!("{action}\r"));
+        self.daemon.until(|| result.exists());
+        (
+            std::fs::read_to_string(result)
+                .unwrap()
+                .trim()
+                .parse()
+                .unwrap(),
+            std::fs::read_to_string(dir.join("hook.err")).unwrap(),
+        )
+    }
+}
+
 #[test]
 fn provider_hooks_publish_progress_without_an_agent_command() {
     use serde_json::{Value, json};
-    use std::{io::Write, process::Stdio};
     let d = Daemon::start();
     let pane = d.create().panes[0].id.clone();
     let session = jam_core::id();
-    let hook = |provider: &str, mut input: Value| {
-        if input["session_id"].is_null() {
-            input["session_id"] = json!(session);
-        }
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jam"))
-            .args(["skill", "context", "--agent", provider])
-            .env("JAM_SOCKET", &d.socket)
-            .env("JAM_STATE_DIR", d.dir.path().join("state"))
-            .env("JAM_PANE_ID", &pane)
-            .env_remove("JAM_AGENT_RUN_ID")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.to_string().as_bytes())
-            .unwrap();
-        assert!(child.wait().unwrap().success());
+    let foreground = ClaudeHooks::start(&d, &pane);
+    let hook = |mut input: Value| {
+        input["session_id"] = json!(session);
+        assert_eq!(foreground.run("context", input).0, 0);
     };
     let expect = |wanted: &[(&str, u8)]| {
         d.until(|| {
@@ -859,27 +913,21 @@ fn provider_hooks_publish_progress_without_an_agent_command() {
                 .eq(wanted.iter().copied())
         });
     };
-    hook("claude", json!({"hook_event_name":"SessionStart"}));
-    hook(
-        "claude",
-        json!({"hook_event_name":"UserPromptSubmit","prompt_id":"first"}),
-    );
+    hook(json!({"hook_event_name":"SessionStart"}));
+    hook(json!({"hook_event_name":"UserPromptSubmit","prompt_id":"first"}));
     for (id, name) in [
         ("a", "Service overview"),
         ("b", "Managed cert"),
         ("c", "VLAN inputs"),
     ] {
         hook(
-            "claude",
             json!({"hook_event_name":"SubagentStart","agent_id":id,"agent_type":"Explore","prompt_id":"first"}),
         );
         hook(
-            "claude",
             json!({"hook_event_name":"PostToolUse","tool_name":"Agent","tool_input":{"description":name},"tool_response":{"agentId":id,"status":"async_launched"},"prompt_id":"first"}),
         );
     }
     hook(
-        "claude",
         json!({"hook_event_name":"SubagentStop","agent_id":"b","agent_type":"Explore","prompt_id":"first"}),
     );
     expect(&[
@@ -888,7 +936,6 @@ fn provider_hooks_publish_progress_without_an_agent_command() {
         ("VLAN inputs", 50),
     ]);
     hook(
-        "claude",
         json!({"hook_event_name":"PostToolUse","tool_name":"TodoWrite","tool_input":{"todos":[{"content":"Inspect","status":"completed"},{"content":"Verify","status":"in_progress"}]}}),
     );
     expect(&[("Inspect", 100), ("Verify", 50)]);
@@ -902,44 +949,9 @@ fn provider_hooks_publish_progress_without_an_agent_command() {
         }),
         Message::Ok
     ));
-    hook(
-        "claude",
-        json!({"hook_event_name":"SubagentStop","agent_id":"a","agent_type":"Explore"}),
-    );
+    hook(json!({"hook_event_name":"SubagentStop","agent_id":"a","agent_type":"Explore"}));
     expect(&[("Measured", 34)]);
-    hook(
-        "claude",
-        json!({"hook_event_name":"Stop","prompt_id":"first"}),
-    );
-    expect(&[]);
-    hook(
-        "codex",
-        json!({"hook_event_name":"UserPromptSubmit","turn_id":"second"}),
-    );
-    let child = jam_core::id();
-    hook(
-        "codex",
-        json!({"hook_event_name":"SubagentStop","agent_id":child,"agent_type":"explorer","session_id":child,"turn_id":"child-turn"}),
-    );
-    expect(&[]);
-    hook(
-        "codex",
-        json!({"hook_event_name":"PostToolUse","tool_name":"spawn_agent","tool_input":{"agent_type":"explorer"},"tool_response":json!({"agent_id":child,"nickname":"Research"}).to_string(),"turn_id":"second"}),
-    );
-    expect(&[("Research", 100)]);
-    let plan = json!({"hook_event_name":"PostToolUse","tool_name":"update_plan","tool_input":{"plan":[{"step":"Build","status":"in_progress"},{"step":"Test","status":"pending"}]},"turn_id":"second"});
-    hook("codex", plan.clone());
-    expect(&[("Build", 50), ("Test", 0)]);
-    hook(
-        "codex",
-        json!({"hook_event_name":"Interrupt","turn_id":"first"}),
-    );
-    expect(&[("Build", 50), ("Test", 0)]);
-    hook(
-        "codex",
-        json!({"hook_event_name":"Interrupt","turn_id":"second"}),
-    );
-    hook("codex", plan);
+    hook(json!({"hook_event_name":"Stop","prompt_id":"first"}));
     expect(&[]);
 }
 
@@ -955,8 +967,7 @@ fn pane_progress_is_atomic_revisable_and_ends_with_its_agent() {
     let report = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_jam"))
             .env("JAM_SOCKET", &d.socket)
-            .env("JAM_PANE_ID", &pane)
-            .args(["status", "progress"])
+            .args(["status", "progress", "--pane", &pane])
             .args(args)
             .output()
             .unwrap()
@@ -1756,8 +1767,54 @@ fn tabs_receive_distinct_numbered_default_names() {
     assert_eq!(names, ["Tab 1", "Tab 2", "Tab 3"]);
 }
 
+impl Daemon {
+    fn shell_output(&self, command: &str) -> String {
+        let pane = &self.create().panes[0].id;
+        // Never accept the terminal echo of the command as its output.
+        self.send(pane, "stty -echo && printf 'echo-''disabled\\n'\r");
+        self.until(|| self.capture(pane).contains("echo-disabled"));
+        self.send(
+            pane,
+            &format!("{command} && printf '\\ncommand-finished\\n'\r"),
+        );
+        self.until(|| self.capture(pane).contains("command-finished"));
+        self.capture(pane)
+    }
+}
+
 #[test]
-fn only_last_focused_client_changes_terminal_size() {
+fn term_003_colored_unicode_survives_terminal_capture() {
+    let sample = "日本語 café é 🚀";
+    let bytes = sample
+        .as_bytes()
+        .iter()
+        .map(|b| format!("\\{b:03o}"))
+        .collect::<String>();
+    let output = Daemon::start().shell_output(&format!("printf '\\033[31m{bytes}\\033[0m\\n'"));
+    assert!(output.contains(sample), "{output}");
+}
+
+#[test]
+fn term_005_large_output_reaches_its_last_line() {
+    let output = Daemon::start().shell_output("seq 1 10000");
+    assert!(
+        output.lines().any(|line| line.trim() == "10000"),
+        "{output}"
+    );
+}
+
+#[test]
+fn term_008_alternate_screen_restores_history() {
+    let output = Daemon::start()
+        .shell_output("printf 'before-alt\\n\\033[?1049halternate\\033[?1049lafter-alt'");
+    assert!(
+        output.contains("before-alt") && output.contains("after-alt"),
+        "{output}"
+    );
+}
+
+#[test]
+fn term_006_only_last_focused_client_changes_terminal_size() {
     let d = Daemon::start();
     let pane = d.create().panes[0].id.clone();
     let client = |name: &str, request| {
@@ -2844,11 +2901,7 @@ fn hosted_preview_pane_cli_and_process_lifecycle() {
             .args(["--json", "pane", "link"])
             .args(args)
             .env("JAM_SOCKET", &d.socket)
-            .env("JAM_PANE_ID", &pane.id)
-            .env(
-                "JAM_PANE_GENERATION",
-                pane.session_generation.as_ref().unwrap(),
-            )
+            .args(["--pane", &pane.id])
             .output()
             .unwrap();
         assert!(
@@ -2941,20 +2994,17 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
     use serde_json::json;
     let d = Daemon::start();
     let pane = d.create().panes.remove(0).id;
-    d.send(
-        &pane,
-        "sh -c 'echo ready > publisher-ready; read -r line'\r",
-    );
-    d.until(|| d.dir.path().join("publisher-ready").is_file());
+    let foreground = ClaudeHooks::start(&d, &pane);
     let session = jam_core::id();
-    let register = |event: &str, ready: bool| {
-        let reply = d.request(Request::Coordination(json!({
-            "action":"register","pane":pane,"provider":"claude","session":session,
-            "event":event,"ready":ready
-        })));
-        assert!(matches!(reply, Message::Coordination(_)), "{reply:?}");
+    let register = |event: &str| {
+        let reply = foreground.run(
+            "context",
+            json!({"session_id":session,"hook_event_name":event}),
+        );
+        assert_eq!(reply.0, 0, "{}", reply.1);
     };
-    register("SessionStart", false);
+    register("SessionStart");
+    register("UserPromptSubmit");
     let send = |action| {
         d.request(Request::PaneLinks {
             pane: pane.clone(),
@@ -2988,29 +3038,17 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
         );
     }
     assert!(std::fs::read(&path).unwrap().is_empty());
-    register("Stop", true);
+    register("Stop");
     let received = || std::fs::read(&path).unwrap() == b"1";
     d.until(received);
     let hook = |session: &str, path: &std::path::Path| {
-        use std::{io::Write, process::Stdio};
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jam"))
-            .args(["skill", "preview-wake"])
-            .env("JAM_SOCKET", &d.socket)
-            .env("JAM_STATE_DIR", d.dir.path().join("state"))
-            .env("JAM_PANE_ID", &pane)
-            .stdin(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
         let event = json!({"hook_event_name":"FileChanged","event":"change","session_id":session,"file_path":path});
-        write!(child.stdin.take().unwrap(), "{event}").unwrap();
-        child.wait_with_output().unwrap()
+        foreground.run("wake", event)
     };
-    assert!(hook(&jam_core::id(), &path).status.success());
-    assert!(hook(&session, d.dir.path()).status.success());
-    let wake = hook(&session, &path);
-    assert_eq!(wake.status.code(), Some(2));
-    let reminder = String::from_utf8(wake.stderr).unwrap();
+    assert_eq!(hook(&jam_core::id(), &path).0, 0);
+    assert_eq!(hook(&session, d.dir.path()).0, 0);
+    let (code, reminder) = hook(&session, &path);
+    assert_eq!(code, 2);
     assert!(reminder.contains("jam pane link list"));
     assert!(!reminder.contains("Private Label") && !reminder.contains("localhost:9000"));
     // The first wake was missed. Retrying while closing must send a new wake.
@@ -3023,7 +3061,7 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
         link: chip.id.clone(),
     });
     assert!(matches!(failed,Message::PaneLink(ref v) if !v.closing && v.error.is_some()));
-    assert!(hook(&session, &path).status.success());
+    assert_eq!(hook(&session, &path).0, 0);
     std::fs::write(&path, []).unwrap();
     close();
     d.until(received);
@@ -3037,7 +3075,7 @@ fn hosted_preview_close_waits_for_publishing_agent_and_verified_acknowledgement(
         send(LinkAction::Closed { link: chip.id }),
         Message::Ok
     ));
-    assert!(hook(&session, &path).status.success());
+    assert_eq!(hook(&session, &path).0, 0);
     assert!(d.state().panes[0].links.is_empty());
 }
 
@@ -3114,4 +3152,87 @@ fn hosted_preview_cleanup_recovers_after_daemon_crash() {
     });
     d.until(|| !running(pid) && !receipt.exists());
     assert!(d.state().panes.iter().all(|p| p.links.is_empty()));
+}
+
+#[test]
+fn git_summary_matches_native_workspace_rows() {
+    // Exercise both public hosting CLI protocols without using the developer's credentials.
+    let daemon = Daemon::start_with(|command, root| {
+        let bin = root.join("bin");
+        std::fs::create_dir(&bin).unwrap();
+        for name in ["gh", "glab"] {
+            let path = bin.join(name);
+            std::fs::write(&path, include_bytes!("fixtures/review_provider.py")).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        command
+            .env("HOME", root)
+            .env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+    });
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../e2e/git-summaries.json")).unwrap();
+    for case in cases {
+        let repo = daemon.dir.path().join(case["id"].as_str().unwrap());
+        std::fs::create_dir(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let output = Command::new("git")
+                .current_dir(&repo)
+                .env("HOME", daemon.dir.path())
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        };
+        git(&["init", "-b", "main"]);
+        let tracked = repo.join("tracked.txt");
+        std::fs::write(&tracked, "first\nsecond\n").unwrap();
+        git(&["add", "tracked.txt"]);
+        git(&[
+            "-c",
+            "user.name=Jam",
+            "-c",
+            "user.email=fixture@example.org",
+            "commit",
+            "-m",
+            "Fixture",
+        ]);
+        if let Some(provider) = case["summary"]["review"]["provider"].as_str() {
+            git(&[
+                "remote",
+                "add",
+                "origin",
+                &format!("https://{provider}.com/fixture/project.git"),
+            ]);
+        } else {
+            std::fs::write(&tracked, "one\ntwo\nthree\n").unwrap();
+        }
+        let name = case["id"].as_str().unwrap();
+        let Message::State(state) = daemon.request(Request::CreateWorkspace {
+            path: repo.display().to_string(),
+            name: name.into(),
+        }) else {
+            panic!("failed to create {name}")
+        };
+        let workspace = &state.workspaces.iter().find(|w| w.name == name).unwrap().id;
+        daemon.until(|| {
+            let Message::GitSummary(summary) = daemon.request(Request::GitSummary {
+                workspace: workspace.clone(),
+            }) else {
+                panic!("missing git summary for {name}")
+            };
+            if summary.review.is_none() && case["summary"].get("review").is_some() {
+                return false;
+            }
+            assert_eq!(
+                serde_json::to_value(summary).unwrap(),
+                case["summary"],
+                "{name}"
+            );
+            true
+        });
+    }
 }

@@ -100,6 +100,28 @@ extension Store {
     showSettings = true
   }
 }
+struct ShortcutField: View {
+  let command: JamCommand
+  @ObservedObject var draft: SettingsDraft
+
+  var value: Binding<String> {
+    Binding(
+      get: { draft.config.bindings[command.id]?.joined(separator: ", ") ?? "" },
+      set: {
+        draft.config.bindings[command.id] = $0.split(separator: ",").map {
+          $0.trimmingCharacters(in: .whitespaces).lowercased()
+        }
+      }
+    )
+  }
+
+  var body: some View {
+    TextField("Unassigned", text: value)
+      .font(.system(size: 12, design: .monospaced))
+      .accessibilityLabel(command.title)
+  }
+}
+
 struct AppSettingsView: View {
   @ObservedObject var store: Store
   let close: () -> Void
@@ -351,18 +373,7 @@ struct AppSettingsView: View {
           if command.id != JamCommand.all.first?.id { Divider() }
           HStack(spacing: 10) {
             Text(command.title).frame(width: 145, alignment: .leading)
-            TextField(
-              "Unassigned",
-              text: Binding(
-                get: { draft.config.bindings[command.id]?.joined(separator: ", ") ?? "" },
-                set: {
-                  draft.config.bindings[command.id] = $0.split(separator: ",").map {
-                    $0.trimmingCharacters(in: .whitespaces).lowercased()
-                  }
-                }
-              )
-            ).font(.system(size: 12, design: .monospaced))
-              .accessibilityLabel(command.title)
+            ShortcutField(command: command, draft: draft)
             Button(recording == command.id ? "Press keys…" : "Record") { recording = command.id }
             Button("Reset") {
               draft.config.bindings[command.id] = JamConfig.defaults.bindings[command.id] ?? []

@@ -1,0 +1,58 @@
+--- a/selenium-webdriver-at-spi.py
++++ b/selenium-webdriver-at-spi.py
+@@ -161,6 +161,7 @@
+         # implicit deviates from spec, 0 is unreasonable
+         self.timeouts = {'script': 30000, 'pageLoad': 300000, 'implicit': 5000}
+         self.launched = False
++        self.native = None
+
+         blob = json.loads(request.data)
+         # TODO the blob from ruby is much more complicated god only knows why
+@@ -218,6 +219,8 @@
+             self.pid = platform_data['pid']
+
+             while datetime.now() < end_time:
++                if self.native:
++                    self.native.check_running()
+-                time.sleep(1) # do not overwhelm the bus with queries, wait a bit
++                time.sleep(0.08)  # Check the bus promptly without busy polling.
+                 for desktop_index in range(pyatspi.Registry.getDesktopCount()):
+                     desktop = pyatspi.Registry.getDesktop(desktop_index)
+@@ -234,24 +237,33 @@
+                 if self.browsing_context:
+                     break
+             if not self.browsing_context:
++                if self.native:
++                    self.native.check_running(timed_out=True)
+                 raise RuntimeError('Failed to find application on a11y bus within time limit! It either crashed, or was too slow to start, or is stuck.')
+
+-        context.connect("launched", on_launched)
+-
+         if desired_app.endswith(".desktop"):
++            context.connect("launched", on_launched)
+             appinfo = Gio.DesktopAppInfo.new(desired_app)
+             appinfo.launch([], context)
+             self.launched = True
+         elif desired_app.isnumeric():
+             on_launched(None, None, {'pid': int(desired_app)})
+         else:
++            from native_launch import NativeLaunch
+             appinfo = Gio.AppInfo.create_from_commandline(
+                 desired_app, None, Gio.AppInfoCreateFlags.NONE)
+-            appinfo.launch([], context)
++            self.native = NativeLaunch(appinfo, context, self.id)
++            try:
++                on_launched(None, None, {'pid': self.native.pid})
++            except Exception:
++                self.native.close()
++                raise
+             self.launched = True
+
+     def close(self) -> None:
+-        if self.launched:
++        if self.native:
++            self.native.close()
++        elif self.launched:
+             try:
+                 os.kill(self.pid, signal.SIGKILL)
+             except ProcessLookupError:

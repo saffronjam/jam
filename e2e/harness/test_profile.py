@@ -15,11 +15,16 @@ from jam_e2e.profile import Profile
 
 
 def test_fixture_never_reuses_personal_profile(tmp_path, monkeypatch):
+    identity = {"CODEX_THREAD_ID", "CODEX_SESSION_ID", "JAM_PANE_ID", "JAM_PANE_GENERATION",
+                "JAM_AGENT_ID", "JAM_AGENT_RUN_ID", "JAM_SKILL_PATH", "CLAUDECODE"}
+    for key in identity:
+        monkeypatch.setenv(key, "personal")
     monkeypatch.setenv("OPENAI_API_KEY", "must-not-inherit")
     monkeypatch.setenv("SSH_AUTH_SOCK", "/personal/agent")
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/isolated-compositor")
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-fixture")
     profile = Profile(tmp_path, Path("/bin/true"), Path("/bin/true"))
+    assert identity.isdisjoint(profile.env)
     assert "OPENAI_API_KEY" not in profile.env
     assert "SSH_AUTH_SOCK" not in profile.env
     assert profile.env["HOME"] == str(tmp_path / "home")
@@ -30,6 +35,11 @@ def test_fixture_never_reuses_personal_profile(tmp_path, monkeypatch):
     assert profile.git("status", "--porcelain") == ""
     assert profile.socket.parent.stat().st_mode & 0o077 == 0
     assert profile.env["JAM_DEFAULTS_SUITE"].startswith("dev.saffronjam.e2e.")
+    if sys.platform == "darwin":
+        login_path = subprocess.check_output(
+            [profile.env["SHELL"], "-lc", 'printf %s "$PATH"'], env=profile.env, text=True
+        )
+        assert login_path == profile.env["PATH"]
 
 
 def test_terminal_probe_observes_real_pty_input(tmp_path):
@@ -128,14 +138,20 @@ def test_cleanup_accepts_an_already_reaped_owned_daemon():
 
 @pytest.mark.parametrize("belongs", [True, False])
 def test_failed_daemon_stop_cleans_only_the_owned_process(monkeypatch, belongs):
+    from jam_e2e.driver import wait
+
     with tempfile.TemporaryDirectory(prefix="jhc-") as directory:
         profile = Profile(Path(directory), Path(sys.executable), Path(sys.executable))
+        ready = profile.root / "daemon.ready"
         child = subprocess.Popen(
-            [sys.executable, "-c", "import sys; sys.stdin.read()"],
+            [sys.executable, "-c",
+             "import sys; from pathlib import Path; Path(sys.argv[1]).touch(); sys.stdin.read()",
+             str(ready)],
             env=dict(profile.env, JAM_SOCKET=str(profile.socket if belongs else "/foreign/socket")),
             stdin=subprocess.PIPE,
         )
         try:
+            wait(ready.exists, "fixture daemon startup before publishing its PID")
             with socket.socket(socket.AF_UNIX) as listener:
                 listener.bind(str(profile.socket))
             (profile.socket.parent / "release.json").write_text(json.dumps({"pid": child.pid}))

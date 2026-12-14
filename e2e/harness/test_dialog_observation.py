@@ -1,6 +1,7 @@
 """A native alert's first animation frame must not freeze the OCR crop."""
 
 import io
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -30,12 +31,16 @@ def test_sheet_count_uses_dialog_ownership(tmp_path):
 
 
 def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, monkeypatch):
-    ui = Desktop("macos", "unused", Mock(), SimpleNamespace(repo=tmp_path))
+    physical = tmp_path / "private"
+    physical.mkdir()
+    temporary_alias = tmp_path / "temporary"
+    temporary_alias.symlink_to(physical, target_is_directory=True)
+    ui = Desktop("macos", "unused", Mock(), SimpleNamespace(repo=temporary_alias))
     ui.session = Mock()
     png = io.BytesIO()
     Image.new("RGB", (1024, 768), "white").save(png, format="PNG")
     ui.session.get_screenshot_as_png.return_value = png.getvalue()
-    ui.session.execute_script.return_value = {
+    ui.session.displays.return_value = {
         "display": {"rect": {"x": 0, "y": 0, "width": 1024, "height": 768}},
     }
     tiny = {"pid": 456, "rect": {"x": 502, "y": 251, "width": 20, "height": 12}}
@@ -46,6 +51,7 @@ def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, mo
     monkeypatch.setattr(dialogs.shutil, "which", lambda name: "/fixture/tesseract")
 
     def ocr(command, **kwargs):
+        assert Path(command[1]).parent == physical.resolve()
         with Image.open(command[1]) as image:
             expanded = image.size == (744, 488)
         header = "level\tblock_num\tpar_num\tline_num\tleft\ttop\twidth\theight\ttext\n"
@@ -59,7 +65,7 @@ def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, mo
     assert ui.dialog_pid == 456 and ui.dialog_primary == {123}
     assert ui.session.get_screenshot_as_png.call_count == 2
     assert ui.dialog_window.call_count == 3
-    with Image.open(tmp_path / "dialog-window.png") as crop:
+    with Image.open(physical / "dialog-window.png") as crop:
         assert crop.size == (372, 244)
     ui.session.execute.assert_not_called()  # Observation never repeats an input action.
 
@@ -79,7 +85,8 @@ def test_native_dialog_observation_rejects_a_replacement_prompt(tmp_path, monkey
 
 
 @pytest.mark.parametrize("title", ["Cancel", "Trust Host", "Continue"])
-def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, title):
+def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, title, monkeypatch):
+    monkeypatch.setattr(dialogs, "observer", lambda path: str(path.with_suffix("")))
     ui = Desktop("macos", "unused", tmp_path / "Jam.app", SimpleNamespace(repo=tmp_path))
     ui.dialog_active, ui.dialog_pid = True, 456
     ui.application_pids = Mock(return_value={123})
@@ -88,7 +95,7 @@ def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, tit
     png = io.BytesIO()
     Image.new("RGB", (1024, 768), "white").save(png, format="PNG")
     ui.session.get_screenshot_as_png.return_value = png.getvalue()
-    ui.session.execute_script.return_value = {
+    ui.session.displays.return_value = {
         "display": {"rect": {"x": 0, "y": 0, "width": 1024, "height": 768}},
     }
     ui.dialog_window = Mock(return_value={
@@ -100,6 +107,4 @@ def test_prompt_action_clicks_the_named_button_in_the_owned_window(tmp_path, tit
     assert ui.native_input_command.call_args.args[0][-2:] == [str(tmp_path / "dialog-button-window.png"), title]
     with Image.open(tmp_path / "dialog-button-window.png") as crop:
         assert crop.size == (200, 100)
-    actions = ui._actions.return_value
-    actions.pointer_action.move_to_location.assert_called_once_with(555, 290)
-    actions.perform.assert_called_once_with()
+    ui.session.click.assert_called_once_with(555, 290)

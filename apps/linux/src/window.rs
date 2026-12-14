@@ -63,6 +63,7 @@ pub(super) struct Desktop {
     find: Rc<crate::find::FindBar>,
     pub(super) updates: Rc<crate::updates::Updates>,
     pub(super) usage: Rc<crate::usage::Usage>,
+    pub(super) palette: crate::palette::Palette,
     pub(super) sidebar: crate::sidebar::Sidebar,
     pub(super) view: adw::ToolbarView,
     pub(super) creations: crate::creation::Creations,
@@ -309,6 +310,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let desktop = Rc::new(Desktop {
         updates,
         usage,
+        palette: Default::default(),
         daemon,
         launch_directory: directory,
         theme_css,
@@ -355,13 +357,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             if let Some(drawer) = desktop.drawer_for(&desktop.tab.borrow()) {
                 drawer.resize_expanded(width, height);
             }
-            let cap =
-                ((width as f64 * 0.62) as i32).min(width - desktop.updates.view.width() - 102);
-            desktop
-                .strip
-                .borrow()
-                .scroll
-                .set_max_content_width(cap.max(80));
         }
     ));
     desktop.watch_tab_scroll(&desktop.strip.borrow().scroll);
@@ -758,6 +753,10 @@ impl Desktop {
     }
     pub(super) fn error(&self, error: &str) {
         eprintln!("Jam: {error}");
+        if self.session.local_server_restarting() && error == jam_core::server::UPGRADE_IN_PROGRESS
+        {
+            return;
+        }
         if error.starts_with("Could not load settings") {
             self.config_error.set_tooltip_text(Some(error));
             self.config_error.set_revealed(true);
@@ -1265,7 +1264,7 @@ impl Desktop {
         }
         let current = self.workspace.borrow();
         let layout = self.layout.borrow();
-        let Some(w) = layout.workspaces.iter().find(|w| &w.id == &*current) else {
+        let Some(w) = layout.workspaces.iter().find(|w| w.id == *current) else {
             return false;
         };
         if self.starting.get() || self.removing.borrow().contains_key(&w.id) {
@@ -1370,6 +1369,11 @@ impl Desktop {
     }
 
     pub(super) fn select(self: &Rc<Self>, target: Selection) {
+        self.render_selection(target);
+        self.palette.refresh_commands(self);
+    }
+
+    fn render_selection(self: &Rc<Self>, target: Selection) {
         if self.creations.select(&target) {
             self.rendered.take();
             self.sidebar.sync(
@@ -1638,7 +1642,14 @@ impl Desktop {
             _ => self.focus.borrow().get(&t.id).cloned(),
         };
         if let Err(e) = self.show(t, preferred.as_ref().or(w.active_pane.as_ref())) {
-            self.error(&e.to_string());
+            self.error_with_retry(
+                &e.to_string(),
+                glib::clone!(
+                    #[weak(rename_to = desktop)]
+                    self,
+                    move || desktop.select(Selection::Keep)
+                ),
+            );
             return;
         }
         self.rendered.replace(Some((t.id.clone(), t.root.clone())));
@@ -1734,9 +1745,6 @@ impl Desktop {
         let same_workspace = self.strip_workspace.borrow().as_str() == next_workspace;
         if !same_workspace {
             let strip = crate::tabs::Strip::new();
-            strip
-                .scroll
-                .set_max_content_width(self.strip.borrow().scroll.max_content_width());
             self.watch_tab_scroll(&strip.scroll);
             self.tabs.add_child(&strip.page);
             self.strip.replace(strip);

@@ -12,6 +12,8 @@ def case():
 
 def test_saved_inspection_and_action_revalidation(jam):
     ui = jam.ui
+    # A connection transition invalidates saved facts. Inspect an established session.
+    jam.remote_shell()
 
     def details():
         ui.context("Fixture", "machine")

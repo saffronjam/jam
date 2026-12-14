@@ -80,9 +80,17 @@ struct WorktreeListFixture: View {
       try checkTerminalMouseGestures()
       return
     }
+    if CommandLine.arguments.contains("--tab-strip-only") {
+      _ = nativeString(jam_start(""))
+      defer { _ = rpc("Stop") }
+      try checkWorkspaceWindow(runPreviews: false, runWorkspaces: false)
+      return
+    }
     let workspaceOnly = CommandLine.arguments.contains("--workspace-only")
     let previewsOnly = CommandLine.arguments.contains("--previews-only")
     if !workspaceOnly && !previewsOnly {
+      try checkDeliveryLabels()
+      try checkGitSummaryLabels()
       try checkControls()
     }
     if !CommandLine.arguments.contains("--controls-only") {
@@ -351,6 +359,8 @@ struct WorktreeListFixture: View {
 
   static func checkControls() throws {
     try MainActor.assumeIsolated { try checkThemedContextMenus() }
+    checkFirstServerObservation()
+    checkPersistenceObservation()
     try checkMachineConfirmation()
     try checkWorkspaceDialogs()
     try checkSSHDialog()
@@ -396,6 +406,7 @@ struct WorktreeListFixture: View {
     try checkUpgradeChip(store: store)
     try checkUpdateSettingsControls(store: store)
     try checkSettings(store: store)
+    try checkShortcutFields()
   }
 
   static func checkWorkspaceWindow(runPreviews: Bool, runWorkspaces: Bool) throws {
@@ -434,6 +445,9 @@ struct WorktreeListFixture: View {
     try wait("native PTY geometry owner") { application.isActive && window.isKeyWindow }
     defer { window.orderOut(nil) }
 
+    if runWorkspaces || CommandLine.arguments.contains("--tab-strip-only") {
+      try checkTabStrip(store: store, window: window, workspace: first)
+    }
     if runPreviews {
       try wait("preview fixture shell prompt") {
         (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("jam-test>") == true
@@ -750,11 +764,12 @@ struct WorktreeListFixture: View {
     view.mouseUp(with: event(.leftMouseUp, 5, 0, .control))
     assert(clicked == PreviewLocation(path: "/tmp/example.log", line: 42, column: 3))
     // A mouse-reporting app supplies different clipboard text on button release.
+    // Clear scrollback too so wrapped shell input cannot extend the first word.
     let app = """
       import os, tty
       tty.setraw(0)
       def write(s): os.write(1, s.encode())
-      write('\\x1b[2J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
+      write('\\x1b[2J\\x1b[3J\\x1b[HDrag here\\r\\n/tmp/example.log:5:2\\x1b[?1002h\\x1b[?1006h')
       for number in range(1, 4):
           while os.read(0, 1) != b'm': pass
           write('\\x1b]52;c;ZnJvbSBhcHA=\\x07\\x1b[3;1Hrelease' + str(number))
@@ -1172,9 +1187,9 @@ struct WorktreeListFixture: View {
     guard let started = (response["Coordination"] as? [String: Any])?["agent"] as? [String: Any],
       let id = started["id"] as? String, let pane = started["pane"] as? String
     else { throw NSError(domain: "Could not start fixture agent: \(response)", code: 1) }
-    try wait("managed agent launched") {
-      (rpc(["Capture": ["pane": pane]])["Capture"] as? String)?.contains("fixture agent ready")
-        == true
+    func screen() -> String { rpc(["Capture": ["pane": pane]])["Capture"] as? String ?? "" }
+    try wait("managed agent launched", timeout: 15, details: screen()) {
+      screen().contains("fixture agent ready")
     }
     assert(rpc(["Coordination": ["action": "pause", "agent": id]])["Coordination"] != nil)
     apply(rpc("State"), to: store)
@@ -1206,15 +1221,36 @@ struct WorktreeListFixture: View {
       $0.id != stopped && store.workspaces.last!.tabs[0].root.ids.contains($0.id)
     }!.id
     let session = UUID().uuidString.lowercased()
-    let record =
-      rpc([
-        "Coordination": [
-          "action": "register", "pane": stopped, "provider": "claude", "session": session,
-          "launch_flags": [],
-        ]
-      ])["Coordination"] as! [String: Any]
-    assert(record["verified_launch"] as? Bool == false)
-    let agent = record["id"] as! String
+    let fixture = URL(fileURLWithPath: directory).appendingPathComponent("manual-claude")
+    try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
+    let event = ["hook_event_name": "SessionStart", "session_id": session]
+    try JSONSerialization.data(withJSONObject: event).write(
+      to: fixture.appendingPathComponent("hook.json"))
+    let script = #"""
+      "${JAM_DAEMON%/*}/jam" skill context --agent claude < manual-claude/hook.json
+      read -r line
+      """#
+    try script.write(to: fixture.appendingPathComponent("start"), atomically: true, encoding: .utf8)
+    _ = rpc([
+      "Send": [
+        "pane": stopped,
+        "data": Array("\"$JAM_FIXTURE_FOREGROUND_CLAUDE\" manual-claude/start\r".utf8),
+      ]
+    ])
+    var agent: String?
+    try wait(
+      "foreground Claude session registered",
+      details: rpc(["Capture": ["pane": stopped]])["Capture"] as? String ?? ""
+    ) {
+      let board = rpc(["Coordination": ["action": "list"]])["Coordination"] as? [String: Any]
+      let agents = board?["agents"] as? [[String: Any]] ?? []
+      let record = agents.first {
+        $0["pane"] as? String == stopped && $0["session"] as? String == session
+      }
+      agent = record?["id"] as? String
+      return agent != nil && record?["verified_launch"] as? Bool == false
+    }
+    guard let agent else { throw NSError(domain: "Missing foreground Claude session", code: 1) }
     assert(rpc(["Coordination": ["action": "pause", "agent": agent]])["error"] == nil)
     try wait("stopped agent record") {
       apply(rpc("State"), to: store)
@@ -1376,6 +1412,112 @@ struct WorktreeListFixture: View {
       return view.subviews.flatMap(tabs)
     }
     return window.toolbar?.visibleItems?.compactMap(\.view).flatMap(tabs) ?? []
+  }
+
+  static func checkTabStrip(store: Store, window: NSWindow, workspace: String) throws {
+    let ids = store.workspaces.first { $0.id == workspace }!.tabs.map(\.id)
+    store.select(workspace, tab: ids[0])
+    try wait("tab strip controls") {
+      toolbarTabs(window).count == 2 && store.canMoveTabs && !store.busy
+    }
+    func tab(_ id: String) -> TabDragView { toolbarTabs(window).first { $0.tabID == id }! }
+    func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
+      NSEvent.mouseEvent(
+        with: type, location: NSPoint(x: x, y: y), modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+    let sizes = ids.map { frame(tab($0)) }
+    for id in ids.reversed() {
+      let view = tab(id)
+      let rect = frame(view)
+      window.sendEvent(mouse(.leftMouseDown, rect.midX, rect.midY))
+      window.sendEvent(mouse(.leftMouseUp, rect.midX, rect.midY))
+      try wait("first click selects its tab and terminal") {
+        store.tab == id && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+      }
+      assert(ids.map { frame(tab($0)) } == sizes, "Selecting a tab shifted the row")
+    }
+    func moveLast(cancel: Bool) throws {
+      let source = tab(ids[1])
+      let from = frame(source)
+      let sidebarX = sizes[0].minX - 80
+      let sidebarY = from.midY - 100
+      source.mouseDown(with: mouse(.leftMouseDown, from.midX, from.midY))
+      source.mouseDragged(with: mouse(.leftMouseDragged, sidebarX, sidebarY))
+      guard let ghost = source.ghost else {
+        throw NSError(domain: "Missing tab drag preview", code: 1)
+      }
+      assert(abs(frame(ghost).midY - from.midY) <= 1, "Dragged tab left the title bar")
+      assert(abs(frame(ghost).minX - sizes[0].minX) <= 2, "Dragged tab left its source strip")
+      assert(store.tabDragIndex == 0)
+      if cancel {
+        source.keyDown(
+          with: NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1B}",
+            charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53)!)
+      }
+      source.mouseUp(with: mouse(.leftMouseUp, sidebarX, sidebarY))
+      assert(source.ghost == nil && store.draggingTab == nil)
+      try wait("tab reorder ends in the source workspace") {
+        store.pendingLayoutEdits.isEmpty
+          && store.workspaces.first { $0.id == workspace }?.tabs.map(\.id)
+            == (cancel ? ids : Array(ids.reversed()))
+      }
+    }
+    try moveLast(cancel: true)
+    try moveLast(cancel: false)
+    // Restore the fixture used by the remaining workspace tests.
+    apply(rpc(["MoveTab": ["tab": ids[0], "workspace": workspace, "index": 0]]), to: store)
+    store.select(workspace, tab: ids[0])
+    if CommandLine.arguments.contains("--tab-strip-only") {
+      for _ in 3...15 { apply(rpc(["NewTab": ["workspace": workspace]]), to: store) }
+      func onScreen(_ tab: TabDragView) -> NSRect { tab.bounds.intersection(tab.visibleRect) }
+      let many = store.workspaces.first { $0.id == workspace }!.tabs
+      let last = many.last!.id
+      store.select(workspace, tab: last)
+      try wait("selected final tab becomes fully visible") {
+        guard let view = toolbarTabs(window).first(where: { $0.tabID == last }) else {
+          return false
+        }
+        return view.bounds.width >= 80 && onScreen(view).width >= view.bounds.width - 1
+      }
+      let source = tab(last)
+      let clip = source.enclosingScrollView!.contentView
+      try wait(
+        "strip fills available title bar",
+        details: "clip \(frame(clip)) window \(window.frame)"
+      ) {
+        let visible = frame(clip)
+        return visible.width > 0.72 * (window.frame.width - visible.minX)
+      }
+      let visible = frame(clip)
+      let partial =
+        toolbarTabs(window).first {
+          onScreen($0).width > 5 && onScreen($0).width < $0.bounds.width - 1
+        } ?? toolbarTabs(window).first { $0.tabID != last && onScreen($0).width > 5 }!
+      let click = partial.convert(onScreen(partial), to: nil)
+      window.sendEvent(mouse(.leftMouseDown, click.midX, click.midY))
+      window.sendEvent(mouse(.leftMouseUp, click.midX, click.midY))
+      try wait("click on visible portion selects and reveals its pane") {
+        store.tab == partial.tabID && onScreen(partial).width >= partial.bounds.width - 1
+          && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+      }
+      let start = frame(partial)
+      partial.mouseDown(with: mouse(.leftMouseDown, start.midX, start.midY))
+      partial.mouseDragged(with: mouse(.leftMouseDragged, visible.minX, start.midY - 100))
+      try wait("holding a dragged tab at the left edge scrolls to the first tab") {
+        clip.bounds.minX < 1 && store.tabDragIndex == 0
+      }
+      partial.mouseUp(with: mouse(.leftMouseUp, visible.minX, start.midY - 100))
+      try wait("scroll-and-drop selects the first tab") {
+        store.pendingLayoutEdits.isEmpty && store.current?.tabs.first?.id == partial.tabID
+      }
+    }
+    print(
+      "Tab strip passed: stable first-click selection, row-only drag, drop, Escape and overflow.")
   }
 
   static func checkInlineRename(store: Store, window: NSWindow) throws {
@@ -1871,6 +2013,17 @@ struct WorktreeListFixture: View {
     plain.coordinator = nil
     item.workspace = plain
     assert(sidebar.menu(item).item(withTitle: "Add Coordinator")?.isEnabled == true)
+    func providerEnabled(_ title: String) -> Bool {
+      let submenu = sidebar.menu(item).item(withTitle: "Add Coordinator")?.submenu
+      return submenu?.item(withTitle: title)?.isEnabled == true
+    }
+    store.availableAgents[""] = nil
+    assert(
+      providerEnabled("Claude") && providerEnabled("Codex"), "Pending detection blocked launch")
+    store.availableAgents[""] = ["claude"]
+    assert(providerEnabled("Claude") && !providerEnabled("Codex"))
+    store.availableAgents[""] = []
+    assert(!providerEnabled("Claude") && !providerEnabled("Codex"))
     print(
       "Coordinator surfaces passed: workspace/worktree children, attention status, no tabs, remembered terminal selection, close fallback, duplicate prevention."
     )
@@ -2298,6 +2451,35 @@ struct WorktreeListFixture: View {
     )
   }
 
+  static func checkGitSummaryLabels() throws {
+    struct Scenario: Decodable {
+      struct Summary: Decodable {
+        let added: Int
+        let removed: Int
+        let review: ReviewRequest?
+      }
+      let id: String
+      let summary: Summary
+      let labels: [String]
+    }
+    let source = URL(fileURLWithPath: "e2e/git-summaries.json")
+    let cases = try JSONDecoder().decode([Scenario].self, from: Data(contentsOf: source))
+    for item in cases {
+      let summary = item.summary
+      let cell = WorkspaceCell(
+        name: "Fixture", branch: "main", tint: nil, symbol: "folder",
+        diff: GitSummary(added: summary.added, removed: summary.removed, review: summary.review))
+      cell.setFrameSize(NSSize(width: 280, height: 36))
+      cell.layoutSubtreeIfNeeded()
+      let labels = cell.titleRow.subviews.compactMap { view -> String? in
+        guard view !== cell.nameField, !view.isHidden, view.frame.width > 0 else { return nil }
+        return (view as? NSTextField)?.stringValue ?? (view as? NSButton)?.title
+      }
+      assert(labels == item.labels, "Expected \(item.labels), got \(labels)")
+      print("Passed \(item.id)")
+    }
+  }
+
   static func checkReviewBadge(store: Store, window: NSWindow) throws {
     let workspace = store.workspaces.first!.id
     let outline = sidebar(in: window)
@@ -2551,6 +2733,33 @@ struct WorktreeListFixture: View {
     print(
       "Settings upgrade passed: disabled for development, enabled after release check, nested confirmation preserves Settings on Cancel."
     )
+  }
+
+  static func checkPersistenceObservation() {
+    let store = Store()
+    let disabled = ["persistent": false]
+    store.observePersistence(disabled, endpoint: "remote", previous: nil)
+    let pending = store.remotePersistence["remote"]
+    assert(pending == false)
+    store.remotePersistence["remote"] = true
+    store.observePersistence(disabled, endpoint: "remote", previous: pending)
+    assert(store.remotePersistence["remote"] == true, "Ignore a poll started before enabling")
+    store.observePersistence(disabled, endpoint: "remote", previous: true)
+    assert(store.remotePersistence["remote"] == false, "A fresh poll must pick up external changes")
+  }
+
+  static func checkFirstServerObservation() {
+    let store = Store()
+    let host = ["incarnation": "first"]
+    store.stateRevisions[""] = 1
+    store.observeServer(host, endpoint: "")
+    assert(!store.pendingServerRecovery.contains(""), "The launch workspace is already live")
+    store.observeServer(["incarnation": "second"], endpoint: "")
+    assert(store.pendingServerRecovery.contains(""), "A replacement daemon needs recovery")
+
+    store.stateRevisions["remote"] = 1
+    store.observeServer(host, endpoint: "remote")
+    assert(store.pendingServerRecovery.contains("remote"), "A remote snapshot may be stale")
   }
 
   static func checkServerRecovery(
@@ -4285,7 +4494,8 @@ extension TerminalSwitchTests {
     func comparisonWebView() -> WKWebView? {
       child(WKWebView.self, in: window.attachedSheet?.contentView)
     }
-    try wait("WebKit loads the Git comparison document", timeout: 15) {
+    let webNavigationTimeout: TimeInterval = 15
+    try wait("WebKit loads the Git comparison document", timeout: webNavigationTimeout) {
       guard let web = comparisonWebView() else { return false }
       return web.url?.lastPathComponent == "diff.html" && !web.isLoading
     }
@@ -4394,7 +4604,11 @@ extension TerminalSwitchTests {
       child(WKWebView.self, in: window.contentView) != nil
     }
     let web = child(WKWebView.self, in: window.contentView)!
-    try wait("bundled Markdown document loads", details: model.error ?? "") {
+    try wait(
+      "bundled Markdown document loads", timeout: webNavigationTimeout,
+      details: model.error
+        ?? "WebKit URL \(web.url?.absoluteString ?? "none"), loading \(web.isLoading)"
+    ) {
       web.url == PreviewMarkdown.document && !web.isLoading
     }
     var pending = false

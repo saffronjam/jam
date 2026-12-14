@@ -27,7 +27,6 @@ def test_unique_cases_have_assertions():
                 "output",
                 "output_repo",
                 "shell_cwd",
-                "output_regex",
                 "count",
                 "settle_count",
                 "visible",
@@ -107,7 +106,30 @@ def test_noop_server_restart_cannot_pass_on_an_existing_terminal_label(tmp_path,
     monkeypatch.setattr(steps, "wait", lambda check, label: wait(check, label, timeout=0))
     with pytest.raises(AssertionError, match="a new live daemon"):
         execute(jam, ("restart_server",), {})
+    ui.click.assert_any_call("Restart Server…", "menu")
     assert ui.click.call_count == 2
+    ui.has.assert_not_called()
+
+
+def test_new_pid_cannot_end_restart_while_the_mac_sheet_is_open(tmp_path, monkeypatch):
+    from jam_e2e import steps
+
+    receipt = tmp_path / "release.json"
+    server = {"build": "fixture", "protocol": "fixture"}
+    receipt.write_text(json.dumps(dict(server, pid=os.getppid())))
+
+    def publish(name, role):
+        if (name, role) == ("Restart Server", "button"):
+            receipt.write_text(json.dumps(dict(server, pid=os.getpid())))
+
+    ui = Mock(platform="macos")
+    ui.click.side_effect = publish
+    ui.has.return_value = True  # The existing terminal is visible behind the sheet.
+    ui._find_element.return_value = object()
+    jam = SimpleNamespace(ui=ui, profile=SimpleNamespace(socket=tmp_path / "jam.sock", repo=tmp_path))
+    monkeypatch.setattr(steps, "wait", lambda check, label: wait(check, label, timeout=0))
+    with pytest.raises(AssertionError, match="restart sheet"):
+        execute(jam, ("restart_server",), {})
     ui.has.assert_not_called()
 
 
@@ -121,9 +143,21 @@ def test_wait_does_not_hide_driver_errors():
         wait(Mock(side_effect=ConnectionError("driver lost")), "control", timeout=0)
 
 
-@pytest.mark.parametrize("text", ["simple", "with'quote", "both'and\"quotes", "日本語"])
+@pytest.mark.parametrize(
+    "text", ["simple", "with'quote", "both'and\"quotes", "日本語", "Install & Connect", "literal &amp; text"]
+)
 def test_xpath_literals(text):
     from lxml import etree
 
     node = etree.Element("node", name=text)
     assert node.xpath(f"boolean(self::*[@name={literal(text)}])")
+
+
+def test_split_preview_uses_the_current_window():
+    # A compositor is free to constrain placement. Only the relative width of
+    # the live terminal before and during the pending split is significant.
+    split = next(case for case in CASES if case.id == "LAYOUT-003")
+    operations = [step[0] for step in split.steps]
+    assert "resize" not in operations
+    assert (operations.index("remember_terminal_width") < operations.index("suspend_daemon")
+            < operations.index("narrower_terminal") < operations.index("resume_daemon"))

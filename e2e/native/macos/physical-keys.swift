@@ -3,8 +3,7 @@ import Carbon
 import CoreGraphics
 import Foundation
 
-// XCTest's text synthesizer temporarily selects ABC, bypassing a real IME.
-// Send virtual-key down/up events through the window server instead. Never set
+// Exercise the real IME with physical key events through WindowServer. Never set
 // Unicode strings, change the input source, or call the target's text methods.
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
 let pid = Int32(CommandLine.arguments[2])!

@@ -20,6 +20,7 @@ crossbeam-channel = "0.5"
 uuid = { version = "1", features = ["v4"] }
 fs2 = "0.4"
 libc = "0.2"
+rustix = { version = "1", features = ["net"] }
 percent-encoding = "2"
 url = "2"
 toml = "0.8"

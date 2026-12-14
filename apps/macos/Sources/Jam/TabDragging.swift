@@ -48,18 +48,20 @@ extension Store {
   }
   func previewTabMove(to index: Int) {
     guard draggingTab != nil else { return }
-    withAnimation(WorkspaceFinder.animation) { tabDragIndex = index }
+    tabDragIndex = index  // ChipRow animates each neighbour using its Reduce Motion setting.
   }
   func cancelTabDrag() {
     draggingTab = nil
     tabDragIndex = nil
     focusTerminal()
   }
-  func finishTabDrag(workspace: String) -> Bool {
+  func finishTabDrag() -> Bool {
     guard let id = draggingTab,
-      let target = projectedWorkspaces.first(where: { $0.id == workspace })
+      let owner = workspaces.first(where: { $0.tabs.contains { $0.id == id } }),
+      let target = projectedWorkspaces.first(where: { $0.id == owner.id }),
+      let index = target.tabs.firstIndex(where: { $0.id == id })
     else { return false }
-    let index = target.tabs.firstIndex(where: { $0.id == id }) ?? target.tabs.count
+    let workspace = owner.id
     draggingTab = nil
     tabDragIndex = nil
     let endpoint = WorkspaceSelection.endpoint(of: id)
@@ -71,6 +73,47 @@ extension Store {
     return accepted
   }
 
+}
+
+/// ChipRow positions its children with drawing offsets. Scroll to the selected
+/// chip's measured interval after the document is laid out.
+struct TabSelectionReveal: NSViewRepresentable, Equatable {
+  let minX: CGFloat
+  let maxX: CGFloat
+  let viewport: CGFloat
+  let document: CGFloat
+
+  final class Anchor: NSView {
+    var selection: TabSelectionReveal?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if window != nil { revealAfterLayout() }
+    }
+    func revealAfterLayout() {
+      DispatchQueue.main.async { [weak self] in
+        guard let self, let selection, let scroll = enclosingScrollView else { return }
+        let clip = scroll.contentView
+        let visible = clip.bounds
+        var left = visible.minX
+        if selection.maxX > visible.maxX { left = selection.maxX - visible.width }
+        if selection.minX < left { left = selection.minX }
+        if abs(left - visible.minX) > 0.1 {
+          let next = clip.constrainBoundsRect(visible.offsetBy(dx: left - visible.minX, dy: 0))
+          clip.scroll(to: next.origin)
+          scroll.reflectScrolledClipView(clip)
+        }
+      }
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  }
+
+  func makeNSView(context: Context) -> Anchor { Anchor() }
+  func updateNSView(_ view: Anchor, context: Context) {
+    if view.selection != self {
+      view.selection = self
+      view.revealAfterLayout()
+    }
+  }
 }
 
 struct DraggableTab: NSViewRepresentable {
@@ -161,15 +204,17 @@ final class TabDragView: NSView {
   weak var dragClip: NSClipView?
   var stripBounds = NSRect.zero
   var drop: (() -> Bool)?
-  var destination: (() -> Bool)?
   var ghost: DragGhost?
-  weak var highlightedRow: NSTableRowView?
+  private var pointerX: CGFloat = 0
+  private var scrollTimer: Timer?
+  private var rowY: CGFloat = 0
   var origin: NSEvent?
   var dragging = false
   var grabOffset = NSPoint.zero
   weak var previousResponder: NSResponder?
   override var acceptsFirstResponder: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override init(frame frameRect: NSRect) {
     super.init(frame: frameRect)
     _ = Self.toolbarMenuMonitor
@@ -308,13 +353,12 @@ final class TabDragView: NSView {
   override func mouseUp(with event: NSEvent) {
     guard origin != nil else { return }
     if dragging {
-      if event.window === window { updateDestination(event) } else { destination = nil }
-      _ = destination?()
-      end?()
-      alphaValue = 1
-      ghost?.removeFromSuperview()
-      ghost = nil
-      highlightedRow?.layer?.borderWidth = 0
+      if event.window === window && reorderSession != nil {
+        pointerX = event.locationInWindow.x
+        positionGhost()
+        _ = drop?()
+      }
+      finishGesture()
     } else {
       if event.clickCount == 2 { edit?() } else { click?() }
     }
@@ -322,7 +366,6 @@ final class TabDragView: NSView {
     previousResponder = nil
     origin = nil
     dragging = false
-    destination = nil
   }
   override func isAccessibilityEnabled() -> Bool { click != nil && editor == nil && !dragging }
   override func accessibilityPerformPress() -> Bool {
@@ -342,6 +385,7 @@ final class TabDragView: NSView {
       dragging = true
       captureReorderSession(origin: origin, window: window)
       grabOffset = convert(origin.locationInWindow, from: nil)
+      rowY = convert(bounds, to: nil).minY
       previousResponder = window.firstResponder
       window.makeFirstResponder(self)
       let image = NSImage(size: bounds.size)
@@ -371,23 +415,49 @@ final class TabDragView: NSView {
       ghost.image = image
       ghost.alphaValue = 1
       alphaValue = 0
-      window.contentView?.addSubview(ghost)
+      // Toolbar items live above the content view. Put the preview inside the
+      // scrolling document so the clip view also clips the dragged chip.
+      (dragClip?.documentView ?? superview)?.addSubview(ghost)
       self.ghost = ghost
     }
-    updateDestination(event)
+    pointerX = event.locationInWindow.x
+    positionGhost()
+    if scrollTimer == nil, let clip = dragClip, let document = clip.documentView,
+      document.bounds.width > clip.bounds.width
+    {
+      let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        self?.scrollAtEdge()
+      }
+      scrollTimer = timer
+      RunLoop.main.add(timer, forMode: .common)
+    }
   }
   override func keyDown(with event: NSEvent) {
-    guard event.keyCode == 53, dragging else { return }
-    end?()
-    alphaValue = 1
-    ghost?.removeFromSuperview()
-    ghost = nil
-    highlightedRow?.layer?.borderWidth = 0
+    guard event.keyCode == 53, dragging else {
+      super.keyDown(with: event)
+      return
+    }
+    finishGesture()
     if let previousResponder { window?.makeFirstResponder(previousResponder) }
     previousResponder = nil
     origin = nil
     dragging = false
-    destination = nil
+  }
+  private func finishGesture() {
+    scrollTimer?.invalidate()
+    scrollTimer = nil
+    ghost?.removeFromSuperview()
+    ghost = nil
+    alphaValue = 1
+    end?()
+  }
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    if newWindow == nil && dragging {
+      finishGesture()
+      dragging = false
+      origin = nil
+    }
+    super.viewWillMove(toWindow: newWindow)
   }
   func captureReorderSession(origin: NSEvent, window: NSWindow) {
     guard let content = window.contentView else { return }
@@ -416,51 +486,27 @@ final class TabDragView: NSView {
       centers: rects.map { $0.midX + scrollOffset }, source: source,
       grabPosition: origin.locationInWindow.x + scrollOffset)
   }
-  func updateDestination(_ event: NSEvent) {
-    guard let window, let content = window.contentView else { return }
-    let point = content.convert(event.locationInWindow, from: nil)
-    ghost?.setFrameOrigin(NSPoint(x: point.x - grabOffset.x, y: point.y - grabOffset.y))
-    highlightedRow?.layer?.borderWidth = 0
-    highlightedRow = nil
-    destination = nil
-    // SwiftUI installs transparent hosting views above representable controls.
-    // Resolve drop targets by their visible window rectangles instead of the
-    // hosting hierarchy's hitTest result.
-    func target(in view: NSView) -> NSView? {
-      guard !view.isHiddenOrHasHiddenAncestor else { return nil }
-      if view is WorkspaceOutline,
-        view.convert(view.visibleRect.intersection(view.bounds), to: nil).contains(
-          event.locationInWindow)
-      {
-        return view
-      }
-      for child in view.subviews {
-        if let found = target(in: child) { return found }
-      }
-      return nil
-    }
+  private func positionGhost() {
+    guard let ghost, let host = ghost.superview else { return }
     let strip = dragClip.map { $0.convert($0.bounds, to: nil) } ?? stripBounds
-    if strip.contains(event.locationInWindow) {
-      if let index = reorderSession?.destination(
-        at: event.locationInWindow.x + (dragClip?.bounds.origin.x ?? 0))
-      {
-        reorder?(index)
-      }
-      destination = drop
-    } else if let outline = target(in: content) as? WorkspaceOutline {
-      let row = outline.row(at: outline.convert(event.locationInWindow, from: nil))
-      if row >= 0, let item = outline.item(atRow: row) as? WorkspaceSidebar.Item,
-        let workspace = item.workspace, let store = outline.coordinator?.store,
-        !store.isWorkspacePending(workspace.id)
-      {
-        let rowView = outline.rowView(atRow: row, makeIfNecessary: false)
-        rowView?.wantsLayer = true
-        rowView?.layer?.borderColor = theme.accent.cgColor
-        rowView?.layer?.borderWidth = 1
-        highlightedRow = rowView
-        destination = { store.finishTabDrag(workspace: workspace.id) }
-      }
+    let x = max(strip.minX, min(pointerX - grabOffset.x, strip.maxX - ghost.frame.width))
+    let frame = NSRect(x: x, y: rowY, width: bounds.width, height: bounds.height)
+    ghost.frame = host.convert(frame, from: nil)
+    if let index = reorderSession?.destination(at: pointerX + (dragClip?.bounds.origin.x ?? 0)) {
+      reorder?(index)
     }
+  }
+  private func scrollAtEdge() {
+    guard let clip = dragClip else { return }
+    let viewport = clip.convert(clip.bounds, to: nil)
+    let edge: CGFloat = 24
+    let delta = max(0, pointerX - viewport.maxX + edge) - max(0, viewport.minX + edge - pointerX)
+    guard delta != 0 else { return }
+    let next = clip.constrainBoundsRect(
+      clip.bounds.offsetBy(dx: max(-1, min(1, delta / edge)) * 8, dy: 0))
+    guard next.origin != clip.bounds.origin else { return }
+    clip.scroll(to: next.origin)
+    positionGhost()
   }
 }
 final class DragGhost: NSImageView {

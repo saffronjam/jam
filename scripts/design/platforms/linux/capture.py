@@ -199,7 +199,8 @@ def operate(ui, case):
         elif verb in ("tab-drag", "pane-drag"):
             if verb == "tab-drag":
                 start = ui.center(ui.element("Development"))
-                end = ui.center(ui.element("Terminal 2"))
+                x, y = ui.center(ui.element("Terminal 2"))
+                end = (x + 8 * SCALE, y + 80 * SCALE)
             else:
                 start = ui.center(ui.element("zsh"))
                 end = (case["width"] * SCALE - 110, case["height"] * SCALE // 2)
@@ -226,6 +227,7 @@ def verify_state(ui, case):
     key = case["id"]
     witnesses = {
         "upgrades.error": "Dismiss warning", "settings.tasks-and-agents": "Instructions",
+        "settings.integrations": "Available",
         "agents.progress-details": "Implement", "chips.overflow-list": "Report 7", "chips.rename": "Rename preview link",
         "feedback.warning-details": "Less", "menus.chip": "Remove Chip", "menus.add-coordinator": "Codex",
         "menus.coordinator": "Close Coordinator", "menus.empty-sidebar": "New Workspace",

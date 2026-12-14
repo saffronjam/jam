@@ -13,6 +13,16 @@ from .driver import wait
 def execute(jam, step, memory):
     op, *args = step
     ui, profile = jam.ui, jam.profile
+    if op == "worktree_progress":
+        op, branch = args
+        args = [f"Creating {branch}…" if ui.platform == "macos" else "Opening workspace"]
+        if op == "visible" and ui.platform == "linux":
+            ui.expect(branch)
+    # Workspace selection can precede AppKit's transfer of keyboard focus.
+    # Observe the handoff without clicking a terminal or replaying input.
+    if (op in {"run_focused", "type_shell_command", "type_terminal", "probe_key"}
+            and ui.platform == "macos"):
+        ui.session.wait_for_text_area("Terminal")
     if op == "run":
         jam.run(*args)
     elif op == "suspend_daemon":
@@ -132,6 +142,18 @@ done
         from .previews import open_file
 
         open_file(jam, *args)
+    elif op == "markdown_modes":
+        from .previews import check_markdown_modes
+
+        check_markdown_modes(ui)
+    elif op == "remote_markdown":
+        from .previews import check_remote_markdown
+
+        check_remote_markdown(jam)
+    elif op == "git_comparison":
+        from .previews import check_git_comparison
+
+        check_git_comparison(ui)
     elif op == "preview_playback":
         from .previews import set_playback
 
@@ -256,6 +278,11 @@ done
         jam.save()
     elif op == "click_workspace_row":
         ui.click_workspace_row(*args)
+    elif op == "dismiss_upgrade_error":
+        ui.click("Dismiss warning" if ui.platform == "linux" else "Cancel", "button")
+    elif op == "hover":
+        rect = ui.element(*args).rect
+        ui.hover(rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2)
     elif op == "click":
         ui.click(*args)
     elif op == "context":
@@ -274,6 +301,28 @@ done
         ui.input_source(*args)
     elif op == "restore_input_source":
         ui.restore_input_source()
+    elif op == "usage_login":
+        provider, machine = args
+        details = f"Show {provider} usage details"
+        if ui.platform == "linux":
+            ui.expect(f"Sign in to {provider} on {machine} to refresh usage.")
+            ui.click(details, "button")
+            ui.expect(f"{provider} usage")
+            ui.expect(f"Sign in to {provider} on {machine}, then check again.")
+            ui.click("Check again", "button")
+            assert not ui.has("Allow Keychain Access")
+            assert not ui.has("Use reset…")
+            ui.click("Done", "button")
+            wait(lambda: not ui.has_exact_label(f"{provider} usage"), "usage popover closes")
+        else:
+            ui.expect("Login required")
+            wait(lambda: ui._find_element(details, "button", None) is None,
+                 "A signed-out account has no usage details")
+            ui.click("Login required")
+            execute(jam, ("absent", f"{provider} usage"), memory)
+    elif op == "required_client_version":
+        product = "Jam " if ui.platform == "linux" else ""
+        ui.expect(f"This machine requires {product}{args[0]}")
     elif op == "visible":
         ui.expect(*args)
     elif op == "server_unresponsive":
@@ -286,7 +335,11 @@ done
         ui.expect_single_sheet(*args)
     elif op == "stable_visible":
         text, seconds, *scope = args
-        visible = ui.has if scope == ["any"] else ui.has_exact_label
+        if scope == ["button"]:
+            def visible(name):
+                return ui._find_element(name, "button", None) is not None
+        else:
+            visible = ui.has if scope == ["any"] else ui.has_exact_label
         wait(lambda: visible(text), f"visible label {text!r}")
         until = time.monotonic() + seconds
         while time.monotonic() < until:
@@ -341,7 +394,12 @@ done
 
         check_integrations(ui, args[0])
     elif op == "target_visible":
-        ui.element(*args)
+        target = ui.element(*args)
+        if ui.platform == "macos" and target.popover:
+            # AppKit exposes Done during the opening animation, before
+            # Escape can dismiss the popover and return focus to the shell.
+            wait(lambda: ui.session.target_ready(target, target.rect),
+                 f"visible popover control {args[0]!r}")
     elif op == "absent":
         text, *deadline = args
         wait(lambda: not ui.has(text), f"absence of {text}", *deadline)
@@ -350,7 +408,7 @@ done
             assert not ui.has(text), f"Unexpected visible {text}"
             time.sleep(0.1)
     elif op == "disabled":
-        assert not ui.element(*args).is_enabled(), f"{args[0]} must be disabled"
+        ui.element(*args, enabled=False)
     elif op == "enabled":
         name, role, *rest = args
         options = rest[0] if rest else {}
@@ -653,7 +711,7 @@ done
         if args[0] == "high":
             ui.higher_display_scale()
         elif args[0] == "normal":
-            ui.restore_display_scale()
+            ui.display_scale_state.normal()
         else:
             raise ValueError("Unknown native display scale " + args[0])
     elif op == "native_scale":
@@ -703,23 +761,31 @@ done
     elif op in {"geometry_record", "geometry_matches", "geometry_differs"}:
         output = profile.repo / "geometry.json"
 
-        def current():
-            return json.loads(output.read_text())[-1]
-
+        # The second window can publish its launch size before its requested
+        # resize reaches the PTY. During the handoff the primary must stay out.
+        # The next geometry_record and every refocus require one exact size.
+        differs = op == "geometry_differs"
         if op == "geometry_record":
-            expected = memory.setdefault("geometry_sizes", {})[args[0]] = current()
+            samples = json.loads(output.read_text())
+            reference = memory.setdefault("geometry_sizes", {})[args[0]] = samples[-1]
         else:
-            recorded = memory["geometry_sizes"][args[0]]
-            wait(lambda: (current() == recorded) == (op == "geometry_matches"),
-                 f"focused client PTY size {op} {args[0]}")
-            expected = current()
-        assert expected["rows"] > 0 and expected["columns"] > 0
-        start = len(json.loads(output.read_text())) - 1
+            reference = memory["geometry_sizes"][args[0]]
+
+            def focused():
+                samples = json.loads(output.read_text())
+                return samples if (samples[-1] != reference) == differs else None
+
+            samples = wait(focused, f"focused client PTY size {op} {args[0]}")
+
+        start = len(samples) - 1
         until = time.monotonic() + 2
-        while time.monotonic() < until:
+        while True:
             observations = json.loads(output.read_text())[start:]
-            assert all(value == expected for value in observations), (
+            assert all(value["rows"] > 0 and value["columns"] > 0 for value in observations)
+            assert all((value != reference) == differs for value in observations), (
                 "Inactive client changed the focused terminal's PTY geometry", observations)
+            if time.monotonic() >= until:
+                break
             time.sleep(0.1)
     elif op == "geometry_stop":
         ui.type("exit")
@@ -943,9 +1009,7 @@ done
             )
 
         wait(matches, f"preserved user JSON {args[0]}")
-    elif op in {"output", "output_repo", "output_regex"}:
-        import re
-
+    elif op in {"output", "output_repo"}:
         # macOS /var is a symlink to /private/var. The shell reports its
         # physical path, and terminal capture inserts newlines at soft wraps.
         expected = str(profile.repo.resolve()) if op == "output_repo" else args[0]
@@ -954,8 +1018,6 @@ done
             text = "\n".join(profile.capture(p["id"]) for p in profile.layout()["panes"])
             if op == "output_repo":
                 text = text.replace("\r", "").replace("\n", "")
-            if op == "output_regex":
-                return re.search(expected, text)
             return expected in text
 
         wait(matches, f"terminal {op}: {expected}")
@@ -991,7 +1053,7 @@ done
         if op == "restart_server":
             before = json.loads(receipt.read_text())
             ui.context("Local", "machine")
-            ui.click("Restart Server…")
+            ui.click("Restart Server…", "menu")
             ui.click("Restart Server", "button")
         else:
             before = memory["local_server"]
@@ -1008,6 +1070,11 @@ done
             return after
 
         after = wait(restarted, "a new live daemon after the confirmed action")
+        if op == "restart_server" and ui.platform == "macos":
+            # The replacement daemon publishes its PID while the restart sheet
+            # can still be modal. AppKit defers Quit while that sheet is open.
+            wait(lambda: ui._find_element("Restart Server", "button", None) is None,
+                 "the restart sheet to close")
         (profile.repo / "server-restart.json").write_text(json.dumps({"before": before, "after": after}))
         wait(lambda: ui.has("Terminal"), "fresh terminal after server restart")
     elif op == "git_branch":

@@ -1,0 +1,41 @@
+name: Package desktop test releases
+description: Sign matching installations after the native and remote builds finish
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-macos
+      if: runner.os == 'macOS'
+    - name: Select OpenSSL for fixture signatures
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        brew list openssl@3 >/dev/null 2>&1 || brew install openssl@3
+        echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: fixture-release-trust
+        path: build/e2e-trust
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        pattern: fixture-remote-*
+        merge-multiple: true
+        path: build/e2e-input
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: compiled-${{ runner.os }}
+        path: build
+    - name: Package and sign the baseline, update and rollback installations
+      shell: bash
+      run: python3 scripts/e2e/release_fixtures.py package
+    - name: Compress matching regions across the three signed installations
+      shell: bash
+      run: |
+        git rev-parse HEAD > build/e2e-input/source-revision
+        COPYFILE_DISABLE=1 tar -C build/e2e-input --exclude=remote -cf - . |
+          zstd -T2 -1 --long=29 > "$RUNNER_TEMP/releases.tar.zst"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: desktop-input-${{ runner.os }}-releases
+        path: ${{ runner.temp }}/releases.tar.zst
+        compression-level: 0
+        if-no-files-found: error

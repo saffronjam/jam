@@ -127,7 +127,9 @@ def pane_processes(profile):
             else:
                 try:
                     entries = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
-                except (FileNotFoundError, ProcessLookupError):
+                except (FileNotFoundError, ProcessLookupError, PermissionError):
+                    # A child can exit or briefly hide its environment during exec.
+                    # The observation only succeeds once every live pane is identified.
                     continue
                 environment = dict(entry.split(b"=", 1) for entry in entries if b"=" in entry)
                 belongs = environment.get(b"JAM_SOCKET") == str(profile.socket).encode()

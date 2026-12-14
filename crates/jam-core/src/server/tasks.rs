@@ -13,7 +13,7 @@ use std::path::Path;
 // Layout, the board and git cannot share an ACID transaction. Reserve their
 // identities in SQLite first, then replay each side effect with those identities.
 // Keep the server/layout lock out of provider preflight, git and inbox waits.
-static WRITER: Mutex<()> = Mutex::new(());
+pub(super) static WRITER: Mutex<()> = Mutex::new(());
 
 pub(super) fn handles(r: &Request) -> bool {
     matches!(
@@ -296,21 +296,26 @@ fn plan(
     }
     let sender = caller.as_deref().map(|id| board.get(id)).transpose()?;
     let source = old.as_ref().or(sender.as_ref());
-    let permissions = source
-        .map(|a| AgentPermissions::for_task(a, provider))
-        .transpose()?
-        .unwrap_or_else(|| {
-            if provider == "claude" {
-                AgentPermissions::Claude {
-                    mode: "default".into(),
+    let permissions = if matches!(req, Request::StartTask { yolo: true, .. }) {
+        AgentPermissions::authorize_full_access(sender.as_ref())?;
+        AgentPermissions::FullAccess
+    } else {
+        source
+            .map(|a| AgentPermissions::for_task(a, provider))
+            .transpose()?
+            .unwrap_or_else(|| {
+                if provider == "claude" {
+                    AgentPermissions::Claude {
+                        mode: "default".into(),
+                    }
+                } else {
+                    AgentPermissions::Codex {
+                        sandbox: None,
+                        approval: None,
+                    }
                 }
-            } else {
-                AgentPermissions::Codex {
-                    sandbox: None,
-                    approval: None,
-                }
-            }
-        });
+            })
+    };
     let previous = old
         .as_ref()
         .and_then(|a| a["id"].as_str())

@@ -5,14 +5,15 @@ Its state and control files belong to the fixture, not to the application.
 """
 
 import fcntl
+import hashlib
 import json
 import os
-import re
 import socket
 import subprocess
 import sys
 import threading
 import uuid
+from contextlib import chdir
 from pathlib import Path
 
 HOME = Path(os.environ["HOME"])
@@ -213,6 +214,10 @@ def accept_message(message, session):
     hook("Stop", session)
 
 
+def codex_queue_name(session):
+    return "cx-" + hashlib.sha256(session.encode()).hexdigest()
+
+
 def interactive():
     record({"argv": sys.argv[1:], "agent": os.environ.get("JAM_AGENT_ID")})
     if world().get("launch_failure"):
@@ -230,27 +235,32 @@ def interactive():
         (folder / (session + ".jsonl")).write_text(
             json.dumps({"type": "user", "message": "Fixture history"}) + "\n"
         )
-        listener = socket.socket(socket.AF_UNIX)
-        # Keep the path below Darwin's Unix socket length limit.
         path = HOME.parent / ("peer-" + session[:12])
-        path.unlink(missing_ok=True)
-        listener.bind(str(path))
-        listener.listen()
         os.environ["CLAUDE_CODE_MESSAGING_SOCKET"] = str(path)
         os.environ["CLAUDE_CODE_MESSAGING_TOKEN"] = "fixture-only"
+    else:
+        path = HOME.parent / codex_queue_name(session)
+    listener = socket.socket(socket.AF_UNIX)
+    # Bind before starting any threads. Only the basename counts toward the
+    # Unix socket limit, regardless of the checkout or Darwin's /private alias.
+    with chdir(path.parent):
+        Path(path.name).unlink(missing_ok=True)
+        listener.bind(path.name)
+    listener.listen()
 
-        def receive():
-            while True:
-                connection, _ = listener.accept()
-                with connection, connection.makefile() as stream:
+    def receive():
+        while True:
+            connection, _ = listener.accept()
+            with connection, connection.makefile() as stream:
+                if PROVIDER == "claude":
                     auth = json.loads(stream.readline())
                     if auth != {"type": "auth", "token": "fixture-only"}:
                         raise ValueError("Unexpected fixture messaging authentication")
-                    message = json.loads(stream.readline())["message"]["content"]
-                    if not world().get("hold_delivery"):
-                        accept_message(message, session)
+                message = json.loads(stream.readline())["message"]["content"]
+            if not world().get("hold_delivery"):
+                accept_message(message, session)
 
-        threading.Thread(target=receive, daemon=True).start()
+    threading.Thread(target=receive, daemon=True).start()
     if not world().get("hold_readiness"):
         hook("SessionStart", session)
         if PROVIDER == "claude" and "--resume" in sys.argv:
@@ -281,11 +291,11 @@ def main():
         if world().get("queue_failure"):
             raise SystemExit(2)
         message = sys.argv[sys.argv.index("--message") + 1]
-        agent = re.search(r"--agent ([a-f0-9-]+)", message)
-        if agent:
-            os.environ["JAM_AGENT_ID"] = agent[1]
-        if not world().get("hold_delivery"):
-            accept_message(message, sys.argv[sys.argv.index("--thread") + 1])
+        session = sys.argv[sys.argv.index("--thread") + 1]
+        with socket.socket(socket.AF_UNIX) as sender:
+            with chdir(HOME.parent):
+                sender.connect(codex_queue_name(session))
+            sender.sendall((json.dumps({"message": {"content": message}}) + "\n").encode())
         record({"queued": message})
     else:
         interactive()

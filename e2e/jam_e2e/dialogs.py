@@ -10,6 +10,7 @@ import subprocess
 from PIL import Image
 
 from .driver import wait
+from .swift import observer
 
 
 def screenshot(ui, prefix, region, terminal=False):
@@ -24,7 +25,7 @@ def screenshot(ui, prefix, region, terminal=False):
     image = Image.open(io.BytesIO(png)).convert("RGB")
     if not terminal:
         if ui.platform == "macos":
-            displays = ui.session.execute_script("macos: listDisplays", {})
+            displays = ui.session.displays()
             assert len(displays) == 1, "Desktop pixel targeting requires its isolated single display"
             display = next(iter(displays.values()))["rect"]
         else:
@@ -51,7 +52,7 @@ def prompt_button_bounds(ui, title):
         rect = ui._dialog_region()
         screenshot(ui, "dialog-button", rect)
         crop = ui.profile.repo / "dialog-button-window.png"
-        result = ui.native_input_command(["/usr/bin/swift", str(helper), str(crop), title])
+        result = ui.native_input_command([observer(helper), str(crop), title])
         matches = json.loads(result.stdout)
         assert len(matches) <= 1, f"Ambiguous visible prompt button {title!r}: {matches}"
         if not matches:
@@ -75,7 +76,7 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
     def locate():
         current_region = region() if callable(region) else region
         image, display = screenshot(ui, prefix, current_region, terminal)
-        wanted = text.split()
+        wanted = text.replace("…", "...").split()
         matches = []
         enlarged = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
         inputs = [("", enlarged)]
@@ -87,9 +88,11 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
                 lambda value: 0 if value >= 210 else 255)))
         for variant, pixels in inputs:
             stem = prefix + variant + "-ocr"
-            pixels.save(root / (stem + ".png"))
+            # Leptonica on macOS cannot reopen a PNG via the /tmp symlink.
+            image_path = (root / (stem + ".png")).resolve()
+            pixels.save(image_path)
             result = subprocess.run(
-                [executable, str(root / (stem + ".png")), "stdout", "-l", "eng", "--psm",
+                [executable, str(image_path), "stdout", "-l", "eng", "--psm",
                  mode or ("6" if terminal else "11"), "tsv"],
                 check=True, capture_output=True, text=True, timeout=15,
             )
@@ -100,7 +103,7 @@ def screen_target(ui, text, prefix="dialog", bounds=False, terminal=False, regio
                 return False
             for start in range(len(words) - len(wanted) + 1):
                 run = words[start:start + len(wanted)]
-                if [word["text"] for word in run] != wanted:
+                if [word["text"].replace("…", "...") for word in run] != wanted:
                     continue
                 if len({(word["block_num"], word["par_num"], word["line_num"]) for word in run}) != 1:
                     continue

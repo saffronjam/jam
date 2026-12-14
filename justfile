@@ -88,17 +88,11 @@ check: test lint format-check
 linux-check:
     ./scripts/linux-check
 
-[doc('Run the Linux desktop terminal journeys in local headless KWin')]
+[doc('Verify this host, or select individual behavioral checks by ID')]
 [group('check')]
 [positional-arguments]
-linux-ui-test *cases: bootstrap
-    bash scripts/linux-ui-test "$@"
-
-[doc('Build signed fixtures from HEAD and run the complete Linux desktop suite locally')]
-[group('check')]
-[positional-arguments]
-linux-ui-parity *cases: bootstrap
-    bash scripts/linux-ui-test --with-release-fixtures "$@"
+verify *cases: bootstrap
+    python3 scripts/verify.py "$@"
 
 [doc('Measure resize performance')]
 [group('check')]
@@ -138,16 +132,11 @@ daemon action="status":
     fi
     python3 scripts/daemon.py "$action"
 
-[doc('Run external desktop acceptance tests (requires installed app and native driver)')]
-[group('check')]
-e2e *args:
-    uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/tests {{ args }}
-
 [doc('Check E2E harness isolation and failure policy without launching Jam')]
 [group('check')]
 e2e-harness:
-    uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/harness --allow-subset
-    cd e2e && uv run --locked python -m jam_e2e.catalog --check
+    UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-$PWD/.cache/e2e-venv}" uv run --project e2e --locked pytest -c e2e/pyproject.toml e2e/harness --allow-subset
+    cd e2e && python3 -m jam_e2e.coverage --check
 
 [doc('List, get, capture or check design references')]
 [group('check')]

@@ -19,9 +19,6 @@ LOCAL = (
     "dirty-checkout",
     "checkout-deletion-disabled",
     "existing-checkouts",
-    "git-diff",
-    "github-review",
-    "gitlab-review",
     "queued-task",
     "waiting-agent",
     "accepted-task",
@@ -68,7 +65,8 @@ REMOTE = (
 
 
 def recipes(ssh_image=None, engine=None, vm=None, previous=False, newer=False,
-            incompatible=False, legacy=False, limited=False, unmanaged=False):
+            incompatible=False, legacy=False, limited=False, unmanaged=False, peer_socket=None,
+            vm_template=None):
     values = {}
     remote_worlds = REMOTE + (("remote-update-available",) if previous else ())
     remote_worlds += (("update-required", "update-required-without-compatible-release") if newer else ())
@@ -76,7 +74,7 @@ def recipes(ssh_image=None, engine=None, vm=None, previous=False, newer=False,
     remote_worlds += (("remote-legacy", "remote-takeover-failure") if legacy else ())
     remote_worlds += (("remote-limited",) if limited else ())
     update_worlds = HTTPS + (("update-unmanaged",) if unmanaged else ())
-    for recipe in LOCAL + update_worlds + (remote_worlds if ssh_image or vm else ()):
+    for recipe in LOCAL + update_worlds + (remote_worlds if ssh_image or vm or peer_socket else ()):
         values[recipe] = spec = {
             "setup": [["{python}", "{bundle}/provision_world.py", "{root}", recipe, "--repo", "{repo}"]],
             "services": [{"argv": ["{daemon}"], "ready": "{socket}"}],
@@ -129,61 +127,31 @@ def recipes(ssh_image=None, engine=None, vm=None, previous=False, newer=False,
                 if recipe == "remote-limited"
                 else "{bundle}/remote/server.tar.gz"
             )
+            spec["environment"] = {"JAM_E2E_REMOTE_ARCHIVE": archive}
             if vm:
-                spec["services"].insert(
-                    0,
-                    {
-                        "argv": [
-                            "{python}",
-                            "{bundle}/vm_service.py",
-                            "--root",
-                            "{root}",
-                            "--qemu",
-                            vm["qemu"],
-                            "--qemu-img",
-                            vm["qemu_img"],
-                            "--image",
-                            vm["image"],
-                            "--firmware",
-                            vm["firmware"],
-                            "--ready",
-                            "{root}/ssh.ready",
-                        ],
-                        "ready": "{root}/ssh.ready",
-                        "startup_timeout": 660,
-                        "stop_timeout": 25,
-                    },
-                )
-                spec["environment"] = {"JAM_E2E_REMOTE_ARCHIVE": archive}
-                continue
-            spec["services"].insert(
-                0,
-                {
-                    "argv": [
-                        "{python}",
-                        "{bundle}/ssh_service.py",
-                        "--root",
-                        "{root}",
-                        "--engine",
-                        engine,
-                        "--image",
-                        ssh_image,
-                        "--ready",
-                        "{root}/ssh.ready",
-                    ],
-                    "ready": "{root}/ssh.ready",
-                    "startup_timeout": 60,
-                    "stop_timeout": 35,
-                },
-            )
-            spec["environment"] = {
-                "JAM_E2E_ENGINE": engine,
-                "JAM_E2E_REMOTE_ARCHIVE": archive,
-                "JAM_E2E_ENGINE_ENV": json.dumps({
-                    name: os.environ.get(name) for name in
-                    ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
-                }),
-            }
+                program = "vm_service.py"
+                args = ["--template", str(vm_template) if vm_template else "{guest}", "--qemu", vm["qemu"],
+                        "--qemu-img", vm["qemu_img"], "--image", vm["image"],
+                        "--firmware", vm["firmware"]]
+            else:
+                program = "ssh_service.py"
+                if peer_socket:
+                    args = ["--socket", str(peer_socket)]
+                else:
+                    args = ["--engine", engine, "--image", ssh_image]
+                    spec["environment"]["JAM_E2E_ENGINE_ENV"] = json.dumps({
+                        name: os.environ.get(name) for name in
+                        ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
+                    })
+                if recipe.startswith("usage-remote-"):
+                    args.append("--forward-provider")
+            spec["services"].insert(0, {
+                "argv": ["{python}", "{bundle}/" + program, "--root", "{root}", *args,
+                         "--ready", "{root}/ssh.ready"],
+                "ready": "{root}/ssh.ready",
+                "startup_timeout": 660 if vm else 60,
+                "stop_timeout": 35, "expected_exit": 0,
+            })
     values["native-reduced-motion"] = {
         "setup": [["{python}", "{bundle}/native_preferences.py", "{root}"]],
     }
@@ -212,13 +180,19 @@ def build(
     remote_incompatible_archive=None,
     remote_legacy_archive=None,
     remote_limited_archive=None,
+    peer_socket=None,
+    vm_template=None,
 ):
-    if ssh_image and vm:
+    if vm_template is not None:
+        if not vm or not vm_template.is_absolute():
+            raise ValueError("A shared guest requires a VM and an absolute private directory")
+        vm_template.mkdir(mode=0o700)
+    if sum(bool(value) for value in (ssh_image, vm, peer_socket)) > 1:
         raise ValueError("Choose exactly one owned SSH host backend")
     variants = dict(previous=remote_previous_archive, newer=remote_next_archive,
                     incompatible=remote_incompatible_archive, legacy=remote_legacy_archive,
                     limited=remote_limited_archive)
-    if any(variants.values()) and not (ssh_image or vm):
+    if any(variants.values()) and not (ssh_image or vm or peer_socket):
         raise ValueError("Additional remote archives require an owned SSH host backend")
     output.mkdir(parents=True, exist_ok=True)
     for source in Path(__file__).parent.iterdir():
@@ -229,7 +203,7 @@ def build(
         shutil.copytree(releases, output / "releases", dirs_exist_ok=True)
     else:
         (output / "releases").mkdir(exist_ok=True)
-    if ssh_image or vm:
+    if ssh_image or vm or peer_socket:
         if not remote_archive:
             raise ValueError("SSH worlds require a real --remote-archive")
         if ssh_image and (not engine or not Path(engine).is_absolute()):
@@ -242,7 +216,7 @@ def build(
                     raise ValueError("Missing absolute VM resource: " + name)
             from fetch_vm_image import fetch
 
-            fetch(Path(vm["image"]), "amd64" if Path(vm["qemu"]).name == "qemu-system-x86_64" else "arm64")
+            fetch(Path(vm["image"]))
         (output / "remote").mkdir(exist_ok=True)
         shutil.copy2(remote_archive, output / "remote/server.tar.gz")
         if any(variants.values()):
@@ -291,7 +265,8 @@ def build(
     baseline_linux = "releases/v0.0.4/Jam-v0.0.4-linux-desktop-x86_64.tar.gz"
     has_linux = releases is not None and (output / baseline_linux).is_file()
     has_unmanaged_mac = releases is not None and (output / unmanaged_mac).is_file()
-    catalog = recipes(ssh_image, engine, vm, unmanaged=has_linux or has_unmanaged_mac,
+    catalog = recipes(ssh_image, engine, vm, peer_socket=peer_socket, vm_template=vm_template,
+                      unmanaged=has_linux or has_unmanaged_mac,
                       **{name: bool(path) for name, path in variants.items()})
     for recipe, spec in catalog["recipes"].items():
         if has_linux and recipe.startswith("update-"):
@@ -310,6 +285,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--trust", type=Path, required=True)
     parser.add_argument("--releases", type=Path)
+    parser.add_argument("--peer-socket", type=Path)
     parser.add_argument("--ssh-image")
     parser.add_argument("--engine")
     parser.add_argument("--remote-archive", type=Path)
@@ -318,6 +294,7 @@ def main():
     parser.add_argument("--remote-incompatible-archive", type=Path)
     parser.add_argument("--remote-legacy-archive", type=Path)
     parser.add_argument("--remote-limited-archive", type=Path)
+    parser.add_argument("--vm-template", type=Path, help="New private directory for sequential suites on one runner")
     parser.add_argument("--vm-image", type=Path)
     parser.add_argument("--qemu", type=Path)
     parser.add_argument("--qemu-img", type=Path)
@@ -347,6 +324,8 @@ def main():
         args.remote_incompatible_archive,
         args.remote_legacy_archive,
         args.remote_limited_archive,
+        args.peer_socket,
+        args.vm_template,
     )
 
 

@@ -13,9 +13,9 @@ Download `Jam-x86_64.AppImage`, mark it executable, and open it. Keep the image 
 ./Jam-x86_64.AppImage --cli upgrade
 ```
 
-**Settings → General → Check for Updates…** and the toolbar upgrade button use the same release. Jam downloads the candidate alongside the current AppImage, checks its size and SHA-256 digest, and verifies its embedded Ed25519 signature with Jam's release key. Confirming the desktop upgrade swaps the file in place and reopens Jam. Updating from the CLI takes effect the next time you open it.
+**Settings → General → Check for Updates…**, the toolbar button, and the AppImage CLI all verify the signed image before asking to restart Jam and the listed servers. The update replaces the exact file you launched, including a renamed image in Downloads. Desktop shortcuts pointing to that path keep working. If Jam was open, the update reopens it after checking the new server.
 
-The local server and its CLI run from a persistent directory under `$XDG_DATA_HOME/jam/appimage-servers` (by default `~/.local/share/jam/appimage-servers`). Closing the desktop or replacing the AppImage keeps that server and its terminals running. Use **Machines** when you want to update the server itself. Development builds launched with `just dev` update by rebuilding the checkout.
+The local server and its CLI run from a persistent directory under `$XDG_DATA_HOME/jam/appimage-servers` (by default `~/.local/share/jam/appimage-servers`). Closing Jam keeps the server and its terminals running. If you replace the AppImage yourself or upgrade from an older image that only replaced the desktop, open **Machines → Local → Update Server**. Choose **Update When Sessions End** to defer interruption. An independently installed server requires an explicit takeover.
 
 ### macOS
 
@@ -48,7 +48,7 @@ If an upgrade was interrupted, Jam offers recovery with fresh confirmation. Reco
 
 ## What restarts
 
-The managed macOS and server upgrade transactions download and verify all required artifacts before asking to interrupt work. Confirmation identifies affected sessions and machines. The application and affected daemons restart; layouts, working directories, and resumable agent conversations are restored. Cancelled and intentionally paused work stays paused. Ordinary running shell commands can end during a daemon restart.
+The AppImage, macOS, and server upgrade transactions download and verify all required artifacts before asking to interrupt work. Confirmation identifies affected sessions and machines. The application and affected daemons restart; layouts, working directories, and resumable agent conversations are restored. Cancelled and intentionally paused work stays paused. Ordinary running shell commands can end during a daemon restart.
 
 If sessions change after confirmation, Jam refuses stale approval. Installation failures retain diagnostics and restore the previous local installation when safe. Remote failures are tracked separately because several machines cannot be updated as one atomic transaction. Offline machines stay pending and require fresh confirmation when they return.
 

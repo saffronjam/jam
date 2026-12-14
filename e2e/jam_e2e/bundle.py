@@ -1,10 +1,16 @@
 """Artifact recipes configure external dependencies, never application controllers."""
 
+from contextlib import contextmanager
+from functools import lru_cache
+import os
 import json
+import tempfile
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from fixtures import public_cli, ssh_control
 
 
 def installation_archive(manifest, recipe, platform):
@@ -26,13 +32,19 @@ def installation_archive(manifest, recipe, platform):
 
 
 class Resources:
-    def __init__(self):
+    def __init__(self, root=None):
+        self.root = root
         self.processes = []
         self.logs = []
         self.expected_exits = {}
 
     def stop(self):
         failures = []
+        if self.root is not None:
+            try:
+                ssh_control.close(self.root / "observer.sock")
+            except (OSError, subprocess.SubprocessError) as error:
+                failures.append(f"SSH observer cleanup failed: {error}")
         for process, stop_timeout in reversed(self.processes):
             if process.poll() is None:
                 process.terminate()
@@ -76,6 +88,59 @@ def service_diagnostics(process, log):
                 output.write(str(error) + "\n")
 
 
+@lru_cache(maxsize=None)
+def _session_guest(bundle):
+    # Private to this test process and this exact bundle. Never upload the
+    # guest image, keys, or mutable test profiles as reusable CI caches.
+    return tempfile.TemporaryDirectory(prefix="jam-guest-", dir="/tmp")
+
+
+@contextmanager
+def warming_guest(manifest, selected):
+    """Boot one clean VM while the shard runs its first local scenarios."""
+    guests = {}
+    if manifest:
+        path = Path(manifest).resolve()
+        recipes = json.loads(path.read_text())["recipes"]
+        for name in selected:
+            for service in recipes.get(name, {}).get("services", []):
+                if "{bundle}/vm_service.py" in service["argv"]:
+                    guests[name] = service
+    if not guests:
+        yield lambda _: None
+        return
+
+    service = next(iter(guests.values()))
+    args = service["argv"]
+    template = args[args.index("--template") + 1]
+    if template == "{guest}":
+        template = _session_guest(path).name
+    if (Path(template) / "disk.qcow2").exists():
+        yield lambda _: None
+        return
+
+    with tempfile.TemporaryDirectory(prefix="jam-boot-", dir="/tmp") as root:
+        (Path(root) / "home").mkdir()
+        values = dict(python=sys.executable, root=root, guest=template, bundle=str(path.parent))
+        command = [expand(arg, values) for arg in args] + ["--checkpoint-only"]
+        with subprocess.Popen(command, env={"PATH": os.environ["PATH"], "HOME": root},
+                              stdin=subprocess.DEVNULL) as boot:
+            def ready(recipe):
+                if recipe in guests:
+                    status = boot.wait(timeout=service["startup_timeout"])
+                    if status:
+                        raise subprocess.CalledProcessError(status, command)
+                    if not (Path(template) / "disk.qcow2").is_file():
+                        raise AssertionError("Guest boot did not publish its clean checkpoint")
+
+            try:
+                yield ready
+            finally:
+                if boot.poll() is None:
+                    boot.terminate()
+                    boot.wait(timeout=service["stop_timeout"])
+
+
 def prepare(manifest, recipe, profile):
     if not manifest:
         raise AssertionError(
@@ -99,6 +164,8 @@ def prepare(manifest, recipe, profile):
         "bundle": str(path.parent),
         "python": sys.executable,
     }
+    if any("{guest}" in service["argv"] for service in spec.get("services", [])):
+        values["guest"] = _session_guest(path).name
     for key, value in spec.get("environment", {}).items():
         if key not in {
             "JAM_SOCKET",
@@ -120,17 +187,19 @@ def prepare(manifest, recipe, profile):
                 profile.env[key] = expand(value, values)
         else:
             raise AssertionError(f"Fixture recipe cannot replace isolation setting {key}")
-    resources = Resources()
+    resources = Resources(profile.root)
 
     def run_setup(command, phase, index):
         log = profile.root / f"fixture-setup-{phase}-{index}.log"
+        # Give remote setup time for the install plus the workspace check.
+        remote_seed = phase == "after" and "JAM_E2E_REMOTE_ARCHIVE" in spec.get("environment", {})
         try:
             result = subprocess.run(
                 [expand(arg, values) for arg in command],
                 cwd=profile.repo,
                 env=profile.env,
                 check=True,
-                timeout=60,
+                timeout=public_cli.INSTALL_TIMEOUT + 30 if remote_seed else 60,
                 capture_output=True,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:

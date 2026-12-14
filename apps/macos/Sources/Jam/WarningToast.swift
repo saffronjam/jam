@@ -155,7 +155,7 @@ struct WarningToast: View {
   var body: some View {
     let content = WarningContent(message)
     VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .top, spacing: 10) {
+      HStack(spacing: 10) {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
           .accessibilityHidden(true)
         Text(content.summary).font(.callout).fixedSize(horizontal: false, vertical: true)

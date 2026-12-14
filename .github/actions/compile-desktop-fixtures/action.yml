@@ -1,0 +1,40 @@
+name: Compile desktop test releases
+description: Compile the current desktop, update and rollback independently of the remote server builds
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+      with:
+        toolchain: 1.97.1
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: fixture-release-trust
+        path: build/e2e-trust
+    - name: Install GTK development headers
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo scripts/ci-ubuntu-install --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      with:
+        shared-key: fixture-${{ runner.os }}
+        workspaces: ". -> .cache/fixture-target"
+        cache-bin: 'false'
+        cache-directories: |
+          .cache/fixture-tools/zig-*
+          ~/.cache/zig/p
+    - name: Compile desktop binaries for all three installations
+      env:
+        JAM_BOOTSTRAP_CACHE: ${{ github.workspace }}/.cache/fixture-tools
+      shell: bash
+      run: |
+        python3 scripts/bootstrap.py
+        export PATH="$JAM_BOOTSTRAP_CACHE/zig:$PATH"
+        python3 scripts/e2e/release_fixtures.py compile
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: compiled-${{ runner.os }}
+        path: build/compiled-desktops.tar
+        compression-level: 1
+        retention-days: 1
+        if-no-files-found: error

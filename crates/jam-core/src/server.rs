@@ -1,3 +1,5 @@
+mod agent_resume;
+mod identity;
 mod tasks;
 use crate::*;
 mod pty_input;
@@ -195,6 +197,7 @@ impl Drop for Process {
 
 #[derive(Clone)]
 struct Handle {
+    identity: Arc<Mutex<identity::Terminal>>,
     tx: Sender<Op>,
     info: Arc<Mutex<Pane>>,
     root_pid: Arc<std::sync::atomic::AtomicU32>,
@@ -256,6 +259,7 @@ struct UpgradeLease {
     token: String,
     expires: std::time::Instant,
 }
+pub const UPGRADE_IN_PROGRESS: &str = "Daemon is preparing an upgrade";
 pub const UPGRADE_BOOT_FILE: &str = ".upgrade-boot.json";
 #[derive(serde::Deserialize)]
 struct UpgradeBoot {
@@ -381,7 +385,7 @@ impl CoordinationAdmission {
         let mut state = server.lock().unwrap();
         refresh_upgrade_lease(&mut state);
         if state.draining {
-            bail!("Daemon is preparing an upgrade");
+            bail!(UPGRADE_IN_PROGRESS);
         }
         state.coordination_inflight += 1;
         Ok(Self(server.clone()))
@@ -429,6 +433,8 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
     let meta = info.clone();
     let root_pid = Arc::new(std::sync::atomic::AtomicU32::new(0));
     let spawned_pid = root_pid.clone();
+    let identity = Arc::new(Mutex::new(identity::Terminal::default()));
+    let terminal = identity.clone();
     let (tx, rx) = bounded(256);
     let (ready, wait) = bounded(1);
     let actor = tx.clone();
@@ -444,8 +450,21 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                 Some(job) => job,
                 None => crate::coordination::pane_job(&pane.id)?,
             };
+            let managed = match &job {
+                crate::shell::Job::Agent { id, .. } => Some(id.clone()),
+                _ => None,
+            };
+            terminal.lock().unwrap().open(
+                pair.master
+                    .as_raw_fd()
+                    .context("PTY descriptor unavailable")?,
+                managed,
+            )?;
+            let token = id();
+            let mut decoder = crate::program_resume::Decoder::default();
             let (mut cmd, mut handoff) =
                 crate::shell::Handoff::command(job, std::path::Path::new(&pane.cwd))?;
+            cmd.env("OSC7577_TOKEN", &token);
             cmd.env("JAM_PANE_ID", &pane.id);
             cmd.env(
                 "JAM_PANE_GENERATION",
@@ -504,6 +523,7 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                 if links.tick(std::time::Instant::now()) {
                     meta.lock().unwrap().links = links.visible();
                 }
+                terminal.lock().unwrap().expire(exited);
                 let foreground = pair.master.process_group_leader();
                 let root = child.child.process_id().map(|p| p as i32);
                 // Some providers exit without a SessionEnd hook. A stopped job
@@ -605,6 +625,9 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                         }
                     }
                     Op::Output(b) => {
+                        decoder.feed(&b, |bytes| {
+                            terminal.lock().unwrap().report(bytes, &token);
+                        });
                         vt.vt_write(&b);
                         {
                             let mut m = meta.lock().unwrap();
@@ -919,7 +942,12 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
         }
     });
     wait.recv()?.map_err(anyhow::Error::msg)?;
-    Ok(Handle { tx, info, root_pid })
+    Ok(Handle {
+        tx,
+        info,
+        root_pid,
+        identity,
+    })
 }
 fn observe_hook(server: &Mutex<Server>, value: &serde_json::Value) {
     let (Some(pane), Some(session)) = (value["pane"].as_str(), value["session"].as_str()) else {
@@ -1343,7 +1371,7 @@ fn refresh_pane_metadata(s: &mut Server) {
 fn request(s: &mut Server, r: Request) -> Result<Message> {
     refresh_upgrade_lease(s);
     if s.draining && !upgrade_control(&r) {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     if !matches!(&r, Request::State) {
         refresh_pane_metadata(s);
@@ -1559,6 +1587,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "tab_appearance".into(),
                 "workspace_appearance".into(),
                 "agent_launch_permissions".into(),
+                "agent_permission_restart".into(),
                 "task_progress".into(),
                 "pane_links".into(),
                 "coordination_models".into(),
@@ -2456,7 +2485,7 @@ fn regroup_checkout(
     }
     let mut s = server.lock().unwrap();
     if s.draining {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     let mut next = s.state.clone();
     crate::workspaces::regroup(&mut next, workspace, from, parent, children, &s.agents)?;
@@ -2565,7 +2594,7 @@ fn input_pane(request: &Request) -> Option<&str> {
 fn live_handle(routes: &Mutex<PaneRoutes>, pane: &str) -> Result<Handle> {
     let routes = routes.lock().unwrap();
     if routes.draining {
-        bail!("Daemon is preparing an upgrade");
+        bail!(UPGRADE_IN_PROGRESS);
     }
     routes
         .panes
@@ -2748,8 +2777,16 @@ pub fn serve() -> Result<()> {
     });
     let monitor = server.clone();
     thread::spawn(move || {
+        let mut reconcile_failed = false;
         loop {
             thread::sleep(std::time::Duration::from_millis(500));
+            let result = identity::synchronize(&monitor);
+            if let Err(error) = &result
+                && !reconcile_failed
+            {
+                eprintln!("Could not reconcile terminal conversation: {error:#}");
+            }
+            reconcile_failed = result.is_err();
             let Ok(agents) = monitor_board.agents() else {
                 continue;
             };
@@ -2807,39 +2844,13 @@ pub fn serve() -> Result<()> {
         let server = server.clone();
         thread::spawn(move || {
             let result = (|| -> Result<()> {
-                use std::os::fd::AsRawFd;
-                #[cfg(target_os = "macos")]
-                {
-                    let (mut uid, mut gid) = (0, 0);
-                    if unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) } != 0
-                        || uid != unsafe { libc::geteuid() }
-                    {
-                        bail!("peer user mismatch")
-                    }
-                }
-                #[cfg(target_os = "linux")]
-                {
-                    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
-                    let mut len = std::mem::size_of_val(&cred) as libc::socklen_t;
-                    if unsafe {
-                        libc::getsockopt(
-                            stream.as_raw_fd(),
-                            libc::SOL_SOCKET,
-                            libc::SO_PEERCRED,
-                            (&mut cred as *mut libc::ucred).cast(),
-                            &mut len,
-                        )
-                    } != 0
-                        || cred.uid != unsafe { libc::geteuid() }
-                    {
-                        bail!("peer user mismatch")
-                    }
-                }
+                let (peer, uid) = protocol::peer_identity(&stream)?;
+                anyhow::ensure!(uid == unsafe { libc::geteuid() }, "peer user mismatch");
                 stream.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
                 stream.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
                 write_frame(&mut stream, &Message::Hello(VERSION.into()))?;
                 let incoming: Request = read_frame(&mut stream)?;
-                let (client, r) = match incoming {
+                let (client, mut r) = match incoming {
                     Request::Client { client, request } => (client, *request),
                     request => (String::new(), request),
                 };
@@ -2853,7 +2864,7 @@ pub fn serve() -> Result<()> {
                 }
                 if matches!(r, Request::InputStream) {
                     if routes.lock().unwrap().draining {
-                        bail!("Daemon is preparing an upgrade");
+                        bail!(UPGRADE_IN_PROGRESS);
                     }
                     drop(slot);
                     stream.set_read_timeout(None)?;
@@ -2917,12 +2928,13 @@ pub fn serve() -> Result<()> {
                     let mut state = server.lock().unwrap();
                     refresh_upgrade_lease(&mut state);
                     if state.draining && !upgrade_control(&r) {
-                        write_frame(
-                            &mut stream,
-                            &Message::Error("Daemon is preparing an upgrade".into()),
-                        )?;
+                        write_frame(&mut stream, &Message::Error(UPGRADE_IN_PROGRESS.into()))?;
                         return Ok(());
                     }
+                }
+                if let Some(answer) = identity::authorize(&server, peer, &mut r)? {
+                    write_frame(&mut stream, &answer)?;
+                    return Ok(());
                 }
                 if tasks::handles(&r) {
                     let reply = tasks::dispatch(&server, &r)?;
@@ -3062,29 +3074,6 @@ pub fn serve() -> Result<()> {
                             observe_hook(&server, value);
                             return Ok(Message::Ok);
                         }
-                        if value["action"] == "launch_permissions" {
-                            let pane = value["pane"].as_str().context("Missing launching pane")?;
-                            let live = server
-                                .lock()
-                                .unwrap()
-                                .panes
-                                .get(pane)
-                                .is_some_and(|h| !h.info.lock().unwrap().exited);
-                            if !live {
-                                return Ok(Message::Coordination(serde_json::Value::Null));
-                            }
-                            let query = value.clone();
-                            return database
-                                .run(move |board| {
-                                    let agent =
-                                        board.agent_for_pane(query["pane"].as_str().unwrap())?;
-                                    let mode = agent
-                                        .as_ref()
-                                        .and_then(|a| AgentPermissions::inherited(a, &query));
-                                    Ok(serde_json::to_value(mode)?)
-                                })
-                                .map(Message::Coordination);
-                        }
                         if value["action"] == "start" || value["action"] == "open" {
                             return request(&mut server.lock().unwrap(), r.clone());
                         }
@@ -3129,55 +3118,21 @@ pub fn serve() -> Result<()> {
                                     .map(Message::Coordination);
                             }
                             let mut board = crate::coordination::Board::open()?;
+                            // Task switches, pauses and permission changes must
+                            // agree on the live worker before replacing its PTY.
+                            let _writer =
+                                matches!(value["action"].as_str(), Some("resume" | "pause"))
+                                    .then(|| tasks::WRITER.lock().unwrap());
+                            if value["action"] == "resume" && value["yolo"] == true {
+                                return agent_resume::full_access(&server, &mut board, value)
+                                    .map(Message::Coordination);
+                            }
                             if value["action"] == "sessions" {
                                 let agent =
                                     board.get(value["agent"].as_str().context("Missing agent")?)?;
                                 return Ok(Message::Coordination(crate::codex_session::sessions(
                                     &agent,
                                 )?));
-                            }
-                            if value["action"] == "register"
-                                && let Some(pane) = value["pane"].as_str()
-                                && board.agent_for_pane(pane)?.is_none()
-                            {
-                                if value["run_id"].is_string()
-                                    || !matches!(
-                                        value["event"].as_str(),
-                                        Some("SessionStart" | "UserPromptSubmit") | None
-                                    )
-                                {
-                                    // A late hook from the previous conversation cannot
-                                    // claim a pane that has already returned to its shell.
-                                    return Ok(Message::Coordination(serde_json::Value::Null));
-                                }
-                                let s = server.lock().unwrap();
-                                let p = s
-                                    .state
-                                    .panes
-                                    .iter()
-                                    .find(|p| p.id == pane)
-                                    .context("Registration requires a live Jam pane")?;
-                                let root = s
-                                    .state
-                                    .workspaces
-                                    .iter()
-                                    .find(|w| w.id == p.workspace)
-                                    .context("Workspace missing")?
-                                    .coordination_root();
-                                board.add_with_origin(
-                                    crate::coordination::AgentSpec {
-                                        workspace: &p.workspace,
-                                        root,
-                                        pane,
-                                        provider: value["provider"].as_str().unwrap_or("claude"),
-                                        role: "worker",
-                                        path: &p.cwd,
-                                        parent: None,
-                                        complex: false,
-                                    },
-                                    true,
-                                    None,
-                                )?;
                             }
                             if value["action"] == "recover" {
                                 let agent =

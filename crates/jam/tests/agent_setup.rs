@@ -62,7 +62,9 @@ fn cli_bootstrap_runs_without_a_daemon_and_hook_is_quiet_outside_jam() {
         "{}",
         String::from_utf8_lossy(&inside.stderr)
     );
-    assert!(String::from_utf8_lossy(&inside.stdout).contains("jam skill show"));
+    let guidance = String::from_utf8_lossy(&inside.stdout);
+    assert!(guidance.contains("jam whoami"));
+    assert!(!guidance.contains("ae394218-602b-4ecf-adb8-cfb1386baaed"));
     let mut stop = command()
         .args(["skill", "context", "--agent", "codex"])
         .env("JAM_PANE_ID", "ae394218-602b-4ecf-adb8-cfb1386baaed")

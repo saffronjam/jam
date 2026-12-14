@@ -827,7 +827,8 @@ final class Store: ObservableObject {
           ? FileManager.default.homeDirectoryForCurrentUser.path : remoteHomes[endpoint]
         let name = WorkspaceName.display(
           w["name"] as? String ?? "Workspace", automatic: w["auto_name"] as? Bool == true,
-          directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home)
+          directory: active?.cwd ?? (w["last_cwd"] as? String) ?? path, home: home,
+          physicalHome: endpoint.isEmpty ? WorkspaceName.physicalLocalHome : nil)
         return Workspace(
           id: id, name: name, path: path,
           tabs: tabs, tint: w["tint"] as? String,
@@ -1036,6 +1037,8 @@ final class Store: ObservableObject {
     guard canSplit(vertical, pane: target) else { return }
     let pending = PendingPaneSplit(
       tab: tab.id, source: target, vertical: vertical, previousPanes: tab.root.ids)
+    // Publishing the layout edit can render the pane tree immediately.
+    pendingPaneSplits[tab.id] = pending
     let accepted = submitLayout(
       ["Split": ["pane": target, "vertical": vertical]],
       endpoint: WorkspaceSelection.endpoint(of: target),
@@ -1052,7 +1055,7 @@ final class Store: ObservableObject {
           self.focusTerminal()
         }
       })
-    if accepted { pendingPaneSplits[tab.id] = pending }
+    if !accepted { pendingPaneSplits.removeValue(forKey: tab.id) }
   }
   func close(_ pane: String) {
     guard currentRemoval == nil, !Self.layoutPlaceholder(pane) else { return }
@@ -1304,7 +1307,7 @@ struct ContentView: View {
           Spacer()
           Button(action: store.newWorkspace) {
             Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
-          }.buttonStyle(.plain).help("New Workspace")
+          }.buttonStyle(.plain).accessibilityLabel("New Workspace").help("New Workspace")
         }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 5)
         WorkspaceSidebar(store: store) { width, splitWidth, inset in
           // SwiftUI sizes the content, while the user's preference is the divider position.
@@ -1382,7 +1385,7 @@ struct ContentView: View {
         let tabs = ToolbarItem(id: "workspace-tabs", placement: .navigation) {
           WorkspaceTitleBar(
             store: store, current: current,
-            tabWidthLimit: min(detailWidth * 0.62, detailWidth - toolbarActionsWidth - 68)
+            tabWidthLimit: detailWidth - toolbarActionsWidth - 68
           )
           // The toolbar host otherwise animates its entire intrinsic-width change.
           .transaction { $0.animation = nil }
@@ -1567,19 +1570,21 @@ private struct WorkspaceTitleBar: View {
       let visibleWidth = min(naturalWidth, availableWidth)
       Color.clear.frame(width: visibleWidth + 32, height: 32)
         .overlay(alignment: .leading) {
-          ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-              Color.clear.frame(width: naturalWidth, height: 32)
-                .overlay(alignment: .leading) { tabStrip(cells) }
-            }
-            .defaultScrollAnchor(.leading)
-            .onChange(
-              of: naturalWidth == targetWidth ? chips.first(where: \.selected)?.id : nil
-            ) {
-              _, selected in
-              if let selected, targetWidth > visibleWidth { proxy.scrollTo(selected) }
-            }
-          }.frame(width: visibleWidth)
+          ScrollView(.horizontal, showsIndicators: false) {
+            Color.clear.frame(width: naturalWidth, height: 32)
+              .overlay(alignment: .leading) { tabStrip(cells) }
+              .background {
+                if let selected = cells.first(where: { $0.item.selected }),
+                  naturalWidth == targetWidth, store.draggingTab == nil
+                {
+                  TabSelectionReveal(
+                    minX: selected.x, maxX: selected.x + selected.width,
+                    viewport: visibleWidth, document: naturalWidth)
+                }
+              }
+          }
+          .defaultScrollAnchor(.leading)
+          .frame(width: visibleWidth)
         }
         .overlay(alignment: .leading) {
           if current.tabs.contains(where: { !$0.root.ids.isEmpty }) {
@@ -1625,15 +1630,7 @@ private struct WorkspaceTitleBar: View {
           begin: { store.beginTabDrag(id) }, end: { store.cancelTabDrag() },
           siblings: current.tabs.map(\.id),
           reorder: { store.previewTabMove(to: $0) },
-          drop: {
-            guard let id = store.draggingTab,
-              let w = store.workspaces.first(where: {
-                $0.tabs.contains { $0.id == id }
-              }
-              )
-            else { return false }
-            return store.finishTabDrag(workspace: w.id)
-          }
+          drop: { store.finishTabDrag() }
         )
         .frame(width: cell.width, height: 28)
         .background {
@@ -1822,16 +1819,18 @@ struct PaneCard: View {
           store.split(false)
         } label: {
           Image(systemName: "rectangle.split.2x1")
-        }.help(
-          store.canSplit(false, pane: id) ? "Split right" : "Not enough space to split right"
-        )
-        .disabled(!store.canSplit(false, pane: id))
+        }.accessibilityLabel("Split right")
+          .help(
+            store.canSplit(false, pane: id) ? "Split right" : "Not enough space to split right"
+          )
+          .disabled(!store.canSplit(false, pane: id))
         Button {
           store.focus = id
           store.split(true)
         } label: {
           Image(systemName: "rectangle.split.1x2")
-        }.help(store.canSplit(true, pane: id) ? "Split down" : "Not enough space to split down")
+        }.accessibilityLabel("Split down")
+          .help(store.canSplit(true, pane: id) ? "Split down" : "Not enough space to split down")
           .disabled(!store.canSplit(true, pane: id))
       }
       if !starting {

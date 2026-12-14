@@ -2,11 +2,9 @@
 """Prepare an isolated fixture release version from an explicit source revision."""
 
 import argparse
-import io
 import json
 import re
 import subprocess
-import tarfile
 import tomllib
 from pathlib import Path
 
@@ -33,8 +31,8 @@ def prepare(source, output, version, cargo_target, revision="HEAD", wire_protoco
         ["git", "-C", str(source), "archive", "--format=tar", commit]
     )
     output.mkdir(parents=True)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as tree:
-        tree.extractall(output, filter="data")
+    # The pinned Debian server builder ships Python 3.11 without tar filters.
+    subprocess.run(["tar", "-xf", "-", "-C", output], input=archive, check=True)
     protocol_file = output / "crates/jam-core/src/protocol.rs"
     protocol_source = protocol_file.read_text()
     declaration = r'pub const VERSION: &str = "([^"]+)";'

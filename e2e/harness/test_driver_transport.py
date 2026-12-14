@@ -1,22 +1,24 @@
 """A disconnected native driver must fail once instead of replaying HTTP commands."""
 
 import json
-import plistlib
 import socket
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from selenium.common.exceptions import WebDriverException
 from urllib3.exceptions import ProtocolError
 
+from fixtures.services import LoopbackHTTPServer
 from jam_e2e.driver import Desktop
 
 
 @pytest.mark.parametrize("error", [
     WebDriverException("atspi_error: No such interface org.a11y.atspi.Accessible on object /dev/jam/a11y/1"),
     WebDriverException("atspi_error: Object does not exist at path /dev/jam/a11y/1"),
+    WebDriverException("atspi_error: The application no longer exists (0)"),
     WebDriverException("", stacktrace=["in locator", "in Accessible_getitem", "IndexError"]),
 ])
 def test_linux_snapshot_survives_disappearing_accessible(error):
@@ -38,7 +40,10 @@ def test_linux_snapshot_survives_disappearing_accessible(error):
 
 
 @pytest.mark.parametrize("attach_existing", [False, True], ids=["normal", "automation-only"])
-def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
+def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing, monkeypatch):
+    # Reverse lookups can open a macOS local network permission dialog
+    # over the next native probe, even for a loopback-only HTTP server.
+    monkeypatch.setattr(socket, "getfqdn", Mock(side_effect=AssertionError("unexpected reverse DNS")))
     requests = []
     launches = []
 
@@ -51,7 +56,7 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
             if self.path == "/session":
                 launches.append(json.loads(body)["capabilities"]["alwaysMatch"])
             self.reply(
-                {"sessionId": "native-session", "capabilities": {"platformName": "mac"}}
+                {"sessionId": "native-session", "capabilities": {"platformName": "linux"}}
                 if self.path == "/session"
                 else None
             )
@@ -71,38 +76,41 @@ def test_disconnected_source_request_is_not_retried(tmp_path, attach_existing):
             self.end_headers()
             self.wfile.write(data)
 
-    app = tmp_path / "Probe.app"
-    (app / "Contents").mkdir(parents=True)
-    (app / "Contents/Info.plist").write_bytes(
-        plistlib.dumps({"CFBundleIdentifier": "fixture.native-probe"})
-    )
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    app = tmp_path / "Jam"
+    with LoopbackHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         ui = Desktop(
-            "macos",
+            "linux",
             f"http://127.0.0.1:{server.server_port}",
             app,
-            SimpleNamespace(root=tmp_path, repo=tmp_path, env={}),
+            SimpleNamespace(root=tmp_path, repo=tmp_path, env={"KWIN_PID": "1"}),
         )
-        if attach_existing:
-            ui.external_app = True
-            ui.wda_port = 10101
-            # This transport check owns no macOS application on either OS.
-            ui.application_pids = lambda: set()
         try:
-            ui.launch(attach_existing=attach_existing)
+            ui.launch(linux_pid=123 if attach_existing else None)
             assert len(launches) == 1
             if attach_existing:
-                assert launches[0]["appium:skipAppKill"] is True
-                assert launches[0]["appium:systemPort"] == 10101
-                assert not {"appium:appPath", "appium:bundleId", "appium:arguments", "appium:environment"} & launches[0].keys()
+                assert launches[0]["appium:app"] == "123"
             else:
-                assert launches[0]["appium:appPath"] == str(app)
+                assert launches[0]["appium:app"].startswith(str(app) + " --directory ")
             with pytest.raises(ProtocolError):
                 ui.tree()
             assert requests == ["/session/native-session/source"]
         finally:
+            ui.attached_linux_pid = None  # The HTTP stub owns no processes.
             ui.quit()
             server.shutdown()
             thread.join(timeout=2)
+
+
+def test_ssh_prompt_does_not_inherit_the_attachment_timeout(monkeypatch):
+    ui = Desktop("linux", "http://127.0.0.1:4723", Mock(), Mock())
+    ui.session = Mock()
+    ui.client_pid = Mock(side_effect=[123, 456])
+    ui.application_pids = Mock(return_value={123, 456})
+    ui.expect = Mock()
+    prompt = Mock()
+    monkeypatch.setattr("jam_e2e.driver.webdriver.Remote", Mock(return_value=prompt))
+    ui.dialog("SSH Authentication")
+    prompt.execute.assert_called_once_with("atspiImplicitWait", {"ms": 5})
+    ui.expect.assert_called_once_with("SSH Authentication")

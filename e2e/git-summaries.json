@@ -1,0 +1,29 @@
+[
+  {
+    "id": "GIT-001",
+    "summary": {"added": 3, "removed": 2},
+    "labels": ["+3", "−2"]
+  },
+  {
+    "id": "GIT-002",
+    "summary": {
+      "added": 0, "removed": 0,
+      "review": {
+        "provider": "github", "number": 42, "title": "Fixture review",
+        "url": "https://github.com/fixture/project/pull/42", "draft": false
+      }
+    },
+    "labels": ["#42"]
+  },
+  {
+    "id": "GIT-003",
+    "summary": {
+      "added": 0, "removed": 0,
+      "review": {
+        "provider": "gitlab", "number": 42, "title": "Fixture review",
+        "url": "https://gitlab.com/fixture/project/-/merge_requests/42", "draft": false
+      }
+    },
+    "labels": ["!42"]
+  }
+]

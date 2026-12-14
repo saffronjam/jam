@@ -26,7 +26,9 @@ fi
 
 build=(podman build --layers --jobs=1 --memory=2g --cpu-period=100000 --cpu-quota=200000)
 "${build[@]}" --build-arg "TEST_UID=$(id -u)" -t localhost/jam-e2e-wayland "$environment"
-"${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+build_desktop_sdk() {
+    "${build[@]}" -f "$environment/Dockerfile.build" -t localhost/jam-e2e-terminal-build "$environment"
+}
 
 # Build against the runner's libraries so newer hosts can use the same image.
 toolchain=$(rustc --print sysroot)
@@ -56,8 +58,32 @@ if [[ ${JAM_UI_FIXTURES:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} || -n ${JAM_UI
     fi
 fi
 if [[ $prepare_releases == true ]]; then
-    source scripts/e2e/linux-parity-fixtures
-    prepare_linux_parity_fixtures
+    revision=$(git rev-parse HEAD)
+    trust_key=$(cat "$trust/ca.pem" "$trust/update-public-key.hex" | sha256sum | cut -c1-16)
+    root="$stage/releases-$revision-$trust_key"
+    if [[ ! -d "$root" ]]; then
+        podman build --jobs=1 -t localhost/jam-e2e-server-build - < scripts/Remote.Dockerfile
+        build_desktop_sdk
+        python3 scripts/e2e/local_linux.py "$stage" "$revision" "$root" "$toolchain" "$zig"
+    fi
+    legacy="$stage/legacy-server/jam-v0.0.4-linux-x86_64.tar.gz"
+    legacy_digest=0e473b5e361d0cc902c96a21a3d212299c4ff69416c6888eb11318cbfa7c83cb
+    if ! printf '%s  %s\n' "$legacy_digest" "$legacy" | sha256sum --check --status; then
+        mkdir -p "$(dirname "$legacy")"
+        curl --fail --location --retry 2 --output "$legacy.part" \
+            https://github.com/saffronjam/jam/releases/download/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz
+        printf '%s  %s\n' "$legacy_digest" "$legacy.part" | sha256sum --check
+        mv "$legacy.part" "$legacy"
+    fi
+
+    JAM_UI_INSTALLATION="$root/desktop"
+    JAM_UI_RELEASES="$root/releases"
+    JAM_UI_REMOTE_ARCHIVE="$JAM_UI_RELEASES/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_NEXT_ARCHIVE="$JAM_UI_RELEASES/v0.0.5/jam-v0.0.5-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_PREVIOUS_ARCHIVE="$JAM_UI_RELEASES/previous/jam-previous-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_LIMITED_ARCHIVE="$JAM_UI_RELEASES/limited/jam-limited-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_INCOMPATIBLE_ARCHIVE="$JAM_UI_RELEASES/incompatible/jam-incompatible-linux-x86_64.tar.gz"
+    JAM_UI_REMOTE_LEGACY_ARCHIVE="$legacy"
 fi
 if [[ -n ${JAM_UI_RELEASES:-} ]]; then
     releases=$(realpath -e "$JAM_UI_RELEASES")
@@ -87,6 +113,7 @@ if [[ -n ${JAM_UI_INSTALLATION:-} ]]; then
     for binary in Jam jam jamd; do test -x "$installation/bin/$binary"; done
     run+=(-v "$installation:/work/build/linux:ro")
 else
+    build_desktop_sdk
     source_tree=$(realpath -e "${JAM_UI_SOURCE:-$PWD}")
     # Cargo uses both source paths and mtimes in its fingerprints. Two archived
     # revisions can have identical mtimes even when their daemon sources differ.
@@ -101,17 +128,8 @@ else
 fi
 
 seat=localhost/jam-e2e-wayland
-if [[ ${JAM_UI_VM:-0} == 1 || -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
-    seat=localhost/jam-e2e-wayland-vm
-    "${build[@]}" -f "$environment/Dockerfile.acceptance" -t "$seat" \
-        --build-arg 'QEMU_PACKAGES=qemu-system-x86-core seabios-bin' \
-        --build-arg QEMU_BINARY=qemu-system-x86_64 \
-        --build-arg VM_FIRMWARE=/usr/share/seabios/bios-256k.bin "$environment"
-fi
+peers=()
 if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
-    image="$PWD/.cache/debian-bookworm-amd64.qcow2"
-    python3 e2e/fixtures/fetch_vm_image.py --arch amd64 "$image"
-    vm=(-v "$image:/mnt/guest.qcow2:ro")
     archive=$(realpath -e "$JAM_UI_REMOTE_ARCHIVE")
     extras=()
     mounts=()
@@ -122,22 +140,21 @@ if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
             extras+=("--remote-$variant-archive" "/mnt/$variant.tar.gz")
         fi
     done
-    "${run[@]}" --user=0 "${vm[@]}" "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
+    "${run[@]}" --user=0 "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
         e2e/fixtures/build_bundle.py /work/build/remote-fixtures --trust /work/build/e2e-trust \
-        --remote-archive /mnt/server.tar.gz --vm-image /mnt/guest.qcow2 \
-        --qemu /usr/bin/qemu-system-x86_64 --qemu-img /usr/bin/qemu-img \
-        --vm-firmware /usr/share/seabios/bios-256k.bin "${extras[@]}" "${release_args[@]}"
-    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json "${vm[@]}")
-    if [[ -r /dev/kvm && -w /dev/kvm ]]; then fixture_run+=(--device /dev/kvm); fi
+        --remote-archive /mnt/server.tar.gz --peer-socket /run/jam-peer.sock "${extras[@]}" "${release_args[@]}"
+    peers=(python3 scripts/e2e/with_ssh_peers.py)
+    fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json
+                 --network host -v '{peer}:/run/jam-peer.sock:ro')
 fi
 
 status=0
-"${run[@]}" --userns=keep-id --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
+"${peers[@]}" "${run[@]}" --userns=keep-id --memory=3g -v "$artifacts:/work/e2e/artifacts/linux-terminal" \
     -e VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
     -e PYTEST_ADDOPTS='-o cache_dir=/tmp/pytest-terminal-cache' \
     -e UV_PROJECT_ENVIRONMENT=/tmp/jam-e2e-venv \
     -e APPIUM_ARTIFACT_OUTPUT_PATH=/work/e2e/artifacts/linux-terminal/session \
-    "${fixture_run[@]}" "$seat" bash e2e/environments/linux/run-terminal-milestone.sh "$@" || status=$?
+    "${fixture_run[@]}" "$seat" bash e2e/environments/linux/run-local.sh "$@" || status=$?
 log="$artifacts/session/appium_artifact_bash_kwin_stdout.log"
 if [[ -f "$log" ]]; then
     tail -n 12 "$log"

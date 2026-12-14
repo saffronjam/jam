@@ -9,23 +9,11 @@ import subprocess
 import time
 from pathlib import Path
 
-from ssh_service import engine_environment
-from vm_service import host_command
 
+def call(*args):
+    from public_cli import invoke
 
-def call(*args, timeout=20):
-    try:
-        result = subprocess.run(
-            [os.environ["JAM_E2E_CLI"], "--json", *map(str, args)],
-            check=True,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-        )
-    except subprocess.CalledProcessError as error:
-        error.add_note("Public CLI setup error: " + error.stderr)
-        raise
-    reply = json.loads(result.stdout)
+    reply = invoke(os.environ["JAM_E2E_CLI"], args, timeout=20)
     if isinstance(reply, dict) and ("Error" in reply or "error" in reply):
         raise AssertionError(f"Public CLI rejected fixture setup {args!r}: {reply}")
     return reply
@@ -42,7 +30,7 @@ def wait(check, description):
         time.sleep(0.1)
 
 
-def seed(root, recipe, repo):
+def seed(root, recipe, repo, ssh_options):
     assert repo.is_relative_to(root / "home") and (repo / ".git").exists()
     created = call("workspace", "create", repo, "--name", "Fixture")
     workspace = created["State"]["workspaces"][0]["id"]
@@ -77,6 +65,7 @@ def seed(root, recipe, repo):
             "-F",
             str(root / "home/.ssh/config"),
             "-oBatchMode=yes",
+            *ssh_options,
             "jam-fixture",
         ]
         subprocess.run(
@@ -108,10 +97,8 @@ def seed(root, recipe, repo):
             subprocess.run([*ssh, 'umask 077; mkdir -p "$HOME/.codex"; cat > "$HOME/.codex/auth.json"'],
                            input=json.dumps(credentials), check=True, capture_output=True,
                            text=True, timeout=15)
-        # A real archive upload/extraction exceeded the ordinary 20-second
-        # CLI budget on a TCG guest. Keep this specific provisioning operation
-        # within the bundle supervisor's 60-second setup deadline.
-        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"], timeout=45)
+        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"])
+
         def installed_call(*args):
             # Seed through the peer's own public CLI, including when the local
             # client cannot connect to its release or wire protocol.
@@ -179,23 +166,10 @@ def seed(root, recipe, repo):
                 'jamd.service.d/fixture-candidate-guard.py\\n" > "$d/fixture-candidate-guard.conf"; '
                 'systemctl --user daemon-reload',
             ], input=guard, check=True, capture_output=True, text=True, timeout=15)
-        host = json.loads((root / "ssh.ready").read_text())
-
-        def control(*args):
-            if host.get("backend") == "qemu":
-                return host_command(root, *args)
-            return subprocess.run(
-                [os.environ["JAM_E2E_ENGINE"], "exec", host["container"], *args],
-                check=True,
-                capture_output=True,
-                timeout=15,
-                env=engine_environment(),
-            )
-
         if recipe == "remote-persistence-disabled":
-            control("loginctl", "disable-linger", "fixture")
+            subprocess.run([*ssh, "sudo -n loginctl disable-linger fixture"], check=True, timeout=30)
         if recipe == "remote-offline":
-            control("systemctl", "stop", "ssh.socket", "ssh.service")
+            subprocess.run([*ssh, "sudo -n systemctl stop ssh.socket ssh.service"], check=True, timeout=30)
         if recipe in ("remote-auth-rejected", "remote-password-required", "remote-host-untrusted"):
             for filename in ("config", "known_hosts"):
                 (root / ("ssh-healthy." + filename)).write_bytes(
@@ -397,7 +371,15 @@ def main():
     parser.add_argument("recipe")
     parser.add_argument("--repo", type=Path, required=True)
     args = parser.parse_args()
-    seed(args.root, args.recipe, args.repo)
+    import ssh_control
+
+    # Release the setup connection before checking real disconnects, invalid
+    # credentials or persistence. Only the observer may keep its own socket.
+    control = args.root / "setup.sock"
+    try:
+        seed(args.root, args.recipe, args.repo, ssh_control.options(control))
+    finally:
+        ssh_control.close(control)
 
 
 if __name__ == "__main__":

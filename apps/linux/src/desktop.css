@@ -27,11 +27,9 @@ paned.jam-split.vertical > separator { min-height: 4px; }
 button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padding: 0; }
 
 .jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 25px; padding: 0 8px; }
-.jam-tab.flat { font-weight: normal; color: alpha(@window_fg_color, .76); border: 1px solid alpha(currentColor, .17); }
+.jam-tab.flat, .jam-tab.raised { font-weight: normal; }
+.jam-tab.flat { color: alpha(@window_fg_color, .76); border: 1px solid alpha(currentColor, .17); }
 .jam-tab.raised { background: @jam_selection; color: white; }
-/* The moving tabs already show the drop position. Adwaita otherwise paints
-   an inset ring around the active drop target, including the whole strip. */
-.jam-tab-strip:drop(active), .jam-tab-reorder .jam-tab:drop(active) { box-shadow: none; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
 .jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
@@ -233,5 +231,3 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop popover.menu modelbutton { min-height: 23px; padding: 1px 8px; }
 .jam-desktop popover.menu modelbutton radio:not(:checked) { opacity: 0; }
 .jam-desktop popover.menu modelbutton radio:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
-
-.jam-tab-drag-preview { border-radius: 12px; background: @jam_selection; padding: 3px 8px; }

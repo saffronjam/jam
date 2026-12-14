@@ -78,7 +78,13 @@ extension Store {
   func observeServer(_ host: [String: Any]?, endpoint: String) {
     guard let incarnation = host?["incarnation"] as? String else { return }
     if serverIncarnations[endpoint] != incarnation {
-      pendingServerRecovery.insert(endpoint)
+      // Opening a directory can publish live state before the first HostInfo
+      // poll. In that case select() already resumed the launch workspace.
+      // Remote state can be a cached snapshot and still needs recovery.
+      let hasLocalState = endpoint.isEmpty && stateRevisions[endpoint] != nil
+      if serverIncarnations[endpoint] != nil || !hasLocalState {
+        pendingServerRecovery.insert(endpoint)
+      }
       stateRevisions.removeValue(forKey: endpoint)
       appliedPolls.removeValue(forKey: endpoint)
       serverIncarnations[endpoint] = incarnation
@@ -134,6 +140,7 @@ extension Store {
   func checkServer(_ endpoint: String) {
     guard !serverBusy.contains(endpoint), !checkingServers.contains(endpoint) else { return }
     checkingServers.insert(endpoint)
+    let persistence = remotePersistence[endpoint]
     let generation = serverGenerations[endpoint, default: 0]
     DispatchQueue.global(qos: .utility).async {
       let result = self.serverRequest("status", endpoint: endpoint)
@@ -166,11 +173,7 @@ extension Store {
         {
           self.remotes[index].os = os
         }
-        if let persistent = result["persistent"] as? Bool,
-          self.remotePersistence[endpoint] != persistent
-        {
-          self.remotePersistence[endpoint] = persistent
-        }
+        self.observePersistence(result, endpoint: endpoint, previous: persistence)
         if let minimum = decoded?.minimumVersion {
           self.appUpgrade.requireClientUpgrade(endpoint: endpoint, minimum: minimum, manual: false)
         }

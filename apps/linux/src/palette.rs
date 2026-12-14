@@ -21,6 +21,27 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("find_previous", "Find Previous"),
 ];
 
+#[derive(Default)]
+pub(super) struct Palette {
+    list: gtk::ListBox,
+    choices: RefCell<Vec<Choice>>,
+}
+
+impl Palette {
+    pub(super) fn refresh_commands(&self, desktop: &Desktop) {
+        if !self.list.is_mapped() {
+            return;
+        }
+        for (index, choice) in self.choices.borrow().iter().enumerate() {
+            if let Choice::Command(action) = choice
+                && let Some(row) = self.list.row_at_index(index as i32)
+            {
+                row.set_sensitive(desktop.command_enabled(action));
+            }
+        }
+    }
+}
+
 pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::gio::SimpleAction {
     let pop = adw::Dialog::builder()
         .title("Command Palette")
@@ -35,7 +56,7 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
         .width_chars(36)
         .build();
     field.update_property(&[gtk::accessible::Property::Label(hint)]);
-    let list = gtk::ListBox::new();
+    let list = desktop.palette.list.clone();
     list.add_css_class("boxed-list");
     list.set_selection_mode(gtk::SelectionMode::Single);
     let empty = gtk::Label::builder()
@@ -76,19 +97,18 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
     ));
     pop.add_controller(backdrop_click);
     let weak = Rc::downgrade(desktop);
-    let choices = Rc::new(RefCell::new(Vec::new()));
     let fill = {
-        let choices = choices.clone();
         let list = list.clone();
 
         move |query: &str| {
-            choices.borrow_mut().clear();
             while let Some(row) = list.row_at_index(0) {
                 list.remove(&row);
             }
             let Some(desktop) = weak.upgrade() else {
                 return;
             };
+            let mut choices = desktop.palette.choices.borrow_mut();
+            choices.clear();
             let query = query.trim().to_lowercase();
             for (title, detail, status, enabled, choice) in
                 COMMANDS
@@ -146,7 +166,7 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
                 row.set_child(Some(&line));
                 row.set_sensitive(enabled);
                 row.update_property(&[gtk::accessible::Property::Label(&title)]);
-                choices.borrow_mut().push(choice);
+                choices.push(choice);
                 list.append(&row);
             }
             list.select_row(list.row_at_index(0).as_ref());
@@ -166,11 +186,17 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
             let Some(desktop) = weak.upgrade() else {
                 return;
             };
-            if let Some(choice) = choices.borrow().get(row.index() as usize) {
+            let choice = desktop
+                .palette
+                .choices
+                .borrow()
+                .get(row.index() as usize)
+                .cloned();
+            if let Some(choice) = choice {
                 pop.close();
                 match choice {
                     Choice::Command(action) => desktop.command(action),
-                    Choice::Destination(target) => desktop.select(target.clone()),
+                    Choice::Destination(target) => desktop.select(target),
                 }
             }
         }
@@ -230,6 +256,7 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
     action
 }
 
+#[derive(Clone)]
 enum Choice {
     Command(&'static str),
     Destination(Selection),

@@ -28,6 +28,26 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("agent_integrations", "Agent Integrations"),
 ];
 
+fn shortcut_entry(
+    group: &adw::PreferencesGroup,
+    draft: &Draft,
+    key: &'static str,
+    title: &str,
+) -> gtk::Entry {
+    let initial = crate::terminal::effective_bindings(&draft.borrow(), key);
+    let edited = draft.clone();
+    field(group, title, &initial, move |s| {
+        edited.borrow_mut().bindings.insert(
+            key.into(),
+            s.split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect(),
+        );
+    })
+}
+
 fn theme_path() -> std::path::PathBuf {
     config::path().with_file_name("desktop-theme")
 }
@@ -328,9 +348,7 @@ fn general(
                 "feature/login",
                 &glib::home_dir(),
             );
-            if path.is_err() || conflict.get() {
-                save.set_sensitive(false);
-            }
+            save.set_sensitive(path.is_ok() && !conflict.get());
             match path {
                 Ok(p) => {
                     preview.remove_css_class("error");
@@ -724,9 +742,8 @@ pub fn open(
     saved: impl Fn(Config, crate::theme::Theme) + 'static,
 ) -> anyhow::Result<()> {
     let (cfg, revision) = config::load_versioned()?;
-    let draft = Rc::new(RefCell::new(cfg.clone()));
+    let draft = Rc::new(RefCell::new(cfg));
     let theme = Rc::new(Cell::new(saved_theme()));
-    let original_theme = theme.get();
     let dialog = adw::Dialog::builder()
         .css_classes(["jam-settings"])
         .title("Settings")
@@ -917,18 +934,7 @@ pub fn open(
                 ));
                 let entry_sizes = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
                 for &(key, title) in SHORTCUTS {
-                    let initial = crate::terminal::effective_bindings(&draft.borrow(), key);
-                    let edited = draft.clone();
-                    let entry = field(&group, title, &initial, move |s| {
-                        edited.borrow_mut().bindings.insert(
-                            key.into(),
-                            s.split(',')
-                                .map(str::trim)
-                                .filter(|s| !s.is_empty())
-                                .map(str::to_owned)
-                                .collect(),
-                        );
-                    });
+                    let entry = shortcut_entry(&group, &draft, key, title);
                     entry.set_width_chars(26);
                     entry.set_placeholder_text(Some("Unassigned"));
                     entry.set_hexpand(false);
@@ -1037,9 +1043,6 @@ pub fn open(
         }
     ));
     let expected = revision.clone();
-    let observed = draft.clone();
-    let observed_theme = theme.clone();
-    save.set_sensitive(false);
     save.connect_clicked(glib::clone!(
         #[weak]
         error,
@@ -1096,16 +1099,6 @@ pub fn open(
                     save.set_sensitive(false);
                     return glib::ControlFlow::Break;
                 }
-                let current = observed.borrow();
-                let dirty = *current != cfg || observed_theme.get() != original_theme;
-                let valid = jam_core::worktree_template::render(
-                    &current.worktrees_directory,
-                    "jam",
-                    "feature/login",
-                    &glib::home_dir(),
-                )
-                .is_ok();
-                save.set_sensitive(dirty && valid);
                 glib::ControlFlow::Continue
             }
         ),
@@ -1114,4 +1107,51 @@ pub fn open(
     let _ = check;
     dialog.present(Some(parent));
     Ok(())
+}
+
+#[gtk::test]
+fn shortcuts_keep_their_own_assignments_and_explicit_unbindings() {
+    adw::init().unwrap();
+    let cases: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../../e2e/shortcut-states.json")).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("config.toml");
+    for case in cases {
+        let mut config = Config::default();
+        for clear in [false, true] {
+            let group = adw::PreferencesGroup::new();
+            let draft = Rc::new(RefCell::new(config));
+            for item in case["commands"].as_array().unwrap() {
+                let (key, title) = SHORTCUTS
+                    .iter()
+                    .copied()
+                    .find(|(_, title)| item["title"] == *title)
+                    .unwrap();
+                assert_eq!(key, item["key"]);
+                let entry = shortcut_entry(&group, &draft, key, title);
+                let chord = item["chord"].as_str().unwrap();
+                if clear {
+                    assert_eq!(entry.text(), chord);
+                }
+                entry.set_text(if clear { "" } else { chord });
+            }
+            draft.borrow().validate().unwrap();
+            std::fs::write(&file, config::encode(&draft.borrow()).unwrap()).unwrap();
+            config = config::decode(&std::fs::read_to_string(&file).unwrap()).unwrap();
+            for item in case["commands"].as_array().unwrap() {
+                let key = item["key"].as_str().unwrap();
+                let expected = if clear {
+                    vec![]
+                } else {
+                    vec![item["chord"].as_str().unwrap()]
+                };
+                assert_eq!(config.bindings[key], expected);
+                assert_eq!(
+                    crate::terminal::effective_bindings(&config, key),
+                    expected.join(", ")
+                );
+            }
+        }
+        println!("Passed {}", case["id"].as_str().unwrap());
+    }
 }

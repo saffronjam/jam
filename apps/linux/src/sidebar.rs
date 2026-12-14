@@ -147,7 +147,6 @@ impl Sidebar {
     pub fn connect(&self, desktop: &Rc<Desktop>) {
         let _ = self.desktop.set(Rc::downgrade(desktop));
         crate::workspace_drag::install(&self.list, desktop);
-        crate::tab_drag::sidebar(&self.list, desktop);
         self.local.connect(desktop);
         self.load_machines(desktop);
         let weak = Rc::downgrade(desktop);

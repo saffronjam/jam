@@ -5,10 +5,6 @@ use std::{
     rc::{Rc, Weak},
 };
 
-#[derive(Clone, glib::Boxed)]
-#[boxed_type(name = "JamDraggedTab")]
-struct DraggedTab(Rc<Drag>);
-
 struct Drag {
     desktop: Weak<Desktop>,
     tab: String,
@@ -17,6 +13,14 @@ struct Drag {
     slots: Vec<gtk::Widget>,
     centers: Vec<f64>,
     grab_offset: f64,
+    preview_layer: gtk::Fixed,
+    chip: gtk::Picture,
+    grab_x: f64,
+    chip_y: f64,
+    chip_width: f64,
+    viewport_x: Cell<f64>,
+    scroll: gtk::ScrolledWindow,
+    cancel_key: gtk::EventControllerKey,
     origin: usize,
     index: Cell<usize>,
     css: gtk::CssProvider,
@@ -55,6 +59,12 @@ impl Drag {
             .collect::<Option<Vec<_>>>()?;
         let grab = button.compute_point(&row, &gtk::graphene::Point::new(x as f32, 0.))?;
         let grab_offset = centers.remove(origin) - f64::from(grab.x());
+        let overlay = row.parent()?.downcast::<gtk::Overlay>().ok()?;
+        let scroll = row
+            .ancestor(gtk::ScrolledWindow::static_type())?
+            .downcast::<gtk::ScrolledWindow>()
+            .ok()?;
+        let bounds = button.compute_bounds(&overlay)?;
         let width = slot.width() + row.spacing();
         let css = gtk::CssProvider::new();
         let transition = if row.settings().is_gtk_enable_animations() {
@@ -75,6 +85,13 @@ impl Drag {
         for slot in &slots {
             slot.add_css_class("jam-tab-reorder");
         }
+        let preview_layer = gtk::Fixed::new();
+        preview_layer.set_can_target(false);
+        let chip =
+            gtk::Picture::for_paintable(&gtk::WidgetPaintable::new(Some(button)).current_image());
+        chip.set_size_request(button.width(), button.height());
+        preview_layer.put(&chip, f64::from(bounds.x()), f64::from(bounds.y()));
+        overlay.add_overlay(&preview_layer);
         Some(Self {
             desktop: Rc::downgrade(desktop),
             tab: tab.into(),
@@ -83,6 +100,14 @@ impl Drag {
             slots,
             centers,
             grab_offset,
+            preview_layer,
+            chip,
+            grab_x: x,
+            chip_y: f64::from(bounds.y()),
+            chip_width: f64::from(bounds.width()),
+            viewport_x: Cell::new(0.),
+            scroll,
+            cancel_key: gtk::EventControllerKey::new(),
             origin,
             index: Cell::new(origin),
             css,
@@ -107,12 +132,41 @@ impl Drag {
         }
     }
 
-    fn motion(&self, x: f64) {
+    fn position(&self) {
+        let adjustment = self.scroll.hadjustment();
+        let pointer = self.viewport_x.get();
+        let left =
+            (pointer - self.grab_x).clamp(0., (adjustment.page_size() - self.chip_width).max(0.));
+        self.preview_layer
+            .move_(&self.chip, adjustment.value() + left, self.chip_y);
+        let row_x = adjustment.value() + pointer - f64::from(self.row.margin_start());
         self.preview(motion::reorder_index(
             &self.centers,
             self.index.get(),
-            x + self.grab_offset,
+            row_x + self.grab_offset,
         ));
+    }
+
+    fn track(&self, button: &gtk::Button, x: f64) {
+        if let Some(point) =
+            button.compute_point(&self.scroll, &gtk::graphene::Point::new(x as f32, 0.))
+        {
+            self.viewport_x.set(f64::from(point.x()));
+            self.position();
+        }
+    }
+
+    fn scroll_at_edge(&self, seconds: f64) {
+        let adjustment = self.scroll.hadjustment();
+        let pointer = self.viewport_x.get();
+        let edge = 24.;
+        let direction =
+            ((pointer - (adjustment.page_size() - edge)).max(0.) - (edge - pointer).max(0.)) / edge;
+        let old = adjustment.value();
+        adjustment.set_value(old + direction.clamp(-1., 1.) * 480. * seconds);
+        if old != adjustment.value() {
+            self.position();
+        }
     }
 
     fn current(&self) -> bool {
@@ -124,27 +178,30 @@ impl Drag {
             }))
     }
 
-    fn send(&self, workspace: &str, index: usize) -> bool {
-        let Some(desktop) = self.desktop.upgrade() else {
-            return false;
-        };
-        if !self.current()
-            || jam_client::endpoint::of(&self.tab) != jam_client::endpoint::of(workspace)
+    fn commit(&self) {
+        if self.index.get() != self.origin
+            && self.current()
+            && let Some(desktop) = self.desktop.upgrade()
         {
-            return false;
+            desktop.move_tab(&self.tab, &self.workspace, self.index.get());
         }
-        desktop.move_tab(&self.tab, workspace, index)
     }
 
     fn clear(&self) {
         if !self.slots[self.origin].has_css_class("jam-tab-reorder") {
             return;
         }
+        if let Some(widget) = self.cancel_key.widget() {
+            widget.remove_controller(&self.cancel_key);
+        }
         gtk::style_context_remove_provider_for_display(&self.row.display(), &self.css);
         for slot in &self.slots {
             for class in ["jam-tab-reorder", "earlier", "later"] {
                 slot.remove_css_class(class);
             }
+        }
+        if let Some(overlay) = self.preview_layer.parent().and_downcast::<gtk::Overlay>() {
+            overlay.remove_overlay(&self.preview_layer);
         }
         self.slots[self.origin].set_opacity(1.);
     }
@@ -155,170 +212,88 @@ pub fn source(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &str) {
         .ancestor(gtk::Revealer::static_type())
         .unwrap()
         .set_widget_name(tab);
-    let source = gtk::DragSource::builder()
-        .actions(gdk::DragAction::MOVE)
-        .propagation_phase(gtk::PropagationPhase::Capture)
-        .build();
-    let active = Rc::new(RefCell::new(None::<DraggedTab>));
+    let gesture = gtk::GestureDrag::new();
+    gesture.set_propagation_phase(gtk::PropagationPhase::Capture);
+    let active = Rc::new(RefCell::new(None::<Rc<Drag>>));
     let tab = tab.to_owned();
-    source.connect_prepare(glib::clone!(
+    gesture.connect_drag_update(glib::clone!(
         #[weak]
         desktop,
         #[weak]
         button,
         #[strong]
         active,
-        #[upgrade_or]
-        None,
-        move |_, x, _| {
-            let drag = DraggedTab(Rc::new(Drag::new(&desktop, &button, &tab, x)?));
-            let value = drag.to_value();
-            active.replace(Some(drag));
-            Some(gdk::ContentProvider::for_value(&value))
+        move |gesture, dx, dy| {
+            let Some((start, _)) = gesture.start_point() else {
+                return;
+            };
+            if active.borrow().is_none() {
+                if dx.hypot(dy) < 4. {
+                    return;
+                }
+                let Some(root) = button.root().and_downcast::<gtk::Window>() else {
+                    return;
+                };
+                let Some(drag) = Drag::new(&desktop, &button, &tab, start) else {
+                    return;
+                };
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+                let drag = Rc::new(drag);
+                drag.slots[drag.origin].set_opacity(0.);
+                drag.cancel_key
+                    .set_propagation_phase(gtk::PropagationPhase::Capture);
+                drag.cancel_key.connect_key_pressed(glib::clone!(
+                    #[weak]
+                    gesture,
+                    #[strong]
+                    active,
+                    #[upgrade_or]
+                    glib::Propagation::Proceed,
+                    move |_, key, _, _| {
+                        if key != gdk::Key::Escape {
+                            return glib::Propagation::Proceed;
+                        }
+                        if let Some(drag) = active.take() {
+                            drag.clear();
+                        }
+                        gesture.reset();
+                        glib::Propagation::Stop
+                    }
+                ));
+                root.add_controller(drag.cancel_key.clone());
+                let weak = Rc::downgrade(&drag);
+                let previous = Cell::new(glib::monotonic_time());
+                button.add_tick_callback(move |_, clock| {
+                    let Some(drag) = weak.upgrade() else {
+                        return glib::ControlFlow::Break;
+                    };
+                    let now = clock.frame_time();
+                    drag.scroll_at_edge(
+                        ((now - previous.replace(now)) as f64 / 1_000_000.).clamp(0., 0.05),
+                    );
+                    glib::ControlFlow::Continue
+                });
+                active.replace(Some(drag));
+            }
+            if let Some(drag) = &*active.borrow() {
+                drag.track(&button, start + dx);
+            }
         }
     ));
-    source.connect_drag_begin(glib::clone!(
+    gesture.connect_cancel(glib::clone!(
         #[strong]
         active,
-        #[weak]
-        button,
-        move |_, drag| {
-            if let Some(DraggedTab(d)) = &*active.borrow() {
-                // Keep the label below the insertion gap so siblings stay readable.
-                let label = gtk::WidgetPaintable::new(button.child().as_ref()).current_image();
-                let ghost = gtk::Picture::for_paintable(&label);
-                ghost.add_css_class("jam-tab-drag-preview");
-                ghost.set_margin_top(button.height() + 4);
-                gtk::DragIcon::for_drag(drag).set_child(Some(&ghost));
-                drag.set_hotspot(button.width() / 2, 0);
-                d.slots[d.origin].set_opacity(0.);
+        move |_, _| {
+            if let Some(drag) = active.take() {
+                drag.clear();
             }
         }
     ));
-    source.connect_drag_end(move |_, _, _| {
-        if let Some(DraggedTab(d)) = active.take() {
-            d.clear();
+    gesture.connect_drag_end(move |_, _, _| {
+        if let Some(drag) = active.take() {
+            drag.clear();
+            drag.commit();
         }
     });
-    // GTK delays starting native DnD. Reserve a moving tab's sequence
-    // immediately so the surrounding window handle cannot drag the window.
-    let reserve = gtk::GestureDrag::new();
-    reserve.set_propagation_phase(gtk::PropagationPhase::Capture);
-    reserve.connect_drag_update(|gesture, dx, dy| {
-        if dx.hypot(dy) >= 4. {
-            gesture.set_state(gtk::EventSequenceState::Claimed);
-        }
-    });
-    button.add_controller(reserve.clone());
-    button.add_controller(source.clone());
-    reserve.group_with(&source);
-}
-
-pub fn strip(row: &gtk::Box) {
-    let target = gtk::DropTarget::new(DraggedTab::static_type(), gdk::DragAction::MOVE);
-    target.set_preload(true);
-    let motion = glib::clone!(
-        #[weak]
-        row,
-        #[upgrade_or]
-        gdk::DragAction::empty(),
-        move |target: &gtk::DropTarget, x: f64, _: f64| {
-            if let Some(DraggedTab(d)) = target.value().and_then(|v| v.get().ok())
-                && d.current()
-            {
-                if d.row == row {
-                    d.motion(x);
-                    return gdk::DragAction::MOVE;
-                }
-                if row.first_child().is_some_and(|s| {
-                    jam_client::endpoint::of(&s.widget_name()) == jam_client::endpoint::of(&d.tab)
-                }) {
-                    return gdk::DragAction::MOVE;
-                }
-            }
-            gdk::DragAction::empty()
-        }
-    );
-    target.connect_enter(motion.clone());
-    target.connect_motion(motion);
-    target.connect_leave(|target| {
-        if let Some(DraggedTab(d)) = target.value().and_then(|v| v.get().ok())
-            && d.current()
-        {
-            d.preview(d.origin);
-        }
-    });
-    target.connect_drop(glib::clone!(
-        #[weak]
-        row,
-        #[upgrade_or]
-        false,
-        move |_, value, x, _| {
-            let Ok(DraggedTab(d)) = value.get() else {
-                return false;
-            };
-            if d.row == row {
-                d.motion(x);
-                let accepted = d.index.get() == d.origin || d.send(&d.workspace, d.index.get());
-                d.clear();
-                return accepted;
-            }
-            let slots = std::iter::successors(row.first_child(), |c| c.next_sibling());
-            let Some(first) = row.first_child() else {
-                return false;
-            };
-            let Some(desktop) = d.desktop.upgrade() else {
-                return false;
-            };
-            let layout = desktop.layout.borrow();
-            let Some(w) = layout
-                .workspaces
-                .iter()
-                .find(|w| w.tabs.iter().any(|t| t.id == first.widget_name().as_str()))
-            else {
-                return false;
-            };
-            let index = slots
-                .filter_map(|slot| slot.compute_bounds(&row))
-                .take_while(|r| f64::from(r.x() + r.width() / 2.) < x)
-                .count();
-            d.send(&w.id, index)
-        }
-    ));
-    row.add_controller(target);
-}
-
-pub fn sidebar(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
-    let target = gtk::DropTarget::new(DraggedTab::static_type(), gdk::DragAction::MOVE);
-    target.connect_drop(glib::clone!(
-        #[weak]
-        list,
-        #[weak]
-        desktop,
-        #[upgrade_or]
-        false,
-        move |_, value, _, y| {
-            let Ok(DraggedTab(d)) = value.get() else {
-                return false;
-            };
-            let Some(row) = list.row_at_y(y as i32) else {
-                return false;
-            };
-            let layout = desktop.layout.borrow();
-            let Some(w) = layout
-                .workspaces
-                .iter()
-                .find(|w| w.id == row.widget_name().as_str())
-            else {
-                return false;
-            };
-            d.send(
-                &w.id,
-                w.tabs
-                    .len()
-                    .saturating_sub(usize::from(w.id == d.workspace)),
-            )
-        }
-    ));
-    list.add_controller(target);
+    button.add_controller(gesture);
 }

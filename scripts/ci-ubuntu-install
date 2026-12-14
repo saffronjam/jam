@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The Ubuntu 24.04 runner also configures third-party feeds. These packages
+# all come from Ubuntu, including the runner's updates and security mirrors.
+set -euo pipefail
+
+sources=/etc/apt/sources.list.d/ubuntu.sources
+if [[ ! -s "$sources" ]]; then
+    echo "Missing Ubuntu package sources at $sources" >&2
+    exit 1
+fi
+apt=(apt-get -o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+"${apt[@]}" update --no-list-cleanup -qq
+"${apt[@]}" install -y "$@"

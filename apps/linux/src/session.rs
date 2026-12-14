@@ -28,10 +28,6 @@ pub enum Event {
     ReorderFailed(String),
 }
 
-#[expect(
-    clippy::large_enum_variant,
-    reason = "The bounded input queue keeps requests inline to avoid allocating on every keystroke"
-)]
 enum Action {
     RetryStart,
     Request(Request),
@@ -210,6 +206,10 @@ impl Session {
         self.enqueue(Action::RetryStart)
     }
 
+    pub fn local_server_restarting(&self) -> bool {
+        self.local_server_restarting.load(Ordering::Acquire)
+    }
+
     pub fn set_local_server_restarting(&self, restarting: bool) {
         self.local_server_restarting
             .store(restarting, Ordering::Release);
@@ -307,7 +307,7 @@ fn start_session(
     directory: Option<&Path>,
     settings: &jam_core::config::HostSettings,
 ) -> Result<Event> {
-    jam_client::start(daemon)?;
+    jam_core::server_control::start_desktop(daemon)?;
     if let Message::HostInfo { incarnation, .. } = call(Request::HostInfo)? {
         input::observe_server(&socket(), &incarnation);
     }
