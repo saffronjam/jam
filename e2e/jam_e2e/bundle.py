@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from fixtures import ssh_control
+from fixtures import public_cli, ssh_control
 
 
 def installation_archive(manifest, recipe, platform):
@@ -191,7 +191,7 @@ def prepare(manifest, recipe, profile):
 
     def run_setup(command, phase, index):
         log = profile.root / f"fixture-setup-{phase}-{index}.log"
-        # Remote seeding includes a bounded 90s installation and a workspace check.
+        # Give remote setup time for the install plus the workspace check.
         remote_seed = phase == "after" and "JAM_E2E_REMOTE_ARCHIVE" in spec.get("environment", {})
         try:
             result = subprocess.run(
@@ -199,7 +199,7 @@ def prepare(manifest, recipe, profile):
                 cwd=profile.repo,
                 env=profile.env,
                 check=True,
-                timeout=120 if remote_seed else 60,
+                timeout=public_cli.INSTALL_TIMEOUT + 30 if remote_seed else 60,
                 capture_output=True,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:

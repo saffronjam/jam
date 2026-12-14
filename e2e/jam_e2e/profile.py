@@ -11,6 +11,8 @@ import time
 import uuid
 from pathlib import Path
 
+from fixtures.public_cli import invoke
+
 
 def fixture_shell():
     # Recent macOS releases omit the launch environment of system-signed bash
@@ -108,19 +110,7 @@ class Profile:
         ).stdout
 
     def call(self, *args):
-        try:
-            result = subprocess.run(
-                [str(self.cli), "--json", *args],
-                env=self.env,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=True,
-            )
-        except subprocess.CalledProcessError as error:
-            error.add_note("Public CLI error: " + error.stderr)
-            raise
-        reply = json.loads(result.stdout)
+        reply = invoke(self.cli, args, env=self.env, timeout=30)
         rejected = isinstance(reply, dict) and ("Error" in reply or "error" in reply)
         if rejected or tuple(args[:2]) not in {
             ("pane", "capture"),

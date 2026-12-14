@@ -10,19 +10,10 @@ import time
 from pathlib import Path
 
 
-def call(*args, timeout=20):
-    try:
-        result = subprocess.run(
-            [os.environ["JAM_E2E_CLI"], "--json", *map(str, args)],
-            check=True,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-        )
-    except subprocess.CalledProcessError as error:
-        error.add_note("Public CLI setup error: " + error.stderr)
-        raise
-    reply = json.loads(result.stdout)
+def call(*args):
+    from public_cli import invoke
+
+    reply = invoke(os.environ["JAM_E2E_CLI"], args, timeout=20)
     if isinstance(reply, dict) and ("Error" in reply or "error" in reply):
         raise AssertionError(f"Public CLI rejected fixture setup {args!r}: {reply}")
     return reply
@@ -106,9 +97,7 @@ def seed(root, recipe, repo, ssh_options):
             subprocess.run([*ssh, 'umask 077; mkdir -p "$HOME/.codex"; cat > "$HOME/.codex/auth.json"'],
                            input=json.dumps(credentials), check=True, capture_output=True,
                            text=True, timeout=15)
-        # The CLI streams a real server archive, verifies it and starts systemd
-        # on the guest. Keep the rest of the CLI calls on their normal deadline.
-        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"], timeout=90)
+        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"])
 
         def installed_call(*args):
             # Seed through the peer's own public CLI, including when the local
