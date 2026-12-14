@@ -100,8 +100,15 @@ def test_native_reduced_motion_setting_is_observed(native_ui):
 
 
 def test_native_query_replacement_uses_one_physical_event_stream(native_ui):
-    native_ui.query_burst("Probe text", ("first-query", "second-query", "final-query"))
-    assert native_ui.field_value("Probe text") == "final-query"
+    queries = ("first-query", "second-query", "final-query")
+    native_ui.query_burst("Probe text", queries)
+    wait(lambda: native_ui.field_value("Probe text") == queries[-1],
+         "AppKit consumes the final query replacement")
+    # Seeing the last value alone would miss a dropped or replayed earlier query.
+    events = native_ui.profile.repo / "native-input.jsonl"
+    presses = [event["characters"] for line in events.read_text().splitlines()
+               if (event := json.loads(line))["type"] == "down"]
+    assert "".join(presses) == "".join("a" + query for query in queries)  # Cmd+A before each query
 
 
 def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
