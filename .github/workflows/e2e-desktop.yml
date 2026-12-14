@@ -36,11 +36,11 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          E2E_OCR: ${{ matrix.ocr || false }}
         run: |
           arch=x86_64
           if [[ "$RUNNER_OS" == macOS ]]; then
             arch=aarch64
-            bash scripts/e2e/setup-harness.sh
             bash scripts/e2e/macos-guest.sh prepare
           else
             if ! command -v podman >/dev/null; then

@@ -144,6 +144,21 @@ def test_macos_remote_upgrade_never_competes_with_another_guest():
         assert len(guests.intersection(batch)) <= 2
 
 
+def test_only_macos_batches_reading_text_from_pixels_install_ocr():
+    from jam_e2e.cases import CASES
+
+    jobs = matrix("macos")
+    assert jobs[-1]["shard"] == "transport" and not jobs[-1].get("ocr")
+    ids = [c.id for c in CASES]
+    readers = set()
+    for job in jobs[:-1]:
+        if job["ocr"]:
+            readers.update(partition(ids, job["shard"], job["count"], "macos"))
+    assert {"PREVIEW-001", "SELECT-001", "REMOTE-011", "VISUAL-001",
+            "RENAME-001", "SIDEBAR-001"} <= readers < set(ids)
+    assert not any(job.get("ocr") for job in matrix("linux"))
+
+
 def test_batch_costs_use_one_successful_observation_per_run_and_platform(tmp_path):
     from jam_e2e.timings import samples
 

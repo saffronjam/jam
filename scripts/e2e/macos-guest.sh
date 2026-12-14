@@ -11,7 +11,9 @@ archive="$RUNNER_TEMP/guest.tar.zst"
 prepare() {
     python3 e2e/fixtures/fetch_vm_image.py "$image" &
     local download=$!
-    if ! command -v qemu-system-aarch64 >/dev/null; then
+    if [[ "$1" == prepare ]]; then
+        bash scripts/e2e/setup-harness.sh --guest
+    elif ! command -v qemu-system-aarch64 >/dev/null; then
         brew install qemu
     fi
     wait "$download"
@@ -19,10 +21,10 @@ prepare() {
 
 case "$1" in
   prepare)
-    prepare
+    prepare "$1"
     ;;
   boot)
-    prepare
+    prepare "$1"
     root=$(mktemp -d /tmp/jam-boot.XXXXXXXX)
     trap 'rm -rf "$root"' EXIT
     mkdir -m 700 "$template" "$root/home"

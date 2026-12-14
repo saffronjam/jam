@@ -17,7 +17,19 @@ SECONDS = timings.load()
 
 def matrix(platform):
     count = BATCH_COUNTS[platform]
-    return [dict(shard=i, count=count) for i in range(count)] + [dict(shard="transport")]
+    jobs = [dict(shard=i, count=count) for i in range(count)]
+    if platform == "macos":
+        from .cases import CASES
+
+        # The Linux image already includes OCR. On macOS only pixel text
+        # and native SSH prompt observations need the Homebrew installation.
+        operations = {"open_file_preview", "select_word", "dialog", "visual_text",
+                      "rendered_label", "sidebar_status_pixels"}
+        readers = {c.id for c in CASES if any(step[0] in operations for step in c.steps)}
+        ids = [c.id for c in CASES]
+        for job in jobs:
+            job["ocr"] = not readers.isdisjoint(partition(ids, job["shard"], count, platform))
+    return jobs + [dict(shard="transport")]
 
 
 class AcceptanceFailed(ValueError):
