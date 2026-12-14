@@ -191,13 +191,15 @@ def prepare(manifest, recipe, profile):
 
     def run_setup(command, phase, index):
         log = profile.root / f"fixture-setup-{phase}-{index}.log"
+        # Remote seeding includes a bounded 90s installation and a workspace check.
+        remote_seed = phase == "after" and "JAM_E2E_REMOTE_ARCHIVE" in spec.get("environment", {})
         try:
             result = subprocess.run(
                 [expand(arg, values) for arg in command],
                 cwd=profile.repo,
                 env=profile.env,
                 check=True,
-                timeout=60,
+                timeout=120 if remote_seed else 60,
                 capture_output=True,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:

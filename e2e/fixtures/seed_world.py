@@ -106,10 +106,10 @@ def seed(root, recipe, repo, ssh_options):
             subprocess.run([*ssh, 'umask 077; mkdir -p "$HOME/.codex"; cat > "$HOME/.codex/auth.json"'],
                            input=json.dumps(credentials), check=True, capture_output=True,
                            text=True, timeout=15)
-        # A real archive upload/extraction exceeded the ordinary 20-second
-        # CLI budget on a TCG guest. Keep this specific provisioning operation
-        # within the bundle supervisor's 60-second setup deadline.
-        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"], timeout=45)
+        # The CLI streams a real server archive, verifies it and starts systemd
+        # on the guest. Keep the rest of the CLI calls on their normal deadline.
+        call("remote", "install", ids["remote"], os.environ["JAM_E2E_REMOTE_ARCHIVE"], timeout=90)
+
         def installed_call(*args):
             # Seed through the peer's own public CLI, including when the local
             # client cannot connect to its release or wire protocol.
