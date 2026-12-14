@@ -77,3 +77,26 @@ def test_each_observer_is_compiled_once(tmp_path, monkeypatch):
     assert observer(tmp_path / "other.swift") != first
     assert len(calls) == 2
     assert calls[0] == ["/usr/bin/swiftc", str(source), "-o", first]
+
+
+def test_packaged_observers_require_the_matching_source(tmp_path, monkeypatch):
+    from jam_e2e import swift
+
+    source = tmp_path / "input.swift"
+    source.write_text("first version")
+    dest = tmp_path / "observers"
+
+    def compile_helper(command, **_):
+        binary = Path(command[-1])
+        binary.write_bytes(b"compiled")
+        binary.chmod(0o755)
+
+    compiler = Mock(side_effect=compile_helper)
+    monkeypatch.setattr(swift.subprocess, "run", compiler)
+    swift.build_observers(tmp_path, dest)
+    monkeypatch.setenv("JAM_E2E_OBSERVERS", str(dest))
+    assert Path(swift.observer(source)).read_bytes() == b"compiled"
+    source.write_text("second version")
+    with pytest.raises(FileNotFoundError, match="input"):
+        swift.observer(source)
+    compiler.assert_called_once()

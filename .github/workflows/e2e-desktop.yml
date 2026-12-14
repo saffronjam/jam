@@ -69,6 +69,8 @@ jobs:
           test "$(cat .cache/e2e-bundle/releases/source-revision)" = "$(git rev-parse HEAD)"
           ssh_fixture=()
           if [[ "$RUNNER_OS" == macOS ]]; then
+            tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/observers.tar"
+            echo "JAM_E2E_OBSERVERS=$RUNNER_TEMP/observers" >> "$GITHUB_ENV"
             app="$PWD/.cache/e2e-bundle/installation/Jam.app"
             ditto -xk .cache/e2e-bundle/releases/v0.0.4/Jam-v0.0.4-macos-arm64.zip "$(dirname "$app")"
             codesign --verify --deep --strict "$app"

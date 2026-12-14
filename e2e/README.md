@@ -95,7 +95,9 @@ and stays within the run as a one-day artifact. Each Mac runner verifies the ima
 digest and QEMU version before restoring it. Each test gets a new writable copy
 and loopback port. Local batches overlap guest boot with the first local checks.
 A focused test can boot directly. Local templates live only for the test process.
-Swift observers compile once per process.
+The desktop batches share Swift observers compiled during guest boot. Each
+runner checks the source digest before using a helper. Local tests compile
+each requested observer once per process.
 
 ## Fixture contract
 
