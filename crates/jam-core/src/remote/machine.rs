@@ -6,6 +6,7 @@ use base64::Engine;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct MachineOS {
@@ -355,21 +356,24 @@ fn apply(remote: &Remote, host: &Value, action: &str, artifacts: &Path) -> Resul
     Ok(())
 }
 
-type RecentHosts = HashMap<String, Value>;
+// Each forward owns a cache slot. Invalidation detaches pending SSH reads
+// so a reply from before enable-linger or disconnect cannot refill the cache.
+type RecentHosts = HashMap<String, Arc<Mutex<Option<Value>>>>;
 static HOSTS: std::sync::LazyLock<Mutex<RecentHosts>> = std::sync::LazyLock::new(Default::default);
 pub(super) fn forget_host(id: &str) {
     HOSTS.lock().unwrap().remove(id);
 }
+fn observe_host(id: &str, refresh: bool, inspect: impl FnOnce() -> Result<Value>) -> Result<Value> {
+    let slot = HOSTS.lock().unwrap().entry(id.into()).or_default().clone();
+    if !refresh && let Some(host) = slot.lock().unwrap().clone() {
+        return Ok(host);
+    }
+    let host = inspect()?;
+    *slot.lock().unwrap() = Some(host.clone());
+    Ok(host)
+}
 pub(super) fn check_host_release(id: &str) -> Result<Option<bool>> {
-    let cached = HOSTS.lock().unwrap().get(id).cloned();
-    let host = match cached {
-        Some(host) => host,
-        None => {
-            let host = inspect_server(id)?;
-            HOSTS.lock().unwrap().insert(id.into(), host.clone());
-            host
-        }
-    };
+    let host = observe_host(id, false, || inspect_server(id))?;
     ensure!(host["problem"].is_null(), "{}", host["problem"]);
     ensure!(
         host["recovery"].is_null(),
@@ -388,7 +392,7 @@ pub(crate) fn saved_status(id: &str, artifacts: &Path) -> Result<Value> {
         .into_iter()
         .find(|r| r.id == id)
         .context("Unknown remote")?;
-    let host = inspect(&remote, artifacts)?;
+    let host = observe_host(id, true, || inspect(&remote, artifacts))?;
     let os = serde_json::from_value::<MachineOS>(host.clone())?;
     if remote.os.as_ref() != Some(&os) {
         let _lock = registry_lock()?;
@@ -398,7 +402,6 @@ pub(crate) fn saved_status(id: &str, artifacts: &Path) -> Result<Value> {
             save(&entries)?;
         }
     }
-    HOSTS.lock().unwrap().insert(id.into(), host.clone());
     let has = |action: &str| {
         host["actions"]
             .as_array()
@@ -543,7 +546,10 @@ pub fn machine_command(request: &Value) -> Result<Value> {
     };
     let entry = remember(&remote, serde_json::from_value(verified.clone())?)?;
     let persistent = verified["persistent"].clone();
-    HOSTS.lock().unwrap().insert(entry.id.clone(), verified);
+    HOSTS
+        .lock()
+        .unwrap()
+        .insert(entry.id.clone(), Arc::new(Mutex::new(Some(verified))));
     draft.1 = entry.id != remote.id;
     Ok(json!({"id":entry.id,"persistent":persistent}))
 }

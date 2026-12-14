@@ -335,3 +335,16 @@ fn check_preview_forwarding(endpoint: &str, path: &Path, pane: &str) -> Result<(
     }
     Ok(())
 }
+
+#[test]
+fn old_inspection_cannot_restore_disabled_lingering_after_enable() {
+    let id = crate::id();
+    observe_host(&id, true, || {
+        forget_host(&id);
+        Ok(json!({"persistent":false}))
+    })
+    .unwrap();
+    let next = observe_host(&id, false, || Ok(json!({"persistent":true}))).unwrap();
+    forget_host(&id);
+    assert_eq!(next["persistent"], true);
+}

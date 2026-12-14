@@ -360,6 +360,7 @@ struct WorktreeListFixture: View {
   static func checkControls() throws {
     try MainActor.assumeIsolated { try checkThemedContextMenus() }
     checkFirstServerObservation()
+    checkPersistenceObservation()
     try checkMachineConfirmation()
     try checkWorkspaceDialogs()
     try checkSSHDialog()
@@ -2732,6 +2733,19 @@ struct WorktreeListFixture: View {
     print(
       "Settings upgrade passed: disabled for development, enabled after release check, nested confirmation preserves Settings on Cancel."
     )
+  }
+
+  static func checkPersistenceObservation() {
+    let store = Store()
+    let disabled = ["persistent": false]
+    store.observePersistence(disabled, endpoint: "remote", previous: nil)
+    let pending = store.remotePersistence["remote"]
+    assert(pending == false)
+    store.remotePersistence["remote"] = true
+    store.observePersistence(disabled, endpoint: "remote", previous: pending)
+    assert(store.remotePersistence["remote"] == true, "Ignore a poll started before enabling")
+    store.observePersistence(disabled, endpoint: "remote", previous: true)
+    assert(store.remotePersistence["remote"] == false, "A fresh poll must pick up external changes")
   }
 
   static func checkFirstServerObservation() {

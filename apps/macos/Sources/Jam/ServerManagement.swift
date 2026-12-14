@@ -140,6 +140,7 @@ extension Store {
   func checkServer(_ endpoint: String) {
     guard !serverBusy.contains(endpoint), !checkingServers.contains(endpoint) else { return }
     checkingServers.insert(endpoint)
+    let persistence = remotePersistence[endpoint]
     let generation = serverGenerations[endpoint, default: 0]
     DispatchQueue.global(qos: .utility).async {
       let result = self.serverRequest("status", endpoint: endpoint)
@@ -172,11 +173,7 @@ extension Store {
         {
           self.remotes[index].os = os
         }
-        if let persistent = result["persistent"] as? Bool,
-          self.remotePersistence[endpoint] != persistent
-        {
-          self.remotePersistence[endpoint] = persistent
-        }
+        self.observePersistence(result, endpoint: endpoint, previous: persistence)
         if let minimum = decoded?.minimumVersion {
           self.appUpgrade.requireClientUpgrade(endpoint: endpoint, minimum: minimum, manual: false)
         }
