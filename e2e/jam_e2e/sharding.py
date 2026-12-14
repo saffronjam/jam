@@ -15,17 +15,22 @@ BATCH_COUNTS = {"linux": 14, "macos": 24}
 SECONDS = timings.load()
 
 
+def ocr_cases():
+    from .cases import CASES
+
+    # Pixel text and native SSH prompt observations need Tesseract.
+    operations = {"open_file_preview", "select_word", "dialog", "visual_text",
+                  "rendered_label", "sidebar_status_pixels"}
+    return {c.id for c in CASES if any(step[0] in operations for step in c.steps)}
+
+
 def matrix(platform):
     count = BATCH_COUNTS[platform]
     jobs = [dict(shard=i, count=count) for i in range(count)]
     if platform == "macos":
         from .cases import CASES
 
-        # The Linux image already includes OCR. On macOS only pixel text
-        # and native SSH prompt observations need the Homebrew installation.
-        operations = {"open_file_preview", "select_word", "dialog", "visual_text",
-                      "rendered_label", "sidebar_status_pixels"}
-        readers = {c.id for c in CASES if any(step[0] in operations for step in c.steps)}
+        readers = ocr_cases()
         ids = [c.id for c in CASES]
         for job in jobs:
             job["ocr"] = not readers.isdisjoint(partition(ids, job["shard"], count, platform))
@@ -64,10 +69,25 @@ def partition(ids, index, count, platform):
     costs = {key: estimate(known.get(key), platform) for key in ids}
     loads = [0] * count
     guests = [0] * count
-    assigned = {}
-    for key in sorted(ids, key=costs.__getitem__, reverse=True):
+    # The Linux image already includes OCR. On macOS, place local readers
+    # after SSH journeys so they can share the same Homebrew installation.
+    readers = ocr_cases() if platform == "macos" else set()
+    target = sum(weight for _, weight in costs.values()) / count
+    with_ocr = set()
+
+    def priority(key):
         remote, weight = costs[key]
-        batch = min(range(count), key=lambda i: (guests[i] if remote else 0, loads[i]))
+        return remote, not remote and key in readers, weight
+
+    assigned = {}
+    for key in sorted(ids, key=priority, reverse=True):
+        remote, weight = costs[key]
+        preferred = []
+        if not remote and key in readers and min(loads) > 0:
+            preferred = [i for i in sorted(with_ocr) if loads[i] + weight <= target]
+        batch = min(preferred or range(count), key=lambda i: (guests[i] if remote else 0, loads[i]))
+        if key in readers:
+            with_ocr.add(batch)
         assigned[key] = batch
         loads[batch] += weight
         guests[batch] += int(remote)

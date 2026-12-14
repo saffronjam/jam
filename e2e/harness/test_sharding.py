@@ -144,6 +144,23 @@ def test_macos_remote_upgrade_never_competes_with_another_guest():
         assert len(guests.intersection(batch)) <= 2
 
 
+def test_local_screen_readers_reuse_remote_ocr_without_overloading_the_batch(monkeypatch):
+    from jam_e2e.sharding import SECONDS
+
+    # The remote preview already requires OCR. The local preview can
+    # share that installation only when it fits the remaining time.
+    weights = {"PREVIEW-008": 100, "REMOTE-008": 90, "PREVIEW-003": 20,
+               "COORD-013": 15, "AGENT-001": 15}
+    for key, weight in weights.items():
+        monkeypatch.setitem(SECONDS, (key, "macos"), weight)
+    ids = list(weights)
+    assert partition(ids, 0, 2, "macos") == ["PREVIEW-003", "PREVIEW-008"]
+    monkeypatch.setitem(SECONDS, ("PREVIEW-003", "macos"), 40)
+    assert "PREVIEW-003" in partition(ids, 1, 2, "macos")
+    for index in range(len(ids)):
+        assert len(partition(ids, index, len(ids), "macos")) == 1
+
+
 def test_only_macos_batches_reading_text_from_pixels_install_ocr():
     from jam_e2e.cases import CASES
 
