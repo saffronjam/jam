@@ -16,6 +16,7 @@ pub(super) struct Control {
     pub(super) busy: Cell<bool>,
     scheduled: Cell<bool>,
     checked: Cell<Option<Instant>>,
+    menu_actions: RefCell<Vec<(Action, glib::WeakRef<gio::SimpleAction>)>>,
 }
 
 impl Control {
@@ -100,7 +101,12 @@ impl Machine {
                     Ok(Ok(info)) => info,
                     _ => json!({"state":"inspection_failed"}),
                 };
-                control.checked.set(Some(Instant::now()));
+                // The first lookup can race local daemon startup. Recheck on
+                // the next tick while the connection and inspection disagree.
+                let starting = machine.endpoint.is_empty()
+                    && machine.connected()
+                    && info["state"] == "offline";
+                control.checked.set((!starting).then(Instant::now));
                 let schedule = control.scheduled.get()
                     && info["state"] == "update_available"
                     && info["compatible"] == true
@@ -130,6 +136,47 @@ impl Machine {
         });
     }
 
+    fn bind_server_action(&self, kind: Action, button: &gio::SimpleAction) {
+        self.control
+            .menu_actions
+            .borrow_mut()
+            .push((kind, button.downgrade()));
+        self.refresh_server_actions();
+    }
+
+    pub(super) fn refresh_server_actions(&self) {
+        let status = self.control.info.borrow();
+        let manageable = !self.offline.get()
+            && !self.control.busy.get()
+            && !self.interactive.get()
+            && !self.paused.get()
+            && status["management_available"] != false
+            && matches!(
+                status["state"].as_str(),
+                None | Some("connected" | "update_available")
+            );
+        // A popover can outlive a status check even if its label stays
+        // "Connected". Keep only actions owned by a live menu.
+        self.control
+            .menu_actions
+            .borrow_mut()
+            .retain(|(kind, weak)| {
+                let Some(button) = weak.upgrade() else {
+                    return false;
+                };
+                button.set_enabled(match kind {
+                    Action::Restart => manageable,
+                    Action::Update => manageable && status["update_available"] == true,
+                    Action::Takeover => {
+                        !self.control.busy.get()
+                            && !self.paused.get()
+                            && status["can_takeover"] == true
+                    }
+                });
+                true
+            });
+    }
+
     pub(super) fn server_menu(
         self: &Rc<Self>,
         desktop: &Rc<Desktop>,
@@ -151,18 +198,9 @@ impl Machine {
             ));
             items.push(("Server Details…", inspect));
         }
-        let manageable = !self.offline.get()
-            && !self.control.busy.get()
-            && !self.interactive.get()
-            && !self.paused.get()
-            && status["management_available"] != false
-            && matches!(
-                status["state"].as_str(),
-                None | Some("connected" | "update_available")
-            );
-        let mut action = |name, label, kind, enabled| {
+        let mut action = |name, label, kind| {
             let button = gio::SimpleAction::new(name, None);
-            button.set_enabled(enabled);
+            self.bind_server_action(kind, &button);
             button.connect_activate(glib::clone!(
                 #[weak(rename_to=m)]
                 self,
@@ -172,20 +210,10 @@ impl Machine {
             ));
             items.push((label, button));
         };
-        action(
-            "update_server",
-            "Update Server…",
-            Action::Update,
-            manageable && status["update_available"] == true,
-        );
-        action("restart", "Restart Server…", Action::Restart, manageable);
+        action("update_server", "Update Server…", Action::Update);
+        action("restart", "Restart Server…", Action::Restart);
         if status["can_takeover"] == true && !self.paused.get() {
-            action(
-                "takeover",
-                "Take Over Server…",
-                Action::Takeover,
-                !self.control.busy.get(),
-            );
+            action("takeover", "Take Over Server…", Action::Takeover);
         }
         if status["state"] == "client_update_required" {
             let update = gio::SimpleAction::new("update_jam", None);
@@ -324,6 +352,7 @@ impl Machine {
         }
         self.generation.set(self.generation.get().wrapping_add(1));
         self.control.scheduled.set(false);
+        self.refresh_server_actions();
         self.status.set_label("Preparing…");
         if self.endpoint.is_empty() {
             desktop.session.set_local_server_restarting(true);
@@ -482,4 +511,36 @@ fn restore_visible(endpoint: &str, visible: &[String]) -> Result<jam_core::State
         }
     }
     Ok(state)
+}
+
+#[gtk::test]
+fn open_menu_follows_the_local_daemon_through_startup() {
+    adw::init().unwrap();
+    let machine = Machine::new("", "Local");
+    let restart = gio::SimpleAction::new("restart", None);
+    let update = gio::SimpleAction::new("update_server", None);
+    machine.control.info.replace(json!({"state":"offline"}));
+    machine.bind_server_action(Action::Restart, &restart);
+    machine.bind_server_action(Action::Update, &update);
+    assert!(!restart.is_enabled());
+    machine.control.info.replace(json!({"state":"connected"}));
+    machine.show_server_status();
+    assert!(restart.is_enabled());
+    assert!(!update.is_enabled());
+    machine
+        .control
+        .info
+        .replace(json!({"state":"update_available","update_available":true}));
+    machine.show_server_status();
+    assert!(update.is_enabled());
+    machine
+        .control
+        .info
+        .replace(json!({"state":"connected","management_available":false}));
+    machine.show_server_status();
+    assert!(!restart.is_enabled() && !update.is_enabled());
+    drop(restart);
+    drop(update);
+    machine.show_server_status();
+    assert!(machine.control.menu_actions.borrow().is_empty());
 }
