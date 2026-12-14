@@ -65,7 +65,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p .cache/e2e-bundle/releases
-          zstd -dc --long=29 "$RUNNER_TEMP/releases.tar.zst" | tar -C .cache/e2e-bundle/releases -xf -
+          # tar can close a pipe before zstd has verified the trailing blocks.
+          zstd -qd --long=29 "$RUNNER_TEMP/releases.tar.zst"
+          tar -C .cache/e2e-bundle/releases -xf "$RUNNER_TEMP/releases.tar"
           test "$(cat .cache/e2e-bundle/releases/source-revision)" = "$(git rev-parse HEAD)"
           ssh_fixture=()
           if [[ "$RUNNER_OS" == macOS ]]; then

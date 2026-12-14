@@ -37,7 +37,8 @@ case "$1" in
     # build_bundle created the private template directory and checked the
     # Debian image digest. Retain the SSH key's mode across artifact transfer.
     test -d "$template" && test ! -e "$template/disk.qcow2" || exit 1
-    zstd -dc "$archive" | tar -C "$template" -xf -
+    zstd -qd "$archive"
+    tar -C "$template" -xf "${archive%.zst}"
     qemu-system-aarch64 --version | cmp - "$template/qemu-version"
     # The producer's checkout can be mounted at a different absolute path.
     qemu-img rebase -u -f qcow2 -F qcow2 -b "$image" "$template/disk.qcow2"
