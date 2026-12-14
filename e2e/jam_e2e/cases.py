@@ -282,7 +282,9 @@ case(
 case(
     "KEY-001",
     "Default keyboard shortcuts create a tab, both splits and a workspace",
+    ("resize", 1000, 660),
     ("chord", "ctrl+shift+t"), ("key", "ESCAPE"), ("count", "tabs", 2),
+    ("enabled", "Split right", "button"),
     ("chord", "ctrl+shift+e"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right"]),
     ("enabled", "Split down", "button", {"index": 1}),
     ("chord", "ctrl+shift+o"), ("key", "ESCAPE"), ("tab_split_directions", "Tab 2", ["right", "down"]),
