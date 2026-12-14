@@ -265,14 +265,19 @@ def test_source_navigation_waits_for_focus_before_sending_keys():
     ])
 
 
-@pytest.mark.parametrize("step", ["probe_key", "type_terminal"])
-def test_macos_waits_for_terminal_focus_without_sending_input_twice(step):
+@pytest.mark.parametrize(("step", "send"), [
+    ("probe_key", call.ui.type("x")),
+    ("type_terminal", call.ui.type("x")),
+    ("type_shell_command", call.ui.type_shell_command("x")),
+    ("run_focused", call.run_focused("x")),
+])
+def test_macos_waits_for_terminal_focus_without_sending_input_twice(step, send):
     from jam_e2e.steps import execute
 
     jam = Mock()
     jam.ui.platform = "macos"
     execute(jam, (step, "x"), {})
-    assert jam.ui.mock_calls == [call.session.wait_for_text_area("Terminal"), call.type("x")]
+    assert jam.mock_calls == [call.ui.session.wait_for_text_area("Terminal"), send]
 
 
 def test_macos_window_resize_sets_one_native_frame_without_repeated_edge_drags():
