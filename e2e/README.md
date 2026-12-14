@@ -38,10 +38,10 @@ The desktop jobs check the same revision and consume signed test releases from t
 The packaging step verifies their identities and signs the installations. Linux runs 14
 desktop batches and macOS runs 24. The planner distributes the 37 SSH journeys
 across the Mac batches so each starts at most two guests. Remote upgrades get
-a batch with no other guest. The planner also accounts for
-server timeouts, display changes, installation changes, and scenario steps. Standalone input and
-stock release checks run while the apps build. Each platform runs its SSH transport
-and dependency checks alongside the desktop batches.
+a batch with no other guest. The planner balances the rest by measured time
+on each platform. New cases use their steps and guest requirements until measured.
+Standalone input and stock release checks run while the apps build. Each platform
+runs its SSH transport and dependency checks alongside the desktop batches.
 Reconciliation compares every shard's XML with its planned IDs, platform, producer and
 source revision. A selected local run cannot supply complete CI evidence.
 
@@ -50,6 +50,12 @@ The reconciliation summary lists the ten slowest journeys per platform, the long
 batch and the total time spent in installed-app cases, including setup and teardown.
 The 15-minute budget includes setup and artifact transfer. Scheduling gaps are excluded.
 Recreate the summary for this workflow with `python3 scripts/ci_timing.py RUN_ID`.
+
+To refresh `e2e/desktop-seconds.csv`, download the desktop acceptance artifacts
+from recent Check runs into separate directories. Pass those directories to
+`PYTHONPATH=e2e python3 -m jam_e2e.timings build/run-a build/run-b`.
+The table uses median seconds from successful cases, including setup and teardown.
+It affects scheduling only. The catalog determines which cases must pass.
 
 ## Linux
 

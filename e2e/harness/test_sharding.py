@@ -144,6 +144,24 @@ def test_macos_remote_upgrade_never_competes_with_another_guest():
         assert len(guests.intersection(batch)) <= 2
 
 
+def test_batch_costs_use_one_successful_observation_per_run_and_platform(tmp_path):
+    from jam_e2e.timings import samples
+
+    roots = []
+    for run, platform, seconds in [(1, "linux", 6), (2, "macos", 40), (3, "macos", 60)]:
+        root = tmp_path / str(run)
+        roots.append(root)
+        folder = root / "desktop-acceptance-runner-shard-0"
+        folder.mkdir(parents=True)
+        receipt = {"producer": str(run), "platform": platform, "selected": ["A", "B"]}
+        (folder / "shard.json").write_text(json.dumps(receipt))
+        (folder / "acceptance.xml").write_text(
+            f'<testsuite><testcase name="test_user_journey[A]" time="{seconds}"/>'
+            '<testcase name="test_user_journey[B]" time="90"><failure/></testcase></testsuite>'
+        )
+    assert samples([*roots, roots[-1]]) == {("A", "linux"): 6, ("A", "macos"): 50}
+
+
 def test_timing_separates_parallel_elapsed_time_and_runner_work(tmp_path):
     ids, folders = reports(tmp_path)
     for folder, times in zip(folders, [(4, 9), (11,)], strict=True):
