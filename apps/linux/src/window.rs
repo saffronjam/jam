@@ -587,6 +587,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         drop(monitor);
     });
     window.connect_destroy(move |_| updates.abort());
+    crate::placement::restore(&window);
     window.present();
 }
 

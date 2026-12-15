@@ -43,7 +43,7 @@ def macos_tests():
         raise RuntimeError('Invalid Swift test suite name')
     sources = ROOT / 'apps/macos/Sources/Jam'
     dependencies = [
-        'LaunchDirectory.swift', 'SplitLayout.swift', 'Node.swift', 'RequestRouting.swift',
+        'LaunchDirectory.swift', 'WindowPlacement.swift', 'SplitLayout.swift', 'Node.swift', 'RequestRouting.swift',
         'AppUpgradeState.swift',
         'PaneLayout.swift', 'ReorderSession.swift', 'WorkspaceCell.swift',
         'GitSummaryValue.swift', 'WorkspaceSelection.swift', 'WorkspaceName.swift', 'WarningToast.swift',

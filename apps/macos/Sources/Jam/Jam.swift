@@ -1223,6 +1223,7 @@ final class Store: ObservableObject {
           store.focusTerminal()
         }
         .frame(minWidth: 800, minHeight: 520)
+        .background(MainWindowPlacement())
         .jamSheet(isPresented: $store.showSettings) {
           AppSettingsView(store: store, close: { store.showSettings = false })
             .frame(width: 860, height: 600)

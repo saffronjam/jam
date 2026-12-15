@@ -16,6 +16,7 @@ mod movie_stream;
 mod notifications;
 mod palette;
 mod pane_card;
+mod placement;
 mod pane_links;
 mod pointer;
 mod preview;
