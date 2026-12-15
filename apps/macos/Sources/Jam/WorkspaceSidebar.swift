@@ -133,8 +133,6 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let parentItem = parent(of: item)
       let summary: GitSummary? =
         item.isCoordinator ? nil : workspace.flatMap { store.gitSummaries[$0.id] }
-      let endpoint: String =
-        workspace.map { WorkspaceSelection.endpoint(of: $0.id) } ?? item.machine ?? ""
       let branch: String = item.isCoordinator ? "" : (workspace?.sidebarBranch ?? "")
       let fields: [String] = [
         item.path, item.machineLabel ?? "", String(item.loading), String(item.connectionAttempt),
@@ -144,7 +142,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         summary?.review?.displaySignature ?? "",
         parentItem?.key ?? "",
         iconLoadingLabel(for: item) ?? "",
-        store.remoteMessages[endpoint] ?? "",
+        item.machine.flatMap { store.remoteMessages[$0] } ?? "",
         item.machine.flatMap { store.remoteOS($0)?.icon } ?? "",
       ]
       return (item.key, fields)
@@ -335,6 +333,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
             let item = outline.item(atRow: row) as? Item
           {
             configure(view, for: item)
+            let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? WorkspaceCell
+            cell?.setLive(isLive(item))
             view.needsDisplay = true
           }
         }
@@ -511,7 +511,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let tip =
         item.machine == nil
         ? "\(item.displayName) — \(activity == "unknown" ? "No reported activity" : activity)" : nil
-      row.toolTip = removal?.action.label ?? tip
+      row.live = isLive(item)
+      row.toolTip = row.live ? (removal?.action.label ?? tip) : nil
       row.groupTint = store.tint(for: row.group?.workspace?.id)
       row.tint = parent == nil || parent?.machine != nil ? nil : store.tint(for: item.tintID)
     }
@@ -540,11 +541,14 @@ struct WorkspaceSidebar: NSViewRepresentable {
           : item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
       cell.nameField.textColor =
         item.workspace == nil ? .secondaryLabelColor : store.theme.foreground
-      let endpoint = w?.id.split(separator: "|").first.map(String.init) ?? ""
-      if w?.id.contains("|") == true && store.remoteMessages[endpoint] != "Connected" {
-        cell.alphaValue = 0.5
-      }
+      cell.setLive(isLive(item))
       return cell
+    }
+    private func isLive(_ item: Item) -> Bool {
+      guard item.machine == nil, let owner = item.workspace ?? item.children.first?.workspace
+      else { return true }
+      let endpoint = WorkspaceSelection.endpoint(of: owner.id)
+      return endpoint.isEmpty || store.remoteMessages[endpoint] == "Connected"
     }
     func status(for item: Item) -> String {
       if let endpoint = item.machine {
@@ -1029,6 +1033,10 @@ final class WorkspaceRow: NSTableRowView {
   weak var treeParent: WorkspaceSidebar.Item?
   weak var item: WorkspaceSidebar.Item?
   private let activityIndicator = ActivityDotView()
+  var live: Bool {
+    get { activityIndicator.live }
+    set { activityIndicator.live = newValue }
+  }
   var status = "" {
     didSet {
       activityIndicator.isHidden = status.isEmpty
@@ -1054,6 +1062,18 @@ final class WorkspaceRow: NSTableRowView {
     addSubview(loadingSpinner)
     activityIndicator.isHidden = true
     addSubview(activityIndicator)
+    addTrackingArea(NSTrackingArea(
+      rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
+      owner: self))
+  }
+  private var isMouseInside = false
+  override func mouseEntered(with event: NSEvent) {
+    isMouseInside = true
+    if tint != nil { needsDisplay = true }
+  }
+  override func mouseExited(with event: NSEvent) {
+    isMouseInside = false
+    if tint != nil { needsDisplay = true }
   }
   required init?(coder: NSCoder) { fatalError("unsupported") }
   override func layout() {
@@ -1114,7 +1134,7 @@ final class WorkspaceRow: NSTableRowView {
         NSGraphicsContext.restoreGraphicsState()
       }
     }
-    if !isSelected, let tint { fill(tint, opacity: 0.035) }
+    if !isSelected, let tint { fill(tint, opacity: isMouseInside ? 0.085 : 0.06) }
     if !isSelected { drawTree() }
   }
   private func drawTree() {
@@ -1156,7 +1176,7 @@ final class WorkspaceRow: NSTableRowView {
     let outline = enclosingScrollView?.documentView as? WorkspaceOutline
     fill(
       tint ?? groupTint ?? outline?.coordinator?.store.theme.accent ?? .controlAccentColor,
-      opacity: 0.10)
+      opacity: tint == nil ? 0.10 : 0.12)
     drawTree()
   }
 }

@@ -50,6 +50,7 @@ pub struct Sidebar {
     last_selected: RefCell<String>,
     summaries: RefCell<HashMap<String, (String, GitSummary)>>,
     indicators: RefCell<HashMap<String, gtk::Stack>>,
+    operations: RefCell<HashMap<String, String>>,
     workspace_icons: RefCell<HashMap<String, gtk::Stack>>,
     titles: RefCell<HashMap<String, WorkspaceTitle>>,
 }
@@ -140,6 +141,7 @@ impl Sidebar {
             last_selected: Default::default(),
             summaries: Default::default(),
             indicators: Default::default(),
+            operations: Default::default(),
             workspace_icons: Default::default(),
             titles: Default::default(),
         }
@@ -522,7 +524,23 @@ impl Sidebar {
     }
 
     pub fn show_operation(&self, id: &str, label: Option<&str>) {
+        if let Some(label) = label {
+            self.operations.borrow_mut().insert(id.into(), label.into());
+        } else {
+            self.operations.borrow_mut().remove(id);
+        }
+        self.update_icon(id, self.connected(jam_client::endpoint::of(id)));
+    }
+
+    fn update_icon(&self, id: &str, live: bool) {
         if let Some(icon) = self.workspace_icons.borrow().get(id) {
+            let operations = self.operations.borrow();
+            let label = operations.get(id).map(String::as_str).filter(|_| live);
+            let spinner = icon
+                .child_by_name("operation")
+                .and_downcast::<gtk::Spinner>()
+                .unwrap();
+            spinner.set_spinning(label.is_some());
             icon.set_visible_child_name(if label.is_some() {
                 "operation"
             } else {
@@ -936,10 +954,7 @@ impl Sidebar {
                             &gtk::Image::builder().pixel_size(14).build(),
                             Some("symbol"),
                         );
-                        let spinner = gtk::Spinner::builder()
-                            .spinning(true)
-                            .css_classes(["dim-label"])
-                            .build();
+                        let spinner = gtk::Spinner::builder().css_classes(["dim-label"]).build();
                         stack.add_named(&spinner, Some("operation"));
                         stack
                     })
@@ -994,32 +1009,7 @@ impl Sidebar {
             drop(old);
             self.rows.replace(rows);
         }
-        let indicators = self.indicators.borrow();
-        for workspace in &state.workspaces {
-            if let Some(indicator) = indicators.get(&workspace.id) {
-                let status = workspace
-                    .tabs
-                    .iter()
-                    .filter_map(|t| crate::activity::Status::tab(t, state))
-                    .max();
-                crate::activity::update(
-                    indicator,
-                    Some(status.unwrap_or(crate::activity::Status::Unknown)),
-                );
-            }
-            if let Some(id) = crate::coordinator::pane(workspace)
-                && let Some(indicator) = indicators.get(id)
-            {
-                crate::activity::update(
-                    indicator,
-                    state
-                        .panes
-                        .iter()
-                        .find(|p| p.id == id)
-                        .and_then(crate::activity::Status::pane),
-                );
-            }
-        }
+        self.update_activity(state);
         if let Some(desktop) = self.desktop.get().and_then(std::rc::Weak::upgrade) {
             let widgets: HashMap<_, _> = (0..)
                 .map_while(|i| self.list.row_at_index(i))
@@ -1064,5 +1054,51 @@ impl Sidebar {
             .map_while(|i| self.list.row_at_index(i))
             .find(|row| row.widget_name() == selected);
         self.list.select_row(selection.as_ref());
+    }
+
+    pub fn update_activity(&self, state: &State) {
+        for row in (0..).map_while(|i| self.list.row_at_index(i)) {
+            let name = row.widget_name();
+            if name.starts_with("machine:") {
+                continue;
+            }
+            let owner = name.strip_prefix("repository:").unwrap_or(&name);
+            let live = self.connected(jam_client::endpoint::of(owner));
+            if live {
+                row.remove_css_class("jam-offline");
+            } else {
+                row.add_css_class("jam-offline");
+            }
+            self.update_icon(&name, live);
+        }
+        let indicators = self.indicators.borrow();
+        for workspace in &state.workspaces {
+            let live = self.connected(jam_client::endpoint::of(&workspace.id));
+            if let Some(indicator) = indicators.get(&workspace.id) {
+                let status = workspace
+                    .tabs
+                    .iter()
+                    .filter_map(|t| crate::activity::Status::tab(t, state))
+                    .max();
+                crate::activity::update_live(
+                    indicator,
+                    Some(status.unwrap_or(crate::activity::Status::Unknown)),
+                    live,
+                );
+            }
+            if let Some(id) = crate::coordinator::pane(workspace)
+                && let Some(indicator) = indicators.get(id)
+            {
+                crate::activity::update_live(
+                    indicator,
+                    state
+                        .panes
+                        .iter()
+                        .find(|p| p.id == id)
+                        .and_then(crate::activity::Status::pane),
+                    live,
+                );
+            }
+        }
     }
 }

@@ -76,17 +76,38 @@ pub fn indicator() -> gtk::Stack {
         view.add_named(&dot, Some(name));
     }
     let spin = gtk::Spinner::builder()
-        .spinning(true)
         .halign(gtk::Align::Center)
         .valign(gtk::Align::Center)
         .css_classes(["jam-working"])
         .build();
     view.add_named(&spin, Some("working"));
+    view.add_named(
+        &gtk::Box::new(gtk::Orientation::Horizontal, 0),
+        Some("offline"),
+    );
     update(&view, Some(Status::Unknown));
     view
 }
 
 pub fn update(view: &gtk::Stack, status: Option<Status>) {
+    update_live(view, status, true);
+}
+
+pub fn update_live(view: &gtk::Stack, status: Option<Status>, live: bool) {
+    let spinner = view
+        .child_by_name("working")
+        .and_downcast::<gtk::Spinner>()
+        .unwrap();
+    spinner.set_spinning(live && status == Some(Status::Working));
+    if !live || status.is_none() {
+        view.set_tooltip_text(None);
+        view.reset_property(gtk::AccessibleProperty::Label);
+        view.set_visible_child_name("offline");
+    }
+    view.update_state(&[gtk::accessible::State::Hidden(!live || status.is_none())]);
+    if !live {
+        return;
+    }
     view.set_visible(status.is_some());
     if let Some(status) = status {
         view.update_property(&[gtk::accessible::Property::Label(status.label())]);

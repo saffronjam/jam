@@ -632,6 +632,7 @@ impl Desktop {
         if !connected {
             self.invalidate_drags(endpoint);
         }
+        self.sidebar.update_activity(&self.layout.borrow());
         self.creations.set_machine_connected(endpoint, connected);
         for (id, pane) in self.panes.borrow().iter() {
             if jam_client::endpoint::of(id) == endpoint {

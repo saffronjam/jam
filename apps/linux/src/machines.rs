@@ -462,9 +462,6 @@ impl Machine {
                             .usage
                             .update(&machine.endpoint, &machine.name, usage);
                         let recovered = machine.offline.replace(false);
-                        if recovered {
-                            desktop.set_machine_connected(&machine.endpoint, true);
-                        }
                         machine.show_server_status();
                         // Enable Persistence may have completed while this probe ran.
                         if machine.warning_slide.reveals_child() == warned {
@@ -473,6 +470,9 @@ impl Machine {
                         machine.last_error.take();
                         let replaced = incarnation.as_ref().is_some_and(|old| old != &current);
                         desktop.refresh_state(&machine.endpoint, layout, replaced);
+                        if recovered {
+                            desktop.set_machine_connected(&machine.endpoint, true);
+                        }
                         let details = recovered.then(|| machine.details.take()).flatten();
                         if let Some((dialog, _)) = details {
                             dialog.close();

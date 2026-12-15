@@ -102,9 +102,11 @@ impl Tints {
                  .jam-desktop .jam-tab.jam-tint-{name}.raised {{background:#{r:02x}{g:02x}{b:02x};color:white;}}
                  .jam-desktop row.jam-tint-{name} .jam-workspace-symbol {{color:{hex};}}
                  .jam-desktop row.jam-group-tint-{name} .jam-workspace-band {{background-color:alpha({hex},0.035);}}
-                 .jam-desktop row.jam-own-tint.jam-tint-{name} .jam-workspace-content {{background:alpha({hex},0.035);}}
+                 .jam-desktop row.jam-own-tint.jam-tint-{name} .jam-workspace-content {{background:alpha({hex},0.06);}}
                  .jam-desktop row.jam-tint-{name}:hover .jam-workspace-content {{background:alpha({hex},0.075);}}
-                 .jam-desktop row.jam-tint-{name}:selected .jam-workspace-content {{background:alpha({hex},0.10);}}"
+                 .jam-desktop row.jam-own-tint.jam-tint-{name}:hover .jam-workspace-content {{background:alpha({hex},0.085);}}
+                 .jam-desktop row.jam-tint-{name}:selected .jam-workspace-content {{background:alpha({hex},0.10);}}
+                 .jam-desktop row.jam-own-tint.jam-tint-{name}:selected .jam-workspace-content {{background:alpha({hex},0.12);}}"
             ));
         }
         self.provider.load_from_string(&css);

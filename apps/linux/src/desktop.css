@@ -165,6 +165,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-workspace-content { min-height: 22px; padding: 7px 8px; border-radius: 7px; }
 .jam-group-start .jam-workspace-band { border-top-left-radius: 7px; border-top-right-radius: 7px; }
 .jam-group-end .jam-workspace-band { border-bottom-left-radius: 7px; border-bottom-right-radius: 7px; }
+.jam-workspace-row.jam-offline .jam-workspace-content { opacity: .5; }
 .jam-workspace-row:hover .jam-workspace-content { background-color: alpha(currentColor, .055); }
 .jam-workspace-row:selected .jam-workspace-content { background-color: alpha(@jam_accent, .10); }
 
