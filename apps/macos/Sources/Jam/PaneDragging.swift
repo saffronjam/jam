@@ -135,7 +135,9 @@ final class PaneDragController {
         stopTracking()
         overlay?.removeFromSuperview()
         overlay = nil
-        store.movePane(source, destination: target, drag: drag) { [weak self] in self?.cleanup(restore: false) }
+        store.movePane(source, destination: target, drag: drag) { [weak self] in
+          self?.cleanup(restore: false)
+        }
       } else {
         cleanup(restore: true)
       }
@@ -240,8 +242,7 @@ final class PaneDragController {
       show(tab.convert(tab.bounds, to: content))
     } else if let outline = hit as? WorkspaceOutline {
       let row = outline.row(at: outline.convert(point, from: nil))
-      if let w = outline.dropWorkspace(at: row, source: source)
-      {
+      if let w = outline.dropWorkspace(at: row, source: source) {
         destination = ["Workspace": ["workspace": w.id]]
         hover = ("workspace-" + w.id, { store.select(w.id) })
         show(outline.convert(outline.rect(ofRow: row), to: content))
@@ -330,7 +331,10 @@ final class PaneDragController {
   }
 }
 extension Store {
-  func movePane(_ pane: String, destination: [String: Any], drag: LayoutDrag? = nil, completion: @escaping () -> Void) {
+  func movePane(
+    _ pane: String, destination: [String: Any], drag: LayoutDrag? = nil,
+    completion: @escaping () -> Void
+  ) {
     let endpoint = WorkspaceSelection.endpoint(of: pane)
     let placeholder = (endpoint.isEmpty ? "" : endpoint + "|") + "pending-tab-" + UUID().uuidString
     let removeEmptyTab = config?.closeEmptyTabs ?? true

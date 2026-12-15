@@ -1734,7 +1734,8 @@ struct PaneTree: View {
                 .onEnded { _ in
                   defer { dividerDrag = nil }
                   if let ratio = ratios[divider.id] {
-                    store.commitDivider(tab: tab, path: divider.path, ratio: ratio, drag: dividerDrag)
+                    store.commitDivider(
+                      tab: tab, path: divider.path, ratio: ratio, drag: dividerDrag)
                     ratios.removeValue(forKey: divider.id)
                   }
                 }

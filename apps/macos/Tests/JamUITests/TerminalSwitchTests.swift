@@ -1070,6 +1070,8 @@ struct WorktreeListFixture: View {
   static func checkWorkspaceRemoval() throws {
     let store = Store()
     let endpoint = "slow-test"
+    store.remotes = [RemoteMachine(id: endpoint, name: "Remote", destination: "unused")]
+    store.loadedRemotes.insert(endpoint)
     let root = endpoint + "|project"
     let child = endpoint + "|checkout"
     let pane = endpoint + "|pane"
@@ -1141,6 +1143,18 @@ struct WorktreeListFixture: View {
     let row =
       outline.rowView(atRow: outline.row(forItem: item), makeIfNecessary: true) as! WorkspaceRow
     assert(row.status == store.activityStatus(for: workspace).rawValue)
+    let cell = checkoutCell()
+    let spinner = cell.subviews.compactMap { $0 as? NSProgressIndicator }.first!
+    store.remoteMessages[endpoint] = "Disconnected"
+    outline.coordinator!.update(outline)
+    try wait("inactive removal fades out") {
+      !row.live && row.toolTip == nil && !icon(cell).isHidden && spinner.alphaValue == 0
+    }
+    store.remoteMessages[endpoint] = "Connected"
+    outline.coordinator!.update(outline)
+    try wait("pending operation resumes in place") {
+      row.live && icon(cell).isHidden && spinner.alphaValue == 1 && spinner.frame == originalIcon
+    }
     assert(store.displayedWorkspaces.contains { $0.id == child })
     store.select("jam")
     assert(store.currentRemoval == nil && !store.visiblePaneIDs.isEmpty)
@@ -2857,6 +2871,11 @@ struct WorktreeListFixture: View {
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     let outline = sidebar(in: window)
     let machine = outline.coordinator!.items["machine:" + remote]!
+    let cached = machine.children.first { $0.workspace?.id == remote + "|cached" }!
+    func cachedRow() -> WorkspaceRow {
+      outline.rowView(atRow: outline.row(forItem: cached), makeIfNecessary: true) as! WorkspaceRow
+    }
+    assert(!cachedRow().live && cachedRow().toolTip == nil)
     let workspaceMenu = outline.coordinator!.menu(machine)
     assert(workspaceMenu.items.map(\.title) == ["New Workspace"])
     assert(!workspaceMenu.items[0].isEnabled)
@@ -2912,6 +2931,7 @@ struct WorktreeListFixture: View {
     store.remoteLoading.insert(remote)  // A healthy background poll is not a reconnect.
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     assert(outline.numberOfRows == count && !machine.connectionAttempt && !machine.offline)
+    assert(cachedRow().live && cachedRow().toolTip != nil)
     assert(!outline.frameOfOutlineCell(atRow: row).isEmpty)
     assert(!rowView.subviews.contains { $0 is NSProgressIndicator && !$0.isHidden })
     store.remoteLoading.remove(remote)

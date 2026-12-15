@@ -28,11 +28,17 @@ final class LayoutDrag {
       && store.remoteConnectionGenerations[endpoint, default: 0] == connection
   }
 
+  func rollback(in store: Store) {
+    // Dividers never navigate. A failed resize must leave later navigation alone.
+    if preview != nil { restore(in: store) }
+  }
+
   func restore(in store: Store) {
     if let preview, preview != (store.selected, store.tab, store.focus, store.surface) { return }
     guard let workspace = store.projectedWorkspaces.first(where: { $0.id == selection.workspace })
     else { return }
-    let surface = selection.surface == .coordinator && !workspace.hasCoordinator
+    let surface =
+      selection.surface == .coordinator && !workspace.hasCoordinator
       ? WorkspaceSurface.terminals : selection.surface
     store.select(selection.workspace, tab: selection.tab, pane: selection.pane, surface: surface)
   }
@@ -152,7 +158,7 @@ extension Store {
       }
       if let failure = reply["error"] as? String {
         error = failure
-        edit.drag?.restore(in: self)
+        edit.drag?.rollback(in: self)
       }
     }
     if (selected, tab) == (before.0, before.1) && !visiblePaneIDs.contains(focus) {

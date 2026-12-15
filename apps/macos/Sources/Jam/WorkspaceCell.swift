@@ -47,7 +47,7 @@ final class WorkspaceCell: NSView {
     nameField.lineBreakMode = .byTruncatingTail
     addSubview(icon)
     if let spinner {
-      icon.alphaValue = 0
+      icon.isHidden = true
       spinner.style = .spinning
       spinner.controlSize = .small
       spinner.isIndeterminate = true
@@ -110,15 +110,17 @@ final class WorkspaceCell: NSView {
     needsLayout = true
   }
 
+  private var isLive = true
+
   func setLive(_ live: Bool) {
-    let opacity: CGFloat = live ? 1 : 0.5
-    guard alphaValue != opacity else { return }
-    fadeSidebar(to: opacity)
+    guard isLive != live else { return }
+    isLive = live
+    fadeSidebar(to: live ? 1 : 0.5)
     if let spinner {
       spinner.setAccessibilityElement(live)
       if live { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
       spinner.fadeSidebar(to: live ? 1 : 0)
-      icon.fadeSidebar(to: live ? 0 : 1)
+      icon.isHidden = live
     }
   }
 

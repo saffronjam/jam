@@ -122,7 +122,9 @@ final class ActivityDotView: NSView {
       glyph.strokeColor = status.color.cgColor
       glyph.fillColor = status.filled && !working ? status.color.cgColor : nil
     }
-    if live && working && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+    if live && working && window != nil
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    {
       if spinClock == nil {
         glyph.rotate(at: CACurrentMediaTime())
         let clock = displayLink(target: glyph, selector: #selector(ActivityGlyph.tick(_:)))

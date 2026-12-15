@@ -12,7 +12,8 @@ struct WindowPlacement: Codable {
     guard !frame.isEmpty, !visible.isEmpty, !target.isEmpty,
       [frame, visible, target].allSatisfy({ rect in
         [rect.minX, rect.minY, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
-      }) else { return nil }
+      })
+    else { return nil }
     let width = min(target.width, max(frame.width, minimum.width))
     let height = min(target.height, max(frame.height, minimum.height))
     func fraction(_ offset: CGFloat, _ travel: CGFloat) -> CGFloat {
@@ -26,8 +27,8 @@ struct WindowPlacement: Codable {
   }
 }
 
-private extension NSScreen {
-  var jamDisplayID: String? {
+extension NSScreen {
+  fileprivate var jamDisplayID: String? {
     guard let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
       let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue()
     else { return nil }
@@ -73,14 +74,18 @@ struct MainWindowPlacement: NSViewRepresentable {
       watch(NSWindow.didEnterFullScreenNotification, #selector(endTransition))
       watch(NSWindow.didExitFullScreenNotification, #selector(endTransition))
       watch(NSWindow.willCloseNotification, #selector(save))
-      center.addObserver(self, selector: #selector(save),
+      center.addObserver(
+        self, selector: #selector(save),
         name: NSApplication.willTerminateNotification, object: nil)
       guard let data = JamDefaults.shared.data(forKey: key),
         let saved = try? JSONDecoder().decode(WindowPlacement.self, from: data),
         let screen = NSScreen.screens.first(where: { $0.jamDisplayID == saved.display })
           ?? window.screen ?? NSScreen.main,
         let frame = saved.restoredFrame(in: screen.visibleFrame, minimum: window.minSize)
-      else { save(); return }
+      else {
+        save()
+        return
+      }
       placement = saved
       guard !window.styleMask.contains(.fullScreen) else { return }
       window.setFrame(frame, display: true)
@@ -106,16 +111,21 @@ struct MainWindowPlacement: NSViewRepresentable {
     }
     @objc private func save() {
       guard !transitioning, let window, !window.isMiniaturized,
-        let screen = window.screen, let id = screen.jamDisplayID else { return }
+        let screen = window.screen, let id = screen.jamDisplayID
+      else { return }
       let full = window.styleMask.contains(.fullScreen)
       let zoomed = full ? (placement?.zoomed ?? false) : window.isZoomed
       // macOS moves windows when a display disappears. Retain the preferred
       // display until the user positions the window on its replacement.
-      let fallback = placement.map { old in
-        !deliberateMove && !NSScreen.screens.contains { $0.jamDisplayID == old.display }
-      } ?? false
-      var saved = placement ?? WindowPlacement(
-        display: id, frame: window.frame, visible: screen.visibleFrame, zoomed: false, fullScreen: false)
+      let fallback =
+        placement.map { old in
+          !deliberateMove && !NSScreen.screens.contains { $0.jamDisplayID == old.display }
+        } ?? false
+      var saved =
+        placement
+        ?? WindowPlacement(
+          display: id, frame: window.frame, visible: screen.visibleFrame, zoomed: false,
+          fullScreen: false)
       if !fallback {
         saved.display = id
         if !full && !zoomed {

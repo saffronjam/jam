@@ -60,9 +60,11 @@ extension Store {
   func finishTabDrag() -> Bool {
     guard let id = draggingTab, let drag = tabDrag,
       let owner = projectedWorkspaces.first(where: { $0.tabs.contains { $0.id == id } }),
-      let target = projectedWorkspaces.first(where: { $0.id == owner.id }),
-      let index = target.tabs.firstIndex(where: { $0.id == id })
-    else { return false }
+      let index = owner.tabs.firstIndex(where: { $0.id == id })
+    else {
+      cancelTabDrag()
+      return false
+    }
     let workspace = owner.id
     tabDrag = nil
     draggingTab = nil

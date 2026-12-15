@@ -137,3 +137,22 @@ pub fn brand(provider: &str) -> Option<gio::BytesIcon> {
         svg.replace("currentColor", color).into_bytes(),
     )))
 }
+
+#[gtk::test]
+fn unavailable_activity_stops_and_recovers_in_place() {
+    let view = indicator();
+    let spinner = view
+        .child_by_name("working")
+        .and_downcast::<gtk::Spinner>()
+        .unwrap();
+    update_live(&view, Some(Status::Working), true);
+    assert!(spinner.is_spinning());
+    update_live(&view, Some(Status::Working), false);
+    assert!(!spinner.is_spinning());
+    assert_eq!(view.visible_child_name().as_deref(), Some("offline"));
+    assert!(view.tooltip_text().is_none());
+    assert!(view.is_visible());
+    update_live(&view, Some(Status::Done), true);
+    assert_eq!(view.visible_child_name().as_deref(), Some("done"));
+    assert_eq!(view.tooltip_text().as_deref(), Some("Done"));
+}
