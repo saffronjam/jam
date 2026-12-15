@@ -3,6 +3,7 @@ import SwiftUI
 struct WorktreeMove: Identifiable {
   let source: Workspace
   let children: [Workspace]
+  var batch: WorkspaceBatch?
   var id: String { source.id }
 
   init(_ workspace: Workspace, workspaces: [Workspace]) {
@@ -13,6 +14,15 @@ struct WorktreeMove: Identifiable {
 
 extension Store {
   func regroup(_ move: WorktreeMove, into parent: String?) {
+    if let batch = move.batch {
+      guard let parent, validate(batch, for: .move),
+        destinations(for: batch).contains(where: { $0.id == parent })
+      else { return }
+      for member in batch.members {
+        regroup(WorktreeMove(member, workspaces: workspaces), into: parent)
+      }
+      return
+    }
     let endpoint = WorkspaceSelection.endpoint(of: move.id)
     guard capabilitiesByEndpoint[endpoint]?.contains("worktree_regroup") == true,
       parent.map({ WorkspaceSelection.endpoint(of: $0) == endpoint }) != false
@@ -32,6 +42,7 @@ struct WorktreeDestinationPicker: View {
   @State private var selection: String?
   @Environment(\.dismiss) private var dismiss
   private var destinations: [Workspace] {
+    if let batch = move.batch { return store.destinations(for: batch) }
     let machine = WorkspaceSelection.endpoint(of: move.id)
     return store.workspaces.filter {
       $0.parent == nil && $0.id != move.id && $0.id != move.source.parent
@@ -44,9 +55,12 @@ struct WorktreeDestinationPicker: View {
       Text("Move to Workspace").font(.headline)
       ScrollView {
         VStack(alignment: .leading, spacing: 3) {
-          ForEach([move.source] + move.children) { Text($0.name).textSelection(.enabled) }
+          ForEach(move.batch?.members ?? ([move.source] + move.children)) {
+            Text($0.name).textSelection(.enabled)
+          }
         }.frame(maxWidth: .infinity, alignment: .leading)
-      }.frame(height: min(CGFloat(22 * (1 + move.children.count)), 110))
+      }.frame(
+        height: min(CGFloat(22 * (move.batch?.members.count ?? (1 + move.children.count))), 110))
       if destinations.isEmpty {
         Text("No other workspaces on this machine.").foregroundStyle(.secondary)
       } else {

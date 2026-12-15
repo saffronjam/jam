@@ -20,6 +20,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
     column.minWidth = 60
     outline.headerView = nil
     outline.style = .plain
+    outline.allowsMultipleSelection = true
     outline.backgroundColor = .clear
     outline.rowSizeStyle = .custom
     outline.intercellSpacing = NSSize(width: 0, height: 3)
@@ -87,6 +88,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
     var rowHeights: [String: CGFloat] = [:]
     var updating = false
     var lastSelected = ""
+    var selection = Set<String>()
     var lastTints: [String: String] = [:]
     var lastTheme: JamTheme?
     var editing: String?
@@ -391,11 +393,61 @@ struct WorkspaceSidebar: NSViewRepresentable {
         return !store.selected.isEmpty && item.workspace?.id == store.selected
           && item.isCoordinator == (store.surface == .coordinator)
       }) {
-        outline.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        if store.surface == .coordinator {
+          selection.removeAll()
+          outline.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        } else {
+          if !selection.contains(store.selected) { selection = [store.selected] }
+          applySelection(outline)
+        }
       } else {
+        selection.removeAll()
         outline.deselectAll(nil)
       }
     }
+    private func visibleWorkspaces(_ outline: NSOutlineView) -> [(Int, String)] {
+      (0..<outline.numberOfRows).compactMap { row in
+        guard let item = outline.item(atRow: row) as? Item, !item.isCoordinator,
+          let workspace = item.workspace
+        else { return nil }
+        return (row, workspace.id)
+      }
+    }
+
+    private func applySelection(_ outline: NSOutlineView) {
+      let visible = visibleWorkspaces(outline).filter { selection.contains($0.1) }
+      selection = Set(visible.map { $0.1 })
+      outline.selectRowIndexes(IndexSet(visible.map { $0.0 }), byExtendingSelection: false)
+    }
+
+    func extendSelection(_ id: String, range: Bool, in outline: NSOutlineView) {
+      let visible = visibleWorkspaces(outline).map { $0.1 }
+      guard let target = visible.firstIndex(of: id) else { return }
+      if store.surface == .terminals, let anchor = visible.firstIndex(of: store.selected) {
+        if range {
+          selection = Set(visible[min(anchor, target)...max(anchor, target)])
+        } else {
+          selection.insert(store.selected)
+          if selection.contains(id) {
+            guard selection.count > 1 else { return }
+            selection.remove(id)
+          } else {
+            selection.insert(id)
+          }
+        }
+      } else {
+        selection = [id]
+      }
+      updating = true
+      defer { updating = false }
+      applySelection(outline)
+      if store.surface != .terminals || !selection.contains(store.selected),
+        let next = visible.first(where: selection.contains)
+      {
+        store.select(next)
+      }
+    }
+
     /// Only reload a branch if the native outline lost track of an item during
     /// a sequence of animated updates. Selection is reapplied by update(_:).
     private func verifyRows(in outline: NSOutlineView, expanded: Set<String>) {
@@ -566,6 +618,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
         let item = outline.item(atRow: outline.selectedRow) as? Item
       else { return }
       guard item.machine == nil else { return }
+      selection = Set(
+        visibleWorkspaces(outline).filter {
+          outline.selectedRowIndexes.contains($0.0)
+        }.map { $0.1 })
       if let w = item.workspace {
         store.select(w.id, surface: item.isCoordinator ? .coordinator : .terminals)
       } else {
@@ -721,6 +777,11 @@ struct WorkspaceSidebar: NSViewRepresentable {
         return menu
       }
       guard let w = item.workspace else { return menu }
+      if !item.isCoordinator, selection.count > 1, selection.contains(w.id), let outline {
+        let ids = visibleWorkspaces(outline).map { $0.1 }.filter(selection.contains)
+        if ids.count == selection.count { store.addBatchItems(to: menu, ids: ids) }
+        return menu
+      }
       guard !store.isWorkspacePending(w.id) else { return menu }
       if item.isCoordinator {
         if let pane = w.coordinator?.pane {
@@ -904,10 +965,6 @@ final class WorkspaceOutline: NSOutlineView {
     super.selectRowIndexes(selectable, byExtendingSelection: extend)
   }
   override func mouseDown(with event: NSEvent) {
-    if event.modifierFlags.contains(.control) {
-      rightMouseDown(with: event)
-      return
-    }
     let point = convert(event.locationInWindow, from: nil)
     let row = self.row(at: point)
     guard row >= 0, let item = item(atRow: row) as? WorkspaceSidebar.Item else {
@@ -943,6 +1000,14 @@ final class WorkspaceOutline: NSOutlineView {
       if let endpoint = item.machine { coordinator?.store.openMachineStatus(endpoint) }
       return
     }
+    if !item.isCoordinator, let id = item.workspace?.id,
+      !event.modifierFlags.intersection([.control, .command, .shift]).isEmpty
+    {
+      endDrag(commit: false)
+      coordinator?.extendSelection(id, range: event.modifierFlags.contains(.shift), in: self)
+      return
+    }
+    coordinator?.selection.removeAll()
     if !item.isCoordinator && event.clickCount == 2 {
       dragOrigin = nil
       draggedItem = nil
@@ -955,7 +1020,7 @@ final class WorkspaceOutline: NSOutlineView {
     }
     dragOrigin = item.isCoordinator ? nil : event
     draggedItem = item.isCoordinator ? nil : item
-    if selectedRow == row, let workspace = item.workspace {
+    if selectedRowIndexes == IndexSet(integer: row), let workspace = item.workspace {
       coordinator?.store.select(
         workspace.id, surface: item.isCoordinator ? .coordinator : .terminals)
     } else {
@@ -989,7 +1054,8 @@ final class WorkspaceOutline: NSOutlineView {
       isReordering = true
       drag?.recordPreview(in: coordinator.store)
       NotificationCenter.default.addObserver(
-        self, selector: #selector(cancelDrag), name: NSWindow.didResignKeyNotification, object: window)
+        self, selector: #selector(cancelDrag), name: NSWindow.didResignKeyNotification,
+        object: window)
       escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         guard event.keyCode == 53 else { return event }
         self?.cancelDrag()
@@ -1020,6 +1086,11 @@ final class WorkspaceOutline: NSOutlineView {
     draggedItem = nil
   }
   override func rightMouseDown(with event: NSEvent) {
+    // AppKit can route Control-primary-click through the contextual event path.
+    if event.buttonNumber == 0 && event.modifierFlags.contains(.control) {
+      mouseDown(with: event)
+      return
+    }
     let row = row(at: convert(event.locationInWindow, from: nil))
     let item = row >= 0 ? item(atRow: row) as? WorkspaceSidebar.Item : nil
     guard let menu = coordinator?.menu(item) else { return }
@@ -1062,9 +1133,10 @@ final class WorkspaceRow: NSTableRowView {
     addSubview(loadingSpinner)
     activityIndicator.isHidden = true
     addSubview(activityIndicator)
-    addTrackingArea(NSTrackingArea(
-      rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
-      owner: self))
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
+        owner: self))
   }
   private var isMouseInside = false
   override func mouseEntered(with event: NSEvent) {

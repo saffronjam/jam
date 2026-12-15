@@ -911,6 +911,27 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
 }
 
 pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, children: Vec<String>) {
+    move_dialog(desktop, source, children, None);
+}
+
+pub fn move_batch(desktop: &Rc<Desktop>, batch: crate::sidebar::Batch) {
+    let Some((source, rest)) = batch.targets.split_first() else {
+        return;
+    };
+    move_dialog(
+        desktop,
+        source,
+        rest.iter().map(|w| w.id.clone()).collect(),
+        Some(batch.clone()),
+    );
+}
+
+fn move_dialog(
+    desktop: &Rc<Desktop>,
+    source: &jam_core::Workspace,
+    children: Vec<String>,
+    batch: Option<crate::sidebar::Batch>,
+) {
     let (dialog, fields, submit) = form("Move to Workspace", "Cancel", "Move");
     let state = desktop.layout.borrow();
     for workspace in
@@ -926,6 +947,9 @@ pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, childr
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
     for w in state.workspaces.iter().filter(|w| {
+        if let Some(batch) = &batch {
+            return batch.destination(desktop, w);
+        }
         w.parent.is_none()
             && w.id != source.id
             && source.parent.as_ref() != Some(&w.id)
@@ -970,6 +994,11 @@ pub fn move_worktree(desktop: &Rc<Desktop>, source: &jam_core::Workspace, childr
             let Some(row) = list.selected_row() else {
                 return;
             };
+            if let Some(batch) = &batch {
+                batch.regroup(&desktop, Some(row.widget_name().into()));
+                dialog.close();
+                return;
+            }
             desktop.request(Request::RegroupWorktree {
                 workspace: workspace.clone(),
                 from: from.clone(),

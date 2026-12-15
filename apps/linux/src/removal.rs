@@ -122,6 +122,62 @@ pub(super) fn confirmation(title: &str, body: &str, button: &str) -> adw::AlertD
     dialog
 }
 
+pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, deleting: bool) {
+    // Close children first. A group close could capture a newly opened, unselected worktree.
+    batch.targets.sort_by_key(|w| w.parent.is_none());
+    let count = batch.targets.len();
+    let (heading, label, detail, action) = if deleting {
+        (
+            format!("Delete {count} checkouts?"),
+            "Delete",
+            "Running terminals will stop and checkout files will be deleted. Branches are preserved.",
+            Removal::Delete { force: false },
+        )
+    } else {
+        (
+            format!("Close {count} workspaces?"),
+            "Close",
+            "Running terminals will stop. Checkout files and branches will be preserved.",
+            Removal::Close { group: false },
+        )
+    };
+    let dialog = confirmation(&heading, detail, label);
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    for w in &batch.targets {
+        let host = desktop
+            .sidebar
+            .remote_name(jam_client::endpoint::of(&w.id))
+            .unwrap_or_else(|| "Local".into());
+        list.append(
+            &gtk::Label::builder()
+                .label(format!("{host} · {}\n{}", w.name, w.path))
+                .xalign(0.)
+                .wrap(true)
+                .selectable(true)
+                .build(),
+        );
+    }
+    dialog.set_extra_child(Some(
+        &gtk::ScrolledWindow::builder()
+            .child(&list)
+            .propagate_natural_height(true)
+            .max_content_height(230)
+            .build(),
+    ));
+    dialog.connect_response(Some("confirm"), glib::clone!(
+        #[weak] desktop,
+        move |_, _| {
+            if !batch.valid(&desktop) || !batch.can_remove(&desktop, deleting) {
+                desktop.error("The selected workspaces changed or became unavailable. Review the selection and try again.");
+                return;
+            }
+            let ids: Vec<_> = batch.targets.iter().map(|w| w.id.clone()).collect();
+            start_targets(&desktop, ids.clone(), ids, action);
+        }
+    ));
+    dialog.present(Some(&desktop.view));
+}
+
 fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
     let ids: Vec<_> = desktop
         .layout
@@ -135,6 +191,10 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
         })
         .map(|w| w.id.clone())
         .collect();
+    start_targets(desktop, vec![id.into()], ids, action);
+}
+
+fn start_targets(desktop: &Rc<Desktop>, targets: Vec<String>, ids: Vec<String>, action: Removal) {
     if ids.is_empty()
         || ids
             .iter()
@@ -159,21 +219,28 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
         desktop.removing.borrow_mut().insert(id.clone(), spinner);
     }
     desktop.select(Selection::Keep);
-    let id = id.to_owned();
+    let batch = targets.len() > 1;
     let weak = Rc::downgrade(desktop);
     glib::spawn_future_local(async move {
-        let request = match action {
-            Removal::Close { group } => Request::WorkspaceClose {
-                workspace: id.clone(),
-                group,
-            },
-            Removal::Delete { force } => Request::WorktreeRemove {
-                workspace: id.clone(),
-                force,
-            },
-        };
-        let endpoint = jam_client::endpoint::of(&id).to_owned();
-        let operation = gio::spawn_blocking(move || finish(&endpoint, request));
+        let operation = gio::spawn_blocking(move || {
+            targets
+                .into_iter()
+                .map(|id| {
+                    let request = match action {
+                        Removal::Close { group } => Request::WorkspaceClose {
+                            workspace: id.clone(),
+                            group,
+                        },
+                        Removal::Delete { force } => Request::WorktreeRemove {
+                            workspace: id.clone(),
+                            force,
+                        },
+                    };
+                    let result = finish(jam_client::endpoint::of(&id), request);
+                    (id, result)
+                })
+                .collect::<Vec<_>>()
+        });
         let delay = glib::timeout_future(Duration::from_millis(300));
         let result = match select(operation, delay).await {
             Either::Left((result, _)) => result,
@@ -197,18 +264,35 @@ fn start(desktop: &Rc<Desktop>, id: &str, action: Removal) {
             .removing
             .borrow_mut()
             .retain(|w, _| !ids.contains(w));
-        match result {
-            Ok(Ok(state)) => {
-                desktop.merge(jam_client::endpoint::of(&id), state);
+        let mut errors = Vec::new();
+        if let Ok(results) = result {
+            for (id, result) in results {
+                match result {
+                    Ok(state) => desktop.merge(jam_client::endpoint::of(&id), state),
+                    Err(e)
+                        if !batch
+                            && matches!(action, Removal::Delete { force: false })
+                            && e.to_string().contains("local changes") =>
+                    {
+                        delete(&desktop, &id, true)
+                    }
+                    Err(e) if batch => {
+                        let state = desktop.layout.borrow();
+                        let name = state
+                            .workspaces
+                            .iter()
+                            .find(|w| w.id == id)
+                            .map_or(id.as_str(), |w| w.name.as_str());
+                        errors.push(format!("{name} — {e}"));
+                    }
+                    Err(e) => errors.push(e.to_string()),
+                }
             }
-            Ok(Err(e))
-                if matches!(action, Removal::Delete { force: false })
-                    && e.to_string().contains("local changes") =>
-            {
-                delete(&desktop, &id, true);
-            }
-            Ok(Err(e)) => desktop.error(&e.to_string()),
-            Err(_) => desktop.error("Could not confirm workspace removal"),
+        } else {
+            errors.push("Could not confirm workspace removal".into());
+        }
+        if !errors.is_empty() {
+            desktop.error(&errors.join("\n"));
         }
         desktop.select(Selection::Keep);
         for id in &ids {

@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Store {
-  func addCoordinator(_ workspace: String, provider: String) {
+  func addCoordinator(_ workspace: String, provider: String, openWhenReady: Bool = true) {
     guard config?.enabledAgents.contains(provider) != false,
       workspaces.first(where: { $0.id == workspace })?.hasCoordinator == false,
       startingCoordinators.insert(workspace).inserted
@@ -19,7 +19,7 @@ extension Store {
           let state = content["State"] as? [String: Any]
         {
           self.apply(state, endpoint: endpoint)
-          self.openCoordinator(workspace)
+          if openWhenReady { self.openCoordinator(workspace) }
         } else {
           self.error = result["error"] as? String ?? "Could not create coordinator"
         }

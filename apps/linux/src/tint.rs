@@ -131,13 +131,45 @@ pub struct Menu {
     pub swatch: Option<gio::BytesIcon>,
 }
 pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) -> Menu {
+    build_menu(desktop, id, shared, tab, None)
+}
+
+pub fn batch_menu(desktop: &Rc<Desktop>, batch: crate::sidebar::Batch) -> Menu {
+    build_menu(desktop, "", None, false, Some(batch))
+}
+
+fn build_menu(
+    desktop: &Rc<Desktop>,
+    id: &str,
+    shared: Option<&str>,
+    tab: bool,
+    batch: Option<crate::sidebar::Batch>,
+) -> Menu {
     let model = gio::Menu::new();
     let group = gio::SimpleActionGroup::new();
     let enabled = desktop
         .sidebar
         .supports(jam_client::endpoint::of(id), "tab_appearance")
         || !tab;
-    let color = if tab {
+    let mut mixed = false;
+    let color = if let Some(batch) = &batch {
+        let colors: BTreeSet<_> = batch
+            .targets
+            .iter()
+            .map(|w| {
+                desktop
+                    .tints
+                    .value(&w.id, w.tint.as_deref())
+                    .map(|color| color.to_ascii_uppercase())
+            })
+            .collect();
+        mixed = colors.len() > 1;
+        if mixed {
+            None
+        } else {
+            colors.into_iter().next().flatten()
+        }
+    } else if tab {
         shared.filter(|v| valid(v)).map(str::to_owned)
     } else {
         desktop.tints.value(id, shared)
@@ -145,7 +177,13 @@ pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) ->
     let current_swatch = color.as_deref().map(swatch);
     let chosen = color
         .clone()
-        .unwrap_or_else(|| "default".into())
+        .unwrap_or_else(|| {
+            if mixed {
+                "mixed".into()
+            } else {
+                "default".into()
+            }
+        })
         .to_ascii_uppercase();
     let select = gio::SimpleAction::new_stateful(
         "select",
@@ -163,27 +201,44 @@ pub fn menu(desktop: &Rc<Desktop>, id: &str, shared: Option<&str>, tab: bool) ->
                     tab: id.clone(),
                     color,
                 });
-            } else if desktop
-                .layout
-                .borrow()
-                .workspaces
-                .iter()
-                .any(|w| w.id == id)
-                && desktop
-                    .sidebar
-                    .supports(jam_client::endpoint::of(&id), "workspace_appearance")
-            {
-                desktop.request(Request::TintWorkspace {
-                    workspace: id.clone(),
-                    color,
-                });
-            } else {
-                let mut next = desktop.tints.local.borrow().clone();
-                if valid(&color) {
-                    next.insert(id.clone(), color);
-                } else {
-                    next.remove(&id);
+                return;
+            }
+            let ids = if let Some(batch) = &batch {
+                if !batch.valid(&desktop) {
+                    desktop.error("The selected workspaces changed or became unavailable.");
+                    return;
                 }
+                batch
+                    .targets
+                    .iter()
+                    .map(|w| w.id.as_str())
+                    .collect::<Vec<_>>()
+            } else {
+                vec![id.as_str()]
+            };
+            let mut next = desktop.tints.local.borrow().clone();
+            for id in ids {
+                if desktop
+                    .layout
+                    .borrow()
+                    .workspaces
+                    .iter()
+                    .any(|w| w.id == id)
+                    && desktop
+                        .sidebar
+                        .supports(jam_client::endpoint::of(id), "workspace_appearance")
+                {
+                    desktop.request(Request::TintWorkspace {
+                        workspace: id.into(),
+                        color: color.clone(),
+                    });
+                } else if valid(&color) {
+                    next.insert(id.into(), color.clone());
+                } else {
+                    next.remove(id);
+                }
+            }
+            if next != *desktop.tints.local.borrow() {
                 let result = serde_json::to_vec(&next)
                     .map_err(anyhow::Error::from)
                     .and_then(|bytes| {

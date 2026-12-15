@@ -40,6 +40,7 @@ struct WorkspaceTint {
 
 enum TintTarget {
   case sidebar(String)
+  case batch(WorkspaceBatch)
   case tab(String)
 }
 
@@ -62,13 +63,21 @@ extension Store {
   private func setTint(_ hex: String?, target: TintTarget) {
     switch target {
     case .sidebar(let id): setTint(hex, for: id)
+    case .batch(let batch):
+      guard validate(batch, for: .tint) else { return }
+      for workspace in batch.members { setTint(hex, for: workspace.id) }
     case .tab(let id): request(["TintTab": ["tab": id, "color": hex ?? "default"]])
     }
   }
   func tintEntry(for target: TintTarget) -> NSMenuItem {
     let entry = NSMenuItem(title: "Tint", action: nil, keyEquivalent: "")
     let value: String?
+    var mixed = false
     switch target {
+    case .batch(let batch):
+      let colors = Set(batch.members.map { workspaceTintValue($0.id)?.uppercased() })
+      mixed = colors.count > 1
+      value = mixed ? nil : (colors.first ?? nil)
     case .sidebar(let id): value = workspaceTintValue(id)
     case .tab(let id):
       value = workspaces.lazy.compactMap { $0.tabs.first { $0.id == id } }.first?.tint
@@ -84,7 +93,7 @@ extension Store {
     menu.autoenablesItems = false
     entry.submenu = menu
     let reset = SidebarMenuItem(title: "Default") { self.setTint(nil, target: target) }
-    reset.state = color == nil ? .on : .off
+    reset.state = color == nil && !mixed ? .on : .off
     menu.addItem(reset)
     for preset in WorkspaceTint.presets {
       let item = SidebarMenuItem(title: preset.name) { self.setTint(preset.hex, target: target) }
