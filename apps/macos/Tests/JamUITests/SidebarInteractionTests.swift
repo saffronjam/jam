@@ -55,6 +55,7 @@ struct SidebarInteractionTests: App {
     try await Task.sleep(for: .milliseconds(300))
     let outline = TerminalSwitchTests.sidebar(in: window)
     let parent = outline.coordinator!.items[":jam"]!
+    try checkRollback(outline, parent: parent)
     try checkScrolledSelection(outline, item: parent)
     var ancestor: NSView? = outline
     while ancestor != nil && !(ancestor is NSSplitView) { ancestor = ancestor?.superview }
@@ -123,6 +124,49 @@ struct SidebarInteractionTests: App {
         schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
       try await checkTitleBar(window)
     }
+  }
+
+  @MainActor private func checkRollback(_ outline: WorkspaceOutline, parent: WorkspaceSidebar.Item)
+    throws
+  {
+    let coordinator = outline.coordinator!
+    let index = store.workspaces.firstIndex { $0.id == "jam" }!
+    let original = store.workspaces[index].coordinator
+    for extra in [WorkspaceCoordinator(id: "test", pane: "test-agent", provider: "codex"), nil] {
+      store.workspaces[index].coordinator = extra
+      coordinator.update(outline)
+      outline.expandItem(parent)
+      let children = parent.children
+      let worktrees = children.filter { !$0.isCoordinator }
+      try require(worktrees.count == 18 && children.count == (extra == nil ? 18 : 19),
+        "Missing worktree fixture or Coordinator")
+      let first = outline.row(forItem: parent) + 1
+      func check(_ expected: [WorkspaceSidebar.Item]) throws {
+        for (i, item) in expected.enumerated() {
+          try require(outline.item(atRow: first + i) as? WorkspaceSidebar.Item === item
+            && outline.row(forItem: item) == first + i, "Outline diverged at slot \(i)")
+        }
+      }
+      for from in worktrees.indices {
+        for to in worktrees.indices where from != to {
+          let source = worktrees[from]
+          coordinator.previewMove(source, to: to, outline: outline)
+          var expected = worktrees
+          expected.insert(expected.remove(at: from), at: to)
+          try check(children.filter(\.isCoordinator) + expected)
+          coordinator.finishMove(commit: false, source: source, outline: outline)
+          try check(children)
+        }
+      }
+      if extra != nil {
+        try require(outline.dropWorkspace(at: first, source: "pane") == nil,
+          "Coordinator accepted a pane drop")
+      }
+      try require(outline.dropWorkspace(at: first + 1, source: "remote|pane") == nil,
+        "Cross-machine drop was accepted")
+    }
+    store.workspaces[index].coordinator = original
+    coordinator.update(outline)
   }
 
   @MainActor private func checkScrolledSelection(

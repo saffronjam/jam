@@ -1480,6 +1480,8 @@ fn tab_moves_preserve_live_processes_and_validate_destination() {
         panic!()
     };
     assert!(moved.workspaces[0].tabs.is_empty());
+    assert_eq!(moved.workspaces[0].active_pane, None);
+    assert_eq!(moved.workspaces[1].active_pane.as_ref(), Some(&pane));
     assert_eq!(moved.workspaces[1].tabs[0].id, tab);
     assert_eq!(
         moved.panes.iter().find(|p| p.id == pane).unwrap().workspace,
@@ -1871,6 +1873,53 @@ fn upgrade_guard_rejects_active_panes_and_new_work_after_drain() {
         d.request(Request::NewWorkspace {
             path: d.dir.path().display().to_string()
         }),
+        Message::Error(_)
+    ));
+}
+
+#[test]
+fn guarded_moves_ignore_metadata_but_reject_intervening_layout_changes() {
+    let d = Daemon::start();
+    let initial = d.create();
+    let w = &initial.workspaces[0];
+    let Message::State(start) = d.request(Request::NewTab {
+        workspace: w.id.clone(),
+    }) else {
+        panic!("could not add tab")
+    };
+    let guard = |revision, index| Request::Guarded {
+        revision,
+        request: Box::new(Request::MoveTab {
+            tab: w.tabs[0].id.clone(),
+            workspace: w.id.clone(),
+            index,
+        }),
+    };
+    let original = &initial.panes[0].id;
+    let other = &start.panes[1].id;
+    for id in [other, original] {
+        d.request(Request::FocusPane { pane: id.clone() });
+    }
+    d.send(original, "printf '\\033]2;updated title\\007'\r");
+    d.until(|| d.state().panes.iter().any(|p| p.title == "updated title"));
+    assert!(d.state().revision > start.revision);
+    let Message::State(moved) = d.request(guard(start.revision, 1)) else {
+        panic!("focus and title updates must not cancel a drag")
+    };
+    assert_eq!(moved.workspaces[0].tabs[1].id, w.tabs[0].id);
+    assert!(matches!(
+        d.request(guard(start.revision, 0)),
+        Message::Error(_)
+    ));
+    assert!(matches!(d.request(guard(u64::MAX, 0)), Message::Error(_)));
+    assert_eq!(d.state().workspaces[0].tabs[1].id, w.tabs[0].id);
+    assert!(matches!(
+        d.request(guard(moved.revision, 0)),
+        Message::State(_)
+    ));
+    // Even when the order is back to the original, an older gesture is stale.
+    assert!(matches!(
+        d.request(guard(start.revision, 1)),
         Message::Error(_)
     ));
 }

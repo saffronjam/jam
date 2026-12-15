@@ -306,6 +306,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
                 || previousChildren[item.key]?.isEmpty == true)
             { outline.animator().expandItem(item) }
           }
+          verifyRows(in: outline, expanded: expanded)
           // Git metadata can change a row from one line to two after restart.
           // Resolve its new height before creating the replacement cell. Metadata
           // updates must not inherit the insertion/reordering animation above.
@@ -395,6 +396,38 @@ struct WorkspaceSidebar: NSViewRepresentable {
         outline.deselectAll(nil)
       }
     }
+    /// Only reload a branch if the native outline lost track of an item during
+    /// a sequence of animated updates. Selection is reapplied by update(_:).
+    private func verifyRows(in outline: NSOutlineView, expanded: Set<String>) {
+      var index = 0
+      var damaged: [Item] = []
+      func visit(_ children: [Item]) -> Bool {
+        for child in children {
+          guard index < outline.numberOfRows, outline.item(atRow: index) as? Item === child else {
+            return false
+          }
+          index += 1
+          if outline.isItemExpanded(child) {
+            damaged.append(child)
+            if !visit(child.children) { return false }
+            damaged.removeLast()
+          }
+        }
+        return true
+      }
+      guard !visit(roots) || index != outline.numberOfRows else { return }
+      let origin = outline.visibleRect.origin
+      if let branch = damaged.last {
+        outline.reloadItem(branch, reloadChildren: true)
+      } else {
+        outline.reloadData()
+      }
+      for item in activeItems where expanded.contains(item.key) && !item.children.isEmpty {
+        outline.expandItem(item)
+      }
+      outline.scroll(origin)
+    }
+
     private func reconcile(
       _ desired: [Item], children: [String: [Item]], parent: Item?, outline: NSOutlineView
     ) {
@@ -418,8 +451,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
             at: IndexSet(integer: index), inParent: parent,
             withAnimation: [.effectFade, .slideDown])
         case .move(let from, let to):
-          let offset = parent?.children.filter(\.isCoordinator).count ?? 0
-          outline.moveItem(at: from + offset, inParent: parent, to: to + offset, inParent: parent)
+          // Unlike the drag preview, these edits already include the Coordinator row.
+          outline.moveItem(at: from, inParent: parent, to: to, inParent: parent)
         }
       }
       for item in desired {
@@ -564,7 +597,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       else { return }
       updating = true
       NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0.22
+        context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22
         context.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
         outline.beginUpdates()
         if let parent {
@@ -581,12 +614,13 @@ struct WorkspaceSidebar: NSViewRepresentable {
       }
       updating = false
     }
-    func finishMove(commit: Bool, source: Item?, outline: NSOutlineView) {
+    func finishMove(commit: Bool, source: Item?, outline: WorkspaceOutline) {
       let ids = activeItems.filter { !$0.isCoordinator }.compactMap { $0.workspace?.id }
-      guard commit, let sourceID = source?.workspace?.id ?? source?.children.first?.workspace?.id
+      guard commit, let drag = outline.drag, let sourceID = source?.workspace?.id
       else {
         store.reorderingWorkspaces = false
         store.workspaceOrderGeneration &+= 1
+        outline.drag?.restore(in: store)
         signature = "<cancelled-drag>"
         update(outline)
         return
@@ -598,8 +632,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
       store.reorderingWorkspaces = false
       store.workspaceOrderGeneration &+= 1
       signature = "<moved>"
+      if ordered == original.map(\.id).filter({ WorkspaceSelection.endpoint(of: $0) == endpoint }) {
+        update(outline)
+        return
+      }
       let accepted = store.submitLayout(
-        ["ReorderWorkspaces": ["workspaces": ordered]], endpoint: endpoint,
+        ["ReorderWorkspaces": ["workspaces": ordered]], endpoint: endpoint, drag: drag,
         preview: { layout in
           let current = layout.filter { WorkspaceSelection.endpoint(of: $0.id) == endpoint }
           guard Set(current.map(\.id)) == Set(ordered) else { return false }
@@ -613,7 +651,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
           }
           return true
         })
-      if !accepted { update(outline) }
+      if !accepted {
+        drag.restore(in: store)
+        update(outline)
+      }
     }
     func beginRename(_ item: Item, outline: NSOutlineView) {
       guard editing == nil, !item.isCoordinator, let workspace = item.workspace,
@@ -773,7 +814,18 @@ struct WorkspaceSidebar: NSViewRepresentable {
 }
 final class WorkspaceOutline: NSOutlineView {
   weak var coordinator: WorkspaceSidebar.Coordinator?
+  var drag: LayoutDrag?
   var dragOrigin: NSEvent?
+
+  func dropWorkspace(at row: Int, source: String) -> Workspace? {
+    guard row >= 0, row < numberOfRows, let store = coordinator?.store,
+      let item = item(atRow: row) as? WorkspaceSidebar.Item, !item.isCoordinator,
+      let id = item.workspace?.id, !store.isWorkspacePending(id),
+      WorkspaceSelection.endpoint(of: source) == WorkspaceSelection.endpoint(of: id)
+    else { return nil }
+    return store.projectedWorkspaces.first { $0.id == id }
+  }
+
   var draggedItem: WorkspaceSidebar.Item?
   var isReordering = false
   var reorderSession: ReorderSession?
@@ -894,6 +946,9 @@ final class WorkspaceOutline: NSOutlineView {
       return
     }
     reorderSession = nil
+    if let store = coordinator?.store, let workspace = item.workspace {
+      drag = LayoutDrag(store, id: workspace.id)
+    }
     dragOrigin = item.isCoordinator ? nil : event
     draggedItem = item.isCoordinator ? nil : item
     if selectedRow == row, let workspace = item.workspace {
@@ -903,6 +958,12 @@ final class WorkspaceOutline: NSOutlineView {
       selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
     }
   }
+  private var escapeMonitor: Any?
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    if newWindow == nil { endDrag(commit: false) }
+    super.viewWillMove(toWindow: newWindow)
+  }
+  @objc private func cancelDrag() { endDrag(commit: false) }
   override func mouseDragged(with event: NSEvent) {
     guard let coordinator, let origin = dragOrigin, let source = draggedItem else { return }
     if !isReordering {
@@ -922,6 +983,14 @@ final class WorkspaceOutline: NSOutlineView {
       coordinator.store.reorderingWorkspaces = true
       coordinator.store.workspaceOrderGeneration &+= 1
       isReordering = true
+      drag?.recordPreview(in: coordinator.store)
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(cancelDrag), name: NSWindow.didResignKeyNotification, object: window)
+      escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        guard event.keyCode == 53 else { return event }
+        self?.cancelDrag()
+        return nil
+      }
     }
     if let destination = reorderSession?.destination(
       at: convert(event.locationInWindow, from: nil).y)
@@ -930,12 +999,18 @@ final class WorkspaceOutline: NSOutlineView {
     }
   }
   override func mouseUp(with event: NSEvent) {
+    endDrag(commit: visibleRect.contains(convert(event.locationInWindow, from: nil)))
+  }
+  private func endDrag(commit: Bool) {
+    if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+    escapeMonitor = nil
     if isReordering {
-      let point = convert(event.locationInWindow, from: nil)
-      coordinator?.finishMove(
-        commit: visibleRect.contains(point), source: draggedItem, outline: self)
+      isReordering = false
+      NotificationCenter.default.removeObserver(
+        self, name: NSWindow.didResignKeyNotification, object: window)
+      coordinator?.finishMove(commit: commit, source: draggedItem, outline: self)
     }
-    isReordering = false
+    drag = nil
     reorderSession = nil
     dragOrigin = nil
     draggedItem = nil

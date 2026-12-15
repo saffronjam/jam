@@ -7,7 +7,7 @@ use std::{path::Path, rc::Rc};
 
 #[derive(Clone, glib::Boxed)]
 #[boxed_type(name = "JamDraggedPane")]
-struct DraggedPane(String);
+struct DraggedPane(String, crate::window::LayoutDrag);
 
 fn fits_split(width: i32, height: i32, down: bool) -> bool {
     // Same leaf size and divider as the macOS SplitLayout.
@@ -340,17 +340,26 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
     let source = gtk::DragSource::builder()
         .actions(gdk::DragAction::MOVE)
         .build();
-    source.set_content(Some(&gdk::ContentProvider::for_value(
-        &DraggedPane(id.into()).to_value(),
-    )));
+    let source_id = id.to_owned();
+    let pending = Rc::new(std::cell::RefCell::new(None));
     handle.set_cursor_from_name(Some("grab"));
     let hot = std::rc::Rc::new(std::cell::Cell::new(16.));
     source.connect_prepare(glib::clone!(
         #[strong]
         hot,
-        move |s, x, _| {
+        #[strong]
+        pending,
+        #[weak]
+        desktop,
+        #[upgrade_or]
+        None,
+        move |_, x, _| {
             hot.set(x);
-            s.content()
+            let drag = desktop.begin_drag(&source_id)?;
+            pending.replace(Some(drag.clone()));
+            Some(gdk::ContentProvider::for_value(
+                &DraggedPane(source_id.clone(), drag).to_value(),
+            ))
         }
     ));
     source.connect_drag_begin(glib::clone!(
@@ -371,7 +380,6 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
             target.set_opacity(0.65);
         }
     ));
-    let origin = id.to_string();
     source.connect_drag_end(glib::clone!(
         #[weak]
         target,
@@ -379,8 +387,10 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
         desktop,
         move |_, drag, _| {
             target.set_opacity(1.);
-            if drag.selected_action().is_empty() {
-                desktop.select(crate::session::Selection::Pane(origin.clone()));
+            if let Some(layout) = pending.take()
+                && drag.selected_action().is_empty()
+            {
+                desktop.cancel_drag(&layout);
             }
         }
     ));
@@ -427,7 +437,7 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
         #[upgrade_or]
         false,
         move |_, value, x, y| {
-            let Ok(DraggedPane(source)) = value.get() else {
+            let Ok(DraggedPane(source, drag)) = value.get() else {
                 return false;
             };
             target.imp().docking.set(None);
@@ -435,14 +445,16 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
             if source == id || jam_client::endpoint::of(&source) != jam_client::endpoint::of(&id) {
                 return false;
             }
-            desktop.request(Request::MovePane {
-                pane: source,
-                destination: PaneDestination::Pane {
-                    pane: id.clone(),
-                    placement: placement(&target, x, y),
+            desktop.commit_drag(
+                drag,
+                Request::MovePane {
+                    pane: source,
+                    destination: PaneDestination::Pane {
+                        pane: id.clone(),
+                        placement: placement(&target, x, y),
+                    },
                 },
-            });
-            true
+            )
         }
     ));
     target.add_controller(drop);
@@ -523,17 +535,19 @@ pub fn dock_destination(
         #[upgrade_or]
         false,
         move |_, value, _, _| {
-            let Ok(DraggedPane(pane)) = value.get() else {
+            let Ok(DraggedPane(pane, drag)) = value.get() else {
                 return false;
             };
             if jam_client::endpoint::of(&pane) != jam_client::endpoint::of(&id) {
                 return false;
             }
-            desktop.request(Request::MovePane {
-                pane,
-                destination: destination.clone(),
-            });
-            true
+            desktop.commit_drag(
+                drag,
+                Request::MovePane {
+                    pane,
+                    destination: destination.clone(),
+                },
+            )
         }
     ));
     view.add_controller(target);

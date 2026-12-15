@@ -1015,7 +1015,7 @@ struct WorktreeListFixture: View {
     assert(store.visiblePaneIDs == [survivor] && store.focus == survivor)
     var visits = 0
     let probe = LayoutEdit(
-      endpoint: "", request: [:],
+      endpoint: "", request: [:], drag: nil,
       preview: { _ in
         visits += 1
         return true

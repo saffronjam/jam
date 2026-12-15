@@ -4,6 +4,7 @@ use jam_client::endpoint;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 struct Drag {
+    layout: crate::window::LayoutDrag,
     source: String,
     blocks: Vec<std::ops::Range<usize>>,
     before: Vec<gtk::ListBoxRow>,
@@ -174,7 +175,11 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                     center
                 })
                 .collect();
+            let Some(layout) = desktop.begin_drag(&row.widget_name()) else {
+                return;
+            };
             state.replace(Some(Drag {
+                layout,
                 source: row.widget_name().into(),
                 source_center: other_centers.remove(index),
                 other_centers,
@@ -210,6 +215,7 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
             let index = drag.destination(dy);
             if index != drag.index {
                 if !drag.matches_list(&list) {
+                    desktop.cancel_drag(&drag.layout);
                     state.take();
                     list.set_cursor_from_name(None);
                     return;
@@ -231,11 +237,16 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
         move |gesture, dx, dy| {
             list.set_cursor_from_name(None);
             let Some(drag) = state.take() else { return };
-            if !drag.claimed || !drag.matches_list(&list) {
+            if !drag.claimed {
+                return;
+            }
+            if !drag.matches_list(&list) {
+                desktop.cancel_drag(&drag.layout);
                 return;
             }
             let Some((x, y)) = gesture.start_point() else {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
                 return;
             };
             if !list.contains(x + dx, y + dy)
@@ -243,6 +254,7 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 || !desktop.removing.borrow().is_empty()
             {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
                 return;
             }
             if drag.index == drag.origin {
@@ -274,10 +286,15 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 })
                 .collect();
             drop(layout);
-            desktop.reorder_workspaces(workspaces);
+            desktop.commit_drag(
+                drag.layout,
+                jam_core::Request::ReorderWorkspaces { workspaces },
+            );
         }
     ));
     drag.connect_cancel(glib::clone!(
+        #[weak]
+        desktop,
         #[weak]
         list,
         move |_, _| {
@@ -287,6 +304,7 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 && drag.matches_list(&list)
             {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
             }
         }
     ));

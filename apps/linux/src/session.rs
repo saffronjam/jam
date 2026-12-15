@@ -12,7 +12,7 @@ use std::{
     },
 };
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub enum Selection {
     Keep,
     Workspace(String),
@@ -25,10 +25,19 @@ pub enum Event {
     Error(String),
     StartFailed(String),
     CreateFailed(String),
-    ReorderFailed(String),
+}
+
+pub struct DragReply {
+    pub layout: Option<State>,
+    pub error: Option<String>,
 }
 
 enum Action {
+    Drag {
+        endpoint: String,
+        request: Request,
+        reply: futures_channel::oneshot::Sender<DragReply>,
+    },
     RetryStart,
     Request(Request),
     Restart {
@@ -111,14 +120,29 @@ impl Session {
                                 | Request::Split { .. }
                         )
                     );
-                    let reordering = matches!(
-                        &action,
-                        Action::Request(
-                            Request::ReorderWorkspaces { .. } | Request::MoveTab { .. }
-                        )
-                    );
                     let result = match action {
                         Action::RetryStart => continue,
+                        Action::Drag {
+                            endpoint,
+                            request,
+                            reply,
+                        } => {
+                            let call = |request| {
+                                jam_client::endpoint::call(&endpoint, request).and_then(state)
+                            };
+                            let result = match call(request) {
+                                Ok(layout) => DragReply {
+                                    layout: Some(layout),
+                                    error: None,
+                                },
+                                Err(error) => DragReply {
+                                    layout: call(Request::State).ok(),
+                                    error: Some(format!("{error:#}")),
+                                },
+                            };
+                            let _ = reply.send(result);
+                            continue;
+                        }
                         Action::Restart { pane, agent, reply } => {
                             let _ = reply.send(restart(&pane, agent));
                             continue;
@@ -177,7 +201,6 @@ impl Session {
                         Err(_) if local_observation && restarting.load(Ordering::Acquire) => {
                             continue;
                         }
-                        Err(e) if reordering => Event::ReorderFailed(format!("{e:#}")),
                         Err(e) if creating => Event::CreateFailed(format!("{e:#}")),
                         Err(e) => Event::Error(format!("{e:#}")),
                     };
@@ -217,6 +240,20 @@ impl Session {
 
     pub fn send(&self, request: Request) -> Result<()> {
         self.enqueue(Action::Request(request))
+    }
+
+    pub fn drag(
+        &self,
+        endpoint: String,
+        request: Request,
+    ) -> Result<futures_channel::oneshot::Receiver<DragReply>> {
+        let (reply, result) = futures_channel::oneshot::channel();
+        self.enqueue(Action::Drag {
+            endpoint,
+            request,
+            reply,
+        })?;
+        Ok(result)
     }
 
     pub fn restart(

@@ -43,6 +43,7 @@ extension Store {
         "Tab moving requires the updated daemon. Finish active work before restarting the daemon."
       return false
     }
+    tabDrag = LayoutDrag(self, id: id)
     draggingTab = id
     return true
   }
@@ -51,25 +52,31 @@ extension Store {
     tabDragIndex = index  // ChipRow animates each neighbour using its Reduce Motion setting.
   }
   func cancelTabDrag() {
+    tabDrag = nil
     draggingTab = nil
     tabDragIndex = nil
     focusTerminal()
   }
   func finishTabDrag() -> Bool {
-    guard let id = draggingTab,
-      let owner = workspaces.first(where: { $0.tabs.contains { $0.id == id } }),
+    guard let id = draggingTab, let drag = tabDrag,
+      let owner = projectedWorkspaces.first(where: { $0.tabs.contains { $0.id == id } }),
       let target = projectedWorkspaces.first(where: { $0.id == owner.id }),
       let index = target.tabs.firstIndex(where: { $0.id == id })
     else { return false }
     let workspace = owner.id
+    tabDrag = nil
     draggingTab = nil
     tabDragIndex = nil
     let endpoint = WorkspaceSelection.endpoint(of: id)
     guard WorkspaceSelection.endpoint(of: workspace) == endpoint else { return false }
     let accepted = submitLayout(
       ["MoveTab": ["tab": id, "workspace": workspace, "index": index]], endpoint: endpoint,
+      drag: drag,
       preview: { OptimisticLayout.moveTab(id, into: workspace, at: index, in: &$0) })
-    if accepted { select(workspace, tab: id) }
+    if accepted {
+      select(workspace, tab: id)
+      drag.recordPreview(in: self)
+    }
     return accepted
   }
 

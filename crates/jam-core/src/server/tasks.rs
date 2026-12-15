@@ -465,7 +465,7 @@ fn ensure_checkout(server: &Arc<Mutex<Server>>, op: &Launch, branch: &str) -> Re
             Some(identity),
         )?;
         s.state.revision += 1;
-        save(&s)?;
+        save(&mut s)?;
     }
     Ok(())
 }
@@ -588,7 +588,7 @@ fn drive(server: &Arc<Mutex<Server>>, board: &mut Board, op: &mut Launch) -> Res
     }
     s.agents = board.agents()?;
     s.state.revision += 1;
-    save(&s)?;
+    save(&mut s)?;
     request(
         &mut s,
         Request::Restart {

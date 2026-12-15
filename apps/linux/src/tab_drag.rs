@@ -6,6 +6,7 @@ use std::{
 };
 
 struct Drag {
+    layout: crate::window::LayoutDrag,
     desktop: Weak<Desktop>,
     tab: String,
     workspace: String,
@@ -28,6 +29,7 @@ struct Drag {
 
 impl Drag {
     fn new(desktop: &Rc<Desktop>, button: &gtk::Button, tab: &str, x: f64) -> Option<Self> {
+        let drag = desktop.begin_drag(tab)?;
         let slot = button.ancestor(gtk::Revealer::static_type())?;
         let row = slot.parent()?.downcast::<gtk::Box>().ok()?;
         let slots: Vec<_> =
@@ -93,6 +95,7 @@ impl Drag {
         preview_layer.put(&chip, f64::from(bounds.x()), f64::from(bounds.y()));
         overlay.add_overlay(&preview_layer);
         Some(Self {
+            layout: drag,
             desktop: Rc::downgrade(desktop),
             tab: tab.into(),
             workspace: workspace.id.clone(),
@@ -183,7 +186,12 @@ impl Drag {
             && self.current()
             && let Some(desktop) = self.desktop.upgrade()
         {
-            desktop.move_tab(&self.tab, &self.workspace, self.index.get());
+            desktop.move_tab(
+                self.layout.clone(),
+                &self.tab,
+                &self.workspace,
+                self.index.get(),
+            );
         }
     }
 

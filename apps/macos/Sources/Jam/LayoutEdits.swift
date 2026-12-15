@@ -1,9 +1,48 @@
 import SwiftUI
 
+/// A drag is relative to the tree the user grabbed. A later poll must never
+/// silently rebase its indices onto a different tree or a restarted server.
+final class LayoutDrag {
+  let endpoint: String
+  let revision: UInt64?
+  let incarnation: String?
+  let connection: UInt64
+  typealias Selection = (workspace: String, tab: String, pane: String, surface: WorkspaceSurface)
+  private let selection: Selection
+  private var preview: Selection?
+
+  func recordPreview(in store: Store) {
+    preview = (store.selected, store.tab, store.focus, store.surface)
+  }
+
+  init(_ store: Store, id: String) {
+    endpoint = WorkspaceSelection.endpoint(of: id)
+    revision = store.stateRevisions[endpoint]
+    incarnation = store.serverIncarnations[endpoint]
+    connection = store.remoteConnectionGenerations[endpoint, default: 0]
+    selection = (store.selected, store.tab, store.focus, store.surface)
+  }
+
+  func isCurrent(in store: Store, endpoint: String) -> Bool {
+    self.endpoint == endpoint && store.serverIncarnations[endpoint] == incarnation
+      && store.remoteConnectionGenerations[endpoint, default: 0] == connection
+  }
+
+  func restore(in store: Store) {
+    if let preview, preview != (store.selected, store.tab, store.focus, store.surface) { return }
+    guard let workspace = store.projectedWorkspaces.first(where: { $0.id == selection.workspace })
+    else { return }
+    let surface = selection.surface == .coordinator && !workspace.hasCoordinator
+      ? WorkspaceSurface.terminals : selection.surface
+    store.select(selection.workspace, tab: selection.tab, pane: selection.pane, surface: surface)
+  }
+}
+
 struct LayoutEdit {
   let id = UUID()
   let endpoint: String
   let request: [String: Any]
+  let drag: LayoutDrag?
   let preview: (inout [Workspace]) -> Bool
   let complete: ([String: Any]) -> Void
 }
@@ -26,7 +65,7 @@ extension Store {
 
   @discardableResult
   func submitLayout(
-    _ request: [String: Any], endpoint: String,
+    _ request: [String: Any], endpoint: String, drag: LayoutDrag? = nil,
     preview: @escaping (inout [Workspace]) -> Bool,
     complete: @escaping ([String: Any]) -> Void = { _ in }
   ) -> Bool {
@@ -36,10 +75,14 @@ extension Store {
       error = "The machine is unavailable"
       return false
     }
+    guard drag?.isCurrent(in: self, endpoint: endpoint) != false else {
+      error = "Machine changed during the drag. Try again."
+      return false
+    }
     var layout = projectedWorkspaces
     guard preview(&layout) else { return false }
     let edit = LayoutEdit(
-      endpoint: endpoint, request: request, preview: preview, complete: complete)
+      endpoint: endpoint, request: request, drag: drag, preview: preview, complete: complete)
     InteractionTiming.event("Layout preview")
     withAnimation(WorkspaceFinder.animation) {
       pendingLayoutEdits.append(edit)
@@ -55,7 +98,8 @@ extension Store {
       let edit = pendingLayoutEdits.first(where: { $0.endpoint == endpoint })
     else { return }
     var layout = workspaces
-    guard edit.preview(&layout), !serverBusy.contains(endpoint),
+    guard edit.drag?.isCurrent(in: self, endpoint: endpoint) != false,
+      edit.preview(&layout), !serverBusy.contains(endpoint),
       endpoint.isEmpty || remoteMessages[endpoint] == "Connected"
     else {
       finishLayoutEdit(edit, reply: ["error": "The layout is no longer available"])
@@ -64,7 +108,7 @@ extension Store {
     sendingLayoutEdits.insert(endpoint)
     let revision =
       capabilitiesByEndpoint[endpoint]?.contains("layout_revision") == true
-      ? stateRevisions[endpoint] : nil
+      ? (edit.drag?.revision ?? stateRevisions[endpoint]) : nil
     let incarnation = serverIncarnations[endpoint]
     let connection = remoteConnectionGenerations[endpoint, default: 0]
     endpointQueue(endpoint).async {
@@ -106,7 +150,10 @@ extension Store {
       if let state = reply["State"] as? [String: Any] {
         apply(state, endpoint: edit.endpoint)
       }
-      if let failure = reply["error"] as? String { error = failure }
+      if let failure = reply["error"] as? String {
+        error = failure
+        edit.drag?.restore(in: self)
+      }
     }
     if (selected, tab) == (before.0, before.1) && !visiblePaneIDs.contains(focus) {
       focus = visiblePaneIDs.first ?? ""
@@ -267,12 +314,12 @@ extension OptimisticLayout {
 }
 
 extension Store {
-  func commitDivider(tab: String, path: [Bool], ratio: Double) {
+  func commitDivider(tab: String, path: [Bool], ratio: Double, drag: LayoutDrag? = nil) {
     guard let current = currentTab, current.id == tab else { return }
     let expected = current.root.ids
     submitLayout(
       ["Ratio": ["tab": tab, "path": path, "ratio": ratio]],
-      endpoint: WorkspaceSelection.endpoint(of: tab),
+      endpoint: WorkspaceSelection.endpoint(of: tab), drag: drag,
       preview: { layout in
         for workspace in layout.indices {
           guard let index = layout[workspace].tabs.firstIndex(where: { $0.id == tab }) else {
