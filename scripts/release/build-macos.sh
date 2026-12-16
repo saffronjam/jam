@@ -22,8 +22,9 @@ package_args=(--release --prebuilt-server)
 if [[ $mode != package ]]; then
   python3 scripts/bootstrap.py
   export PATH="$PWD/.cache/zig:$HOME/.cargo/bin:$PATH"
-  cargo build --release --workspace --locked --lib --bins --example snapshot_fixture "$@"
-  export JAM_NATIVE_LIB_DIR="$PWD/target/release"
+  # The fixture Swift object depends only on the checked-in C header.
+  # Build it alongside Rust and wait for both before linking any variant.
+  swift_pid=
   if [[ $fixture == true ]]; then
     swift_dir=${JAM_FIXTURE_SWIFT_DIR:-"$PWD/build/fixture-swift"}
     mkdir -p "$swift_dir" apps/macos/.build/release
@@ -32,7 +33,18 @@ if [[ $mode != package ]]; then
       printf 'module CJam { header "%s/apps/macos/Sources/CJam/include/jam.h" export * }\n' "$PWD" > "$swift_dir/module.modulemap"
       xcrun swiftc "${flags[@]}" -swift-version 5 -parse-as-library -whole-module-optimization \
         -Onone -module-name Jam -I "$swift_dir" -emit-object apps/macos/Sources/Jam/*.swift \
-        -o "$swift_dir/Jam.o"
+        -o "$swift_dir/Jam.tmp.o" &
+      swift_pid=$!
+      trap 'wait "$swift_pid" || true' EXIT
+    fi
+  fi
+  cargo build --release --workspace --locked --lib --bins --example snapshot_fixture "$@"
+  export JAM_NATIVE_LIB_DIR="$PWD/target/release"
+  if [[ $fixture == true ]]; then
+    if [[ -n $swift_pid ]]; then
+      trap - EXIT
+      wait "$swift_pid"
+      mv "$swift_dir/Jam.tmp.o" "$swift_dir/Jam.o"
     fi
     # Some Command Line Tools releases substitute the minimum OS for the
     # selected SDK in LC_BUILD_VERSION. Pass the pinned SDK to the linker.
