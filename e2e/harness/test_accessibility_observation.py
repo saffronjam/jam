@@ -106,6 +106,25 @@ def test_linux_live_text_query_restarts_the_observation_if_a_widget_disappears()
     assert "Connecting" not in text
 
 
+def test_machine_removal_rechecks_the_desktop_and_registry(tmp_path):
+    profile = Mock(root=tmp_path)
+    (tmp_path / "fixture-ids.json").write_text('{"remote": "removed-id"}')
+    profile.call.return_value = []
+    ui = Desktop("linux", "unused", Mock(), profile)
+    ui.session = Mock()
+    row = Mock()
+    row.is_displayed.return_value = True
+    ui.session.find_elements.side_effect = [
+        WebDriverException("atspi_error: No such interface org.a11y.atspi.Accessible on /dev/jam/a11y/1"),
+        [row],
+        [],
+    ]
+
+    execute(Mock(ui=ui, profile=profile), ("machine_absent", "Fixture"), {})
+    assert ui.session.find_elements.call_count == 3
+    profile.call.assert_called_once_with("remote", "list")
+
+
 def test_linux_reveals_a_clipped_button_before_the_pointer_click(monkeypatch):
     ui = Desktop("linux", "unused", Mock(), Mock())
     ui.session = Mock(page_source="""<application><scroll_pane path="0" states="SHOWING">
