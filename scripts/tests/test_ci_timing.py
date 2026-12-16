@@ -34,6 +34,18 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(report["wall"], 1055)
         self.assertEqual(report["total"], 510)
 
+    def test_cancelled_before_runner_assignment_does_not_count_as_execution(self):
+        report = durations([
+            job("desktop / trust", 0, 10),
+            dict(job("desktop / compile-macos", 15, 901), conclusion="cancelled",
+                 runner_id=0, runner_name="", steps=[]),
+            dict(job("desktop / compile-linux", 15, 80), conclusion="cancelled",
+                 runner_id=123, runner_name="runner", steps=[{"name": "Compile"}]),
+        ])
+        self.assertEqual(report["seconds"], 90)
+        self.assertEqual(report["total"], 90)
+        self.assertEqual(report["path"], ["trust", "compile-linux"])
+
     def test_past_measurements_charge_setup_before_nested_package(self):
         report = durations([
             job("desktop / wayland", 0, 110),
@@ -56,6 +68,16 @@ class TimingTests(unittest.TestCase):
         ])
         self.assertEqual(report["seconds"], 96)
         self.assertEqual(report["path"], ["trust", "servers", "package-macos", "macos-tests", "reconcile"])
+
+    def test_linux_batches_wait_for_the_shared_ssh_peer(self):
+        report = durations([
+            job("desktop / ssh-peer", 5, 120), job("desktop / wayland", 0, 100),
+            job("desktop / package-linux", 15, 55),
+            job("desktop / linux-tests / desktop (1)", 180, 40),
+            job("desktop / reconcile", 250, 8),
+        ])
+        self.assertEqual(report["seconds"], 168)
+        self.assertEqual(report["path"], ["ssh-peer", "linux-tests", "reconcile"])
 
     def test_desktop_build_overlaps_the_clean_guest_boot(self):
         report = durations([

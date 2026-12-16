@@ -16,6 +16,10 @@ def durations(jobs):
     for job in jobs:
         if job["status"] != "completed" or job["conclusion"] == "skipped" or job["name"] == "validation":
             continue
+        # GitHub can set started_at while waiting for a hosted runner,
+        # then cancel the job without ever assigning one.
+        if job["conclusion"] == "cancelled" and not job.get("runner_id") and not job.get("steps"):
+            continue
         start, end = [datetime.fromisoformat(job[key].replace("Z", "+00:00"))
                       for key in ("started_at", "completed_at")]
         seconds = int((end - start).total_seconds())
@@ -43,7 +47,7 @@ def durations(jobs):
         "compile-macos": ("trust",),
         "package-linux": ("compile-linux", "servers"),
         "package-macos": ("compile-macos", "servers"),
-        "linux-tests": ("package-linux", "wayland"),
+        "linux-tests": ("package-linux", "wayland", "ssh-peer"),
         "macos-tests": ("package-macos", "guest"),
         "reconcile": ("linux-tests", "macos-tests"),
     }

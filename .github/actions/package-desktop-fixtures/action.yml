@@ -27,6 +27,14 @@ runs:
     - name: Package and sign the baseline, update and rollback installations
       shell: bash
       run: python3 scripts/e2e/release_fixtures.py package
+    - name: Include the published server once for this platform
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        arch=x86_64
+        if [[ "$RUNNER_OS" == macOS ]]; then arch=aarch64; fi
+        gh release download v0.0.4 --repo saffronjam/jam --pattern "jam-v0.0.4-linux-$arch.tar.gz" --dir build/e2e-input/legacy
     - name: Compress matching regions across the three signed installations
       shell: bash
       run: |

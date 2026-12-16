@@ -5,7 +5,7 @@ set -eu
 python3 e2e/fixtures/build_bundle.py .cache/linux-desktop-bundle \
   --trust .cache/e2e-bundle/trust --releases .cache/e2e-bundle/releases \
   --remote-archive .cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-x86_64.tar.gz \
-  --remote-legacy-archive .cache/previous-server/jam-v0.0.4-linux-x86_64.tar.gz \
+  --remote-legacy-archive .cache/e2e-bundle/releases/legacy/jam-v0.0.4-linux-x86_64.tar.gz \
   --remote-previous-archive .cache/e2e-bundle/releases/previous/jam-previous-linux-x86_64.tar.gz \
   --remote-limited-archive .cache/e2e-bundle/releases/limited/jam-limited-linux-x86_64.tar.gz \
   --remote-next-archive .cache/e2e-bundle/releases/v0.0.5/jam-v0.0.5-linux-x86_64.tar.gz \

@@ -143,6 +143,7 @@ if [[ -n ${JAM_UI_REMOTE_ARCHIVE:-} ]]; then
     "${run[@]}" --user=0 "${mounts[@]}" "${release_mount[@]}" -v "$archive:/mnt/server.tar.gz:ro" --entrypoint python3 "$seat" \
         e2e/fixtures/build_bundle.py /work/build/remote-fixtures --trust /work/build/e2e-trust \
         --remote-archive /mnt/server.tar.gz --peer-socket /run/jam-peer.sock "${extras[@]}" "${release_args[@]}"
+    podman build -t localhost/jam-check-ssh e2e/fixtures/ssh
     peers=(python3 scripts/e2e/with_ssh_peers.py)
     fixture_run=(-e JAM_UI_FIXTURE_BUNDLE=/work/build/remote-fixtures/manifest.json
                  --network host -v '{peer}:/run/jam-peer.sock:ro')

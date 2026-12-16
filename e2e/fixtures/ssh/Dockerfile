@@ -1,7 +1,15 @@
 FROM ubuntu:24.04
 ENV container=docker
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    systemd systemd-sysv dbus-user-session libpam-systemd openssh-server python3 git ca-certificates sudo polkitd \
+# Ubuntu mirrors can replace a package between reading the index and
+# downloading it. Refresh the signed indexes once on a failed download.
+RUN set -eu; export DEBIAN_FRONTEND=noninteractive; \
+    set -- systemd systemd-sysv dbus-user-session libpam-systemd openssh-server python3 git ca-certificates sudo polkitd; \
+    fetch_packages() { \
+        apt-get -o Acquire::http::No-Cache=true --error-on=any update && \
+        apt-get install -y --no-install-recommends --download-only "$@"; \
+    }; \
+    fetch_packages "$@" || fetch_packages "$@"; \
+    apt-get install -y --no-install-recommends --no-download "$@" \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 1001 --shell /bin/bash fixture \
     && echo 'fixture:fixture-local-only' | chpasswd \
