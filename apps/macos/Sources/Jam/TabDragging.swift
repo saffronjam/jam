@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 extension Store {
@@ -128,6 +129,7 @@ struct TabSelectionReveal: NSViewRepresentable, Equatable {
 struct DraggableTab: NSViewRepresentable {
   @Environment(\.jamTheme) private var theme
   let id: String
+  let origin: String
   let title: String
   let selected: Bool
   var tint: NSColor? = nil
@@ -151,7 +153,6 @@ struct DraggableTab: NSViewRepresentable {
     view.tint = tint
     view.editor?.theme = theme
     view.activityStatus = activityStatus
-    view.tabID = id
     view.label.stringValue = title
     view.label.textColor = selected ? .white : theme.foreground
     view.editor?.textColor = view.label.textColor
@@ -167,9 +168,13 @@ struct DraggableTab: NSViewRepresentable {
     view.drop = drop
     view.tintMenu = tintMenu
     view.edit = edit
+    view.bindTab(id, origin: origin)
     if editing && view.editor == nil {
       view.beginRename(rename)
     }
+  }
+  static func dismantleNSView(_ view: TabDragView, coordinator: ()) {
+    view.dismissPendingMenu()
   }
 }
 
@@ -185,7 +190,8 @@ final class TabDragView: NSView {
   }
   var tintMenu: (() -> NSMenuItem)?
   var interactive = true
-  var tabID = ""
+  private(set) var tabID = ""
+  private var pendingMenu: PassthroughSubject<NSMenu, Never>?
   var theme = JamTheme.midnight
   var selected = false
   var tint: NSColor?
@@ -255,9 +261,33 @@ final class TabDragView: NSView {
     if editor != nil { return super.hitTest(point) }
     return super.hitTest(point) == nil ? nil : self
   }
+  // The tab chip keeps its identity while NewTab replaces the placeholder.
+  // Rebuild an open menu only after all callbacks point to the confirmed tab.
+  func bindTab(_ id: String, origin: String) {
+    guard id != tabID else { return }
+    let previous = tabID
+    tabID = id
+    guard let updates = pendingMenu else { return }
+    pendingMenu = nil
+    updates.send(previous == origin && interactive ? tabMenu() : NSMenu())
+  }
+
+  func dismissPendingMenu() {
+    pendingMenu?.send(NSMenu())
+    pendingMenu = nil
+  }
+
   override func menu(for event: NSEvent) -> NSMenu? {
-    guard interactive else { return nil }
-    let menu = NSMenu()
+    interactive ? tabMenu() : nil
+  }
+
+  private func tabMenu() -> NSMenu {
+    let menu = JamLiveMenu()
+    if Store.layoutPlaceholder(tabID) {
+      let updates = PassthroughSubject<NSMenu, Never>()
+      pendingMenu = updates
+      menu.updates = updates.receive(on: DispatchQueue.main).eraseToAnyPublisher()
+    }
     menu.allowsContextMenuPlugIns = false
     menu.autoenablesItems = false
     if let edit, let close {

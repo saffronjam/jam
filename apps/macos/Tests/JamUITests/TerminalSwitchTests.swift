@@ -1606,7 +1606,9 @@ struct WorktreeListFixture: View {
         name, replacementRange: NSRange(location: 0, length: (text.string as NSString).length))
       text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
     }
-    func openTabMenu(_ view: TabDragView, controlClick: Bool = false) throws -> NSMenu {
+    func openTabMenu(_ view: TabDragView, controlClick: Bool = false, keepOpen: Bool = false) throws
+      -> NSMenu
+    {
       RunLoop.current.run(until: Date().addingTimeInterval(0.24))
       let point = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
       let event = NSEvent.mouseEvent(
@@ -1619,7 +1621,7 @@ struct WorktreeListFixture: View {
       try MainActor.assumeIsolated {
         try wait("tab opens the Jam context menu") { JamContextMenu.active != nil }
         menu = JamContextMenu.active!.menu
-        JamContextMenu.active!.dismiss()
+        if !keepOpen { JamContextMenu.active!.dismiss() }
       }
       assert(menu.item(withTitle: "Rename") != nil && menu.item(withTitle: "Close Tab") != nil)
       return menu
@@ -1719,6 +1721,10 @@ struct WorktreeListFixture: View {
       }
       let newView = toolbarTabs(window).first { $0.tabID == placeholder }!
       assert(newView.editor == nil)
+      if index == 0 {
+        let menu = try openTabMenu(newView, keepOpen: true)
+        assert(menu.item(withTitle: "Close Tab")?.isEnabled == false)
+      }
       var ahead = store.workspaces
       let owner = ahead.firstIndex { $0.id == workspace }!
       ahead[owner].tabs.append(Tab(id: "poll-tab", name: initialTitle, root: .leaf("poll-pane")))
@@ -1736,6 +1742,22 @@ struct WorktreeListFixture: View {
           && terminal.pane == store.focus
       }
       created.append(store.tab)
+      if index == 0 {
+        try MainActor.assumeIsolated {
+          try wait("open tab menu enables Close Tab after creation") {
+            JamContextMenu.active?.menu.item(withTitle: "Close Tab")?.isEnabled == true
+          }
+          let menu = JamContextMenu.active!.menu
+          JamContextMenu.active!.dismiss()
+          menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename"))
+          let (_, editor) = try liveEditor("confirmed tab") { newView.editor }
+          editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+          try wait("confirmed tab regains focus after cancelling rename") {
+            newView.editor == nil && store.editingTab == nil
+              && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+          }
+        }
+      }
       assert(newView.editor == nil && store.editingTab == nil && !TerminalInputGate.blocked)
       assert(newView.label.stringValue == initialTitle && store.currentTab?.name == initialTitle)
       let pane = store.focus

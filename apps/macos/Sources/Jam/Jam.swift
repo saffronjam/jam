@@ -1618,7 +1618,7 @@ private struct WorkspaceTitleBar: View {
         let selected = entry.selected
         let tint = entry.tint.flatMap(WorkspaceTint.color)
         DraggableTab(
-          id: id, title: entry.name,
+          id: id, origin: entry.id, title: entry.name,
           selected: selected, tint: tint,
           activityStatus: entry.status,
           editing: store.editingTab == id,
