@@ -108,6 +108,32 @@ def terminal_text(ui, expected, appearance=None):
     wait(rendered, f"actual terminal pixels show {expected!r} in {appearance or 'current'} appearance")
 
 
+_PROBE_COLORS = {"before": (24, 169, 78), "partial": (236, 18, 174), "after": (28, 108, 232)}
+
+
+@lru_cache(maxsize=2)
+def _display_colors(profile):
+    # The probe emits sRGB colors. Transform only the three reference
+    # pixels so color management does not slow down frame sampling.
+    if not profile:
+        return _PROBE_COLORS
+    from PIL import ImageCms
+
+    swatches = Image.new("RGB", (len(_PROBE_COLORS), 1))
+    swatches.putdata(list(_PROBE_COLORS.values()))
+    display = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+    converted = ImageCms.profileToProfile(swatches, ImageCms.createProfile("sRGB"), display)
+    return {name: converted.getpixel((i, 0)) for i, name in enumerate(_PROBE_COLORS)}
+
+
+def _probe_colors(image):
+    counts = image.getcolors(image.width * image.height)
+    palette = _display_colors(image.info.get("icc_profile"))
+    return [name for name, expected in palette.items()
+            if any(count >= 150 and all(abs(a - b) <= 5 for a, b in zip(rgb, expected))
+                   for count, rgb in counts)]
+
+
 def synchronized_frames(jam, mode):
     """Sample real terminal images while an independent PTY program holds output."""
     ui, root = jam.ui, jam.profile.repo
@@ -118,33 +144,13 @@ def synchronized_frames(jam, mode):
     ui.key("ENTER")
     wait(path.exists, "synchronized output program startup")
     take_picture, _ = surface_sampler(ui, "Terminal", "terminal", 0)
-    colors = {"before": (24, 169, 78), "partial": (236, 18, 174), "after": (28, 108, 232)}
-
-    @lru_cache(maxsize=2)
-    def display_colors(profile):
-        # The probe emits sRGB colors. Transform only the three reference
-        # pixels so color management does not slow down frame sampling.
-        if not profile:
-            return colors
-        from PIL import ImageCms
-
-        swatches = Image.new("RGB", (len(colors), 1))
-        swatches.putdata(list(colors.values()))
-        display = ImageCms.ImageCmsProfile(io.BytesIO(profile))
-        converted = ImageCms.profileToProfile(swatches, ImageCms.createProfile("sRGB"), display)
-        return {name: converted.getpixel((i, 0)) for i, name in enumerate(colors)}
 
     def capture():
         start = time.monotonic_ns()
         png = take_picture()
         end = time.monotonic_ns()
         image = Image.open(io.BytesIO(png)).convert("RGB")
-        counts = image.getcolors(image.width * image.height)
-        palette = display_colors(image.info.get("icc_profile"))
-        labels = [name for name, expected in palette.items()
-                  if any(count >= 150 and all(abs(a - b) <= 5 for a, b in zip(rgb, expected))
-                         for count, rgb in counts)]
-        return dict(start=start, end=end, colors=labels), png
+        return dict(start=start, end=end, colors=_probe_colors(image)), png
 
     def initial():
         sample, png = capture()
@@ -185,6 +191,17 @@ def synchronized_frames(jam, mode):
     wait(path.with_suffix(".exited").exists, "render program leaves the terminal")
 
 
+def cursor_change(reference, frame, platform):
+    """Return the bounds of visible changes on the terminal surface."""
+    assert frame.size == reference.size, "Terminal size changed during cursor sampling"
+    delta = ImageChops.difference(reference, frame)
+    if platform == "macos":
+        # WindowServer can vary the pane edges by two levels per channel
+        # between captures. The observed cursor contrast reaches 31 levels.
+        delta = delta.point(lambda value: value if value > 2 else 0)
+    return delta.getbbox()
+
+
 def cursor_frames(jam):
     """Compare terminal surfaces while the foreground program changes only its cursor."""
     ui, root = jam.ui, jam.profile.repo
@@ -202,8 +219,11 @@ def cursor_frames(jam):
     def stable(image):
         until = time.monotonic() + 1.2
         while True:
-            assert ImageChops.difference(image, observe()).getbbox() is None, (
-                "A hidden or steady cursor was redrawn visibly")
+            current = observe()
+            changed = cursor_change(image, current, ui.platform)
+            if changed:
+                current.save(root / "visual-cursor-unexpected.png")
+                raise AssertionError(f"A hidden or steady cursor was redrawn visibly at {changed}")
             if time.monotonic() >= until:
                 return
 
@@ -215,8 +235,7 @@ def cursor_frames(jam):
     def blank_frame():
         image = observe()
         # Observe the probe's alternate screen before taking the reference.
-        if any(count >= 150 and all(abs(a - b) <= 5 for a, b in zip(rgb, (24, 169, 78)))
-               for count, rgb in image.getcolors(image.width * image.height)):
+        if "before" in _probe_colors(image):
             return image
         return None
 
@@ -228,20 +247,22 @@ def cursor_frames(jam):
 
     def painted_cursor():
         image = observe()
-        return image if ImageChops.difference(hidden, image).getbbox() else None
+        return image if cursor_change(hidden, image, ui.platform) else None
 
     steady = wait(painted_cursor, "visible steady cursor pixels")
-    x1, y1, x2, y2 = ImageChops.difference(hidden, steady).getbbox()
+    x1, y1, x2, y2 = cursor_change(hidden, steady, ui.platform)
     assert 0 < x2 - x1 <= 40 and 0 < y2 - y1 <= 65, "Changed pixels extend outside one cursor cell"
     steady.save(root / "visual-cursor-steady.png")
     stable(steady)
     advance("blink")
-    wait(lambda: ImageChops.difference(hidden, observe()).getbbox() is None,
+    wait(lambda: cursor_change(hidden, observe(), ui.platform) is None,
          "blinking cursor leaves the hidden reference pixels", timeout=5)
     blink_on = wait(painted_cursor, "blinking cursor reappears", timeout=5)
     blink_on.save(root / "visual-cursor-blink.png")
+    assert cursor_change(steady, blink_on, ui.platform) is None, (
+        "Blinking cursor did not return to the steady cursor pixels")
     advance("concealed")
-    wait(lambda: ImageChops.difference(hidden, observe()).getbbox() is None,
+    wait(lambda: cursor_change(hidden, observe(), ui.platform) is None,
          "explicitly hidden cursor returns to the same pixels", timeout=5)
     stable(hidden)
     ui.type("exit")
