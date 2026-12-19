@@ -561,14 +561,26 @@ final class Store: ObservableObject {
       }
     }
   }
+  // The daemon may outlive the app. Apply the current policy before the
+  // first workspace becomes interactive, including on directory launches.
+  private static func configuredLocalState(_ settings: [String: Any]?) -> (
+    host: [String: Any]?, agents: Set<String>?, reply: [String: Any]
+  ) {
+    let host = rpc("HostInfo")["HostInfo"] as? [String: Any]
+    let agents = configureHost(settings, endpoint: "", incarnation: host?["incarnation"] as? String)
+    return (host, agents, rpc("State"))
+  }
+
   func openInitialWorkspace() {
     guard let directory = launchDirectory else {
       starting = false
       return
     }
     starting = true
+    let settings = config?.hostSettings
     queue.async {
-      var reply = rpc("State")
+      let initial = Self.configuredLocalState(settings)
+      var reply = initial.reply
       var targetID: String?
       if let state = reply["State"] as? [String: Any],
         let entries = state["workspaces"] as? [[String: Any]]
@@ -607,6 +619,7 @@ final class Store: ObservableObject {
           self.error = "Could not open the launch directory"
           return
         }
+        if let agents = initial.agents { self.availableAgents[""] = agents }
         self.apply(state)
         let saved = self.selections[workspace]
         let liveTabs =
@@ -702,10 +715,7 @@ final class Store: ObservableObject {
     let creationEpoch = workspaceCreationEpochs[""] ?? 0
     let settings = config?.hostSettings
     queue.async {
-      let host = rpc("HostInfo")["HostInfo"] as? [String: Any]
-      let agents = configureHost(
-        settings, endpoint: "", incarnation: host?["incarnation"] as? String)
-      let r = rpc("State")
+      let (host, agents, r) = Self.configuredLocalState(settings)
       let state = r["State"] as? [String: Any]
       let encoded = state.flatMap {
         try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys)
