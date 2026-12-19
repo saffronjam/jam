@@ -95,6 +95,15 @@ struct AgentUsagePage: Identifiable, Equatable {
   let label: String
   var reports: [AgentUsageReport]
   var sources: [String: String]
+  var loginRequiredOn: [String: Set<String>] = [:]
+
+  static func preferred(
+    in pages: [Self], for endpoint: String, previous: String?
+  ) -> Self? {
+    let current = pages.first { $0.id == previous }
+    if let current, current.endpoints.contains(endpoint) { return current }
+    return pages.first { $0.endpoints.contains(endpoint) } ?? current ?? pages.first
+  }
 
   static func build(
     reports: [String: [AgentUsageReport]], machines: [(String, String)],
@@ -105,10 +114,13 @@ struct AgentUsagePage: Identifiable, Equatable {
       var endpoint: String
       var endpoints: [String]
       var email: String?
+      var loginRequiredOn: Set<String> = []
     }
+    var hasIdentity = false
     var identities: [String: Set<String>] = [:]
     for (endpoint, _) in machines {
       for report in reports[endpoint] ?? [] {
+        if report.accountKey != nil || report.normalizedEmail != nil { hasIdentity = true }
         if report.accountKey != nil, let email = report.normalizedEmail {
           identities[report.provider + ":" + email, default: []].insert(report.id)
         }
@@ -121,6 +133,8 @@ struct AgentUsagePage: Identifiable, Equatable {
         || report.lastSuccessAt != nil || report.loginRequired
       {
         let email = report.normalizedEmail
+        // An unknown profile cannot identify an account on a different machine.
+        if report.loginRequired, hasIdentity, report.accountKey == nil, email == nil { continue }
         let key: String
         if report.accountKey != nil {
           key = report.id
@@ -133,10 +147,10 @@ struct AgentUsagePage: Identifiable, Equatable {
         }
         if var account = accounts[key] {
           let sessions = account.report.activeSessions + report.activeSessions
-          func rank(_ r: AgentUsageReport, _ source: String) -> (Int, Int64, Int64) {
+          func rank(_ r: AgentUsageReport, _ source: String) -> (Int, Int, Int64, Int64) {
             (
               unavailable.contains(source) || r.error != nil ? 0 : 1,
-              r.lastSuccessAt ?? 0, r.checkedAt ?? 0
+              r.loginRequired ? 0 : 1, r.lastSuccessAt ?? 0, r.checkedAt ?? 0
             )
           }
           if rank(report, endpoint) > rank(account.report, account.endpoint) {
@@ -151,6 +165,9 @@ struct AgentUsagePage: Identifiable, Equatable {
         } else {
           accounts[key] = Account(
             report: report, endpoint: endpoint, endpoints: [endpoint], email: email)
+        }
+        if report.loginRequired && !unavailable.contains(endpoint) {
+          accounts[key]?.loginRequiredOn.insert(endpoint)
         }
       }
     }
@@ -176,6 +193,7 @@ struct AgentUsagePage: Identifiable, Equatable {
         ?? Self(id: id, endpoints: [], label: account.email ?? machine, reports: [], sources: [:])
       page.endpoints += account.endpoints.filter { !page.endpoints.contains($0) }
       page.sources[report.id] = account.endpoint
+      page.loginRequiredOn[report.id] = account.loginRequiredOn
       page.reports.append(report)
       page.reports.sort {
         ($0.provider != "codex" ? 1 : 0, $0.id) < ($1.provider != "codex" ? 1 : 0, $1.id)

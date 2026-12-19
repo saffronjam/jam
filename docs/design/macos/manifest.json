@@ -2567,7 +2567,8 @@
         "sdk": "26.5"
       },
       "revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
-      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87"
+      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
+      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

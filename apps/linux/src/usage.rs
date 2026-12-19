@@ -41,6 +41,7 @@ struct Card {
     source: Rc<RefCell<Source>>,
     meters: Meters,
     error: gtk::Label,
+    login: gtk::Box,
 }
 
 impl Card {
@@ -55,24 +56,17 @@ impl Card {
             && has_details(&previous.report) == has_details(&src.report)
     }
 
-    fn update(&self, src: &Source) {
+    fn update(&self, src: &Source, endpoint: &str) {
         self.meters.update(&src.report);
         let message = src.report.display_error().filter(|s| *s != RATE_LIMITED);
         let login = message == Some(LOGIN_REQUIRED);
         self.meters
             .view
             .set_visible(!login || !src.report.windows.is_empty());
-        let guidance = format!(
-            "Sign in to {} on {} to refresh usage.",
-            provider_name(src.report.provider),
-            src.machine
-        );
-        self.error.set_label(if login {
-            &guidance
-        } else {
-            message.unwrap_or_default()
-        });
-        self.error.set_visible(message.is_some());
+        self.login
+            .set_visible(src.login_required_on.contains(endpoint));
+        self.error.set_label(message.unwrap_or_default());
+        self.error.set_visible(message.is_some() && !login);
         self.source.replace(src.clone());
     }
 }
@@ -215,7 +209,12 @@ impl Usage {
     pub fn select(self: &Rc<Self>, endpoint: &str) {
         if *self.endpoint.borrow() != endpoint {
             self.endpoint.replace(endpoint.into());
-            self.selected.take();
+            let pages = self.pages.borrow();
+            let current = self.selected.borrow().clone();
+            let matching = pages.iter().filter(|p| p.endpoints.contains(endpoint));
+            if let Some(page) = matching.min_by_key(|page| Some(&page.id) != current.as_ref()) {
+                self.selected.replace(Some(page.id.clone()));
+            }
             self.render();
         }
     }
@@ -238,6 +237,7 @@ impl Usage {
             })
             .unwrap_or(0);
         let page = &pages[index];
+        self.selected.replace(Some(page.id.clone()));
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         heading.append(&section_label("USAGE"));
         if pages.len() > 1 {
@@ -285,17 +285,24 @@ impl Usage {
                 continue;
             };
             if let Some(card) = card.borrow().as_ref().filter(|card| card.matches(src)) {
-                card.update(src);
+                card.update(src, &self.endpoint.borrow());
                 transition::show(slide, true);
                 continue;
             }
             let provider = provider_name(src.report.provider);
             let content = gtk::Box::new(Orientation::Vertical, 3);
-            content.append(&provider_heading(
-                provider,
-                src.report.account_label.as_deref(),
-                false,
-            ));
+            let heading = provider_heading(provider, src.report.account_label.as_deref(), false);
+            let login = gtk::Box::new(Orientation::Horizontal, 4);
+            login.set_hexpand(src.report.account_label.is_none());
+            login.set_halign(gtk::Align::End);
+            login.add_css_class("warning");
+            login.add_css_class("jam-sidebar-caption");
+            let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+            icon.set_pixel_size(12);
+            login.append(&icon);
+            login.append(&gtk::Label::new(Some(LOGIN_REQUIRED)));
+            heading.append(&login);
+            content.append(&heading);
             let meters = Meters::new(false);
             content.append(&meters.view);
             let error = text("");
@@ -326,8 +333,9 @@ impl Usage {
                 source,
                 meters,
                 error,
+                login,
             };
-            next_card.update(src);
+            next_card.update(src, &self.endpoint.borrow());
             widget.set_margin_top(6);
             slide.set_child(Some(&widget));
             card.replace(Some(next_card));
@@ -353,7 +361,7 @@ pub fn text(value: &str) -> gtk::Label {
 }
 
 fn provider_heading(title: &str, account: Option<&str>, detailed: bool) -> gtk::Box {
-    let row = gtk::Box::new(Orientation::Horizontal, 8);
+    let row = gtk::Box::new(Orientation::Horizontal, if detailed { 8 } else { 5 });
     let title = gtk::Label::new(Some(title));
     title.add_css_class(if detailed {
         "heading"
@@ -371,6 +379,9 @@ fn provider_heading(title: &str, account: Option<&str>, detailed: bool) -> gtk::
             .selectable(detailed)
             .css_classes(["caption", "dim-label"])
             .build();
+        if !detailed {
+            label.add_css_class("jam-usage-account");
+        }
         row.append(&label);
     }
     row
@@ -580,4 +591,42 @@ impl OpenDetails {
         self.updated
             .set_label(updated.as_deref().unwrap_or_default());
     }
+}
+
+#[gtk::test]
+fn login_warning_switches_with_machine_even_when_meters_do_not_change() {
+    adw::init().unwrap();
+    let usage = Usage::new(vec!["claude".into()]);
+    let mut report: Report = serde_json::from_value(serde_json::json!({
+        "provider":"claude", "profile_key":"profile", "account_key":"one",
+        "account_label":"sam@example.invalid", "active_sessions":1, "checking":false,
+        "windows":[{"key":"weekly","label":"7d","percent":64.0}]
+    }))
+    .unwrap();
+    usage.update("studio", "Studio", Some(vec![report.clone()]));
+    report.error = Some(LOGIN_REQUIRED.into());
+    report.windows.clear();
+    usage.update("", "Local", Some(vec![report.clone()]));
+    let (_, _, card) = usage
+        .providers
+        .iter()
+        .find(|p| p.0 == Provider::Claude)
+        .unwrap();
+    let check = |warning| {
+        let binding = card.borrow();
+        let card = binding.as_ref().unwrap();
+        assert_eq!(card.login.is_visible(), warning);
+        assert_eq!(card.source.borrow().endpoint, "studio");
+        assert!(!card.meters.is_empty());
+    };
+    check(true);
+    usage.select("studio");
+    check(false);
+    usage.select("");
+    check(true);
+    report.account_key = None;
+    report.account_label = None;
+    usage.update("", "Local", Some(vec![report]));
+    check(false);
+    assert_eq!(usage.pages.borrow().len(), 1);
 }

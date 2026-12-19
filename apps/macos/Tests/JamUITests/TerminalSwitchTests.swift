@@ -2350,6 +2350,14 @@ struct WorktreeListFixture: View {
     assert(store.usageResetSource(for: claude, preferred: "legacy-proxy") == nil)
     store.capabilitiesByEndpoint[""]?.insert("claude_usage_resets")
     assert(store.usageResetSource(for: claude, preferred: "legacy-proxy")?.endpoint == "")
+    var signedOut = reports[1]
+    signedOut["error"] = "Login required"
+    let cached = try JSONDecoder().decode(
+      AgentUsageReport.self, from: JSONSerialization.data(withJSONObject: signedOut))
+    store.agentUsage = ["": [codex, cached]]
+    assert(store.usageResetSource(for: claude, preferred: "") == nil)
+    assert(store.usagePages.first?.loginRequiredOn[claude.id] == [""])
+    store.agentUsage = bothProviders
     var otherLogin = reports[0]
     otherLogin["account_key"] = "different-account-same-email"
     let other = try JSONDecoder().decode(

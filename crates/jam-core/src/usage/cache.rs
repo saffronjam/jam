@@ -1,4 +1,4 @@
-use super::Report;
+use super::{LOGIN_REQUIRED, Report};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -19,6 +19,16 @@ pub(super) struct Reading {
     pub report: Report,
     pub retry_at: i64,
     pub rate_limits: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_account: Option<LastAccount>,
+}
+
+/// Display only. Never copy a previous login's quota or credentials to a new login.
+#[derive(Clone, Deserialize, Serialize)]
+pub(super) struct LastAccount {
+    key: Option<String>,
+    label: Option<String>,
+    confirmed_at: i64,
 }
 
 impl Reading {
@@ -90,7 +100,46 @@ impl Cache {
             .cloned()
     }
 
-    pub fn store(&mut self, entry: Reading, now: i64) -> anyhow::Result<()> {
+    fn last_account(&self, report: &Report, now: i64) -> Option<LastAccount> {
+        let entry = self.readings.get(&report.profile_key)?;
+        if entry.report.provider != report.provider
+            || entry.report.profile_key != report.profile_key
+        {
+            return None;
+        }
+        if entry.has_recent_success(now) {
+            return Some(LastAccount {
+                key: entry.report.account_key.clone(),
+                label: entry.report.account_label.clone(),
+                confirmed_at: entry.report.last_success_at?,
+            });
+        }
+        entry
+            .last_account
+            .clone()
+            .filter(|a| a.confirmed_at <= now && now.saturating_sub(a.confirmed_at) <= MAX_AGE)
+    }
+
+    pub fn identify_login(&self, report: &mut Report, now: i64) {
+        if report.display_error() == Some(LOGIN_REQUIRED)
+            && report.account_key.is_none()
+            && report.account_label.is_none()
+            && let Some(account) = self.last_account(report, now)
+        {
+            report.account_key = account.key;
+            report.account_label = account.label;
+        }
+    }
+
+    pub fn store(&mut self, mut entry: Reading, now: i64) -> anyhow::Result<()> {
+        // A rejected replacement token may overwrite the last successful reading.
+        // Keep its identity separate so a later retry cannot inherit it as authenticated.
+        if entry.report.display_error() == Some(LOGIN_REQUIRED)
+            && entry.report.account_key.is_none()
+            && entry.report.account_label.is_none()
+        {
+            entry.last_account = self.last_account(&entry.report, now);
+        }
         self.readings
             .insert(entry.report.profile_key.clone(), entry);
         self.readings.retain(|_, entry| entry.reusable_at(now));

@@ -273,6 +273,22 @@ pub(super) fn fetch(
     refresh_after_reset: bool,
     cache: &Mutex<cache::Cache>,
 ) -> Report {
+    let mut report = fetch_reading(profile, allow_prompt, refresh_after_reset, cache);
+    if report.display_error() == Some(LOGIN_REQUIRED) {
+        cache
+            .lock()
+            .unwrap()
+            .identify_login(&mut report, unix_now());
+    }
+    report
+}
+
+fn fetch_reading(
+    profile: &Profile,
+    allow_prompt: bool,
+    refresh_after_reset: bool,
+    cache: &Mutex<cache::Cache>,
+) -> Report {
     let mut report = Report::new(profile, 0);
     let auth = match credentials::load(profile, allow_prompt) {
         Ok(auth) => auth,
@@ -393,6 +409,7 @@ fn record_reading(
         report,
         retry_at,
         rate_limits,
+        last_account: None,
     }
 }
 
@@ -443,6 +460,74 @@ mod tests {
         assert!(matches!(error, RequestError::LoginRequired));
         server.join().unwrap();
     }
+    #[test]
+    fn missing_login_recalls_only_the_last_confirmed_profile_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let profile = Profile::new(
+            Provider::Codex,
+            dir.path().into(),
+            dir.path().into(),
+            None,
+            false,
+        );
+        let path = dir.path().join("state/usage-cache.json");
+        let now = unix_now();
+        let mut cache = cache::Cache::open(path.clone());
+        let mut success = Report::new(&profile, 1);
+        success.account_key = Some("account".into());
+        success.account_label = Some("user@example.invalid".into());
+        success
+            .windows
+            .push(window("five_hour", "5h", &json!(42), &Value::Null));
+        cache
+            .store(
+                record_reading("one".into(), success, None, Ok(()), now),
+                now,
+            )
+            .unwrap();
+        let cache = Mutex::new(cache::Cache::open(path.clone()));
+        let mut login = fetch(&profile, false, false, &cache);
+        assert_eq!(login.display_error(), Some(LOGIN_REQUIRED));
+        assert_eq!(login.account_key.as_deref(), Some("account"));
+        assert_eq!(login.account_label.as_deref(), Some("user@example.invalid"));
+        assert!(login.windows.is_empty() && login.last_success_at.is_none());
+        let mut cache = cache.into_inner().unwrap();
+        cache
+            .store(
+                record_reading(
+                    "two".into(),
+                    Report::new(&profile, 1),
+                    None,
+                    Err(RequestError::LoginRequired),
+                    now,
+                ),
+                now,
+            )
+            .unwrap();
+        let cache = cache::Cache::open(path);
+        assert!(
+            cache
+                .get(&profile.key, "two", now)
+                .unwrap()
+                .report
+                .account_key
+                .is_none()
+        );
+        login.account_key = None;
+        login.account_label = None;
+        cache.identify_login(&mut login, now + 8 * 86400);
+        assert!(login.account_key.is_none());
+        login.profile_key = "another".into();
+        cache.identify_login(&mut login, now);
+        assert!(login.account_key.is_none());
+        login.profile_key = profile.key.clone();
+        cache.identify_login(&mut login, now);
+        assert_eq!(login.account_key.as_deref(), Some("account"));
+        login.account_key = Some("different".into());
+        cache.identify_login(&mut login, now);
+        assert_eq!(login.account_key.as_deref(), Some("different"));
+    }
+
     #[test]
     fn rate_limited_usage_survives_daemon_restart_for_the_same_login() {
         let directory = tempfile::tempdir().unwrap();

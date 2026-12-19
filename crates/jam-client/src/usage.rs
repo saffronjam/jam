@@ -1,5 +1,5 @@
 //! Combine usage from the selected machines without conflating organizations.
-use jam_core::usage::{Provider, Report};
+use jam_core::usage::{LOGIN_REQUIRED, Provider, Report};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
@@ -15,12 +15,14 @@ pub struct Source {
     pub endpoint: String,
     pub report: Report,
     pub offline: bool,
+    pub login_required_on: BTreeSet<String>,
 }
 
 impl Source {
-    fn rank(&self) -> (bool, Option<i64>, Option<i64>) {
+    fn rank(&self) -> (bool, bool, Option<i64>, Option<i64>) {
         (
             !self.offline && self.report.error.is_none(),
+            self.report.display_error() != Some(LOGIN_REQUIRED),
             self.report.last_success_at,
             self.report.checked_at,
         )
@@ -69,11 +71,20 @@ pub fn pages(hosts: &BTreeMap<String, Host>, enabled: &[String]) -> Vec<Page> {
                 || r.account_key.is_some()
                 || r.account_label.is_some()
                 || r.last_success_at.is_some()
-                || r.display_error() == Some(jam_core::usage::LOGIN_REQUIRED)
+                || r.display_error() == Some(LOGIN_REQUIRED)
             {
                 reports.push((id, host, r, name, email));
             }
         }
+    }
+    // An unidentified login failure is only useful when there is no account to show.
+    if reports
+        .iter()
+        .any(|(_, _, r, _, email)| r.account_key.is_some() || email.is_some())
+    {
+        reports.retain(|(_, _, r, _, email)| {
+            r.display_error() != Some(LOGIN_REQUIRED) || r.account_key.is_some() || email.is_some()
+        });
     }
     let mut accounts = BTreeMap::<String, (Source, Option<String>, BTreeSet<String>)>::new();
     for (endpoint, host, r, name, email) in reports {
@@ -93,6 +104,11 @@ pub fn pages(hosts: &BTreeMap<String, Host>, enabled: &[String]) -> Vec<Page> {
             endpoint: endpoint.clone(),
             report: r.clone(),
             offline: host.offline,
+            login_required_on: if !host.offline && r.display_error() == Some(LOGIN_REQUIRED) {
+                BTreeSet::from([endpoint.clone()])
+            } else {
+                BTreeSet::new()
+            },
         };
         match accounts.entry(key) {
             std::collections::btree_map::Entry::Vacant(e) => {
@@ -104,9 +120,13 @@ pub fn pages(hosts: &BTreeMap<String, Host>, enabled: &[String]) -> Vec<Page> {
                     .report
                     .active_sessions
                     .saturating_add(r.active_sessions);
-                if candidate.rank() > source.rank() {
-                    *source = candidate;
+                let mut other = candidate;
+                if other.rank() > source.rank() {
+                    std::mem::swap(source, &mut other);
                 }
+                source
+                    .login_required_on
+                    .append(&mut other.login_required_on);
                 source.report.active_sessions = sessions;
                 if label.is_none() {
                     *label = email;
@@ -186,6 +206,39 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn login_warning_follows_the_profile_not_the_source_of_the_meters() {
+        let codex = report(Provider::Codex, "codex", "demo@example.invalid", 1);
+        let claude = report(Provider::Claude, "claude", "demo@example.invalid", 1);
+        let mut signed_out = claude.clone();
+        signed_out.error = Some(LOGIN_REQUIRED.into());
+        signed_out.last_success_at = None;
+        let enabled = ["codex".into(), "claude".into()];
+        let mut machines = hosts(
+            vec![codex.clone(), signed_out.clone()],
+            vec![codex, claude.clone()],
+        );
+        let grouped = pages(&machines, &enabled);
+        assert_eq!(grouped.len(), 1);
+        assert!(grouped[0].providers[0].login_required_on.is_empty());
+        let provider = &grouped[0].providers[1];
+        assert_eq!(provider.endpoint, "remote");
+        assert_eq!(provider.login_required_on, BTreeSet::from(["".into()]));
+        machines.get_mut("").unwrap().reports[1] = claude;
+        assert!(
+            pages(&machines, &enabled)[0].providers[1]
+                .login_required_on
+                .is_empty()
+        );
+        signed_out.account_key = None;
+        signed_out.account_label = None;
+        machines.get_mut("").unwrap().reports = vec![signed_out.clone()];
+        let grouped = pages(&machines, &enabled);
+        assert_eq!(grouped.len(), 1);
+        assert!(grouped[0].providers[1].login_required_on.is_empty());
+        assert_eq!(pages(&hosts(vec![signed_out], vec![]), &enabled).len(), 1);
     }
 
     #[test]

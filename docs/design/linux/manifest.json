@@ -2698,7 +2698,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2731,7 +2732,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2764,7 +2766,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2798,7 +2801,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2831,7 +2835,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3031,7 +3036,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
