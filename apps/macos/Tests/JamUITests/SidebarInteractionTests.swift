@@ -54,10 +54,14 @@ struct SidebarInteractionTests: App {
     }
     try await Task.sleep(for: .milliseconds(300))
     let outline = TerminalSwitchTests.sidebar(in: window)
+    // Keep the preview independent of capabilities from the empty test daemon.
+    store.capabilitiesByEndpoint[""] = ["workspace_order"]
     let parent = outline.coordinator!.items[":jam"]!
     try checkRollback(outline, parent: parent)
     try checkMultiSelection(outline, parent: parent)
     try checkScrolledSelection(outline, item: parent)
+    try await Task.sleep(for: .milliseconds(300))
+    try await checkGrab(outline, parent: parent)
     var ancestor: NSView? = outline
     while ancestor != nil && !(ancestor is NSSplitView) { ancestor = ancestor?.superview }
     guard let split = ancestor as? NSSplitView else {
@@ -125,6 +129,49 @@ struct SidebarInteractionTests: App {
         schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
       try await checkTitleBar(window)
     }
+  }
+
+  @MainActor private func checkGrab(_ outline: WorkspaceOutline, parent: WorkspaceSidebar.Item)
+    async throws
+  {
+    let source = parent.children.filter { !$0.isCoordinator }[1]
+    let index = outline.row(forItem: source)
+    let rect = outline.rect(ofRow: index)
+    let row = outline.rowView(atRow: index, makeIfNecessary: true) as! WorkspaceRow
+    let previous = (store.selected, store.tab, store.focus, store.surface)
+    defer {
+      store.select(previous.0, tab: previous.1, pane: previous.2, surface: previous.3)
+      outline.coordinator!.update(outline)
+    }
+    func mouse(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+      let point = outline.convert(NSPoint(x: rect.midX, y: rect.midY + y), to: nil)
+      return Self.event(type, point, outline.window!.windowNumber)
+    }
+    outline.mouseDown(with: mouse(.leftMouseDown, 0))
+    outline.mouseDragged(with: mouse(.leftMouseDragged, 2))
+    try require(!row.grabbed, "Click jitter grabbed a row")
+    outline.mouseDragged(with: mouse(.leftMouseDragged, 10))
+    try await Task.sleep(for: .milliseconds(200))
+    try require(row.grabbed && abs(row.alphaValue - 0.75) < 0.01, "Missing grab fade")
+    let distance = row.layer!.affineTransform().ty
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      try require(distance == 0, "Reduce Motion translated the row")
+    } else {
+      try require(
+        distance > 4 && distance < 8, "Missing resistance before first reorder, got \(distance)")
+    }
+    outline.mouseDragged(with: mouse(.leftMouseDragged, -10))
+    try require(row.layer!.affineTransform().ty == -distance, "Drag did not reverse in its slot")
+    try require(
+      outline.row(forItem: source) == index && outline.rect(ofRow: index) == rect,
+      "Feedback moved the layout before a valid drop")
+    outline.mouseUp(with: mouse(.leftMouseUp, -10))
+    try require(store.pendingLayoutEdits.isEmpty, "A small drag submitted a reorder")
+    try await Task.sleep(for: .milliseconds(260))
+    try require(
+      !row.grabbed && row.alphaValue == 1 && row.layer!.affineTransform().ty == 0,
+      "Release left a dimmed or displaced row")
+    try require(store.workspaces.contains { $0.id == "jam" }, "Grab replaced the test layout")
   }
 
   @MainActor private func checkMultiSelection(

@@ -1463,6 +1463,7 @@ struct WorktreeListFixture: View {
       guard let ghost = source.ghost else {
         throw NSError(domain: "Missing tab drag preview", code: 1)
       }
+      try wait("tab drag dims the preview") { abs(ghost.preview.alphaValue - 0.75) < 0.01 }
       assert(abs(frame(ghost).midY - from.midY) <= 1, "Dragged tab left the title bar")
       assert(abs(frame(ghost).minX - sizes[0].minX) <= 2, "Dragged tab left its source strip")
       assert(store.tabDragIndex == 0)
@@ -1475,6 +1476,7 @@ struct WorktreeListFixture: View {
       }
       source.mouseUp(with: mouse(.leftMouseUp, sidebarX, sidebarY))
       assert(source.ghost == nil && store.draggingTab == nil)
+      try wait("tab opacity after drop or Escape") { source.alphaValue == 1 }
       try wait("tab reorder ends in the source workspace") {
         store.pendingLayoutEdits.isEmpty
           && store.workspaces.first { $0.id == workspace }?.tabs.map(\.id)
@@ -1522,7 +1524,11 @@ struct WorktreeListFixture: View {
       let start = frame(partial)
       partial.mouseDown(with: mouse(.leftMouseDown, start.midX, start.midY))
       partial.mouseDragged(with: mouse(.leftMouseDragged, visible.minX, start.midY - 100))
-      try wait("holding a dragged tab at the left edge scrolls to the first tab") {
+      try wait(
+        "holding a dragged tab at the left edge scrolls to the first tab",
+        details:
+          "clip \(clip.bounds), pointer \(visible.minX), tab \(start), dragging \(partial.dragging), index \(String(describing: store.tabDragIndex)), busy \(store.busy)"
+      ) {
         clip.bounds.minX < 1 && store.tabDragIndex == 0
       }
       partial.mouseUp(with: mouse(.leftMouseUp, visible.minX, start.midY - 100))

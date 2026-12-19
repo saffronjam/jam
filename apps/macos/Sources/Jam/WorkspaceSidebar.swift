@@ -629,7 +629,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
       }
     }
     func dragSession(_ source: Item, grabY: CGFloat, outline: NSOutlineView) -> ReorderSession? {
-      guard source.workspace != nil, !source.isCoordinator, store.workspaceCreations.isEmpty,
+      guard source.workspace != nil, !source.isCoordinator, isLive(source),
+        store.workspaceCreations.isEmpty,
         store.workspaceRemovals.isEmpty
       else {
         return nil
@@ -692,7 +693,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
       store.reorderingWorkspaces = false
       store.workspaceOrderGeneration &+= 1
       signature = "<moved>"
-      if ordered == original.map(\.id).filter({ WorkspaceSelection.endpoint(of: $0) == endpoint }) {
+      // Flattening a grouped sidebar can change server order even without a move.
+      if outline.reorderSession?.moved == false
+        || ordered == original.map(\.id).filter({ WorkspaceSelection.endpoint(of: $0) == endpoint })
+      {
         update(outline)
         return
       }
@@ -1028,6 +1032,8 @@ final class WorkspaceOutline: NSOutlineView {
     }
   }
   private var escapeMonitor: Any?
+  private weak var grabbedRow: WorkspaceRow?
+  private var grabInset: CGFloat = 0
   override func viewWillMove(toWindow newWindow: NSWindow?) {
     if newWindow == nil { endDrag(commit: false) }
     super.viewWillMove(toWindow: newWindow)
@@ -1046,9 +1052,13 @@ final class WorkspaceOutline: NSOutlineView {
           "Workspace reordering requires the updated daemon. Existing shells are still running."
         return
       }
-      reorderSession = coordinator.dragSession(
-        source, grabY: convert(origin.locationInWindow, from: nil).y, outline: self)
+      let startY = convert(origin.locationInWindow, from: nil).y
+      let sourceRow = row(forItem: source)
+      guard sourceRow >= 0 else { return }
+      reorderSession = coordinator.dragSession(source, grabY: startY, outline: self)
       guard reorderSession != nil else { return }
+      grabInset = startY - rect(ofRow: sourceRow).minY
+      NSCursor.closedHand.push()
       coordinator.store.reorderingWorkspaces = true
       coordinator.store.workspaceOrderGeneration &+= 1
       isReordering = true
@@ -1062,11 +1072,19 @@ final class WorkspaceOutline: NSOutlineView {
         return nil
       }
     }
-    if let destination = reorderSession?.destination(
-      at: convert(event.locationInWindow, from: nil).y)
-    {
+    let y = convert(event.locationInWindow, from: nil).y
+    if let destination = reorderSession?.destination(at: y) {
       coordinator.previewMove(source, to: destination, outline: self)
     }
+    // A native move can replace the row view. Follow the item, never a row index.
+    let index = row(forItem: source)
+    guard index >= 0 else { return cancelDrag() }
+    let row = rowView(atRow: index, makeIfNecessary: false) as? WorkspaceRow
+    if grabbedRow !== row {
+      grabbedRow?.releaseGrab()
+      grabbedRow = row
+    }
+    row?.trackGrab(distance: y - rect(ofRow: index).minY - grabInset)
   }
   override func mouseUp(with event: NSEvent) {
     endDrag(commit: visibleRect.contains(convert(event.locationInWindow, from: nil)))
@@ -1076,6 +1094,9 @@ final class WorkspaceOutline: NSOutlineView {
     escapeMonitor = nil
     if isReordering {
       isReordering = false
+      NSCursor.pop()
+      grabbedRow?.releaseGrab()
+      grabbedRow = nil
       NotificationCenter.default.removeObserver(
         self, name: NSWindow.didResignKeyNotification, object: window)
       coordinator?.finishMove(commit: commit, source: draggedItem, outline: self)
@@ -1138,6 +1159,44 @@ final class WorkspaceRow: NSTableRowView {
         rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
         owner: self))
   }
+  private(set) var grabbed = false
+  func trackGrab(distance: CGFloat) {
+    if !grabbed {
+      grabbed = true
+      wantsLayer = true
+      layer?.removeAnimation(forKey: "releaseGrab")
+      needsDisplay = true
+      fadeSidebar(to: 0.75, duration: 0.12)
+    }
+    guard let layer else { return }
+    let offset =
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+      ? 0 : ReorderSession.resistedOffset(distance)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.setAffineTransform(CGAffineTransform(translationX: 0, y: offset))
+    CATransaction.commit()
+  }
+  func releaseGrab() {
+    guard grabbed else { return }
+    grabbed = false
+    needsDisplay = true
+    fadeSidebar(to: 1, duration: 0.18)
+    guard let layer else { return }
+    let offset = layer.affineTransform().ty
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.setAffineTransform(.identity)
+    if offset != 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      let settle = CABasicAnimation(keyPath: "transform.translation.y")
+      settle.fromValue = offset
+      settle.toValue = 0
+      settle.duration = 0.18
+      settle.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
+      layer.add(settle, forKey: "releaseGrab")
+    }
+    CATransaction.commit()
+  }
   private var isMouseInside = false
   override func mouseEntered(with event: NSEvent) {
     isMouseInside = true
@@ -1182,7 +1241,15 @@ final class WorkspaceRow: NSTableRowView {
     guard right > left else { return }
     // AppKit clips each exposed band during scrolling. Keep the corners at the row's ends.
     let rect = NSRect(x: left, y: bounds.minY, width: right - left, height: bounds.height)
-    NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).fill()
+    if grabbed {
+      let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
+      color.withAlphaComponent(0.23).setFill()
+      path.fill()
+      color.withAlphaComponent(0.65).setStroke()
+      path.stroke()
+    } else {
+      NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7).fill()
+    }
   }
   override func drawBackground(in dirtyRect: NSRect) {
     super.drawBackground(in: dirtyRect)

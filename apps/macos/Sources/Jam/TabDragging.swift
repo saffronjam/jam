@@ -374,7 +374,6 @@ final class TabDragView: NSView {
     if let previousResponder { window?.makeFirstResponder(previousResponder) }
     previousResponder = nil
     origin = nil
-    dragging = false
   }
   override func isAccessibilityEnabled() -> Bool { click != nil && editor == nil && !dragging }
   override func accessibilityPerformPress() -> Bool {
@@ -392,41 +391,25 @@ final class TabDragView: NSView {
         begin?() == true
       else { return }
       dragging = true
+      NSCursor.closedHand.push()
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(cancelGesture), name: NSWindow.didResignKeyNotification,
+        object: window)
       captureReorderSession(origin: origin, window: window)
       grabOffset = convert(origin.locationInWindow, from: nil)
       rowY = convert(bounds, to: nil).minY
       previousResponder = window.firstResponder
       window.makeFirstResponder(self)
-      let image = NSImage(size: bounds.size)
-      image.lockFocus()
-      let capsule = NSBezierPath(
-        roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.midY, yRadius: bounds.midY)
-      theme.tabFill(selected: selected, tint: tint).setFill()
-      capsule.fill()
-      if !selected {
-        (tint ?? theme.paneBorder(focused: false)).setStroke()
-        capsule.stroke()
-      }
-      if activityStatus != nil,
-        let bitmap = statusIndicator.bitmapImageRepForCachingDisplay(in: statusIndicator.bounds)
-      {
-        statusIndicator.cacheDisplay(in: statusIndicator.bounds, to: bitmap)
-        bitmap.draw(in: statusIndicator.frame)
-      }
-      icon.image?.draw(in: icon.frame)
-      label.stringValue.draw(
-        in: label.frame,
-        withAttributes: [
-          .font: NSFont.systemFont(ofSize: 12), .foregroundColor: label.textColor ?? .labelColor,
-        ])
-      image.unlockFocus()
       let ghost = DragGhost(frame: bounds)
-      ghost.image = image
-      ghost.alphaValue = 1
+      ghost.background = theme.background
+      ghost.preview.image = dragImage()
+      ghost.preview.frame = ghost.bounds
+      ghost.addSubview(ghost.preview)
       alphaValue = 0
       // Toolbar items live above the content view. Put the preview inside the
       // scrolling document so the clip view also clips the dragged chip.
       (dragClip?.documentView ?? superview)?.addSubview(ghost)
+      ghost.preview.fadeSidebar(to: 0.75, duration: 0.12)
       self.ghost = ghost
     }
     pointerX = event.locationInWindow.x
@@ -446,24 +429,32 @@ final class TabDragView: NSView {
       super.keyDown(with: event)
       return
     }
+    cancelGesture()
+  }
+  @objc private func cancelGesture() {
+    guard dragging else { return }
     finishGesture()
     if let previousResponder { window?.makeFirstResponder(previousResponder) }
     previousResponder = nil
     origin = nil
-    dragging = false
   }
   private func finishGesture() {
+    dragging = false
+    NSCursor.pop()
+    NotificationCenter.default.removeObserver(
+      self, name: NSWindow.didResignKeyNotification, object: window)
     scrollTimer?.invalidate()
     scrollTimer = nil
     ghost?.removeFromSuperview()
     ghost = nil
-    alphaValue = 1
+    alphaValue = 0.75
+    fadeSidebar(to: 1, duration: 0.18)
     end?()
   }
   override func viewWillMove(toWindow newWindow: NSWindow?) {
     if newWindow == nil && dragging {
       finishGesture()
-      dragging = false
+      previousResponder = nil
       origin = nil
     }
     super.viewWillMove(toWindow: newWindow)
@@ -495,6 +486,38 @@ final class TabDragView: NSView {
       centers: rects.map { $0.midX + scrollOffset }, source: source,
       grabPosition: origin.locationInWindow.x + scrollOffset)
   }
+  private func dragImage() -> NSImage {
+    let image = NSImage(size: bounds.size)
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      image.lockFocus()
+      let capsule = NSBezierPath(
+        roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: bounds.midY, yRadius: bounds.midY)
+      theme.tabFill(selected: selected, tint: tint).setFill()
+      capsule.fill()
+      let accent = tint ?? theme.accent
+      accent.withAlphaComponent(0.18).setFill()
+      capsule.fill()
+      (selected ? NSColor.white : accent).withAlphaComponent(0.55).setStroke()
+      capsule.stroke()
+      if activityStatus != nil,
+        let bitmap = statusIndicator.bitmapImageRepForCachingDisplay(in: statusIndicator.bounds)
+      {
+        statusIndicator.cacheDisplay(in: statusIndicator.bounds, to: bitmap)
+        bitmap.draw(in: statusIndicator.frame)
+      }
+      if let bitmap = icon.bitmapImageRepForCachingDisplay(in: icon.bounds) {
+        icon.cacheDisplay(in: icon.bounds, to: bitmap)
+        bitmap.draw(in: icon.frame)
+      }
+      label.stringValue.draw(
+        in: label.frame,
+        withAttributes: [
+          .font: NSFont.systemFont(ofSize: 12), .foregroundColor: label.textColor ?? .labelColor,
+        ])
+      image.unlockFocus()
+    }
+    return image
+  }
   private func positionGhost() {
     guard let ghost, let host = ghost.superview else { return }
     let strip = dragClip.map { $0.convert($0.bounds, to: nil) } ?? stripBounds
@@ -518,6 +541,13 @@ final class TabDragView: NSView {
     positionGhost()
   }
 }
-final class DragGhost: NSImageView {
+final class DragGhost: NSView {
+  let preview = NSImageView()
+  var background = NSColor.windowBackgroundColor
+  // Fade against the strip color so adjacent labels never show through the chip.
+  override func draw(_ dirtyRect: NSRect) {
+    background.setFill()
+    NSBezierPath(roundedRect: bounds, xRadius: bounds.midY, yRadius: bounds.midY).fill()
+  }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

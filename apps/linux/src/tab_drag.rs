@@ -15,7 +15,7 @@ struct Drag {
     centers: Vec<f64>,
     grab_offset: f64,
     preview_layer: gtk::Fixed,
-    chip: gtk::Picture,
+    chip: gtk::Box,
     grab_x: f64,
     chip_y: f64,
     chip_width: f64,
@@ -67,6 +67,8 @@ impl Drag {
             .downcast::<gtk::ScrolledWindow>()
             .ok()?;
         let bounds = button.compute_bounds(&overlay)?;
+        // Gesture coordinates start inside the padding, the preview includes it.
+        let grab_x = row.compute_point(&overlay, &grab)?.x() - bounds.x();
         let width = slot.width() + row.spacing();
         let css = gtk::CssProvider::new();
         let transition = if row.settings().is_gtk_enable_animations() {
@@ -89,11 +91,28 @@ impl Drag {
         }
         let preview_layer = gtk::Fixed::new();
         preview_layer.set_can_target(false);
-        let chip =
+        let chip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        chip.add_css_class("jam-tab-backdrop");
+        let preview =
             gtk::Picture::for_paintable(&gtk::WidgetPaintable::new(Some(button)).current_image());
-        chip.set_size_request(button.width(), button.height());
+        preview.set_size_request(
+            bounds.width().round() as i32,
+            bounds.height().round() as i32,
+        );
+        preview.add_css_class("jam-grabbed-tab");
+        chip.append(&preview);
+        row.set_cursor_from_name(Some("grabbing"));
         preview_layer.put(&chip, f64::from(bounds.x()), f64::from(bounds.y()));
         overlay.add_overlay(&preview_layer);
+        motion::animate(
+            &preview,
+            120,
+            glib::clone!(
+                #[weak]
+                preview,
+                move |t| preview.set_opacity(1. - 0.25 * t)
+            ),
+        );
         Some(Self {
             layout: drag,
             desktop: Rc::downgrade(desktop),
@@ -105,7 +124,7 @@ impl Drag {
             grab_offset,
             preview_layer,
             chip,
-            grab_x: x,
+            grab_x: f64::from(grab_x),
             chip_y: f64::from(bounds.y()),
             chip_width: f64::from(bounds.width()),
             viewport_x: Cell::new(0.),
@@ -211,7 +230,22 @@ impl Drag {
         if let Some(overlay) = self.preview_layer.parent().and_downcast::<gtk::Overlay>() {
             overlay.remove_overlay(&self.preview_layer);
         }
-        self.slots[self.origin].set_opacity(1.);
+        self.row.set_cursor_from_name(None);
+        let source = &self.slots[self.origin];
+        source.remove_css_class("jam-tab-source");
+        motion::animate(
+            source,
+            180,
+            glib::clone!(
+                #[weak]
+                source,
+                move |t| {
+                    if !source.has_css_class("jam-tab-source") {
+                        source.set_opacity(0.75 + 0.25 * t);
+                    }
+                }
+            ),
+        );
     }
 }
 
@@ -247,6 +281,7 @@ pub fn source(button: &gtk::Button, desktop: &Rc<Desktop>, tab: &str) {
                 };
                 gesture.set_state(gtk::EventSequenceState::Claimed);
                 let drag = Rc::new(drag);
+                drag.slots[drag.origin].add_css_class("jam-tab-source");
                 drag.slots[drag.origin].set_opacity(0.);
                 drag.cancel_key
                     .set_propagation_phase(gtk::PropagationPhase::Capture);

@@ -180,13 +180,13 @@ final class WorkspaceCell: NSView {
 }
 
 extension NSView {
-  func fadeSidebar(to opacity: CGFloat) {
+  func fadeSidebar(to opacity: CGFloat, duration: TimeInterval = 0.14) {
     guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
       alphaValue = opacity
       return
     }
     NSAnimationContext.runAnimationGroup { context in
-      context.duration = 0.14
+      context.duration = duration
       context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
       animator().alphaValue = opacity
     }
