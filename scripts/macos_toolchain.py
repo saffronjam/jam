@@ -41,12 +41,22 @@ def build_environment(*, github_actions=False):
             raise ValueError(f'Expected Xcode {expected["xcode"]}, found {actual}')
     sdk = env.get('SDKROOT') or 'macosx'
     actual = output('xcrun', '--sdk', sdk, '--show-sdk-version', env=env)
+    # Command Line Tools can keep the pinned SDK alongside a newer default.
+    # An explicit SDKROOT and the Xcode selected for CI must match as supplied.
+    if not github_actions and not env.get('SDKROOT') and version(actual) != version(expected['sdk']):
+        sdk = 'macosx' + expected['sdk']
+        try:
+            actual = output('xcrun', '--sdk', sdk, '--show-sdk-version', env=env)
+        except subprocess.CalledProcessError:
+            # Keep the default version in the diagnostic when the pin is absent.
+            pass
     if version(actual) != version(expected['sdk']):
         raise ValueError(
             f'Jam requires macOS SDK {expected["sdk"]}. Selected SDK is {actual}. '
             f'Select Xcode {expected["xcode"]} or matching Command Line Tools. '
             'The SDK controls system appearance, independently of the deployment target.')
     env['SDKROOT'] = output('xcrun', '--sdk', sdk, '--show-sdk-path', env=env)
+    env['JAM_MACOS_SDK_VERSION'] = actual
     env['MACOSX_DEPLOYMENT_TARGET'] = expected['deployment_target']
     return env
 
@@ -86,7 +96,7 @@ def main():
               f'{env["SDKROOT"]}', flush=True)
         if args.github_actions:
             with open(os.environ['GITHUB_ENV'], 'a') as exports:
-                for name in ('DEVELOPER_DIR', 'SDKROOT', 'MACOSX_DEPLOYMENT_TARGET'):
+                for name in ('DEVELOPER_DIR', 'SDKROOT', 'JAM_MACOS_SDK_VERSION', 'MACOSX_DEPLOYMENT_TARGET'):
                     exports.write(f'{name}={env[name]}\n')
         command = args.command
         if command and command[0] == '--':
