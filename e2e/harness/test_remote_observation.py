@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -69,6 +70,32 @@ def test_observer_ssh_failure_is_retained_without_retry(tmp_path, monkeypatch):
         remote.peer_command(profile, "printf observer-marker")
     assert raised.value is failure and len(calls) == 1
     assert (tmp_path / "fixture-ssh-observer.log").read_text() == failure.stderr + "\n"
+
+
+@pytest.mark.parametrize("query", [("workspace", "list"), ("daemon", "info")])
+def test_peer_observation_survives_busy_legacy_socket(monkeypatch, query):
+    busy = subprocess.CalledProcessError(
+        1, "ssh", stderr="Error: Resource temporarily unavailable (os error 11)\n")
+    read = Mock(side_effect=[busy, busy, '{"answer": 123}'])
+    monkeypatch.setattr(remote, "peer_command", read)
+    assert remote.peer_call(None, *query) == {"answer": 123}
+    assert read.call_args_list == [read.call_args] * 3
+
+
+@pytest.mark.parametrize(("query", "status", "reason", "attempts"), [
+    (("workspace", "list"), 1, "Resource temporarily unavailable (os error 11)", 3),
+    (("workspace", "list"), 255, "Resource temporarily unavailable (os error 11)", 1),
+    (("daemon", "info"), 1, "Permission denied", 1),
+    (("daemon", "stop"), 1, "Resource temporarily unavailable (os error 11)", 1),
+])
+def test_peer_errors_still_fail(monkeypatch, query, status, reason, attempts):
+    error = subprocess.CalledProcessError(status, "ssh", stderr=f"Error: {reason}\n")
+    read = Mock(side_effect=error)
+    monkeypatch.setattr(remote, "peer_command", read)
+    with pytest.raises(subprocess.CalledProcessError) as failure:
+        remote.peer_call(None, *query)
+    assert failure.value is error
+    assert read.call_count == attempts
 
 
 def test_last_shell_exit_requires_the_original_pane_to_exit(tmp_path, monkeypatch):
