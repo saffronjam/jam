@@ -569,7 +569,7 @@ class Desktop:
 
     def _query_element(self, name, role, index):
         if role == "machine":
-            matches = self.machine_elements(name)
+            matches = self._machine_elements(name)
             assert len(matches) <= 1, f"Ambiguous machine row {name!r}"
             return matches[0] if matches else None
         query_source = self.session.lookup() if self.platform == "macos" else self.session
@@ -647,7 +647,7 @@ class Desktop:
             raise AssertionError(f"Ambiguous accessible target: {name!r}, role={role}")
         return matches[0] if matches else None
 
-    def machine_elements(self, name):
+    def _machine_elements(self, name):
         identity = literal("machine." + name)
         query = f"//*[@accessibility-id={identity} or @description={identity}]"
         source = self.session

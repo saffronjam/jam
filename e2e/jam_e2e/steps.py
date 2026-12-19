@@ -257,7 +257,7 @@ done
         wait(lambda: peer_command(profile, "loginctl show-user fixture -p Linger --value").strip()
              == args[0], "remote operating system Linger=" + args[0])
     elif op == "machine_absent":
-        wait(lambda: not ui.machine_elements(args[0]), f"removed machine {args[0]}")
+        wait(lambda: ui._find_element(args[0], "machine", None) is None, f"removed machine {args[0]}")
         remote_id = json.loads((profile.root / "fixture-ids.json").read_text())["remote"]
         assert all(machine["id"] != remote_id for machine in profile.call("remote", "list"))
     elif op == "remote_rejected":

@@ -269,6 +269,7 @@ impl Machine {
     }
 
     fn set_status(&self, text: &str, indicator: &str) {
+        self.refresh_server_actions();
         self.status.set_label(text);
         self.indicator
             .set_css_classes(&["jam-machine-dot", indicator]);

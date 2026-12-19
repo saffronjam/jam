@@ -35,27 +35,24 @@ jobs:
       - name: Install fixture prerequisites
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           E2E_OCR: ${{ matrix.ocr || false }}
         run: |
-          arch=x86_64
           if [[ "$RUNNER_OS" == macOS ]]; then
-            arch=aarch64
             bash scripts/e2e/macos-guest.sh prepare
-          else
-            if ! command -v podman >/dev/null; then
-              sudo scripts/ci-ubuntu-install podman
-            fi
+          elif ! command -v podman >/dev/null; then
+            sudo scripts/ci-ubuntu-install podman
           fi
-          gh release download v0.0.4 --repo saffronjam/jam --pattern "jam-v0.0.4-linux-$arch.tar.gz" --dir .cache/previous-server
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           pattern: desktop-input-${{ runner.os }}-*
           merge-multiple: true
           path: ${{ runner.temp }}
-      - name: Load the isolated Wayland image
+      - name: Load the Wayland desktop and rootless SSH peer
         if: runner.os == 'Linux'
-        run: zstd -dc "$RUNNER_TEMP/wayland.tar.zst" | docker load
+        shell: bash
+        run: |
+          zstd -dc "$RUNNER_TEMP/ssh-peer.tar.zst" | podman load
+          zstd -dc "$RUNNER_TEMP/wayland.tar.zst" | docker load
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: fixture-release-trust
@@ -77,7 +74,7 @@ jobs:
             codesign --verify --deep --strict "$app"
             ssh_fixture=(
               --remote-archive "$PWD/.cache/e2e-bundle/releases/v0.0.4/jam-v0.0.4-linux-aarch64.tar.gz"
-              --remote-legacy-archive "$PWD/.cache/previous-server/jam-v0.0.4-linux-aarch64.tar.gz"
+              --remote-legacy-archive "$PWD/.cache/e2e-bundle/releases/legacy/jam-v0.0.4-linux-aarch64.tar.gz"
               --remote-previous-archive "$PWD/.cache/e2e-bundle/releases/previous/jam-previous-linux-aarch64.tar.gz"
               --remote-limited-archive "$PWD/.cache/e2e-bundle/releases/limited/jam-limited-linux-aarch64.tar.gz"
               --remote-next-archive "$PWD/.cache/e2e-bundle/releases/v0.0.5/jam-v0.0.5-linux-aarch64.tar.gz"

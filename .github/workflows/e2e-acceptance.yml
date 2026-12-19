@@ -127,6 +127,27 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+  ssh-peer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Build the rootless SSH peer once for every Linux batch
+        shell: bash
+        run: |
+          if ! command -v podman >/dev/null; then
+            sudo scripts/ci-ubuntu-install podman
+          fi
+          podman build -t localhost/jam-check-ssh e2e/fixtures/ssh
+          podman save localhost/jam-check-ssh | zstd -T2 -1 > "$RUNNER_TEMP/ssh-peer.tar.zst"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-input-Linux-peer
+          path: ${{ runner.temp }}/ssh-peer.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
   wayland:
     runs-on: ubuntu-24.04
     steps:
@@ -139,7 +160,7 @@ jobs:
           ref: 4199d3ea3ccdcaa175b5a06ed3ad8f1af498f38a
           path: e2e/environments/linux/upstream
           persist-credentials: false
-      - name: Build the isolated Linux desktop and SSH environment
+      - name: Build the isolated Wayland desktop
         run: |
           docker build --memory=2g --build-arg TEST_UID="$(id -u)" -t jam-e2e-acceptance e2e/environments/linux
           docker save jam-e2e-acceptance | zstd -T0 -1 > "$RUNNER_TEMP/wayland.tar.zst"
@@ -166,7 +187,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - uses: ./.github/actions/package-desktop-fixtures
   linux-tests:
-    needs: [trust, package-linux, wayland]
+    needs: [trust, package-linux, wayland, ssh-peer]
     uses: ./.github/workflows/e2e-desktop.yml
     with:
       ref: ${{ inputs.ref }}

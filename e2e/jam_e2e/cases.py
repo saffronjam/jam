@@ -1852,6 +1852,9 @@ case(
     ("sidebar_status_pixels", "Fixture diagnostics with a name that exceeds the narrow sidebar",
      "Server unavailable"),
     ("peer_transport", False),
+    # Restoring the SSH link leaves the old pane visible during reconnect.
+    # Wait for the sidebar to report recovery before sending input once.
+    ("visible", "Connected", 60),
     ("remote_shell",),
     ("absent", "Server unavailable"),
     ("remote_workspace_preserved",),

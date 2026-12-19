@@ -116,6 +116,7 @@ class ToolchainTests(unittest.TestCase):
             cargo.chmod(0o700)
             log = root / 'arguments.json'
             env = dict(os.environ, HOME=str(root), PATH=f'{binaries}:{os.environ["PATH"]}',
+                       SDKROOT=directory, MACOSX_DEPLOYMENT_TARGET='14.0',
                        BUILD_ARGUMENTS_LOG=str(log))
             for arguments, features in (
                 ([], []),
@@ -131,3 +132,56 @@ class ToolchainTests(unittest.TestCase):
                     self.assertEqual(json.loads(log.read_text()),
                                      ['build', '--release', '--workspace', '--locked', '--lib', '--bins',
                                       '--example', 'snapshot_fixture', *features])
+
+    def test_fixture_compilers_overlap_and_both_must_succeed_before_linking(self):
+        with tempfile.TemporaryDirectory(prefix='jam-compile-') as directory:
+            root = Path(directory)
+            (root / 'scripts/release').mkdir(parents=True)
+            script = root / 'scripts/release/build-macos.sh'
+            shutil.copyfile(BUILD_SCRIPT, script)
+            for name in ('bootstrap.py', 'release/notices.py', 'package-macos.py'):
+                (root / 'scripts' / name).touch()
+            # Each compiler must start while the other one is running. A
+            # failed build must never reach the linker or publish a stale object.
+            binaries = root / 'bin'
+            binaries.mkdir()
+            for name in ('cargo', 'xcrun'):
+                tool = binaries / name
+                tool.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import os, sys, time
+args = sys.argv[1:]
+if args[0] == '--sdk':
+    print('26.5')
+elif args[0] == 'swiftc' and '-emit-object' not in args:
+    assert Path('rust.done').exists() and Path(args[args.index('-L') - 1]).is_file()
+    Path('linked').touch()
+else:
+    rust = args[0] == 'build'
+    name, peer = ('rust', 'swift') if rust else ('swift', 'rust')
+    Path(name).touch()
+    deadline = time.monotonic() + 2
+    while not Path(peer).exists():
+        if time.monotonic() >= deadline:
+            sys.exit(71)
+        time.sleep(0.01)
+    if os.environ['FAIL'] == name:
+        sys.exit(38)
+    if rust:
+        Path('rust.done').touch()
+    else:
+        Path(args[args.index('-o') + 1]).touch()
+""")
+                tool.chmod(0o700)
+            for failure in ('rust', 'swift', ''):
+                with self.subTest(failure=failure):
+                    for name in ('rust', 'swift', 'rust.done', 'linked'):
+                        (root / name).unlink(missing_ok=True)
+                    env = dict(os.environ, HOME=directory, PATH=f'{binaries}:{os.environ["PATH"]}',
+                               SDKROOT=directory, MACOSX_DEPLOYMENT_TARGET='14.0', FAIL=failure,
+                               JAM_FIXTURE_SWIFT_DIR=str(root / ('object-' + failure)))
+                    result = subprocess.run(
+                        ['bash', str(script), '--toolchain-selected', '--compile-only', '--fixture-services'],
+                        env=env, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 38 if failure else 0, result.stderr)
+                    self.assertEqual((root / 'linked').exists(), not failure)

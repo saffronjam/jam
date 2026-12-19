@@ -24,8 +24,12 @@ def main():
     engine = shutil.which('podman')
     if not engine:
         raise RuntimeError("Install rootless Podman to run SSH tests")
-    image = 'localhost/jam-check-ssh'
-    subprocess.run([engine, 'build', '-t', image, ROOT / 'e2e/fixtures/ssh'], check=True)
+    # Resolve the prepared image once. Every case gets a fresh container
+    # even if another local checkout rebuilds the tag during this run.
+    image = subprocess.check_output(
+        [engine, 'image', 'inspect', '--format', '{{.Id}}', 'localhost/jam-check-ssh'],
+        text=True,
+    ).strip()
     with tempfile.TemporaryDirectory(prefix='jam-peer-', dir='/tmp') as folder:
         path = str(Path(folder) / 'peer.sock')
         with socket.socket(socket.AF_UNIX) as listener:

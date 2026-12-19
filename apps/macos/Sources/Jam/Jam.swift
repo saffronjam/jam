@@ -561,14 +561,26 @@ final class Store: ObservableObject {
       }
     }
   }
+  // The daemon may outlive the app. Apply the current policy before the
+  // first workspace becomes interactive, including on directory launches.
+  private static func configuredLocalState(_ settings: [String: Any]?) -> (
+    host: [String: Any]?, agents: Set<String>?, reply: [String: Any]
+  ) {
+    let host = rpc("HostInfo")["HostInfo"] as? [String: Any]
+    let agents = configureHost(settings, endpoint: "", incarnation: host?["incarnation"] as? String)
+    return (host, agents, rpc("State"))
+  }
+
   func openInitialWorkspace() {
     guard let directory = launchDirectory else {
       starting = false
       return
     }
     starting = true
+    let settings = config?.hostSettings
     queue.async {
-      var reply = rpc("State")
+      let initial = Self.configuredLocalState(settings)
+      var reply = initial.reply
       var targetID: String?
       if let state = reply["State"] as? [String: Any],
         let entries = state["workspaces"] as? [[String: Any]]
@@ -607,6 +619,7 @@ final class Store: ObservableObject {
           self.error = "Could not open the launch directory"
           return
         }
+        if let agents = initial.agents { self.availableAgents[""] = agents }
         self.apply(state)
         let saved = self.selections[workspace]
         let liveTabs =
@@ -702,10 +715,7 @@ final class Store: ObservableObject {
     let creationEpoch = workspaceCreationEpochs[""] ?? 0
     let settings = config?.hostSettings
     queue.async {
-      let host = rpc("HostInfo")["HostInfo"] as? [String: Any]
-      let agents = configureHost(
-        settings, endpoint: "", incarnation: host?["incarnation"] as? String)
-      let r = rpc("State")
+      let (host, agents, r) = Self.configuredLocalState(settings)
       let state = r["State"] as? [String: Any]
       let encoded = state.flatMap {
         try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys)
@@ -1891,7 +1901,6 @@ struct PaneCard: View {
           pool: store.terminalViews, pane: id, fontScale: store.fontScale, theme: store.theme,
           desiredSize: store.dragGridSizes[id] ?? terminalSize,
           copyOnSelect: store.config?.copyOnSelect ?? true,
-          isAIPane: pane?.isAIPane ?? false,
           focused: store.focus == id,
           isCurrentFocus: { store.focus == id },
           onFocus: {
@@ -1988,7 +1997,6 @@ struct TerminalSurface: NSViewRepresentable {
   let theme: JamTheme
   var desiredSize: CGSize?
   let copyOnSelect: Bool
-  let isAIPane: Bool
   let focused: Bool
   let isCurrentFocus: () -> Bool
   let onFocus: () -> Void
@@ -2009,7 +2017,6 @@ struct TerminalSurface: NSViewRepresentable {
     v.hover.cwd = previewCwd
     v.hover.supported = previewSupported
     v.copyOnSelect = copyOnSelect
-    v.isAIPane = isAIPane
     v.fontScale = fontScale
     v.theme = theme
     if v.desiredSize != desiredSize {
@@ -2070,7 +2077,6 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   var focused = false
   var tracking: NSTrackingArea?
   var copyOnSelect = true
-  var isAIPane = false
   var selectionOrigin: NSEvent?
   private var selectedWord = false
   var selecting = false
@@ -2102,6 +2108,9 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
   var activeModifiers = 0
   var pressed: [UInt16: (Int, String, Int)] = [:]
   let inputQueue = DispatchQueue(label: "jam.input")
+  // Only the input queue reads and writes this. Suppress the matching key-up
+  // only when the agent actually consumed the shortcut.
+  private var imageShortcutKey: Int?
   init(pane: String) {
     self.pane = pane
     super.init(frame: .zero)
@@ -2580,9 +2589,20 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     let data = Array(text.utf8)
     inputQueue.async { _ = rpc(["Send": ["pane": self.pane, "data": data]]) }
   }
-  func key(_ code: Int, _ text: String = "", _ mods: Int = 0, release: Bool = false) {
+  func key(
+    _ code: Int, _ text: String = "", _ mods: Int = 0, release: Bool = false,
+    imageChangeCount: Int? = nil
+  ) {
     if !release { _ = action("bottom") }
     inputQueue.async {
+      if self.imageShortcutKey == code {
+        self.imageShortcutKey = nil
+        if release { return }
+      }
+      if let imageChangeCount, self.handleImageShortcut(changeCount: imageChangeCount) {
+        self.imageShortcutKey = code
+        return
+      }
       _ = rpc([
         "Key": ["pane": self.pane, "key": code, "text": text, "mods": mods, "release": release]
       ])
@@ -2595,13 +2615,6 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       // Cancel the conversion session before either can reach the PTY.
       inputContext?.discardMarkedText()
       unmarkText()
-      return
-    }
-    if isAIPane,
-      event.modifierFlags.intersection([.control, .command, .option, .shift]) == .control,
-      event.charactersIgnoringModifiers?.lowercased() == "v", TerminalClipboard.hasImage(.general)
-    {
-      paste(nil)
       return
     }
     // AppKit hardware key codes -> libghostty-vt's pinned public Key enum.
@@ -2628,7 +2641,12 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       let text = event.charactersIgnoringModifiers, let c = text.lowercased().unicodeScalars.first,
       c.value >= 97 && c.value <= 122
     {
-      key(20 + Int(c.value - 97), text, modifiers(event))
+      let imageShortcut =
+        event.modifierFlags.intersection([.control, .command, .option, .shift]) == .control
+        && text.lowercased() == "v" && TerminalClipboard.hasImage(.general)
+      key(
+        activeKey, text, modifiers(event),
+        imageChangeCount: imageShortcut ? NSPasteboard.general.changeCount : nil)
       return
     }
     let composing = hasMarkedText()
@@ -2687,7 +2705,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
     guard !TerminalInputGate.blocked else { return }
     do {
       if let png = try TerminalClipboard.image(.general) {
-        pasteImage(png)
+        inputQueue.async { self.sendImage(png) }
         return
       }
     } catch {

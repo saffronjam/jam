@@ -49,36 +49,63 @@ enum TerminalClipboard {
 }
 
 extension TerminalNSView {
-  func pasteImage(_ png: Data) {
-    inputQueue.async { [weak self] in
-      guard let self else { return }
-      let endpoint = WorkspaceSelection.endpoint(of: self.pane)
-      let capabilities = rpc("Capabilities", endpoint: endpoint)
-      let result: [String: Any]
-      if (capabilities["Capabilities"] as? [String])?.contains("clipboard_images") == true {
-        result = rpc(["StoreClipboardImage": ["pane": self.pane, "png": png.base64EncodedString()]])
-      } else {
-        result = [
-          "error": capabilities["error"] as? String
-            ?? "Image pasting needs an updated Jam server on this machine"
-        ]
-      }
-      var error = result["error"] as? String
-      if error == nil {
-        if let image = result["ClipboardImage"] as? [String: Any],
-          let path = image["path"] as? String
-        {
-          // Use the same input stream as typing, so the path keeps its place
-          // among keystrokes queued before and after this upload.
-          error =
-            rpc(["Paste": ["pane": self.pane, "text": TerminalClipboard.quotedPath(path)]])["error"]
-            as? String
-        } else {
-          error = "The Jam server did not return a clipboard image path"
-        }
-      }
-      let message = error
-      DispatchQueue.main.async { [weak self] in self?.onError?(message) }
+  // Resolve the shortcut on the ordered input queue. A foreground program
+  // can report or clear its identity before SwiftUI refreshes the header.
+  func handleImageShortcut(changeCount: Int) -> Bool {
+    let reply = rpc("State", endpoint: WorkspaceSelection.endpoint(of: pane))
+    guard let state = reply["State"] as? [String: Any],
+      let panes = state["panes"] as? [[String: Any]],
+      let current = panes.first(where: { $0["id"] as? String == pane })
+    else {
+      let message = reply["error"] as? String ?? "Could not check the active terminal"
+      DispatchQueue.main.async { self.onError?(message) }
+      return true
     }
+    guard current["agent_provider"] is String || current["agent_role"] is String else {
+      return false
+    }
+    do {
+      let png = try DispatchQueue.main.sync {
+        let board = NSPasteboard.general
+        guard board.changeCount == changeCount, let png = try TerminalClipboard.image(board),
+          board.changeCount == changeCount
+        else { throw TerminalClipboard.ImageError.invalid }
+        return png
+      }
+      sendImage(png)
+    } catch {
+      DispatchQueue.main.async { self.onError?(error.localizedDescription) }
+    }
+    return true
+  }
+
+  func sendImage(_ png: Data) {
+    let endpoint = WorkspaceSelection.endpoint(of: self.pane)
+    let capabilities = rpc("Capabilities", endpoint: endpoint)
+    let result: [String: Any]
+    if (capabilities["Capabilities"] as? [String])?.contains("clipboard_images") == true {
+      result = rpc(["StoreClipboardImage": ["pane": self.pane, "png": png.base64EncodedString()]])
+    } else {
+      result = [
+        "error": capabilities["error"] as? String
+          ?? "Image pasting needs an updated Jam server on this machine"
+      ]
+    }
+    var error = result["error"] as? String
+    if error == nil {
+      if let image = result["ClipboardImage"] as? [String: Any],
+        let path = image["path"] as? String
+      {
+        // Use the same input stream as typing, so the path keeps its place
+        // among keystrokes queued before and after this upload.
+        error =
+          rpc(["Paste": ["pane": self.pane, "text": TerminalClipboard.quotedPath(path)]])["error"]
+          as? String
+      } else {
+        error = "The Jam server did not return a clipboard image path"
+      }
+    }
+    let message = error
+    DispatchQueue.main.async { [weak self] in self?.onError?(message) }
   }
 }
