@@ -19,6 +19,7 @@ pub struct Usage {
     hosts: RefCell<BTreeMap<String, Host>>,
     pages: RefCell<Vec<Page>>,
     selected: RefCell<Option<String>>,
+    last_shown: RefCell<Option<String>>,
     endpoint: RefCell<String>,
     enabled: RefCell<Vec<String>>,
     open_details: RefCell<Option<OpenDetails>>,
@@ -63,10 +64,19 @@ impl Card {
         self.meters
             .view
             .set_visible(!login || !src.report.windows.is_empty());
-        self.login
-            .set_visible(src.login_required_on.contains(endpoint));
-        self.error.set_label(message.unwrap_or_default());
-        self.error.set_visible(message.is_some() && !login);
+        let needs_login = src.login_required_on.contains(endpoint);
+        self.login.set_visible(needs_login);
+        if login && needs_login && src.endpoint == endpoint {
+            self.error.set_label(&format!(
+                "Sign in to {} on {} to refresh usage.",
+                provider_name(src.report.provider),
+                src.machine
+            ));
+            self.error.set_visible(true);
+        } else {
+            self.error.set_label(message.unwrap_or_default());
+            self.error.set_visible(message.is_some() && !login);
+        }
         self.source.replace(src.clone());
     }
 }
@@ -108,6 +118,7 @@ impl Usage {
             hosts: Default::default(),
             pages: Default::default(),
             selected: Default::default(),
+            last_shown: Default::default(),
             endpoint: Default::default(),
             open_details: Default::default(),
         })
@@ -209,12 +220,7 @@ impl Usage {
     pub fn select(self: &Rc<Self>, endpoint: &str) {
         if *self.endpoint.borrow() != endpoint {
             self.endpoint.replace(endpoint.into());
-            let pages = self.pages.borrow();
-            let current = self.selected.borrow().clone();
-            let matching = pages.iter().filter(|p| p.endpoints.contains(endpoint));
-            if let Some(page) = matching.min_by_key(|page| Some(&page.id) != current.as_ref()) {
-                self.selected.replace(Some(page.id.clone()));
-            }
+            self.selected.take();
             self.render();
         }
     }
@@ -227,17 +233,21 @@ impl Usage {
         while let Some(widget) = self.header.first_child() {
             self.header.remove(&widget);
         }
+        // A temporary fallback while a new machine loads is not an explicit
+        // account selection. Follow that machine when its first report arrives.
+        let previous = pages
+            .iter()
+            .position(|p| Some(&p.id) == self.last_shown.borrow().as_ref());
+        let matches = |p: &Page| p.endpoints.contains(self.endpoint.borrow().as_str());
         let index = pages
             .iter()
             .position(|p| Some(&p.id) == self.selected.borrow().as_ref())
-            .or_else(|| {
-                pages
-                    .iter()
-                    .position(|p| p.endpoints.contains(self.endpoint.borrow().as_str()))
-            })
+            .or_else(|| previous.filter(|&i| matches(&pages[i])))
+            .or_else(|| pages.iter().position(matches))
+            .or(previous)
             .unwrap_or(0);
         let page = &pages[index];
-        self.selected.replace(Some(page.id.clone()));
+        self.last_shown.replace(Some(page.id.clone()));
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         heading.append(&section_label("USAGE"));
         if pages.len() > 1 {
@@ -629,4 +639,44 @@ fn login_warning_switches_with_machine_even_when_meters_do_not_change() {
     usage.update("", "Local", Some(vec![report]));
     check(false);
     assert_eq!(usage.pages.borrow().len(), 1);
+}
+
+#[gtk::test]
+fn late_remote_login_error_shows_guidance_for_the_selected_machine() {
+    adw::init().unwrap();
+    let usage = Usage::new(vec!["codex".into()]);
+    let mut report: Report = serde_json::from_value(serde_json::json!({
+        "provider":"codex", "profile_key":"profile", "account_key":"one",
+        "account_label":"local@example.invalid", "active_sessions":1, "checking":false,
+        "windows":[{"key":"weekly","label":"7d","percent":25.0}]
+    }))
+    .unwrap();
+    usage.update("", "Local", Some(vec![report.clone()]));
+    usage.select("studio");
+    report.error = Some(LOGIN_REQUIRED.into());
+    report.account_key = Some("two".into());
+    report.account_label = Some("remote@example.invalid".into());
+    report.windows.clear();
+    usage.update("studio", "Studio", Some(vec![report]));
+    let (_, _, card) = usage
+        .providers
+        .iter()
+        .find(|p| p.0 == Provider::Codex)
+        .unwrap();
+    {
+        let binding = card.borrow();
+        let card = binding.as_ref().unwrap();
+        assert_eq!(card.source.borrow().endpoint, "studio");
+        assert!(card.login.is_visible() && card.error.is_visible());
+        assert_eq!(
+            card.error.label(),
+            "Sign in to Codex on Studio to refresh usage."
+        );
+    }
+    usage.select("");
+    let binding = card.borrow();
+    let card = binding.as_ref().unwrap();
+    assert_eq!(card.source.borrow().endpoint, "");
+    assert!(!card.login.is_visible() && !card.error.is_visible());
+    assert!(!card.meters.is_empty());
 }

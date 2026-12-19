@@ -102,6 +102,7 @@ struct UsagePanel: View {
   @Environment(\.colorScheme) private var colorScheme
   @EnvironmentObject var store: Store
   @State private var selectedAccount: String?
+  @State private var previousAccount: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var motion: Animation? {
     reduceMotion ? nil : .timingCurve(0.22, 0.8, 0.25, 1, duration: 0.24)
@@ -110,7 +111,7 @@ struct UsagePanel: View {
   private var pages: [AgentUsagePage] { store.usagePages }
   private var page: AgentUsagePage? {
     pages.first { $0.id == selectedAccount }
-      ?? AgentUsagePage.preferred(in: pages, for: store.currentEndpoint, previous: nil)
+      ?? AgentUsagePage.preferred(in: pages, for: store.currentEndpoint, previous: previousAccount)
   }
 
   private func open(_ report: AgentUsageReport, on page: AgentUsagePage) {
@@ -166,11 +167,12 @@ struct UsagePanel: View {
       }
     }.fixedSize(horizontal: false, vertical: true)
       .animation(motion, value: page)
-      .onChange(of: store.currentEndpoint) { previous, endpoint in
-        let current =
+      .onChange(of: store.currentEndpoint) { previous, _ in
+        // Keep a fallback while waiting for the new machine, without pinning it.
+        previousAccount =
           selectedAccount
-          ?? AgentUsagePage.preferred(in: pages, for: previous, previous: nil)?.id
-        selectedAccount = AgentUsagePage.preferred(in: pages, for: endpoint, previous: current)?.id
+          ?? AgentUsagePage.preferred(in: pages, for: previous, previous: previousAccount)?.id
+        selectedAccount = nil
       }
       .popover(item: $store.usageSelection, arrowEdge: .trailing) { selection in
         UsageDetails(selection: selection, cache: store.usageResetCache)

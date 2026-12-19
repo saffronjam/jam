@@ -44,6 +44,13 @@ struct AgentUsageTests {
     assert(
       AgentUsagePage.build(reports: ["": [local], "remote": [other]], machines: machines).count == 2
     )
+    let waiting = AgentUsagePage.build(reports: ["": [local]], machines: machines)
+    let fallback = AgentUsagePage.preferred(in: waiting, for: "remote", previous: nil)
+    assert(fallback?.id == waiting[0].id)
+    let arrived = AgentUsagePage.build(
+      reports: ["": [local], "remote": [other]], machines: machines)
+    let selected = AgentUsagePage.preferred(in: arrived, for: "remote", previous: fallback?.id)
+    assert(selected?.sources[other.id] == "remote")
     let unknown = try report("claude", account: nil, profile: "unknown")
     assert(
       AgentUsagePage.build(reports: ["": [unknown], "remote": [unknown]], machines: machines).count
