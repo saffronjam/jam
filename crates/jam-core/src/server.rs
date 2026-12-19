@@ -1,5 +1,6 @@
 mod agent_resume;
 mod identity;
+mod layout_history;
 mod tasks;
 use crate::*;
 mod pty_input;
@@ -227,6 +228,7 @@ struct Server {
     upgrade_lease: Option<UpgradeLease>,
     upgrade_boot: Option<UpgradeBoot>,
     coordination_inflight: usize,
+    layout: layout_history::LayoutHistory,
     state: State,
     panes: Arc<HashMap<String, Handle>>,
     routes: Arc<Mutex<PaneRoutes>>,
@@ -692,6 +694,7 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                     Op::Request(req, res) => {
                         let req = *req;
                         let closing = matches!(req, Request::Close { .. });
+                        let submit = matches!(req, Request::Submit { .. });
                         let result = (|| -> Result<Message> {
                             match req {
                                 Request::Key {
@@ -701,28 +704,19 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                                     release,
                                     ..
                                 } => {
-                                    let mut event = libghostty_vt::key::Event::new()?;
-                                    event.set_action(if release {
-                                        libghostty_vt::key::Action::Release
-                                    } else {
-                                        libghostty_vt::key::Action::Press
-                                    });
-                                    event
-                                        .set_key(
-                                            libghostty_vt::key::Key::try_from(key as i32)
-                                                .map_err(|_| anyhow::anyhow!("invalid key"))?,
-                                        )
-                                        .set_mods(libghostty_vt::key::Mods::from_bits_truncate(
-                                            mods,
-                                        ));
-                                    if let Some(c) = text.chars().next() {
-                                        event.set_unshifted_codepoint(c);
-                                    }
-                                    event.set_utf8(Some(text.clone()));
-                                    let mut encoder = libghostty_vt::key::Encoder::new()?;
-                                    encoder.set_options_from_terminal(&vt);
-                                    let mut b = Vec::new();
-                                    encoder.encode_to_vec(&event, &mut b)?;
+                                    use libghostty_vt::key::{Action, Key, Mods};
+                                    let b = pty_input::encode_key(
+                                        &vt,
+                                        Key::try_from(key as i32)
+                                            .map_err(|_| anyhow::anyhow!("invalid key"))?,
+                                        Mods::from_bits_truncate(mods),
+                                        text.clone(),
+                                        if release {
+                                            Action::Release
+                                        } else {
+                                            Action::Press
+                                        },
+                                    )?;
                                     if !release
                                         && (b == [3]
                                             || b == [27]
@@ -803,20 +797,11 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                                     write(&b)?;
                                     Ok(Message::Ok)
                                 }
-                                Request::Paste { text, .. } => {
-                                    let bracketed = vt.mode(libghostty_vt::mode::Mode::new(
-                                        2004,
-                                        libghostty_vt::mode::Kind::Dec,
-                                    ))?;
-                                    let mut data = Vec::new();
-                                    if bracketed {
-                                        data.extend_from_slice(b"\x1b[200~");
+                                Request::Paste { text, .. } | Request::Submit { text, .. } => {
+                                    if exited {
+                                        bail!("pane exited")
                                     }
-                                    data.extend_from_slice(text.as_bytes());
-                                    if bracketed {
-                                        data.extend_from_slice(b"\x1b[201~");
-                                    }
-                                    write(&data)?;
+                                    write(&pty_input::paste(&vt, &text, submit)?)?;
                                     Ok(Message::Ok)
                                 }
                                 Request::Acknowledge { .. } => {
@@ -1006,7 +991,8 @@ fn stop_pane(s: &Server, pane: &str) -> Result<()> {
         Err(error) => Err(error),
     }
 }
-fn save(s: &Server) -> Result<()> {
+fn save(s: &mut Server) -> Result<()> {
+    s.layout.observe(&mut s.state);
     let dir = state_dir();
     private_dir(&dir)?;
     let tmp = dir.join("layout.tmp");
@@ -1480,8 +1466,10 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
             revision,
             request: inner,
         } => {
-            if revision != s.state.revision {
-                bail!("Layout changed on another client. Refresh and retry");
+            // Refresh can lift an old coordinator pane out of the tab tree.
+            s.layout.observe(&mut s.state);
+            if !s.layout.accepts(revision, s.state.revision, &inner) {
+                bail!("Layout changed. Refresh and retry");
             }
             return request(s, *inner);
         }
@@ -1565,6 +1553,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "workspace_containers".into(),
                 "worktree_branch_modes".into(),
                 "input_stream".into(),
+                "pane_submit".into(),
                 "layout_revision".into(),
                 "remote_files".into(),
                 "file_preview".into(),
@@ -1667,6 +1656,20 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
             let moving = s.state.workspaces[source].tabs.remove(old_index);
             let mut ids = Vec::new();
             moving.root.ids(&mut ids);
+            if source != target {
+                let origin = &mut s.state.workspaces[source];
+                let active = origin.active_pane.take_if(|id| ids.contains(id));
+                if active.is_some() {
+                    origin.active_pane = origin.tabs.iter().find_map(|tab| {
+                        let mut remaining = Vec::new();
+                        tab.root.ids(&mut remaining);
+                        remaining.into_iter().next()
+                    });
+                }
+                if let Some(id) = active.or_else(|| ids.first().cloned()) {
+                    s.state.workspaces[target].active_pane = Some(id);
+                }
+            }
             for pane in &mut s.state.panes {
                 if ids.contains(&pane.id) {
                     pane.workspace = workspace.clone();
@@ -2137,6 +2140,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
         | req @ Request::Mouse { .. }
         | req @ Request::Key { .. }
         | req @ Request::Paste { .. }
+        | req @ Request::Submit { .. }
         | req @ Request::Status { .. }
         | req @ Request::Resize { .. }
         | req @ Request::Send { .. }
@@ -2146,6 +2150,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 | Request::Mouse { pane, .. }
                 | Request::Key { pane, .. }
                 | Request::Paste { pane, .. }
+                | Request::Submit { pane, .. }
                 | Request::Status { pane, .. }
                 | Request::Resize { pane, .. }
                 | Request::Send { pane, .. }
@@ -2452,7 +2457,7 @@ fn create_with_initial_tab(
         .unwrap()
         .active_pane = Some(pane.clone());
     s.state.revision += 1;
-    save(&s)?;
+    save(&mut s)?;
     Ok(Message::CreatedWorkspace {
         workspace,
         tab,
@@ -2490,8 +2495,10 @@ fn regroup_checkout(
     let mut next = s.state.clone();
     crate::workspaces::regroup(&mut next, workspace, from, parent, children, &s.agents)?;
     next.revision += 1;
+    let history = s.layout.clone();
     let previous = std::mem::replace(&mut s.state, next);
-    if let Err(error) = save(&s) {
+    if let Err(error) = save(&mut s) {
+        s.layout = history;
         s.state = previous;
         return Err(error);
     }
@@ -2554,7 +2561,7 @@ fn open_checkout(
             .any(|w| w.id == owner && w.path == path)
     {
         s.state.revision += 1;
-        save(&s)?;
+        save(&mut s)?;
         return Ok(owner);
     }
     create_workspace(&mut s, path, name.trim().to_owned(), false, proposed)?;
@@ -2563,7 +2570,7 @@ fn open_checkout(
     child.parent = Some(owner);
     let id = child.id.clone();
     s.state.revision += 1;
-    save(&s)?;
+    save(&mut s)?;
     Ok(id)
 }
 fn host_info() -> Result<Message> {
@@ -2583,6 +2590,7 @@ fn input_pane(request: &Request) -> Option<&str> {
         Request::Key { pane, .. }
         | Request::Send { pane, .. }
         | Request::Paste { pane, .. }
+        | Request::Submit { pane, .. }
         | Request::Mouse { pane, .. }
         | Request::Capture { pane }
         | Request::PaneLinks { pane, .. }
@@ -2731,6 +2739,7 @@ pub fn serve() -> Result<()> {
         upgrade_boot,
         upgrade_lease: None,
         coordination_inflight: 0,
+        layout: layout_history::LayoutHistory::new(&state),
         state,
         panes: Arc::default(),
         routes: Arc::default(),
@@ -2743,7 +2752,7 @@ pub fn serve() -> Result<()> {
         s.routes.clone()
     };
     refresh_pane_metadata(&mut server.lock().unwrap());
-    save(&server.lock().unwrap())?;
+    save(&mut server.lock().unwrap())?;
     let listener = UnixListener::bind(&sock)?;
     fs::set_permissions(&sock, fs::Permissions::from_mode(0o600))?;
     // Stable metadata is readable without entering the request/state lock.
@@ -2880,6 +2889,7 @@ pub fn serve() -> Result<()> {
                             Request::Key { .. }
                                 | Request::Send { .. }
                                 | Request::Paste { .. }
+                                | Request::Submit { .. }
                                 | Request::Mouse { .. }
                         ) {
                             bail!("Invalid input stream request");
@@ -3454,7 +3464,7 @@ pub fn serve() -> Result<()> {
                                         creation_id.as_deref(),
                                     )?;
                                     s.state.revision += 1;
-                                    save(&s)?;
+                                    save(&mut s)?;
                                     Ok(workspace)
                                 }
                                 Request::WorktreeCreate {
@@ -3567,7 +3577,7 @@ pub fn serve() -> Result<()> {
                     // A standalone update uses this checkpoint to distinguish running
                     // panes from previously exited ones, including dedicated coordinators.
                     refresh_pane_metadata(&mut s);
-                    save(&s)?;
+                    save(&mut s)?;
                     s.set_draining(true);
                     crate::recovery::stopping();
                     for (id, h) in s.panes.iter() {
@@ -3648,6 +3658,7 @@ mod tests {
                 token: "old-owner".into(),
                 expires: std::time::Instant::now() - std::time::Duration::from_secs(1),
             }),
+            layout: layout_history::LayoutHistory::new(&State::default()),
             state: State::default(),
             panes: Arc::default(),
             routes: Arc::default(),

@@ -3,6 +3,7 @@
 import json
 import shlex
 import subprocess
+import time
 from pathlib import Path
 
 from fixtures import ssh_control
@@ -36,7 +37,19 @@ def peer_command(profile, command, *, timeout=20):
 def peer_call(profile, *args):
     command = ('export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"; '
                'exec "$HOME/.local/share/jam/servers/current/jam" --json ' + shlex.join(args))
-    value = json.loads(peer_command(profile, command))
+    # The legacy Linux CLI can time out reading its daemon socket while the
+    # emulated guest is busy. Repeat only these reads, never an action or an
+    # SSH failure. peer_command retains each error in the fixture log.
+    for attempt in range(3):
+        try:
+            value = json.loads(peer_command(profile, command))
+            break
+        except subprocess.CalledProcessError as error:
+            if (attempt == 2 or args not in {("workspace", "list"), ("daemon", "info")}
+                    or error.returncode != 1
+                    or (error.stderr or "").strip() != "Error: Resource temporarily unavailable (os error 11)"):
+                raise
+            time.sleep(0.25 * (attempt + 1))
     assert "Error" not in value and "error" not in value, value
     return value
 

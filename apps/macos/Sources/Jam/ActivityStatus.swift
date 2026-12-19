@@ -52,6 +52,14 @@ private final class ActivityGlyph: CAShapeLayer {
 final class ActivityDotView: NSView {
   private let glyph = ActivityGlyph()
   private var spinClock: CADisplayLink?
+  var live = true {
+    didSet {
+      guard live != oldValue else { return }
+      setAccessibilityElement(live)
+      updateGlyph()
+      fadeSidebar(to: live ? 1 : 0)
+    }
+  }
   var isSpinning: Bool { spinClock != nil }
   var status: ActivityStatus = .unknown {
     didSet {
@@ -114,7 +122,9 @@ final class ActivityDotView: NSView {
       glyph.strokeColor = status.color.cgColor
       glyph.fillColor = status.filled && !working ? status.color.cgColor : nil
     }
-    if working && window != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+    if live && working && window != nil
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    {
       if spinClock == nil {
         glyph.rotate(at: CACurrentMediaTime())
         let clock = displayLink(target: glyph, selector: #selector(ActivityGlyph.tick(_:)))

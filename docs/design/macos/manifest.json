@@ -923,7 +923,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the selected machine has a readable name with its progress indicator.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows."
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the selected machine has a readable name with its progress indicator.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows.\nVerify the machine reconnect indicator stays visible while cached activity is hidden."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -979,7 +979,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the machine name, underlying failure, retry state and reconnect action.\nCheck the machine name, timeout cause, retry status and Reconnect action.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows."
+      "stale": "Verify the machine name, underlying failure, retry state and reconnect action.\nCheck the machine name, timeout cause, retry status and Reconnect action.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows.\nCheck that unavailable workspaces dim together and cached activity stops while the machine status remains visible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1405,7 +1405,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the current tint swatch and the checkmark against the chosen color.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels."
+      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the current tint swatch and the checkmark against the chosen color.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCompare the selected swatch with a tinted sidebar row and check the surrounding group background."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2567,7 +2567,8 @@
         "sdk": "26.5"
       },
       "revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
-      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87"
+      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
+      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

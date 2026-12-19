@@ -110,6 +110,20 @@ final class WorkspaceCell: NSView {
     needsLayout = true
   }
 
+  private var isLive = true
+
+  func setLive(_ live: Bool) {
+    guard isLive != live else { return }
+    isLive = live
+    fadeSidebar(to: live ? 1 : 0.5)
+    if let spinner {
+      spinner.setAccessibilityElement(live)
+      if live { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
+      spinner.fadeSidebar(to: live ? 1 : 0)
+      icon.isHidden = live
+    }
+  }
+
   override func layout() {
     super.layout()
     let textLeading = leadingInset + 22
@@ -161,6 +175,20 @@ final class WorkspaceCell: NSView {
       nameField.frame.size.width = nameWidth
       detailField.frame = NSRect(
         x: max(0, detailRight - detailWidth), y: 0, width: detailWidth, height: 16)
+    }
+  }
+}
+
+extension NSView {
+  func fadeSidebar(to opacity: CGFloat, duration: TimeInterval = 0.14) {
+    guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+      alphaValue = opacity
+      return
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = duration
+      context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+      animator().alphaValue = opacity
     }
   }
 }

@@ -1,6 +1,6 @@
 //! Persistent input channel: sending a key never waits for a network round trip.
 use crate::*;
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use std::{
     collections::HashMap,
     os::unix::net::UnixStream,
@@ -50,6 +50,44 @@ pub fn observe_server(path: &Path, incarnation: &str) {
         slot.incarnation = Some(incarnation.to_owned());
     }
 }
+/// Submit in one pane operation when supported. Negotiate before sending any text:
+/// an ambiguous reply must never cause a prompt to be replayed.
+pub fn submit_at(path: &Path, pane: String, text: String) -> Result<Message> {
+    anyhow::ensure!(
+        !text.contains("\x1b[201~"),
+        "text contains a bracketed paste terminator"
+    );
+    let Message::Capabilities(caps) = call_at(path, Request::Capabilities)? else {
+        bail!("Unexpected response to Jam capability query");
+    };
+    if caps.iter().any(|c| c == "pane_submit") {
+        return call_at(path, Request::Submit { pane, text });
+    }
+    if !text.is_empty() {
+        call_at(
+            path,
+            Request::Paste {
+                pane: pane.clone(),
+                text,
+            },
+        )?;
+    }
+    for release in [false, true] {
+        call_at(
+            path,
+            Request::Key {
+                pane: pane.clone(),
+                key: libghostty_vt::key::Key::Enter as u32,
+                mods: 0,
+                text: String::new(),
+                release,
+            },
+        )
+        .context("Enter delivery is uncertain; inspect the pane before retrying")?;
+    }
+    Ok(Message::Ok)
+}
+
 pub fn send(path: &Path, request: Request) -> Result<Message> {
     let started = std::time::Instant::now();
     let diagnostic = |phase, error| request_error(path, &request, started, phase, error);
@@ -115,6 +153,52 @@ impl Drop for Link {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_submit_pastes_before_pressing_enter_and_never_replays_a_failed_press() {
+        for fail_press in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("socket");
+            let listener = std::os::unix::net::UnixListener::bind(&path).unwrap();
+            let server = thread::spawn(move || {
+                let read = || {
+                    let (mut client, _) = listener.accept().unwrap();
+                    write_frame(&mut client, &Message::Hello(VERSION.into())).unwrap();
+                    let Request::Client { request, .. } = read_frame(&mut client).unwrap() else {
+                        panic!("missing envelope")
+                    };
+                    (client, *request)
+                };
+                let (mut client, request) = read();
+                assert!(matches!(request, Request::Capabilities));
+                write_frame(&mut client, &Message::Capabilities(vec![])).unwrap();
+                let (mut client, request) = read();
+                assert!(
+                    matches!(request, Request::Paste { pane, text } if pane == "p" && text == "prompt")
+                );
+                write_frame(&mut client, &Message::Ok).unwrap();
+                for expected_release in [false, true] {
+                    let (mut client, request) = read();
+                    assert!(
+                        matches!(request, Request::Key { pane, key, mods: 0, release, .. }
+                        if pane == "p" && key == libghostty_vt::key::Key::Enter as u32 && release == expected_release)
+                    );
+                    if fail_press {
+                        // Lose the reply after accepting Enter.
+                        break;
+                    }
+                    write_frame(&mut client, &Message::Ok).unwrap();
+                }
+            });
+            let result = submit_at(&path, "p".into(), "prompt".into());
+            if fail_press {
+                assert!(result.unwrap_err().to_string().contains("inspect the pane"));
+            } else {
+                assert!(matches!(result.unwrap(), Message::Ok));
+            }
+            server.join().unwrap();
+        }
+    }
+
     #[test]
     fn replacing_the_server_or_transport_resets_input_without_replay() {
         let temp = tempfile::tempdir().unwrap();

@@ -79,3 +79,5 @@ See the [release workflow](../.github/workflows/release.yml) and [dependency not
 
 After a successful desktop upgrade, choose **Open Release Notes** in the
 confirmation notification to read that version's GitHub release.
+
+After a successful upgrade, Jam retires older verified download stages. It keeps the installed version, newer downloads, stages awaiting confirmation, and artifacts needed for pending remote upgrades or recovery. Completed transactions keep their signed release metadata and logs. AppImage transactions keep the signed image itself for verification. To inspect existing leftovers, run `jam upgrade --cleanup --dry-run --json`. Run `jam upgrade --cleanup` to apply the same policy.

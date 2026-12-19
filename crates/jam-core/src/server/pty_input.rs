@@ -1,5 +1,9 @@
 use anyhow::{Result, ensure};
 use crossbeam_channel::{TrySendError, bounded};
+use libghostty_vt::{
+    Terminal,
+    key::{Action, Encoder, Event, Key, Mods},
+};
 use std::{
     io::Write,
     sync::{Arc, Mutex},
@@ -8,6 +12,58 @@ use std::{
 
 const MAX_INPUT: usize = 1024 * 1024;
 const MAX_PENDING: usize = 16 * MAX_INPUT;
+
+pub(super) fn encode_key(
+    vt: &Terminal,
+    key: Key,
+    mods: Mods,
+    text: String,
+    action: Action,
+) -> Result<Vec<u8>> {
+    let mut event = Event::new()?;
+    event.set_action(action).set_key(key).set_mods(mods);
+    if let Some(c) = text.chars().next() {
+        event.set_unshifted_codepoint(c);
+    }
+    event.set_utf8(Some(text));
+    let mut encoder = Encoder::new()?;
+    encoder.set_options_from_terminal(vt);
+    let mut bytes = Vec::new();
+    encoder.encode_to_vec(&event, &mut bytes)?;
+    Ok(bytes)
+}
+
+pub(super) fn paste(vt: &Terminal, text: &str, submit: bool) -> Result<Vec<u8>> {
+    let bracketed = vt.mode(libghostty_vt::mode::Mode::new(
+        2004,
+        libghostty_vt::mode::Kind::Dec,
+    ))?;
+    let wrap = bracketed && !(submit && text.is_empty());
+    let mut bytes = Vec::new();
+    if wrap {
+        ensure!(
+            !submit || !text.contains("\x1b[201~"),
+            "text contains a bracketed paste terminator"
+        );
+        bytes.extend_from_slice(b"\x1b[200~");
+    }
+    bytes.extend_from_slice(text.as_bytes());
+    if wrap {
+        bytes.extend_from_slice(b"\x1b[201~");
+    }
+    if submit {
+        for action in [Action::Press, Action::Release] {
+            bytes.extend(encode_key(
+                vt,
+                Key::Enter,
+                Mods::empty(),
+                String::new(),
+                action,
+            )?);
+        }
+    }
+    Ok(bytes)
+}
 
 /// Never block the pane actor on a PTY that has stopped reading. A burst of
 /// individual keys shares the same byte budget as a paste of the same text.

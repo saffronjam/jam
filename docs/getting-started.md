@@ -35,6 +35,16 @@ To work over SSH, choose **Add Machine** in the sidebar and enter your SSH desti
 
 Check for updates in **Settings → General**. See [upgrading Jam](upgrading.md) for CLI commands and what happens to running sessions.
 
+## Select several workspaces
+
+Click a workspace or worktree, then Shift-click another to select the visible range. Ctrl-click adds or removes one row. On macOS, Command-click works too. The last selected row stays selected. Click normally to return to a single selection.
+
+Right-click any selected row to see the actions shared by the whole selection. Machine headings, repository headings and coordinators are skipped. To close a parent, include all its open worktrees. Jam lists the targets before closing workspaces or deleting checkouts. Each checkout is processed separately. If Git refuses a deletion, Jam reports the failure and leaves local changes in place.
+
+## Window placement
+
+Jam remembers the window size and whether it was maximized or full screen. On macOS it returns to the previous display when available. On Wayland the compositor places normal windows. Jam requests the saved display for full screen.
+
 ## File previews
 
 Control-click a file path in terminal output to preview it beside the terminal. The expand button opens a larger view. Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables, Mermaid diagrams, supported inline HTML, and images from the document’s directory. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.

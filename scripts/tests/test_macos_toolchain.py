@@ -45,6 +45,51 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(env['MACOSX_DEPLOYMENT_TARGET'], '14.0')
         self.assertNotIn('DEVELOPER_DIR', env)
 
+    def test_newer_default_discovers_the_installed_pinned_sdk(self):
+        path = '/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk'
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+                module, 'output', side_effect=['27.2', '26.5', path]) as run:
+            env = module.build_environment()
+        self.assertEqual(run.call_args_list[1].args, ('xcrun', '--sdk', 'macosx26.5', '--show-sdk-version'))
+        self.assertEqual(run.call_args_list[2].args, ('xcrun', '--sdk', 'macosx26.5', '--show-sdk-path'))
+        self.assertEqual(env['SDKROOT'], path)
+        self.assertEqual(env['JAM_MACOS_SDK_VERSION'], '26.5')
+        self.assertEqual(env['MACOSX_DEPLOYMENT_TARGET'], '14.0')
+        self.assertNotIn('DEVELOPER_DIR', env)
+
+    def test_swift_test_runner_compiles_against_the_verified_sdk(self):
+        spec = importlib.util.spec_from_file_location('jam_test_runner', SCRIPT.with_name('test.py'))
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        env = {'SDKROOT': '/pinned-sdk', 'MACOSX_DEPLOYMENT_TARGET': '14.0'}
+        with patch.dict('sys.modules', macos_toolchain=module), \
+                patch.object(module, 'build_environment', return_value=env), \
+                patch.object(subprocess, 'run') as run:
+            runner.compile_swift('suite.swift', '-o', 'runner')
+        run.assert_called_once_with(
+            ['xcrun', 'swiftc', '-sdk', '/pinned-sdk', '-Onone', '-whole-module-optimization',
+             'suite.swift', '-o', 'runner'], cwd=runner.ROOT, env=env, check=True)
+
+    def test_named_sdk_is_verified_before_linking(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+                module, 'output', side_effect=['27.2', '26.4']):
+            with self.assertRaisesRegex(ValueError, 'requires macOS SDK 26.5.*26.4'):
+                module.build_environment()
+
+    def test_missing_local_sdk_keeps_the_install_hint(self):
+        missing = subprocess.CalledProcessError(1, ['xcrun'])
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+                module, 'output', side_effect=['27.2', missing]):
+            with self.assertRaisesRegex(ValueError, 'requires macOS SDK 26.5.*27.2'):
+                module.build_environment()
+
+    def test_ci_rejects_an_unexpected_sdk_even_if_another_is_installed(self):
+        with patch.object(Path, 'is_dir', return_value=True), patch.object(
+                module, 'output', side_effect=['Xcode 26.5', '27.2']) as run:
+            with self.assertRaisesRegex(ValueError, 'requires macOS SDK 26.5'):
+                module.build_environment(github_actions=True)
+        self.assertEqual(run.call_count, 2)
+
     def test_legacy_sdk_is_rejected_before_building(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(module, 'output', return_value='15.5'):
             with self.assertRaisesRegex(ValueError, 'requires macOS SDK 26.5'):
@@ -55,7 +100,7 @@ class ToolchainTests(unittest.TestCase):
                 module, 'output', return_value='15.5') as run:
             with self.assertRaises(ValueError):
                 module.build_environment()
-        self.assertEqual(run.call_args.args, ('xcrun', '--sdk', '/old-sdk', '--show-sdk-version'))
+        run.assert_called_once_with('xcrun', '--sdk', '/old-sdk', '--show-sdk-version', env={'SDKROOT': '/old-sdk'})
 
     def test_ci_selects_pinned_xcode_instead_of_runner_defaults(self):
         with patch.dict(os.environ, {'DEVELOPER_DIR': '/old-xcode', 'SDKROOT': '/old-sdk'}, clear=True), \
@@ -64,6 +109,8 @@ class ToolchainTests(unittest.TestCase):
             env = module.build_environment(github_actions=True)
         self.assertEqual(env['DEVELOPER_DIR'], '/Applications/Xcode_26.5.app/Contents/Developer')
         self.assertEqual(env['SDKROOT'], '/new-sdk')
+        self.assertEqual(env['JAM_MACOS_SDK_VERSION'], '26.5')
+        self.assertEqual(env['MACOSX_DEPLOYMENT_TARGET'], '14.0')
         self.assertEqual(run.call_args_list[1].args, ('xcrun', '--sdk', 'macosx', '--show-sdk-version'))
 
     def test_missing_pinned_xcode_is_an_error(self):

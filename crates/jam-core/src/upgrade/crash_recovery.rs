@@ -16,13 +16,13 @@ struct Permit {
     created: u64,
     app_pids: Vec<i32>,
 }
-fn terminal(phase: &str) -> bool {
+pub(super) fn terminal(phase: &str) -> bool {
     matches!(
         phase,
         "complete" | "complete_with_pending" | "rolled_back" | "recovered" | "abandoned"
     )
 }
-fn private_directory(path: &Path) -> Result<()> {
+pub(super) fn private_directory(path: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_dir()
         || metadata.uid() != unsafe { libc::geteuid() }
@@ -35,7 +35,7 @@ fn private_directory(path: &Path) -> Result<()> {
 fn transaction(path: &Path) -> Result<()> {
     transaction_at(path, &crate::state_dir().join("upgrades"))
 }
-fn transaction_at(path: &Path, expected: &Path) -> Result<()> {
+pub(super) fn transaction_at(path: &Path, expected: &Path) -> Result<()> {
     let parent = path.parent().context("Missing recovery transaction")?;
     if path.file_name() != Some(std::ffi::OsStr::new("journal.json"))
         || parent.parent() != Some(expected)
@@ -629,6 +629,7 @@ mod tests {
             schema: 1,
             token: crate::id(),
             staged: Staged {
+                _lease: None,
                 directory: root.join("stage"),
                 archive: root.join("unused.zip"),
                 release: Release {

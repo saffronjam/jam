@@ -453,6 +453,7 @@ final class Store: ObservableObject {
       || serverAction != nil || serverBusy.contains(currentEndpoint)
       || (!currentEndpoint.isEmpty && remoteMessages[currentEndpoint] != "Connected")
   }
+  var tabDrag: LayoutDrag?
   @Published var draggingTab: String? {
     didSet { invalidateLayoutProjection() }
   }
@@ -1222,6 +1223,7 @@ final class Store: ObservableObject {
           store.focusTerminal()
         }
         .frame(minWidth: 800, minHeight: 520)
+        .background(MainWindowPlacement())
         .jamSheet(isPresented: $store.showSettings) {
           AppSettingsView(store: store, close: { store.showSettings = false })
             .frame(width: 860, height: 600)
@@ -1616,7 +1618,7 @@ private struct WorkspaceTitleBar: View {
         let selected = entry.selected
         let tint = entry.tint.flatMap(WorkspaceTint.color)
         DraggableTab(
-          id: id, title: entry.name,
+          id: id, origin: entry.id, title: entry.name,
           selected: selected, tint: tint,
           activityStatus: entry.status,
           editing: store.editingTab == id,
@@ -1677,6 +1679,7 @@ struct PaneTree: View {
   let tab: String
   @State private var ratios: [String: Double] = [:]
   @State private var ratioPaneIDs: [String] = []
+  @State private var dividerDrag: LayoutDrag?
   var body: some View {
     GeometryReader { geometry in
       let pending = store.pendingPaneSplits[tab]
@@ -1718,6 +1721,7 @@ struct PaneTree: View {
             .gesture(
               DragGesture(coordinateSpace: .named("pane-layout-\(tab)"))
                 .onChanged { value in
+                  if dividerDrag == nil { dividerDrag = LayoutDrag(store, id: tab) }
                   ratioPaneIDs = node.ids
                   let total = divider.vertical ? divider.parent.height : divider.parent.width
                   let position =
@@ -1728,8 +1732,10 @@ struct PaneTree: View {
                     0.9, max(0.1, position / max(1, total - SplitLayout.divider)))
                 }
                 .onEnded { _ in
+                  defer { dividerDrag = nil }
                   if let ratio = ratios[divider.id] {
-                    store.commitDivider(tab: tab, path: divider.path, ratio: ratio)
+                    store.commitDivider(
+                      tab: tab, path: divider.path, ratio: ratio, drag: dividerDrag)
                     ratios.removeValue(forKey: divider.id)
                   }
                 }

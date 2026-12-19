@@ -4,14 +4,85 @@ use jam_client::endpoint;
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 struct Drag {
+    layout: crate::window::LayoutDrag,
     source: String,
     blocks: Vec<std::ops::Range<usize>>,
     before: Vec<gtk::ListBoxRow>,
     source_center: f64,
     origin: usize,
-    claimed: bool,
+    grab: Option<Grab>,
+    slot_tops: Vec<f64>,
     other_centers: Vec<f64>,
     index: usize,
+}
+
+/// Only offset the presentation inside the row. The row itself can be sliding
+/// independently, and neither transform should change the frozen drop targets.
+struct Grab {
+    row: gtk::ListBoxRow,
+    content: gtk::Widget,
+    css: gtk::CssProvider,
+    cancel_key: gtk::EventControllerKey,
+}
+
+fn resisted_offset(distance: f64) -> f64 {
+    8. * (distance / 8.).tanh()
+}
+
+// GTK 4.14 only supports widget-scoped style providers through StyleContext.
+#[allow(deprecated)]
+impl Grab {
+    fn new(row: &gtk::ListBoxRow, gesture: &gtk::GestureDrag) -> Option<Self> {
+        let content = row.child()?;
+        let root = row.root()?.downcast::<gtk::Window>().ok()?;
+        let cancel_key = gtk::EventControllerKey::new();
+        cancel_key.set_propagation_phase(gtk::PropagationPhase::Capture);
+        cancel_key.connect_key_pressed(glib::clone!(
+            #[weak]
+            gesture,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, _| {
+                if key != gtk::gdk::Key::Escape {
+                    return glib::Propagation::Proceed;
+                }
+                gesture.reset();
+                glib::Propagation::Stop
+            }
+        ));
+        root.add_controller(cancel_key.clone());
+        let css = gtk::CssProvider::new();
+        content
+            .style_context()
+            .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
+        row.add_css_class("jam-grabbed");
+        Some(Self {
+            row: row.clone(),
+            content,
+            css,
+            cancel_key,
+        })
+    }
+
+    fn track(&self, distance: f64) {
+        if self.content.settings().is_gtk_enable_animations() {
+            let offset = resisted_offset(distance);
+            self.css.load_from_string(&format!(
+                "revealer {{ transform: translateY({offset:.2}px); }}"
+            ));
+        }
+    }
+}
+
+#[allow(deprecated)]
+impl Drop for Grab {
+    fn drop(&mut self) {
+        self.row.remove_css_class("jam-grabbed");
+        self.content.style_context().remove_provider(&self.css);
+        if let Some(window) = self.cancel_key.widget() {
+            window.remove_controller(&self.cancel_key);
+        }
+    }
 }
 
 struct Slide {
@@ -165,21 +236,28 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 return;
             };
             let mut top = 0.;
+            let mut slot_tops = vec![top];
             let mut other_centers: Vec<_> = blocks
                 .iter()
                 .map(|block| {
                     let height: i32 = before[block.clone()].iter().map(|row| row.height()).sum();
                     let center = top + f64::from(height) / 2.;
                     top += f64::from(height);
+                    slot_tops.push(top);
                     center
                 })
                 .collect();
+            let Some(layout) = desktop.begin_drag(&row.widget_name()) else {
+                return;
+            };
             state.replace(Some(Drag {
+                layout,
                 source: row.widget_name().into(),
                 source_center: other_centers.remove(index),
                 other_centers,
                 origin: index,
-                claimed: false,
+                grab: None,
+                slot_tops,
                 blocks,
                 before,
                 index,
@@ -198,11 +276,15 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
         move |gesture, dx, dy| {
             let mut state = state.borrow_mut();
             let Some(drag) = state.as_mut() else { return };
-            if !drag.claimed {
+            if drag.grab.is_none() {
                 if dx.hypot(dy) < 4. {
                     return;
                 }
-                drag.claimed = true;
+                let row = &drag.before[drag.blocks[drag.origin].start];
+                let Some(grab) = Grab::new(row, gesture) else {
+                    return;
+                };
+                drag.grab = Some(grab);
                 gesture.set_state(gtk::EventSequenceState::Claimed);
                 list.set_cursor_from_name(Some("grabbing"));
                 desktop.select(Selection::Workspace(drag.source.clone()));
@@ -210,12 +292,19 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
             let index = drag.destination(dy);
             if index != drag.index {
                 if !drag.matches_list(&list) {
+                    desktop.cancel_drag(&drag.layout);
                     state.take();
                     list.set_cursor_from_name(None);
                     return;
                 }
                 drag.index = index;
                 place(&list, &drag.rows(), &slides);
+            }
+            // Moving down crosses the trailing edges of the intervening blocks.
+            let edge = usize::from(index > drag.origin);
+            let shift = drag.slot_tops[index + edge] - drag.slot_tops[drag.origin + edge];
+            if let Some(grab) = &drag.grab {
+                grab.track(dy - shift);
             }
         }
     ));
@@ -231,11 +320,16 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
         move |gesture, dx, dy| {
             list.set_cursor_from_name(None);
             let Some(drag) = state.take() else { return };
-            if !drag.claimed || !drag.matches_list(&list) {
+            if drag.grab.is_none() {
+                return;
+            }
+            if !drag.matches_list(&list) {
+                desktop.cancel_drag(&drag.layout);
                 return;
             }
             let Some((x, y)) = gesture.start_point() else {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
                 return;
             };
             if !list.contains(x + dx, y + dy)
@@ -243,6 +337,7 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 || !desktop.removing.borrow().is_empty()
             {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
                 return;
             }
             if drag.index == drag.origin {
@@ -274,21 +369,35 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
                 })
                 .collect();
             drop(layout);
-            desktop.reorder_workspaces(workspaces);
+            desktop.commit_drag(
+                drag.layout,
+                jam_core::Request::ReorderWorkspaces { workspaces },
+            );
         }
     ));
     drag.connect_cancel(glib::clone!(
+        #[weak]
+        desktop,
         #[weak]
         list,
         move |_, _| {
             list.set_cursor_from_name(None);
             if let Some(drag) = state.take()
-                && drag.claimed
+                && drag.grab.is_some()
                 && drag.matches_list(&list)
             {
                 place(&list, &drag.before, &slides);
+                desktop.cancel_drag(&drag.layout);
             }
         }
     ));
     list.add_controller(drag);
+}
+
+#[test]
+fn grab_follows_small_moves_and_resists_in_both_directions() {
+    assert_eq!(resisted_offset(0.), 0.);
+    assert!((3.0..4.0).contains(&resisted_offset(4.)));
+    assert_eq!(resisted_offset(-8.), -resisted_offset(8.));
+    assert_eq!(resisted_offset(1000.), 8.);
 }

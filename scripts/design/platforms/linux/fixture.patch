@@ -134,9 +134,9 @@
      pub view: adw::ToolbarView,
      pub footer: gtk::Box,
      machines: gtk::Box,
-@@ -50,7 +50,7 @@
-     summaries: RefCell<HashMap<String, (String, GitSummary)>>,
+@@ -55,7 +55,7 @@
      indicators: RefCell<HashMap<String, gtk::Stack>>,
+     operations: RefCell<HashMap<String, String>>,
      workspace_icons: RefCell<HashMap<String, gtk::Stack>>,
 -    titles: RefCell<HashMap<String, WorkspaceTitle>>,
 +    pub(crate) titles: RefCell<HashMap<String, WorkspaceTitle>>,

@@ -13,6 +13,14 @@ use std::{
     rc::Rc,
 };
 
+#[derive(Clone)]
+pub(super) struct LayoutDrag {
+    endpoint: String,
+    generation: u64,
+    revision: Option<u64>,
+    previous: Selection,
+}
+
 enum TerminalCreation<'a> {
     NewTab,
     EmptyTab,
@@ -73,6 +81,7 @@ pub(super) struct Desktop {
     config_error: adw::Banner,
     pub(super) session: Session,
     pub(super) layout: RefCell<State>,
+    generations: RefCell<HashMap<String, u64>>,
     states: RefCell<std::collections::BTreeMap<String, State>>,
     pub(super) workspace: RefCell<String>,
     empty_machine: RefCell<Option<String>>,
@@ -342,6 +351,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         session,
         creations: Default::default(),
         layout: Default::default(),
+        generations: Default::default(),
         states: Default::default(),
         workspace: Default::default(),
         empty_machine: Default::default(),
@@ -554,7 +564,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                         ),
                     );
                 }
-                Event::ReorderFailed(error) => desktop.reorder_failed(&error),
                 Event::CreateFailed(error) => {
                     desktop.finish_preview(false);
                     desktop.select(Selection::Keep);
@@ -578,6 +587,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         drop(monitor);
     });
     window.connect_destroy(move |_| updates.abort());
+    crate::placement::restore(&window);
     window.present();
 }
 
@@ -620,6 +630,10 @@ impl Desktop {
         if endpoint.is_empty() {
             return;
         }
+        if !connected {
+            self.invalidate_drags(endpoint);
+        }
+        self.sidebar.update_activity(&self.layout.borrow());
         self.creations.set_machine_connected(endpoint, connected);
         for (id, pane) in self.panes.borrow().iter() {
             if jam_client::endpoint::of(id) == endpoint {
@@ -630,6 +644,7 @@ impl Desktop {
 
     pub(super) fn refresh_state(self: &Rc<Self>, endpoint: &str, state: State, replaced: bool) {
         if replaced {
+            self.invalidate_drags(endpoint);
             self.states.borrow_mut().remove(endpoint);
             self.restarts
                 .borrow_mut()
@@ -652,6 +667,7 @@ impl Desktop {
         self.combine(&states);
     }
     pub(super) fn forget_state(&self, endpoint: &str) {
+        self.invalidate_drags(endpoint);
         self.restarts
             .borrow_mut()
             .retain(|id, _| jam_client::endpoint::of(id) != endpoint);
@@ -815,24 +831,136 @@ impl Desktop {
         self.apply_appearance();
         self.config_error.set_revealed(false);
     }
-    fn reorder_failed(self: &Rc<Self>, error: &str) {
-        self.sidebar.record_visible_order();
-        self.select(Selection::Keep);
-        self.error(error);
+    fn invalidate_drags(&self, endpoint: &str) {
+        *self
+            .generations
+            .borrow_mut()
+            .entry(endpoint.to_owned())
+            .or_default() += 1;
     }
 
-    pub(super) fn reorder_workspaces(self: &Rc<Self>, workspaces: Vec<String>) {
-        if let Err(e) = self.session.send(Request::ReorderWorkspaces { workspaces }) {
-            self.reorder_failed(&e.to_string());
+    fn selection(&self) -> Selection {
+        if let Some(id) = self.current_pane() {
+            Selection::Pane(id)
+        } else if !self.tab.borrow().is_empty() {
+            Selection::Tab(self.tab.borrow().clone())
+        } else {
+            Selection::Workspace(self.workspace.borrow().clone())
         }
     }
-    pub(super) fn move_tab(&self, tab: &str, workspace: &str, index: usize) -> bool {
-        if let Err(error) = self.session.send(Request::MoveTab {
-            tab: tab.into(),
-            workspace: workspace.into(),
-            index,
-        }) {
-            self.error(&error.to_string());
+
+    pub(super) fn begin_drag(&self, id: &str) -> Option<LayoutDrag> {
+        let endpoint = jam_client::endpoint::of(id);
+        if !self.sidebar.connected(endpoint) {
+            return None;
+        }
+        let revision = self.states.borrow().get(endpoint)?.revision;
+        Some(LayoutDrag {
+            endpoint: endpoint.into(),
+            generation: self
+                .generations
+                .borrow()
+                .get(endpoint)
+                .copied()
+                .unwrap_or_default(),
+            revision: self
+                .sidebar
+                .supports(endpoint, "layout_revision")
+                .then_some(revision),
+            previous: self.selection(),
+        })
+    }
+
+    pub(super) fn cancel_drag(self: &Rc<Self>, drag: &LayoutDrag) {
+        self.sidebar.record_visible_order();
+        self.select(drag.previous.clone());
+    }
+
+    fn current_drag(&self, drag: &LayoutDrag) -> bool {
+        self.sidebar.connected(&drag.endpoint)
+            && self
+                .generations
+                .borrow()
+                .get(&drag.endpoint)
+                .copied()
+                .unwrap_or_default()
+                == drag.generation
+    }
+
+    pub(super) fn commit_drag(self: &Rc<Self>, drag: LayoutDrag, request: Request) -> bool {
+        if !self.current_drag(&drag) {
+            self.cancel_drag(&drag);
+            return false;
+        }
+        let target = match &request {
+            Request::MovePane { pane, .. } => Selection::Pane(pane.clone()),
+            Request::MoveTab { tab, .. } => Selection::Tab(tab.clone()),
+            _ => Selection::Keep,
+        };
+        let request = match drag.revision {
+            Some(revision) => Request::Guarded {
+                revision,
+                request: Box::new(request),
+            },
+            None => request,
+        };
+        let reply = match self.session.drag(drag.endpoint.clone(), request) {
+            Ok(reply) => reply,
+            Err(error) => {
+                self.cancel_drag(&drag);
+                self.error(&error.to_string());
+                return false;
+            }
+        };
+        let desktop = Rc::clone(self);
+        let preview = self.selection();
+        glib::spawn_future_local(async move {
+            let reply = reply.await;
+            let unchanged = desktop.selection() == preview;
+            if !desktop.current_drag(&drag) || reply.is_err() {
+                desktop.sidebar.record_visible_order();
+                desktop.select(if unchanged {
+                    drag.previous
+                } else {
+                    Selection::Keep
+                });
+                return;
+            }
+            let reply = reply.unwrap();
+            if let Some(layout) = reply.layout {
+                desktop.merge(&drag.endpoint, layout);
+            }
+            let selection = if let Some(error) = reply.error {
+                desktop.sidebar.record_visible_order();
+                desktop.error(&error);
+                drag.previous
+            } else {
+                target
+            };
+            desktop.select(if unchanged {
+                selection
+            } else {
+                Selection::Keep
+            });
+        });
+        true
+    }
+
+    pub(super) fn move_tab(
+        self: &Rc<Self>,
+        drag: LayoutDrag,
+        tab: &str,
+        workspace: &str,
+        index: usize,
+    ) -> bool {
+        if !self.commit_drag(
+            drag,
+            Request::MoveTab {
+                tab: tab.into(),
+                workspace: workspace.into(),
+                index,
+            },
+        ) {
             return false;
         }
         // Put the real chip into the previewed slot on release. The next
@@ -1119,7 +1247,7 @@ impl Desktop {
         }
     }
 
-    fn preview(&self, creation: TerminalCreation<'_>) {
+    fn preview(self: &Rc<Self>, creation: TerminalCreation<'_>) {
         if self.starting.get() {
             return;
         }
@@ -1171,7 +1299,7 @@ impl Desktop {
             split.set_start_child(Some(frame));
             split.set_end_child(Some(&placeholder));
             split.set_shrink_end_child(true);
-            track_divider(&split, &tab_id, &self.session);
+            track_divider(&split, &tab_id, self);
             crate::motion::animate(
                 &split,
                 200,
@@ -2307,7 +2435,7 @@ fn build(
             split.add_css_class("jam-split");
             split.set_start_child(Some(&build(a, tab, desktop, panes, inactive)?));
             split.set_end_child(Some(&build(b, tab, desktop, panes, inactive)?));
-            track_divider(&split, tab, session);
+            track_divider(&split, tab, desktop);
             let ratio = ratio.clamp(0.05, 0.95);
             split.add_tick_callback(move |w, _| {
                 let extent = if orientation == Orientation::Vertical {
@@ -2370,27 +2498,29 @@ fn divider_path(split: &gtk::Paned) -> Vec<bool> {
     path
 }
 
-fn track_divider(split: &gtk::Paned, tab: &str, session: &Session) {
+fn track_divider(split: &gtk::Paned, tab: &str, desktop: &Rc<Desktop>) {
     let initial = Cell::new(None);
-    let session = session.clone();
     let tab = tab.to_owned();
     let events = gtk::EventControllerLegacy::new();
     events.set_propagation_phase(gtk::PropagationPhase::Capture);
     events.connect_event(glib::clone!(
         #[weak]
         split,
+        #[weak]
+        desktop,
         #[upgrade_or]
         glib::Propagation::Proceed,
         move |_, event| {
             use gtk::gdk::EventType;
             match event.event_type() {
-                EventType::ButtonPress | EventType::TouchBegin => {
-                    initial.set(Some(split.position()))
-                }
+                EventType::ButtonPress | EventType::TouchBegin => initial.set(
+                    desktop
+                        .begin_drag(&tab)
+                        .map(|drag| (split.position(), divider_path(&split), drag)),
+                ),
                 EventType::ButtonRelease | EventType::TouchEnd => {
-                    if initial
-                        .take()
-                        .is_some_and(|start| start != split.position())
+                    if let Some((start, path, drag)) = initial.take()
+                        && start != split.position()
                     {
                         let extent = if split.orientation() == Orientation::Vertical {
                             split.height()
@@ -2399,13 +2529,14 @@ fn track_divider(split: &gtk::Paned, tab: &str, session: &Session) {
                         };
                         if extent > 1 {
                             let ratio = (split.position() as f32 / extent as f32).clamp(0.1, 0.9);
-                            if let Err(e) = session.send(Request::Ratio {
-                                tab: tab.clone(),
-                                path: divider_path(&split),
-                                ratio,
-                            }) {
-                                split.set_tooltip_text(Some(&e.to_string()));
-                            }
+                            desktop.commit_drag(
+                                drag,
+                                Request::Ratio {
+                                    tab: tab.clone(),
+                                    path,
+                                    ratio,
+                                },
+                            );
                         }
                     }
                 }

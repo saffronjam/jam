@@ -13,7 +13,7 @@ struct SidebarInteractionTests: App {
           do {
             try await run()
             print(
-              "Sidebar passed: disclosure clicks, native divider tracking, saved width and themed drawer title bar."
+              "Sidebar passed 612 rollback checks, multi-selection, batch tint, disclosure and divider tracking."
             )
             exit(0)
           } catch {
@@ -54,8 +54,14 @@ struct SidebarInteractionTests: App {
     }
     try await Task.sleep(for: .milliseconds(300))
     let outline = TerminalSwitchTests.sidebar(in: window)
+    // Keep the preview independent of capabilities from the empty test daemon.
+    store.capabilitiesByEndpoint[""] = ["workspace_order"]
     let parent = outline.coordinator!.items[":jam"]!
+    try checkRollback(outline, parent: parent)
+    try checkMultiSelection(outline, parent: parent)
     try checkScrolledSelection(outline, item: parent)
+    try await Task.sleep(for: .milliseconds(300))
+    try await checkGrab(outline, parent: parent)
     var ancestor: NSView? = outline
     while ancestor != nil && !(ancestor is NSSplitView) { ancestor = ancestor?.superview }
     guard let split = ancestor as? NSSplitView else {
@@ -123,6 +129,180 @@ struct SidebarInteractionTests: App {
         schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
       try await checkTitleBar(window)
     }
+  }
+
+  @MainActor private func checkGrab(_ outline: WorkspaceOutline, parent: WorkspaceSidebar.Item)
+    async throws
+  {
+    let source = parent.children.filter { !$0.isCoordinator }[1]
+    let index = outline.row(forItem: source)
+    let rect = outline.rect(ofRow: index)
+    let row = outline.rowView(atRow: index, makeIfNecessary: true) as! WorkspaceRow
+    let previous = (store.selected, store.tab, store.focus, store.surface)
+    defer {
+      store.select(previous.0, tab: previous.1, pane: previous.2, surface: previous.3)
+      outline.coordinator!.update(outline)
+    }
+    func mouse(_ type: NSEvent.EventType, _ y: CGFloat) -> NSEvent {
+      let point = outline.convert(NSPoint(x: rect.midX, y: rect.midY + y), to: nil)
+      return Self.event(type, point, outline.window!.windowNumber)
+    }
+    outline.mouseDown(with: mouse(.leftMouseDown, 0))
+    outline.mouseDragged(with: mouse(.leftMouseDragged, 2))
+    try require(!row.grabbed, "Click jitter grabbed a row")
+    outline.mouseDragged(with: mouse(.leftMouseDragged, 10))
+    try await Task.sleep(for: .milliseconds(200))
+    try require(row.grabbed && abs(row.alphaValue - 0.75) < 0.01, "Missing grab fade")
+    let distance = row.layer!.affineTransform().ty
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      try require(distance == 0, "Reduce Motion translated the row")
+    } else {
+      try require(
+        distance > 4 && distance < 8, "Missing resistance before first reorder, got \(distance)")
+    }
+    outline.mouseDragged(with: mouse(.leftMouseDragged, -10))
+    try require(row.layer!.affineTransform().ty == -distance, "Drag did not reverse in its slot")
+    try require(
+      outline.row(forItem: source) == index && outline.rect(ofRow: index) == rect,
+      "Feedback moved the layout before a valid drop")
+    outline.mouseUp(with: mouse(.leftMouseUp, -10))
+    try require(store.pendingLayoutEdits.isEmpty, "A small drag submitted a reorder")
+    try await Task.sleep(for: .milliseconds(260))
+    try require(
+      !row.grabbed && row.alphaValue == 1 && row.layer!.affineTransform().ty == 0,
+      "Release left a dimmed or displaced row")
+    try require(store.workspaces.contains { $0.id == "jam" }, "Grab replaced the test layout")
+  }
+
+  @MainActor private func checkMultiSelection(
+    _ outline: WorkspaceOutline, parent: WorkspaceSidebar.Item
+  )
+    throws
+  {
+    let owner = outline.coordinator!
+    let children = parent.children.filter { !$0.isCoordinator }
+    let previous = (store.selected, store.tab, store.focus, store.surface)
+    defer {
+      store.select(previous.0, tab: previous.1, pane: previous.2, surface: previous.3)
+      owner.update(outline)
+    }
+    func click(_ item: WorkspaceSidebar.Item, _ flags: NSEvent.ModifierFlags = []) {
+      let rect = outline.rect(ofRow: outline.row(forItem: item))
+      let point = outline.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+      outline.mouseDown(
+        with: NSEvent.mouseEvent(
+          with: .leftMouseDown, location: point, modifierFlags: flags, timestamp: 0,
+          windowNumber: outline.window!.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+          pressure: 1)!)
+      outline.mouseUp(with: Self.event(.leftMouseUp, point, outline.window!.windowNumber))
+      owner.update(outline)
+    }
+    click(children[2])
+    click(children[0], .shift)
+    try require(outline.selectedRowIndexes.count == 3, "Reverse Shift range missed a worktree")
+    let menu = owner.menu(children[1])
+    try require(
+      menu.item(withTitle: "Close Workspaces…") != nil
+        && menu.item(withTitle: "Delete Checkouts…") != nil
+        && menu.item(withTitle: "Rename") == nil, "Wrong actions for three worktrees")
+    let originalCapabilities = store.capabilitiesByEndpoint[""]
+    let originalProviders = store.availableAgents[""]
+    store.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
+    store.availableAgents[""] = ["codex"]
+    let providers = owner.menu(children[0]).item(withTitle: "Add Coordinator")?.submenu
+    try require(
+      providers?.items.map(\.title) == [AgentBrand.name("codex")],
+      "Worktrees should offer the shared coordinator provider")
+    store.startingCoordinators.insert(children[1].workspace!.id)
+    try require(
+      owner.menu(children[2]).item(withTitle: "Add Coordinator") == nil,
+      "A starting coordinator should exclude the action for the whole selection")
+    store.startingCoordinators.remove(children[1].workspace!.id)
+    store.capabilitiesByEndpoint[""] = originalCapabilities
+    store.availableAgents[""] = originalProviders
+    let batch = store.workspaceBatch(children.prefix(3).map { $0.workspace!.id })!
+    let stale = children[1].workspace!.id
+    store.workspaceRemovals[stale] = WorkspaceRemoval(action: .close(group: false))
+    try require(
+      owner.menu(children[0]).items.isEmpty && !store.validate(batch, for: .close),
+      "Busy worktrees must invalidate the entire menu and pending confirmation")
+    store.workspaceRemovals.removeValue(forKey: stale)
+    store.error = ""
+    let tint = menu.item(withTitle: "Tint")!.submenu!
+    tint.performActionForItem(at: tint.indexOfItem(withTitle: "Orange"))
+    for (index, item) in children.enumerated() {
+      try require(
+        (store.workspaceTintValue(item.workspace!.id) == "#EAA45D") == (index < 3),
+        "Batch tint did not match the selection")
+      store.localWorkspaceTints.removeValue(forKey: item.workspace!.id)
+    }
+    click(children[1], .control)
+    click(children[2], .control)
+    click(children[0], .control)
+    try require(
+      outline.selectedRowIndexes.count == 1 && store.selected == children[0].workspace?.id,
+      "Control-click removed the last selection or left the old workspace active")
+    click(parent, .control)
+    let mixed = owner.menu(parent)
+    try require(
+      mixed.item(withTitle: "Tint") != nil
+        && mixed.item(withTitle: "Close Workspaces…") == nil
+        && mixed.item(withTitle: "Delete Checkouts…") == nil,
+      "Mixed selection could affect an unselected checkout")
+    click(parent)
+    click(children.last!, .shift)
+    try require(
+      owner.menu(parent).item(withTitle: "Close Workspaces…") != nil,
+      "A fully selected parent and its worktrees must be closable together")
+    click(parent)
+    try require(outline.selectedRowIndexes.count == 1, "Plain click did not reset the selection")
+  }
+
+  @MainActor private func checkRollback(_ outline: WorkspaceOutline, parent: WorkspaceSidebar.Item)
+    throws
+  {
+    let coordinator = outline.coordinator!
+    let index = store.workspaces.firstIndex { $0.id == "jam" }!
+    let original = store.workspaces[index].coordinator
+    for extra in [WorkspaceCoordinator(id: "test", pane: "test-agent", provider: "codex"), nil] {
+      store.workspaces[index].coordinator = extra
+      coordinator.update(outline)
+      outline.expandItem(parent)
+      let children = parent.children
+      let worktrees = children.filter { !$0.isCoordinator }
+      try require(
+        worktrees.count == 18 && children.count == (extra == nil ? 18 : 19),
+        "Missing worktree fixture or Coordinator")
+      let first = outline.row(forItem: parent) + 1
+      func check(_ expected: [WorkspaceSidebar.Item]) throws {
+        for (i, item) in expected.enumerated() {
+          try require(
+            outline.item(atRow: first + i) as? WorkspaceSidebar.Item === item
+              && outline.row(forItem: item) == first + i, "Outline diverged at slot \(i)")
+        }
+      }
+      for from in worktrees.indices {
+        for to in worktrees.indices where from != to {
+          let source = worktrees[from]
+          coordinator.previewMove(source, to: to, outline: outline)
+          var expected = worktrees
+          expected.insert(expected.remove(at: from), at: to)
+          try check(children.filter(\.isCoordinator) + expected)
+          coordinator.finishMove(commit: false, source: source, outline: outline)
+          try check(children)
+        }
+      }
+      if extra != nil {
+        try require(
+          outline.dropWorkspace(at: first, source: "pane") == nil,
+          "Coordinator accepted a pane drop")
+      }
+      try require(
+        outline.dropWorkspace(at: first + 1, source: "remote|pane") == nil,
+        "Cross-machine drop was accepted")
+    }
+    store.workspaces[index].coordinator = original
+    coordinator.update(outline)
   }
 
   @MainActor private func checkScrolledSelection(

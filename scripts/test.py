@@ -34,6 +34,13 @@ def linux_native():
                                     env=dict(os.environ, GSETTINGS_BACKEND="memory")))
 
 
+def compile_swift(*args):
+    from macos_toolchain import build_environment
+    env = build_environment()
+    subprocess.run(['xcrun', 'swiftc', '-sdk', env['SDKROOT'], '-Onone', '-whole-module-optimization',
+                    *args], cwd=ROOT, env=env, check=True)
+
+
 def macos_tests():
     tests = sorted((ROOT / 'apps/macos/Tests/JamTests').glob('*Tests.swift'))
     if not tests:
@@ -43,7 +50,7 @@ def macos_tests():
         raise RuntimeError('Invalid Swift test suite name')
     sources = ROOT / 'apps/macos/Sources/Jam'
     dependencies = [
-        'LaunchDirectory.swift', 'SplitLayout.swift', 'Node.swift', 'RequestRouting.swift',
+        'LaunchDirectory.swift', 'WindowPlacement.swift', 'SplitLayout.swift', 'Node.swift', 'RequestRouting.swift',
         'AppUpgradeState.swift',
         'PaneLayout.swift', 'ReorderSession.swift', 'WorkspaceCell.swift',
         'GitSummaryValue.swift', 'WorkspaceSelection.swift', 'WorkspaceName.swift', 'WarningToast.swift',
@@ -66,9 +73,8 @@ def macos_tests():
             '    NSApplication.shared.setActivationPolicy(.prohibited)\n' + calls + '\n  }\n}\n'
         )
         executable = Path(temporary) / 'jam-tests'
-        run('xcrun', 'swiftc', '-Onone', '-whole-module-optimization',
-            *(str(sources / name) for name in dependencies),
-            *(str(path) for path in tests), str(runner), '-o', str(executable))
+        compile_swift(*(str(sources / name) for name in dependencies),
+                      *(str(path) for path in tests), str(runner), '-o', str(executable))
         run(str(executable))
 
 
@@ -86,12 +92,12 @@ def macos_ui_tests(suites=('--sidebar-only', '--header-only', '--controls-only',
             '@main struct JamApp', 'struct JamApp', 1))
         executable = directory / 'terminal-tests'
         frameworks = ['Metal', 'QuartzCore', 'CoreGraphics', 'CoreText', 'Security', 'SystemConfiguration']
-        run('xcrun', 'swiftc', '-Onone', '-whole-module-optimization', '-I', str(directory),
-            '-L', str(ROOT / 'target/debug'), '-ljam_native', '-lc++',
-            *(flag for name in frameworks for flag in ('-framework', name)),
-            *(str(path) for path in sorted(sources.glob('*.swift')) if path.name != 'Jam.swift'),
-            str(app), *(str(path) for path in sorted((ROOT / 'apps/macos/Tests/JamUITests').glob('*.swift'))),
-            '-o', str(executable))
+        compile_swift('-I', str(directory),
+                      '-L', str(ROOT / 'target/debug'), '-ljam_native', '-lc++',
+                      *(flag for name in frameworks for flag in ('-framework', name)),
+                      *(str(path) for path in sorted(sources.glob('*.swift')) if path.name != 'Jam.swift'),
+                      str(app), *(str(path) for path in sorted((ROOT / 'apps/macos/Tests/JamUITests').glob('*.swift'))),
+                      '-o', str(executable))
         # Keep login/profile customizations out of terminal lifecycle tests.
         claude = directory / 'claude'
         claude.write_text(r"""#!/bin/sh

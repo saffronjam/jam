@@ -85,7 +85,7 @@ final class PaneDragController {
   weak var window: NSWindow?
   var source: String?
   var origin = NSPoint.zero
-  var previous: (String, String, String)?
+  var drag: LayoutDrag?
   var started = false
   var monitor: Any?
   var observer: Any?
@@ -103,7 +103,7 @@ final class PaneDragController {
     self.window = window
     source = pane
     origin = event.locationInWindow
-    previous = (store.selected, store.tab, pane)
+    drag = LayoutDrag(store, id: pane)
     store.focus = pane
     store.focusTerminal()
     monitor = NSEvent.addLocalMonitorForEvents(matching: [
@@ -131,11 +131,13 @@ final class PaneDragController {
       let wasStarted = started
       if event.window === window { update(event.locationInWindow) } else { destination = nil }
       let target = destination
-      if wasStarted, let target {
+      if wasStarted, let target, let drag {
         stopTracking()
         overlay?.removeFromSuperview()
         overlay = nil
-        store.movePane(source, destination: target) { [weak self] in self?.cleanup(restore: false) }
+        store.movePane(source, destination: target, drag: drag) { [weak self] in
+          self?.cleanup(restore: false)
+        }
       } else {
         cleanup(restore: true)
       }
@@ -240,9 +242,7 @@ final class PaneDragController {
       show(tab.convert(tab.bounds, to: content))
     } else if let outline = hit as? WorkspaceOutline {
       let row = outline.row(at: outline.convert(point, from: nil))
-      if row >= 0, let item = outline.item(atRow: row) as? WorkspaceSidebar.Item,
-        let w = item.workspace, !store.isWorkspacePending(w.id)
-      {
+      if let w = outline.dropWorkspace(at: row, source: source) {
         destination = ["Workspace": ["workspace": w.id]]
         hover = ("workspace-" + w.id, { store.select(w.id) })
         show(outline.convert(outline.rect(ofRow: row), to: content))
@@ -309,7 +309,7 @@ final class PaneDragController {
   }
   func cleanup(restore: Bool) {
     let wasStarted = started
-    let previous = self.previous
+    let previous = drag
     stopTracking()
     ghost?.removeFromSuperview()
     ghost = nil
@@ -319,31 +319,35 @@ final class PaneDragController {
     source = nil
     started = false
     destination = nil
-    self.previous = nil
+    drag = nil
     store?.dragGridSizes.removeAll()
     store?.draggingPane = nil
     NSCursor.arrow.set()
-    if restore, wasStarted, let previous {
-      store?.select(previous.0, tab: previous.1, pane: previous.2)
+    if restore, wasStarted, let previous, let store {
+      previous.restore(in: store)
     } else if wasStarted {
       store?.focusTerminal()
     }
   }
 }
 extension Store {
-  func movePane(_ pane: String, destination: [String: Any], completion: @escaping () -> Void) {
+  func movePane(
+    _ pane: String, destination: [String: Any], drag: LayoutDrag? = nil,
+    completion: @escaping () -> Void
+  ) {
     let endpoint = WorkspaceSelection.endpoint(of: pane)
     let placeholder = (endpoint.isEmpty ? "" : endpoint + "|") + "pending-tab-" + UUID().uuidString
     let removeEmptyTab = config?.closeEmptyTabs ?? true
     let accepted = submitLayout(
-      ["MovePane": ["pane": pane, "destination": destination]], endpoint: endpoint,
+      ["MovePane": ["pane": pane, "destination": destination]], endpoint: endpoint, drag: drag,
       preview: { layout in
         OptimisticLayout.movePane(
           pane, to: destination, in: &layout, placeholder: placeholder,
           removeEmptyTab: removeEmptyTab)
       },
-      complete: { [weak self] _ in
-        guard let self, self.tab == placeholder, self.focus == pane,
+      complete: { [weak self] reply in
+        guard let self, reply["error"] == nil else { return }
+        guard self.tab == placeholder, self.focus == pane,
           let target = self.current?.tabs.first(where: { $0.root.ids.contains(pane) })
         else { return }
         self.select(self.selected, tab: target.id, pane: pane)
@@ -355,6 +359,9 @@ extension Store {
       }), let tab = target.tabs.first(where: { $0.root.ids.contains(pane) })
     {
       select(target.id, tab: tab.id, pane: pane)
+      drag?.recordPreview(in: self)
+    } else if !accepted {
+      drag?.restore(in: self)
     }
   }
 }

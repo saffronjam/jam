@@ -64,9 +64,9 @@
          .onReceive(
            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
          ) { _ in InteractionTiming.event("App became active") }
-@@ -1203,7 +1204,7 @@
-         }
+@@ -1225,7 +1226,7 @@
          .frame(minWidth: 800, minHeight: 520)
+         .background(MainWindowPlacement())
          .jamSheet(isPresented: $store.showSettings) {
 -          AppSettingsView(store: store, close: { store.showSettings = false })
 +          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })

@@ -70,7 +70,10 @@ fn tracked_profile(profile_key: &str, account: &str) -> Result<Profile> {
         .unwrap()
         .entries
         .get(profile_key)
-        .filter(|e| e.report.account_key.as_deref() == Some(account))
+        .filter(|e| {
+            e.report.account_key.as_deref() == Some(account)
+                && e.report.display_error() != Some(super::LOGIN_REQUIRED)
+        })
         .map(|e| e.profile.clone())
         .context("The selected usage account is no longer available")
 }

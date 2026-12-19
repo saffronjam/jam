@@ -141,7 +141,10 @@ extension Store {
         else { return }
         self.remoteLoading.remove(id)
         self.remoteConnecting.remove(id)
-        self.recordRemoteResult(id, error: result["error"] as? String, connecting: true)
+        // An SSH handshake alone does not make cached activity live.
+        if let error = result["error"] as? String {
+          self.recordRemoteResult(id, error: error, connecting: true)
+        }
         if let required = result["upgrade_required"] as? [String: Any],
           let minimum = required["minimum"] as? String
         {
@@ -211,10 +214,6 @@ extension Store {
               delay * Double.random(in: 0.8...1.2))
           } else {
             self.appUpgrade.forgetRequirement(endpoint: remote.id)
-            if self.remoteMessages[remote.id] != "Connected" {
-              self.recordRemoteResult(remote.id, error: nil, connecting: false)
-              self.refreshServerAfterConnection(remote.id)
-            }
             if let agents, self.availableAgents[remote.id] != agents {
               self.availableAgents[remote.id] = agents
             }
@@ -226,13 +225,18 @@ extension Store {
               self.remoteHomes[remote.id] = host["home"] as? String
             }
             if let value = snapshot {
-              if !self.reorderingWorkspaces && self.workspaceOrderGeneration == orderGeneration
+              if self.draggingTab == nil && self.draggingPane == nil && !self.reorderingWorkspaces
+                && self.workspaceOrderGeneration == orderGeneration
                 && self.workspaceCreationEpochs[remote.id, default: 0] == creationEpoch
               {
                 self.observeServer(connection["HostInfo"] as? [String: Any], endpoint: remote.id)
                 let changed = self.appliedPolls[remote.id] != encoded
                 self.applyPoll(
                   value, encoded: encoded, endpoint: remote.id, creationEpoch: creationEpoch)
+                if self.remoteMessages[remote.id] != "Connected" {
+                  self.recordRemoteResult(remote.id, error: nil, connecting: false)
+                  self.refreshServerAfterConnection(remote.id)
+                }
                 if changed, let encoded {
                   JamDefaults.shared.set(encoded, forKey: "remoteState." + remote.id)
                 }

@@ -910,20 +910,21 @@ class Desktop:
         # Fixture commands can be long and contain many shifted characters.
         # Post committed text through the native input path on macOS. Cases
         # about physical keys continue to use type, key or chord.
-        if self.platform == "macos":
-            self._type_unicode(text, shell_command=True)
-        else:
+        if self.platform != "macos":
             self.type(text)
+            return
+        self.activate_owned_client(inspect=True)
+        assert self.client_pid() == self.session.pid
+        observation = self.session.shell_command(text)
+        self.observations.append({"action": "native_unicode_input", **observation})
 
-    def _type_unicode(self, text, *, shell_command=False):
+    def _type_unicode(self, text):
         # Committed Unicode and physical IME events follow separate input paths.
         if not self.dialog_active:
             self.activate_owned_client(inspect=True)
         pid = self.dialog_pid if self.dialog_active else self.client_pid()
         helper = Path(__file__).parents[1] / "native/macos/unicode-keys.swift"
         command = [observer(helper), str(self.app), str(pid), text]
-        if shell_command:
-            command.append("--shell-command")
         result = self.native_input_command(command)
         self.observations.append({"action": "native_unicode_input", **json.loads(result.stdout)})
 

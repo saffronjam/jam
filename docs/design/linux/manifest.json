@@ -1090,7 +1090,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the machine reconnect indicator stays visible while cached activity is hidden."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1156,7 +1157,8 @@
         ]
       },
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
-      "driver_revision": "686e72395953ede57040ed4a5227c1821a7e11d0"
+      "driver_revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
+      "stale": "Check that unavailable workspaces dim together and cached activity stops while the machine status remains visible."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1658,7 +1660,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Compare the selected swatch with a tinted sidebar row and check the surrounding group background."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2695,7 +2698,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2728,7 +2732,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2761,7 +2766,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2795,7 +2801,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2828,7 +2835,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3028,7 +3036,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",

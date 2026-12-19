@@ -2,14 +2,19 @@ import CoreGraphics
 
 struct ReorderSessionTests {
   static func run() throws {
+    assert(ReorderSession.resistedOffset(0) == 0)
+    assert((3...4).contains(ReorderSession.resistedOffset(4)))
+    assert(ReorderSession.resistedOffset(-8) == -ReorderSession.resistedOffset(8))
+    assert(ReorderSession.resistedOffset(1000) == 8)
+
     // Expanded project, compact workspace, and another compact workspace.
     // Repeated drag events in a newly animated row must not reverse the move.
     var thin = ReorderSession(centers: [50, 126, 160], source: 1, grabPosition: 126)
-    assert(thin.destination(at: 75) == 1)
-    assert(thin.destination(at: 46) == 0)
+    assert(thin.destination(at: 75) == 1 && !thin.moved)
+    assert(thin.destination(at: 46) == 0 && thin.moved)
     for _ in 0..<100 { assert(thin.destination(at: 46) == 0) }
     for y in [49.0, 51, 52, 48] { assert(thin.destination(at: y) == 0) }
-    assert(thin.destination(at: 54) == 1)
+    assert(thin.destination(at: 54) == 1 && !thin.moved)
     assert(thin.destination(at: 164) == 2)
     for _ in 0..<100 { assert(thin.destination(at: 164) == 2) }
     assert(thin.destination(at: 159) == 2)

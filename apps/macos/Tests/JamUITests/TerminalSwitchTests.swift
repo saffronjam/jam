@@ -303,6 +303,38 @@ struct WorktreeListFixture: View {
       assert(JamContextMenu.active == nil)
     }
     let store = Store()
+    let tintID = "menu-test"
+    var referenceLabels: Data?
+    for (value, title) in [(nil, "Default"), ("#EAA45D", "Orange"), ("#674FA0", "Custom…")]
+      as [(String?, String)]
+    {
+      store.localWorkspaceTints[tintID] = value
+      let choices = store.tintEntry(for: .sidebar(tintID)).submenu!
+      assert(choices.items.filter { $0.state == .on }.map(\.title) == [title])
+      let ring = NSBitmapImageRep(
+        data: choices.item(withTitle: "Default")!.image!.tiffRepresentation!)!
+      let y = ring.pixelsHigh / 2
+      assert(ring.colorAt(x: ring.pixelsWide / 2, y: y)!.alphaComponent < 0.1)
+      assert((0..<ring.pixelsWide).contains { ring.colorAt(x: $0, y: y)!.alphaComponent > 0.5 })
+      JamContextMenu.show(choices, event: event, view: owner.contentView!, theme: .midnight)
+      let panel = owner.childWindows!.last!
+      let content = panel.contentView!
+      content.layoutSubtreeIfNeeded()
+      // Compare just the labels. Moving a tick or changing a swatch must leave
+      // every label, including the Custom action below the separator, in place.
+      let labels = content.bounds.divided(atDistance: 52, from: .minXEdge).remainder
+      let bitmap = content.bitmapImageRepForCachingDisplay(in: labels)!
+      content.cacheDisplay(in: labels, to: bitmap)
+      let pixels = bitmap.representation(using: .png, properties: [:])!
+      if let referenceLabels {
+        assert(pixels == referenceLabels, "Tint labels shifted for " + title)
+      } else {
+        referenceLabels = pixels
+      }
+      try captureDialog(panel, name: "tint-" + title)
+      JamContextMenu.active?.dismiss()
+    }
+    store.localWorkspaceTints.removeValue(forKey: tintID)
     let endpoint = "context-test"
     store.remotes = [RemoteMachine(id: endpoint, name: "Remote", destination: "remote")]
     store.remoteMessages[endpoint] = "Connected"
@@ -1015,7 +1047,7 @@ struct WorktreeListFixture: View {
     assert(store.visiblePaneIDs == [survivor] && store.focus == survivor)
     var visits = 0
     let probe = LayoutEdit(
-      endpoint: "", request: [:],
+      endpoint: "", request: [:], drag: nil,
       preview: { _ in
         visits += 1
         return true
@@ -1070,6 +1102,8 @@ struct WorktreeListFixture: View {
   static func checkWorkspaceRemoval() throws {
     let store = Store()
     let endpoint = "slow-test"
+    store.remotes = [RemoteMachine(id: endpoint, name: "Remote", destination: "unused")]
+    store.loadedRemotes.insert(endpoint)
     let root = endpoint + "|project"
     let child = endpoint + "|checkout"
     let pane = endpoint + "|pane"
@@ -1141,6 +1175,18 @@ struct WorktreeListFixture: View {
     let row =
       outline.rowView(atRow: outline.row(forItem: item), makeIfNecessary: true) as! WorkspaceRow
     assert(row.status == store.activityStatus(for: workspace).rawValue)
+    let cell = checkoutCell()
+    let spinner = cell.subviews.compactMap { $0 as? NSProgressIndicator }.first!
+    store.remoteMessages[endpoint] = "Disconnected"
+    outline.coordinator!.update(outline)
+    try wait("inactive removal fades out") {
+      !row.live && row.toolTip == nil && !icon(cell).isHidden && spinner.alphaValue == 0
+    }
+    store.remoteMessages[endpoint] = "Connected"
+    outline.coordinator!.update(outline)
+    try wait("pending operation resumes in place") {
+      row.live && icon(cell).isHidden && spinner.alphaValue == 1 && spinner.frame == originalIcon
+    }
     assert(store.displayedWorkspaces.contains { $0.id == child })
     store.select("jam")
     assert(store.currentRemoval == nil && !store.visiblePaneIDs.isEmpty)
@@ -1449,6 +1495,7 @@ struct WorktreeListFixture: View {
       guard let ghost = source.ghost else {
         throw NSError(domain: "Missing tab drag preview", code: 1)
       }
+      try wait("tab drag dims the preview") { abs(ghost.preview.alphaValue - 0.75) < 0.01 }
       assert(abs(frame(ghost).midY - from.midY) <= 1, "Dragged tab left the title bar")
       assert(abs(frame(ghost).minX - sizes[0].minX) <= 2, "Dragged tab left its source strip")
       assert(store.tabDragIndex == 0)
@@ -1461,6 +1508,7 @@ struct WorktreeListFixture: View {
       }
       source.mouseUp(with: mouse(.leftMouseUp, sidebarX, sidebarY))
       assert(source.ghost == nil && store.draggingTab == nil)
+      try wait("tab opacity after drop or Escape") { source.alphaValue == 1 }
       try wait("tab reorder ends in the source workspace") {
         store.pendingLayoutEdits.isEmpty
           && store.workspaces.first { $0.id == workspace }?.tabs.map(\.id)
@@ -1508,7 +1556,11 @@ struct WorktreeListFixture: View {
       let start = frame(partial)
       partial.mouseDown(with: mouse(.leftMouseDown, start.midX, start.midY))
       partial.mouseDragged(with: mouse(.leftMouseDragged, visible.minX, start.midY - 100))
-      try wait("holding a dragged tab at the left edge scrolls to the first tab") {
+      try wait(
+        "holding a dragged tab at the left edge scrolls to the first tab",
+        details:
+          "clip \(clip.bounds), pointer \(visible.minX), tab \(start), dragging \(partial.dragging), index \(String(describing: store.tabDragIndex)), busy \(store.busy)"
+      ) {
         clip.bounds.minX < 1 && store.tabDragIndex == 0
       }
       partial.mouseUp(with: mouse(.leftMouseUp, visible.minX, start.midY - 100))
@@ -1554,7 +1606,9 @@ struct WorktreeListFixture: View {
         name, replacementRange: NSRange(location: 0, length: (text.string as NSString).length))
       text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
     }
-    func openTabMenu(_ view: TabDragView, controlClick: Bool = false) throws -> NSMenu {
+    func openTabMenu(_ view: TabDragView, controlClick: Bool = false, keepOpen: Bool = false) throws
+      -> NSMenu
+    {
       RunLoop.current.run(until: Date().addingTimeInterval(0.24))
       let point = NSPoint(x: view.bounds.midX, y: view.bounds.midY)
       let event = NSEvent.mouseEvent(
@@ -1567,7 +1621,7 @@ struct WorktreeListFixture: View {
       try MainActor.assumeIsolated {
         try wait("tab opens the Jam context menu") { JamContextMenu.active != nil }
         menu = JamContextMenu.active!.menu
-        JamContextMenu.active!.dismiss()
+        if !keepOpen { JamContextMenu.active!.dismiss() }
       }
       assert(menu.item(withTitle: "Rename") != nil && menu.item(withTitle: "Close Tab") != nil)
       return menu
@@ -1667,6 +1721,10 @@ struct WorktreeListFixture: View {
       }
       let newView = toolbarTabs(window).first { $0.tabID == placeholder }!
       assert(newView.editor == nil)
+      if index == 0 {
+        let menu = try openTabMenu(newView, keepOpen: true)
+        assert(menu.item(withTitle: "Close Tab")?.isEnabled == false)
+      }
       var ahead = store.workspaces
       let owner = ahead.firstIndex { $0.id == workspace }!
       ahead[owner].tabs.append(Tab(id: "poll-tab", name: initialTitle, root: .leaf("poll-pane")))
@@ -1684,6 +1742,22 @@ struct WorktreeListFixture: View {
           && terminal.pane == store.focus
       }
       created.append(store.tab)
+      if index == 0 {
+        try MainActor.assumeIsolated {
+          try wait("open tab menu enables Close Tab after creation") {
+            JamContextMenu.active?.menu.item(withTitle: "Close Tab")?.isEnabled == true
+          }
+          let menu = JamContextMenu.active!.menu
+          JamContextMenu.active!.dismiss()
+          menu.performActionForItem(at: menu.indexOfItem(withTitle: "Rename"))
+          let (_, editor) = try liveEditor("confirmed tab") { newView.editor }
+          editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+          try wait("confirmed tab regains focus after cancelling rename") {
+            newView.editor == nil && store.editingTab == nil
+              && (window.firstResponder as? TerminalNSView)?.pane == store.focus
+          }
+        }
+      }
       assert(newView.editor == nil && store.editingTab == nil && !TerminalInputGate.blocked)
       assert(newView.label.stringValue == initialTitle && store.currentTab?.name == initialTitle)
       let pane = store.focus
@@ -2330,6 +2404,14 @@ struct WorktreeListFixture: View {
     assert(store.usageResetSource(for: claude, preferred: "legacy-proxy") == nil)
     store.capabilitiesByEndpoint[""]?.insert("claude_usage_resets")
     assert(store.usageResetSource(for: claude, preferred: "legacy-proxy")?.endpoint == "")
+    var signedOut = reports[1]
+    signedOut["error"] = "Login required"
+    let cached = try JSONDecoder().decode(
+      AgentUsageReport.self, from: JSONSerialization.data(withJSONObject: signedOut))
+    store.agentUsage = ["": [codex, cached]]
+    assert(store.usageResetSource(for: claude, preferred: "") == nil)
+    assert(store.usagePages.first?.loginRequiredOn[claude.id] == [""])
+    store.agentUsage = bothProviders
     var otherLogin = reports[0]
     otherLogin["account_key"] = "different-account-same-email"
     let other = try JSONDecoder().decode(
@@ -2857,6 +2939,11 @@ struct WorktreeListFixture: View {
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     let outline = sidebar(in: window)
     let machine = outline.coordinator!.items["machine:" + remote]!
+    let cached = machine.children.first { $0.workspace?.id == remote + "|cached" }!
+    func cachedRow() -> WorkspaceRow {
+      outline.rowView(atRow: outline.row(forItem: cached), makeIfNecessary: true) as! WorkspaceRow
+    }
+    assert(!cachedRow().live && cachedRow().toolTip == nil)
     let workspaceMenu = outline.coordinator!.menu(machine)
     assert(workspaceMenu.items.map(\.title) == ["New Workspace"])
     assert(!workspaceMenu.items[0].isEnabled)
@@ -2912,6 +2999,7 @@ struct WorktreeListFixture: View {
     store.remoteLoading.insert(remote)  // A healthy background poll is not a reconnect.
     RunLoop.current.run(until: Date().addingTimeInterval(0.1))
     assert(outline.numberOfRows == count && !machine.connectionAttempt && !machine.offline)
+    assert(cachedRow().live && cachedRow().toolTip != nil)
     assert(!outline.frameOfOutlineCell(atRow: row).isEmpty)
     assert(!rowView.subviews.contains { $0 is NSProgressIndicator && !$0.isHidden })
     store.remoteLoading.remove(remote)

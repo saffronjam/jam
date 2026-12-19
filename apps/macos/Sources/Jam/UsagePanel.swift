@@ -34,7 +34,7 @@ extension Store {
       guard !usageUnavailable(endpoint),
         capabilitiesByEndpoint[endpoint]?.contains(capability) == true,
         let profile = agentUsage[endpoint]?.first(where: {
-          $0.provider == report.provider && $0.accountKey == account
+          !$0.loginRequired && $0.provider == report.provider && $0.accountKey == account
         })
       else { continue }
       return UsageResetSource(endpoint: endpoint, profile: profile.profileKey, machine: name)
@@ -102,6 +102,7 @@ struct UsagePanel: View {
   @Environment(\.colorScheme) private var colorScheme
   @EnvironmentObject var store: Store
   @State private var selectedAccount: String?
+  @State private var previousAccount: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private var motion: Animation? {
     reduceMotion ? nil : .timingCurve(0.22, 0.8, 0.25, 1, duration: 0.24)
@@ -109,9 +110,8 @@ struct UsagePanel: View {
   private var headerHeight: CGFloat { pages.count > 1 ? 24 : 14 }
   private var pages: [AgentUsagePage] { store.usagePages }
   private var page: AgentUsagePage? {
-    pages.first { $0.id == selectedAccount } ?? pages.first {
-      $0.endpoints.contains(store.currentEndpoint)
-    } ?? pages.first
+    pages.first { $0.id == selectedAccount }
+      ?? AgentUsagePage.preferred(in: pages, for: store.currentEndpoint, previous: previousAccount)
   }
 
   private func open(_ report: AgentUsageReport, on page: AgentUsagePage) {
@@ -156,6 +156,8 @@ struct UsagePanel: View {
               UsageCard(
                 report: report, showDetails: { open(report, on: page) },
                 local: page.sources[report.id] == "",
+                loginRequired: page.loginRequiredOn[report.id]?.contains(store.currentEndpoint)
+                  == true,
                 stale: page.sources[report.id].map(store.usageUnavailable) ?? true
               ).transition(.opacity)
             }
@@ -165,6 +167,13 @@ struct UsagePanel: View {
       }
     }.fixedSize(horizontal: false, vertical: true)
       .animation(motion, value: page)
+      .onChange(of: store.currentEndpoint) { previous, _ in
+        // Keep a fallback while waiting for the new machine, without pinning it.
+        previousAccount =
+          selectedAccount
+          ?? AgentUsagePage.preferred(in: pages, for: previous, previous: previousAccount)?.id
+        selectedAccount = nil
+      }
       .popover(item: $store.usageSelection, arrowEdge: .trailing) { selection in
         UsageDetails(selection: selection, cache: store.usageResetCache)
           .environmentObject(store).jamTheme(store.theme)
@@ -178,11 +187,13 @@ private struct UsageCard: View {
   let report: AgentUsageReport
   let showDetails: () -> Void
   let local: Bool
+  let loginRequired: Bool
   let stale: Bool
   private var summary: String {
     var parts = [report.accountLabel].compactMap { $0 }
-    if report.primaryWindows.isEmpty || report.loginRequired {
-      if let message = report.availabilityText { parts.append(message) }
+    if loginRequired { parts.append("Login required") }
+    if report.primaryWindows.isEmpty {
+      if !report.loginRequired, let message = report.availabilityText { parts.append(message) }
     } else {
       for window in report.primaryWindows {
         let percent = window.percent.map { String(format: "%.0f%%", $0) } ?? "—"
@@ -211,16 +222,22 @@ private struct UsageCard: View {
         Text(report.name).font(.caption.weight(.medium))
         if let account = report.accountLabel {
           Text(account).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+            .truncationMode(.middle).layoutPriority(-1).help(account)
         }
         Spacer(minLength: 0)
-        if report.checking {
+        if loginRequired {
+          HStack(spacing: 3) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(.yellow)
+            Text("Login required")
+          }.font(.system(size: 10)).fixedSize()
+        } else if report.checking {
           ProgressView().controlSize(.mini)
         } else if report.hasDetails && (stale || report.error != nil) {
           Image(systemName: "clock").font(.system(size: 9)).foregroundStyle(.secondary)
         }
       }
-      if report.primaryWindows.isEmpty || report.loginRequired {
-        if let message = report.availabilityText {
+      if report.primaryWindows.isEmpty {
+        if !report.loginRequired, let message = report.availabilityText {
           Text(message).font(.system(size: 10)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }

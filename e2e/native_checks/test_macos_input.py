@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -135,6 +136,38 @@ def test_native_unicode_and_shell_quotes_reach_a_standard_text_field(native_ui):
             with receipt.open("a") as log:
                 log.write(json.dumps({"round": round_number, "actual": actual}) + "\n")
             assert actual == expected, (round_number, expected, actual)
+
+
+@pytest.mark.parametrize(("command", "batches"), [
+    ("stty -echo; PS1='$ '; PS2='> '; PROMPT_COMMAND=''; echo; echo "
+     "JAM_RESULT_e'd492f45acb74cb399c0d8bbefb28bfc'", 7),
+    ("printf still-running; echo; echo JAM_RESULT_a'5b8a9fa9e44476daf8b756995664197'", 5),
+    ("a" * 15 + "🙂" + "b" * 14, 2),
+])
+def test_shell_batches_and_return_use_the_same_event_source(tmp_path, monkeypatch, command, batches):
+    import Quartz as CG
+    from AppKit import NSEvent
+    from jam_e2e.macos import Session
+
+    ui = Desktop("macos", "unused", tmp_path / "Jam.app", None)
+    ui.session = Session(ui)
+    ui.session.pid = 42
+    ui.session.check_front = Mock()
+    ui.session.application = Mock()
+    ui.session.application.return_value.bundleURL.return_value.path.return_value = str(ui.app)
+    ui.client_pid = lambda: ui.session.pid
+    ui.native_input_command = Mock(side_effect=AssertionError("short-lived input source"))
+    events = []
+    monkeypatch.setattr(CG, "CGEventPost", lambda tap, event: events.append(event))
+    monkeypatch.setattr(CG, "CGPreflightPostEventAccess", lambda: True)
+    CG.CGEventSourceSetUserData(ui.session.source, 1234)
+    ui.type_shell_command(command)
+    ui.key("ENTER")
+    assert len(events) == 2 * (batches + 1)
+    assert all(CG.CGEventGetIntegerValueField(e, CG.kCGEventSourceUserData) == 1234 for e in events)
+    assert [CG.CGEventGetType(e) for e in events] == [CG.kCGEventKeyDown, CG.kCGEventKeyUp] * (batches + 1)
+    assert "".join(NSEvent.eventWithCGEvent_(e).characters() for e in events[:-2:2]) == command
+    assert NSEvent.eventWithCGEvent_(events[-2]).keyCode() == 36
 
 
 def test_shell_setup_preserves_quotes_in_bounded_native_events(native_ui):

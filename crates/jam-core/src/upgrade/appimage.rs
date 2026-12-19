@@ -171,9 +171,7 @@ pub(super) fn stage(release: &Release) -> Result<Staged> {
         release.assets.len() == 1 && asset.name == NAME && asset.platform == "appimage",
         "Unexpected AppImage asset"
     );
-    let directory = tempfile::Builder::new()
-        .prefix("stage-")
-        .tempdir_in(root()?)?;
+    let directory = stage_directory(&root()?)?;
     let archive = directory.path().join(NAME);
     download_asset(
         &format!("{ORIGIN}/v{}", semver::Version::parse(&release.version)?),
@@ -185,6 +183,8 @@ pub(super) fn stage(release: &Release) -> Result<Staged> {
     let daemon = prepare_payload(&archive, &release.version)?;
     write_json(&directory.path().join("payload.json"), &daemon)?;
     Ok(Staged {
+        // Portable journals need the signed image itself for verification.
+        _lease: None,
         directory: directory.keep(),
         release: release.clone(),
         archive,

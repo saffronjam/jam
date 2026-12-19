@@ -17,6 +17,7 @@ mod notifications;
 mod palette;
 mod pane_card;
 mod pane_links;
+mod placement;
 mod pointer;
 mod preview;
 mod preview_image;
