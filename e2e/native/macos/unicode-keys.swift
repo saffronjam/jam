@@ -56,19 +56,11 @@ func post(_ units: [UInt16]) {
     RunLoop.current.run(until: Date().addingTimeInterval(0.005))
   }
 }
-// Setup commands are committed text. AppKit accepts a short string in a
-// single key event. Keep each scalar intact and raw typing one key at a time.
-let shellCommand = CommandLine.arguments.dropFirst(4).first == "--shell-command"
-var pending = [UInt16]()
+// Raw typing commits one scalar at a time. The desktop session owns batched
+// shell commands and the Return key that follows them.
 for scalar in text.unicodeScalars {
-  let units = String(scalar).utf16
-  if !pending.isEmpty && (!shellCommand || pending.count + units.count > 16) {
-    post(pending)
-    pending.removeAll(keepingCapacity: true)
-  }
-  pending.append(contentsOf: units)
+  post(Array(String(scalar).utf16))
 }
-if !pending.isEmpty { post(pending) }
 precondition(selectedSource() == originalSource, "Unicode input changed the native source")
 FileHandle.standardOutput.write(
   try JSONSerialization.data(withJSONObject: [

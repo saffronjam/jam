@@ -11,7 +11,7 @@ import signal
 import time
 
 import ApplicationServices as AX
-from AppKit import NSRunningApplication, NSApplicationActivateIgnoringOtherApps, NSWorkspace
+from AppKit import NSRunningApplication, NSApplicationActivateIgnoringOtherApps, NSTextView, NSWorkspace
 import CoreFoundation as CF
 from Foundation import NSRunLoop, NSDate
 from lxml import etree
@@ -210,6 +210,19 @@ class Lookup:
     def find_elements(self, by, query):
         assert by == "xpath"
         return [self.elements[item] for item in self.tree.xpath(query) if item in self.elements]
+
+
+def unicode_batches(text):
+    """Keep scalar boundaries within each 16-unit UTF-16 keyboard event."""
+    start = units = 0
+    for index, char in enumerate(text):
+        size = 2 if ord(char) > 0xffff else 1
+        if units + size > 16:
+            yield text[start:index], units
+            start, units = index, 0
+        units += size
+    if units:
+        yield text[start:], units
 
 
 class Session:
@@ -434,6 +447,33 @@ class Session:
 
     def save_screenshot(self, path):
         return bool(Path(path).write_bytes(screenshot()))
+
+    def shell_command(self, text):
+        # Keep the source alive through the following Return key. A separate
+        # helper can exit with its final Unicode event still in flight.
+        assert not self.desktop.dialog_active and CG.CGPreflightPostEventAccess()
+        app = self.application()
+        assert Path(app.bundleURL().path()).resolve() == self.desktop.app.resolve()
+        # An unattached input client observes the layout without changing it.
+        client = NSTextView.alloc().initWithFrame_(((0, 0), (1, 1)))
+        context = client.inputContext()
+        layout = context.selectedKeyboardInputSource()
+        assert layout and self.source is not None
+        count = 0
+        for batch, units in unicode_batches(text):
+            for down in (True, False):
+                self.check_front()
+                assert app.isActive() and context.selectedKeyboardInputSource() == layout
+                event = CG.CGEventCreateKeyboardEvent(self.source, 0, down)
+                CG.CGEventSetFlags(event, 0)
+                CG.CGEventKeyboardSetUnicodeString(event, units, batch)
+                CG.CGEventPost(CG.kCGHIDEventTap, event)
+                count += 1
+                # Let the input server release the repeated virtual key.
+                time.sleep(.005)
+        assert context.selectedKeyboardInputSource() == layout
+        return {"pid": self.pid, "source": layout, "text": text, "key_events": count,
+                "backend": "CGEvent Unicode key down/up"}
 
     def keys(self, actions):
         flags = 0

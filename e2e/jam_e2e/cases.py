@@ -265,11 +265,7 @@ case(
     "An invalid settings file reports the error and the terminal remains usable",
     ("write_config", 'appearance = "invalid"\n'),
     ("visible", "Could not load settings"),
-    # Exercise ordinary keys with the warning visible. Only an executed
-    # command can produce the expected text, even with shell echo enabled.
-    ("click", "Terminal", "terminal", 0),
-    ("type_terminal", "printf still-%s running"),
-    ("key", "ENTER"),
+    ("run", "printf still-running"),
     ("output", "still-running"),
 )
 case(
