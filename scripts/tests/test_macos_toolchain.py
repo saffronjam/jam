@@ -57,6 +57,19 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(env['MACOSX_DEPLOYMENT_TARGET'], '14.0')
         self.assertNotIn('DEVELOPER_DIR', env)
 
+    def test_swift_test_runner_compiles_against_the_verified_sdk(self):
+        spec = importlib.util.spec_from_file_location('jam_test_runner', SCRIPT.with_name('test.py'))
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        env = {'SDKROOT': '/pinned-sdk', 'MACOSX_DEPLOYMENT_TARGET': '14.0'}
+        with patch.dict('sys.modules', macos_toolchain=module), \
+                patch.object(module, 'build_environment', return_value=env), \
+                patch.object(subprocess, 'run') as run:
+            runner.compile_swift('suite.swift', '-o', 'runner')
+        run.assert_called_once_with(
+            ['xcrun', 'swiftc', '-sdk', '/pinned-sdk', '-Onone', '-whole-module-optimization',
+             'suite.swift', '-o', 'runner'], cwd=runner.ROOT, env=env, check=True)
+
     def test_named_sdk_is_verified_before_linking(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(
                 module, 'output', side_effect=['27.2', '26.4']):
