@@ -6,7 +6,9 @@ from lxml import etree
 import pytest
 from selenium.common.exceptions import StaleElementReferenceException, WebDriverException
 
+from jam_e2e.cases import CASES
 from jam_e2e.driver import Desktop
+from jam_e2e.screens import Jam
 from jam_e2e.steps import execute
 
 
@@ -63,6 +65,61 @@ def test_macos_replaces_an_incomplete_snapshot_before_returning_a_target():
     assert "Branch name" in ui.tree()
     assert tree.call_count == 2
     ui.session.click.assert_not_called()
+
+
+def test_archived_task_scrolls_past_the_assignment_and_checks_the_same_row():
+    ui = Desktop("macos", "unused", Mock(), Mock())
+    ui.session = Mock()
+    message = """<AXCell><AXStaticText label="Messages" y="185" width="70" height="14"/></AXCell>
+        <AXCell>
+        <AXStaticText value="Task 123: Fixture task objective. Read the task."
+                      y="205" width="300" height="16"/>
+        </AXCell>"""
+    task = """<AXCell>
+        <AXStaticText value="Fixture task objective" y="245" width="130" height="16"/>
+        <AXStaticText value="Archived · done" y="265" width="95" height="14"/>
+        </AXCell>"""
+
+    def snapshot(rows):
+        return etree.fromstring(f"""<AXApplication><AXSheet>
+            <AXScrollArea x="292" y="170" width="628" height="430">
+                <AXOutline>{rows}</AXOutline>
+            </AXScrollArea></AXSheet></AXApplication>""")
+
+    # AppKit need not materialize the task cells until the list scrolls.
+    clipped = task.replace('y="245"', 'y="580"').replace('y="265"', 'y="600"')
+    review = task.replace("Fixture task objective", "Fixture independent review")
+    ui.session.read.side_effect = [
+        (snapshot(message), {}),
+        StaleElementReferenceException("The accessibility tree changed (-25202)"),
+        (snapshot(clipped + review), {}),
+        (snapshot(task), {}),
+    ]
+    case = next(case for case in CASES if case.id == "COORD-012")
+    execute(Jam(ui, ui.profile), case.steps[-1], {})
+
+    ui.session.scroll.assert_called_once_with(606, 385, -430)
+    assert ui.session.read.call_count == 4
+    ui.session.read.assert_called_with(visible_rows=True)
+    ui.session.click.assert_not_called()
+
+
+def test_linux_archived_status_must_belong_to_the_requested_task():
+    ui = Desktop("linux", "unused", Mock(), Mock())
+    ui.session = Mock()
+    row = """<list_item>
+        <label name="Fixture task objective" states="showing"/>
+        <label name="Archived · done" states="showing"/>
+        </list_item>"""
+    pending = row.replace("Archived · done", "Queued for delivery")
+    review = row.replace("Fixture task objective", "Fixture independent review")
+    reads = PropertyMock(side_effect=[
+        f"<application>{pending}{review}</application>",
+        f"<application>{row}{review}</application>",
+    ])
+    type(ui.session).page_source = reads
+    Jam(ui, ui.profile).expect_task_status("Fixture task objective", "Archived · done")
+    assert reads.call_count == 2
 
 
 def test_atspi_visible_text_is_read_through_the_text_interface():
