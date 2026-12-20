@@ -154,7 +154,7 @@ NAMES = {"AXDescription": "label", "AXTitle": "title", "AXIdentifier": "identifi
 ATTRIBUTES = ["AXRole", "AXChildren", "AXPosition", "AXSize", "AXEnabled", *NAMES]
 
 
-def snapshot(root):
+def snapshot(root, *, visible_rows=False):
     """Read each element in one IPC round trip. References live for one lookup."""
     tree = etree.Element("AXApplication")
     elements = {}
@@ -184,6 +184,11 @@ def snapshot(root):
         viewport = elements[parent] if role == "AXTextArea" and parent.tag == "AXScrollArea" else None
         popover = role == "AXButton" and next(item.iterancestors("AXPopover"), None) is not None
         elements[item] = Element(handle, role, data, viewport, popover)
+        if visible_rows and role in ("AXOutline", "AXTable"):
+            # AppKit can recycle offscreen cells while we traverse AXChildren.
+            rows = attr(handle, "AXVisibleRows")
+            if rows is not None:
+                children = rows
         if CF.CFGetTypeID(children) == CF.CFArrayGetTypeID():
             for child in children:
                 visit(child, item, depth + 1)
@@ -434,9 +439,9 @@ class Session:
                 self.child.wait(timeout=5)
                 raise
 
-    def read(self):
+    def read(self, *, visible_rows=False):
         self.application()
-        return snapshot(self.root)
+        return snapshot(self.root, visible_rows=visible_rows)
 
     @property
     def page_source(self):

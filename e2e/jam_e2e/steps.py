@@ -274,6 +274,8 @@ done
         jam.command(*args)
     elif op == "settings":
         jam.settings(*args)
+    elif op == "task_status":
+        jam.expect_task_status(*args)
     elif op == "save":
         jam.save()
     elif op == "click_workspace_row":

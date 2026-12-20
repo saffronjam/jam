@@ -12,6 +12,15 @@ def _has_result(text, marker):
     return marker in text.replace("\n", "")
 
 
+def _mac_cell_labels(cell, top, bottom):
+    # A partially visible row can still have a clipped status line.
+    for node in cell.iter("AXStaticText"):
+        height = float(node.get("height", 0))
+        middle = float(node.get("y", 0)) + height / 2
+        if height > 0 and float(node.get("width", 0)) > 0 and top <= middle < bottom:
+            yield node.get("value") or node.get("label", "")
+
+
 class Jam:
     def __init__(self, ui, profile):
         self.ui, self.profile = ui, profile
@@ -130,6 +139,39 @@ class Jam:
         # and unbinding, through each desktop's ordinary settings entry.
         self.ui.open_settings()
         self.ui.click(category, "button")
+
+    def expect_task_status(self, objective, status):
+        # The assignment message quotes the objective and the review can have
+        # the same status. Require both exact labels in one task row.
+        def linux_task():
+            tree = ET.fromstring(self.ui.tree())
+            for row in tree.iter("list_item"):
+                labels = {n.get("name") for n in row.iter("label")
+                          if "showing" in n.get("states", "").lower()}
+                if {objective, status} <= labels:
+                    return True
+
+        scrolled = False
+
+        def mac_task():
+            nonlocal scrolled
+            tree, _ = self.ui.session.read(visible_rows=True)
+            for area in tree.findall(".//AXSheet//AXScrollArea"):
+                x, y, width, height = (float(area.get(k, 0)) for k in ("x", "y", "width", "height"))
+                if width <= 0 or height <= 0:
+                    continue
+                rows = [set(_mac_cell_labels(cell, y, y + height)) for cell in area.iter("AXCell")]
+                if any({objective, status} <= labels for labels in rows):
+                    return True
+                # The archive refresh inserts Messages above Tasks. Scroll once
+                # after it arrives, then only observe fresh rows as the list settles.
+                if not scrolled and any(text == "Messages" or objective in text
+                                        for labels in rows for text in labels):
+                    scrolled = True
+                    self.ui.session.scroll(x + width / 2, y + height / 2, -height)
+
+        wait(mac_task if self.ui.platform == "macos" else linux_task,
+             f"task {objective!r} with status {status!r}")
 
     def save(self):
         self.ui.click("Save", "button")

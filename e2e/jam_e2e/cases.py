@@ -1486,8 +1486,7 @@ case(
     ("settings", "Tasks and Agents"),
     ("absent", "Fixture task objective"),
     ("click", "Include archived"),
-    ("visible", "Fixture task objective"),
-    ("visible", "Archived · done"),
+    ("task_status", "Fixture task objective", "Archived · done"),
     fixture="archived-task",
 )
 
