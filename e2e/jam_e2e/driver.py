@@ -580,6 +580,9 @@ class Desktop:
             "button": ("AXButton", "*[self::push_button or self::button]"),
             "picker": ("AXPopUpButton", "combo_box"),
             "progress": ("AXProgressIndicator", "progress_bar"),
+            "image": ("AXImage", "image"),
+            # The sidebar also names the coordinator. Only match the pane title.
+            "pane_label": ("AXStaticText[not(ancestor::AXCell)]", "label[not(ancestor::list_item)]"),
             "field": ("*[self::AXTextField or self::AXComboBox]", "*[self::text or self::entry]"),
             "terminal": ("AXTextArea", "text"),
             "menu": ("AXMenuItem", "menu_item"),
@@ -593,7 +596,11 @@ class Desktop:
                 "*[self::switch or self::check_box or self::toggle_button]",
             ),
         }
-        tag = roles[role][self.platform == "linux"] if role else "*"
+        if role == "selectable_row":
+            # GTK keeps unavailable rows sensitive so they can still show hover feedback.
+            tag = roles["row"][1] + "[contains(concat(', ', @states, ', '), ', selectable, ')]"
+        else:
+            tag = roles[role][self.platform == "linux"] if role else "*"
         value = literal(name, self.platform)
         query = f"//{tag}[@name={value} or @label={value} or @title={value} or @identifier={value} or @accessibility-id={value} or @description={value} or @placeholderValue={value} or @help={value}]"
         if self.platform == "linux" and role is None:
@@ -690,6 +697,8 @@ class Desktop:
         else:
             if self.platform == "linux" and role in {"button", "toggle"} and index is None:
                 self._reveal_control(name, role)
+            if self.platform == "linux" and role == "row":
+                role = "selectable_row"
             element = self.element(name, role, index=index, enabled=True if role in {"menu", "button"} else None)
             self._click_control(element, name, role, notification_action)
         if self.platform == "macos" and role == "terminal":

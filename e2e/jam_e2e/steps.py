@@ -367,8 +367,7 @@ done
 
         cursor_frames(jam)
     elif op == "control_value":
-        name, expected = args
-        role = "progress" if expected.endswith(" percent") else "button"
+        name, role, expected = args
 
         def matches_value():
             target = ui._find_element(name, role, None)

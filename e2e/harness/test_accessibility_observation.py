@@ -171,6 +171,27 @@ def test_adjacent_text_does_not_make_a_semantic_control_ambiguous():
     assert ui.element("Tab 1") is label
 
 
+def test_remote_row_click_waits_for_selection_to_be_available():
+    ui = Desktop("linux", "unused", Mock(), Mock())
+    ui.session = Mock()
+    ui._click_element = Mock()
+    connecting, connected = Mock(), Mock()
+    connecting.is_displayed.return_value = connected.is_displayed.return_value = True
+    states = iter([("sensitive, showing, visible", connecting),
+                   ("selectable, sensitive, showing, visible", connected)])
+
+    def observe(_by, query):
+        if "dialog" in query or "@value=" in query:
+            return []
+        flags, item = next(states)
+        root = etree.fromstring(f'<application><list_item name="Remote project" states="{flags}"/></application>')
+        return [item for _ in root.xpath(query)]
+
+    ui.session.find_elements.side_effect = observe
+    ui.click("Remote project", "row")
+    ui._click_element.assert_called_once_with(connected)
+
+
 def test_machine_selector_distinguishes_workspace_names_and_connection_status():
     ui = Desktop("macos", "unused", Mock(), Mock())
     root = etree.fromstring(b'''<Application>
