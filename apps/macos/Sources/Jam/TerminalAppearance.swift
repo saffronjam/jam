@@ -186,9 +186,10 @@ extension View {
   }
 
   func jamSheet<Content: View>(
-    isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content
+    isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil,
+    @ViewBuilder content: @escaping () -> Content
   ) -> some View {
-    sheet(isPresented: isPresented) { content().modifier(JamSheetSurface()) }
+    sheet(isPresented: isPresented, onDismiss: onDismiss) { content().modifier(JamSheetSurface()) }
   }
 
   func jamSheet<Item: Identifiable, Content: View>(

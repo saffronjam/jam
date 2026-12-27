@@ -35,9 +35,28 @@ impl Prepared {
     }
 }
 
-/// Keep the version, status and check button in one fixed-height row.
+pub(super) struct VersionRow {
+    pub check: gtk::Button,
+    pub feedback: gtk::Stack,
+    pub upgrade: gtk::Button,
+    available: gtk::Label,
+    actions: gtk::Stack,
+}
+
+impl VersionRow {
+    pub fn set_release(&self, version: Option<&str>) {
+        if let Some(version) = version {
+            self.available.set_label(&format!("{version} is available"));
+            self.actions.set_visible_child_name("upgrade");
+        } else {
+            self.actions.set_visible_child_name("check");
+        }
+    }
+}
+
+/// Keep both actions in one fixed-height row and crossfade the whole suffix.
 /// A new check cancels the previous success timeout, including in the preview.
-pub(super) fn version_row(group: &adw::PreferencesGroup) -> (gtk::Button, gtk::Stack) {
+pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
     let version = adw::ActionRow::builder()
         .title(jam_core::RELEASE_VERSION)
         .css_classes(["jam-settings-update"])
@@ -63,7 +82,22 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> (gtk::Button, gtk::S
     let controls = gtk::Box::new(Orientation::Horizontal, 6);
     controls.append(&inline);
     controls.append(&check);
-    version.add_suffix(&controls);
+    controls.set_halign(gtk::Align::End);
+    let upgrade = gtk::Button::with_label("Upgrade…");
+    upgrade.set_valign(gtk::Align::Center);
+    let available = gtk::Label::new(None);
+    available.add_css_class("dim-label");
+    let offer = gtk::Box::new(Orientation::Horizontal, 6);
+    offer.set_halign(gtk::Align::End);
+    offer.append(&available);
+    offer.append(&upgrade);
+    let actions = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(180)
+        .build();
+    actions.add_named(&controls, Some("check"));
+    actions.add_named(&offer, Some("upgrade"));
+    version.add_suffix(&actions);
     group.add(&version);
     let timer: Rc<Cell<Option<glib::SourceId>>> = Rc::default();
     inline.connect_visible_child_name_notify(move |stack| {
@@ -86,7 +120,13 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> (gtk::Button, gtk::S
             )));
         }
     });
-    (check, inline)
+    VersionRow {
+        check,
+        feedback: inline,
+        upgrade,
+        available,
+        actions,
+    }
 }
 
 pub(super) fn upgrade_spinner() -> gtk::Spinner {
@@ -101,13 +141,10 @@ pub(super) fn upgrade_spinner() -> gtk::Spinner {
 }
 
 struct Settings {
-    feedback: glib::WeakRef<gtk::Stack>,
-    release_row: glib::WeakRef<gtk::Box>,
-    status: glib::WeakRef<gtk::Label>,
-    check: glib::WeakRef<gtk::Button>,
-    upgrade: glib::WeakRef<gtk::Button>,
-    recover: glib::WeakRef<gtk::Button>,
-    error: glib::WeakRef<gtk::Expander>,
+    row: VersionRow,
+    status: gtk::Label,
+    recover: gtk::Button,
+    error: gtk::Expander,
 }
 
 pub struct Updates {
@@ -285,7 +322,7 @@ impl Updates {
         this.chip.connect_clicked(glib::clone!(
             #[weak]
             this,
-            move |b| this.prepare(b.upcast_ref())
+            move |_| this.prepare()
         ));
         skip.connect_clicked(glib::clone!(
             #[weak]
@@ -397,8 +434,8 @@ impl Updates {
                 match result {
                     Ok(Ok(found)) => {
                         let release = found.release.filter(|r| u.compatible(&r.version));
-                        let message = if let Some(r) = &release {
-                            format!("Jam {} is available", r.version)
+                        let message = if release.is_some() {
+                            String::new()
                         } else if let Some(v) = u.required.borrow().values().find(|v| {
                             jam_core::release_version::require_client_at_least(
                                 Some(v),
@@ -458,75 +495,72 @@ impl Updates {
         self.options.set_visible(show);
         self.view.set_visible(show);
         if let Some(rows) = self.settings.borrow().as_ref() {
-            if let Some(feedback) = rows.feedback.upgrade() {
-                if self.checking.get() {
-                    feedback.set_visible_child_name("checking");
-                } else if feedback.visible_child_name().as_deref() == Some("checking") {
-                    feedback.set_visible_child_name("idle");
-                }
+            let row = &rows.row;
+            if self.checking.get() {
+                row.feedback.set_visible_child_name("checking");
+            } else if row.feedback.visible_child_name().as_deref() == Some("checking") {
+                row.feedback.set_visible_child_name("idle");
             }
-            if let Some(label) = rows.status.upgrade() {
-                label.set_label(&self.message.borrow());
-            }
-            if let Some(row) = rows.release_row.upgrade() {
-                row.set_visible(release.is_some() || !self.message.borrow().is_empty());
-            }
-            if let Some(b) = rows.check.upgrade() {
-                b.set_sensitive(!self.checking.get());
-            }
-            if let Some(b) = rows.upgrade.upgrade() {
-                b.set_visible(release.is_some());
-                b.set_sensitive(
-                    self.managed && !self.checking.get() && self.dialog.borrow().is_none(),
-                );
-            }
-            if let Some(b) = rows.recover.upgrade() {
-                b.set_visible(self.recovery.borrow().is_some());
-            }
-            if let Some(e) = rows.error.upgrade() {
-                show_error(&e, &self.error.borrow());
-            }
+            row.set_release(release.as_ref().map(|r| r.version.as_str()));
+            row.check.set_sensitive(!self.checking.get());
+            row.upgrade.set_sensitive(
+                self.managed && !self.checking.get() && self.dialog.borrow().is_none(),
+            );
+            let message = self.message.borrow();
+            rows.status.set_label(&message);
+            rows.status.set_visible(!message.is_empty());
+            rows.recover.set_visible(self.recovery.borrow().is_some());
+            show_error(&rows.error, &self.error.borrow());
         }
     }
-    pub fn settings(self: &Rc<Self>, group: &adw::PreferencesGroup) {
-        let (check, inline) = version_row(group);
+    pub fn settings(self: &Rc<Self>, group: &adw::PreferencesGroup, dialog: &adw::Dialog) {
+        let row = version_row(group);
         let status = text("");
-        let upgrade = gtk::Button::with_label("Upgrade…");
         let recover = gtk::Button::with_label("Recover Interrupted Upgrade…");
         let error = details();
-        let row = gtk::Box::new(Orientation::Horizontal, 6);
-        status.set_hexpand(true);
-        row.append(&status);
-        row.append(&upgrade);
-        group.add(&row);
+        group.add(&status);
         group.add(&error);
         group.add(&recover);
-        self.settings.replace(Some(Settings {
-            feedback: inline.downgrade(),
-            release_row: row.downgrade(),
-            status: status.downgrade(),
-            upgrade: upgrade.downgrade(),
-            recover: recover.downgrade(),
-            error: error.downgrade(),
-            check: check.downgrade(),
-        }));
-        check.connect_clicked(glib::clone!(
+        row.check.connect_clicked(glib::clone!(
+            #[weak(rename_to=u)]
+            self,
+            #[weak(rename_to=inline)]
+            row.feedback,
+            move |_| u.check_for(Some(inline.clone()), true)
+        ));
+        row.upgrade.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
             #[weak]
-            inline,
-            move |_| u.check_for(Some(inline.clone()), true)
-        ));
-        upgrade.connect_clicked(glib::clone!(
-            #[weak(rename_to=u)]
-            self,
-            move |b| u.prepare(b.upcast_ref())
+            dialog,
+            move |_| {
+                // Let Settings finish dismissing before presenting from the main window.
+                dialog.connect_closed(glib::clone!(
+                    #[weak]
+                    u,
+                    move |_| u.prepare()
+                ));
+                dialog.close();
+            }
         ));
         recover.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
             move |b| u.recovery_dialog(b.upcast_ref())
         ));
+        dialog.connect_closed(glib::clone!(
+            #[weak(rename_to=u)]
+            self,
+            move |_| {
+                u.settings.take();
+            }
+        ));
+        self.settings.replace(Some(Settings {
+            row,
+            status,
+            recover,
+            error,
+        }));
         self.refresh();
     }
     fn sheet(
@@ -594,12 +628,12 @@ impl Updates {
         d.present(Some(parent));
         Some((d, body, confirm))
     }
-    fn prepare(self: &Rc<Self>, parent: &gtk::Widget) {
+    fn prepare(self: &Rc<Self>) {
         if !self.managed || self.release.borrow().is_none() {
             return;
         }
         let Some((dialog, body, confirm)) =
-            self.sheet(STAGING_TITLE, "Upgrade and Restart", parent)
+            self.sheet(STAGING_TITLE, "Upgrade and Restart", self.chip.upcast_ref())
         else {
             return;
         };
@@ -884,7 +918,9 @@ mod tests {
     fn version_and_button_stay_in_one_row() {
         adw::init().unwrap();
         let group = adw::PreferencesGroup::new();
-        let (button, status) = version_row(&group);
+        let version = version_row(&group);
+        let button = &version.check;
+        let status = &version.feedback;
         let row = button
             .ancestor(adw::ActionRow::static_type())
             .and_downcast::<adw::ActionRow>()
@@ -902,5 +938,19 @@ mod tests {
             status.set_visible_child_name(name);
             assert_eq!(size(), initial);
         }
+        version.set_release(Some("0.0.5"));
+        assert_eq!(
+            version.actions.visible_child_name().as_deref(),
+            Some("upgrade")
+        );
+        assert_eq!(version.available.label(), "0.0.5 is available");
+        assert!(version.upgrade.is_ancestor(&row));
+        assert_eq!(size(), initial);
+        version.set_release(None);
+        assert_eq!(
+            version.actions.visible_child_name().as_deref(),
+            Some("check")
+        );
+        assert_eq!(size(), initial);
     }
 }

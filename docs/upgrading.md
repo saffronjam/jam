@@ -2,6 +2,8 @@
 
 The app bundle, CLI, and local daemon are distributed together. The app also carries a standalone Mac server for remote installation. A desktop app update preserves a separately managed Mac daemon and its live sessions. Linux servers are versioned separately and included in each release.
 
+On Linux and macOS, go to **Settings → General**. When an update is available, **Upgrade…** replaces **Check for Updates…** beside the version number. Save any settings changes first. Choosing **Upgrade…** closes Settings and starts the same download and verification as **Upgrade available** in the toolbar. Cancelling returns you to the workspace.
+
 ## Command line
 
 ### Linux desktop
@@ -13,7 +15,7 @@ Download `Jam-x86_64.AppImage`, mark it executable, and open it. Keep the image 
 ./Jam-x86_64.AppImage --cli upgrade
 ```
 
-**Settings → General → Check for Updates…**, the toolbar button, and the AppImage CLI all verify the signed image before asking to restart Jam and the listed servers. The update replaces the exact file you launched, including a renamed image in Downloads. Desktop shortcuts pointing to that path keep working. If Jam was open, the update reopens it after checking the new server.
+**Settings → General → Upgrade…**, the toolbar button, and the AppImage CLI all verify the signed image before asking to restart Jam and the listed servers. The update replaces the exact file you launched, including a renamed image in Downloads. Desktop shortcuts pointing to that path keep working. If Jam was open, the update reopens it after checking the new server.
 
 The local server and its CLI run from a persistent directory under `$XDG_DATA_HOME/jam/appimage-servers` (by default `~/.local/share/jam/appimage-servers`). Closing Jam keeps the server and its terminals running. If you replace the AppImage yourself or upgrade from an older image that only replaced the desktop, open **Machines → Local → Update Server**. Choose **Update When Sessions End** to defer interruption. An independently installed server requires an explicit takeover.
 

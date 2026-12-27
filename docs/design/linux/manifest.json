@@ -2298,7 +2298,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check UI debug mode in the Developer section below Worktrees.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check UI debug mode in the Developer section below Worktrees.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nUpgrade replaces Check for Updates in the version row and closes Settings before downloading."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2540,6 +2540,8 @@
       "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
     },
     {
+      "revision": "f75d019362aa0a3030743ca5020d6436573fcb14",
+      "driver_revision": "f75d019362aa0a3030743ca5020d6436573fcb14",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2568,9 +2570,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "f75d019362aa0a3030743ca5020d6436573fcb14",
-      "driver_revision": "f75d019362aa0a3030743ca5020d6436573fcb14"
+      }
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",

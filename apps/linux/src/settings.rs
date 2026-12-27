@@ -987,7 +987,7 @@ pub fn open(
             general(
                 &content,
                 &draft,
-                |g| desktop.updates.settings(g),
+                |g| desktop.updates.settings(g, &dialog),
                 save,
                 conflict,
             );
@@ -1267,7 +1267,18 @@ pub(super) fn preview(
                     &content,
                     &draft,
                     |updates| {
-                        let (button, inline) = crate::updates::version_row(updates);
+                        let row = crate::updates::version_row(updates);
+                        if matches!(stage, "Available" | "Required") {
+                            row.set_release(Some("9.0.0"));
+                            row.upgrade.connect_clicked(glib::clone!(
+                                #[strong]
+                                action,
+                                move |_| action("Upgrade")
+                            ));
+                            return;
+                        }
+                        let button = row.check;
+                        let inline = row.feedback;
                         match stage {
                             "Checking" => {
                                 button.set_sensitive(false);
@@ -1297,17 +1308,12 @@ pub(super) fn preview(
                                 );
                             }
                         ));
-                        let extra = match stage {
-                            "Available" | "Required" => Some(("Upgrade…", "Upgrade")),
-                            "Interrupted" => Some(("Recover Interrupted Upgrade…", "Recover")),
-                            _ => None,
-                        };
-                        if let Some((title, op)) = extra {
-                            let button = gtk::Button::with_label(title);
+                        if stage == "Interrupted" {
+                            let button = gtk::Button::with_label("Recover Interrupted Upgrade…");
                             button.connect_clicked(glib::clone!(
                                 #[strong]
                                 action,
-                                move |_| action(op)
+                                move |_| action("Recover")
                             ));
                             updates.add(&button);
                         }

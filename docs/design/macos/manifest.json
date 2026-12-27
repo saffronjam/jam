@@ -1894,7 +1894,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck UI debug mode in the Developer section below Worktrees.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck UI debug mode in the Developer section below Worktrees.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nUpgrade replaces Check for Updates in the version row and closes Settings before downloading."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",

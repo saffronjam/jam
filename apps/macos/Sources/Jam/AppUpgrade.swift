@@ -84,7 +84,17 @@ final class AppUpgradeController: ObservableObject {
   var canPrepareUpdate: Bool {
     managed && !busy && phase == .idle && settingsRelease != nil
   }
-  func prepareFromSettings() {
+  private var upgradeAfterDismissal = false
+
+  func prepareFromSettings(dismiss: () -> Void) {
+    guard canPrepareUpdate else { return }
+    upgradeAfterDismissal = true
+    dismiss()
+  }
+
+  func settingsDismissed() {
+    guard upgradeAfterDismissal else { return }
+    upgradeAfterDismissal = false
     guard canPrepareUpdate else { return }
     available = settingsRelease
     prepare()
@@ -791,6 +801,10 @@ struct AppUpdateSettings: View {
   @State private var sampleCheck = false
   var body: some View {
     let stage = store.uiDebug?.options.stage
+    let release =
+      store.isUIPreview
+      ? (stage == "Available" || stage == "Required" ? "9.0.0" : nil)
+      : controller.settingsRelease?.version
     let checking =
       store.isUIPreview ? stage == "Checking" || sampleCheck : controller.phase == .checking
     VStack(alignment: .leading, spacing: 12) {
@@ -799,24 +813,40 @@ struct AppUpdateSettings: View {
       HStack {
         Text(controller.currentVersion).foregroundStyle(.secondary)
         Spacer()
-        ZStack(alignment: .trailing) {
-          Text("Up to date").foregroundStyle(.secondary)
-            .opacity(success == nil ? 0 : 1).accessibilityHidden(success == nil)
-          if checking { ProgressView().controlSize(.small) }
+        if let release {
+          Text("\(release) is available").foregroundStyle(.secondary)
+        } else {
+          ZStack(alignment: .trailing) {
+            Text("Up to date").foregroundStyle(.secondary)
+              .opacity(success == nil ? 0 : 1).accessibilityHidden(success == nil)
+            if checking { ProgressView().controlSize(.small) }
+          }
         }
-        Button("Check for Updates…") {
-          success = nil
-          checkError = nil
-          if store.isUIPreview {
-            sampleCheck = true
+        Button(release == nil ? "Check for Updates…" : "Upgrade…") {
+          if release != nil {
+            if store.isUIPreview {
+              store.uiDebug?.upgrade("Downloading")
+            } else {
+              controller.prepareFromSettings { store.showSettings = false }
+            }
           } else {
-            controller.check { error in
-              checkError = error
-              if error == nil { success = UUID() }
+            success = nil
+            checkError = nil
+            if store.isUIPreview {
+              sampleCheck = true
+            } else {
+              controller.check { error in
+                checkError = error
+                if error == nil { success = UUID() }
+              }
             }
           }
-        }.disabled(store.isUIPreview ? checking : controller.busy)
+        }.disabled(
+          store.isUIPreview
+            ? checking : (release == nil ? controller.busy : !controller.canPrepareUpdate)
+        )
       }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: release)
       .onAppear { if stage == "Up to date" { success = UUID() } }
       .task(id: sampleCheck) {
         guard sampleCheck else { return }
@@ -831,9 +861,7 @@ struct AppUpdateSettings: View {
         success = nil
       }
       if store.isUIPreview {
-        if stage == "Available" || stage == "Required" {
-          Button("Upgrade…") { store.uiDebug?.upgrade("Downloading") }
-        } else if stage == "Interrupted" {
+        if stage == "Interrupted" {
           Button("Recover Interrupted Upgrade…") { store.uiDebug?.upgrade("Recovery") }
         }
       } else {
@@ -842,43 +870,14 @@ struct AppUpdateSettings: View {
           Button("Recover Interrupted Upgrade…") { controller.recovery = interrupted }
             .disabled(controller.phase == .launching || controller.phase == .applying)
         }
-        if let release = controller.settingsRelease {
-          HStack {
-            Text("\(release.version) is available").foregroundStyle(.secondary)
-            Spacer()
-            Button("Upgrade…", action: controller.prepareFromSettings).disabled(
-              !controller.canPrepareUpdate)
-          }
-        }
         if !controller.error.isEmpty { ErrorNotice(message: controller.error) }
       }
     }
-    .jamSheet(
-      isPresented: Binding(
-        get: { !store.isUIPreview && (controller.showSheet || store.serverAction != nil) },
-        set: { presented in
-          if !presented {
-            controller.showSheet = false
-            store.serverAction = nil
-          }
-        })
-    ) {
-      SettingsUpdateConfirmation(store: store, controller: controller)
+    .jamSheet(item: $store.serverAction) { action in
+      ServerActionSheet(action: action).environmentObject(store)
     }
     .jamSheet(item: $controller.recovery) { interrupted in
       AppUpgradeRecoverySheet(controller: controller, interrupted: interrupted)
-    }
-  }
-}
-
-private struct SettingsUpdateConfirmation: View {
-  @ObservedObject var store: Store
-  @ObservedObject var controller: AppUpgradeController
-  var body: some View {
-    if let action = store.serverAction {
-      ServerActionSheet(action: action).environmentObject(store)
-    } else {
-      AppUpgradeSheet(controller: controller)
     }
   }
 }
@@ -902,7 +901,7 @@ struct AppStatusOverlay: View {
         .padding(12)
         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
-      // Settings owns its nested upgrade sheets while it is open.
+      // Settings presents its own recovery sheet while open.
       if !store.showSettings {
         AppUpgradeOverlay(controller: controller)
       }

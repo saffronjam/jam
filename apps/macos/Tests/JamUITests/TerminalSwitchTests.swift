@@ -37,6 +37,18 @@ struct SettingsSheetFixture: View {
   }
 }
 
+struct UpdateSettingsFixture: View {
+  @ObservedObject var store: Store
+  @ObservedObject var controller: AppUpgradeController
+  var body: some View {
+    AppStatusOverlay(store: store, controller: controller)
+      .jamSheet(isPresented: $store.showSettings, onDismiss: controller.settingsDismissed) {
+        AppUpdateSettings(store: store, controller: controller, automatic: .constant(true))
+          .frame(width: 600, height: 300)
+      }
+  }
+}
+
 final class WorktreeListFixtureState: ObservableObject {
   @Published var checkouts: [WorktreeCheckout] = (0..<1000).map {
     WorktreeCheckout(
@@ -2901,7 +2913,9 @@ struct WorktreeListFixture: View {
         controller.notice.isEmpty, "The available version must not become an explanatory notice")
       if !managed {
         assert(controller.available == nil, "Development builds must not show the upgrade chip")
-        controller.prepareFromSettings()
+        controller.prepareFromSettings {
+          assertionFailure("Development builds must keep Settings open")
+        }
         assert(!controller.showSheet, "Development builds must not start an upgrade")
         continue
       }
@@ -2913,33 +2927,27 @@ struct WorktreeListFixture: View {
       let parent = NSWindow(
         contentRect: NSRect(x: -3000, y: -3000, width: 800, height: 600),
         styleMask: [.titled], backing: .buffered, defer: false)
-      let settings = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 700, height: 400),
-        styleMask: [.titled], backing: .buffered, defer: false)
-      store.showSettings = true
+      store.showSettings = false
       parent.contentView = NSHostingView(
-        rootView: AppStatusOverlay(store: store, controller: controller))
-      settings.contentView = NSHostingView(
-        rootView: AppUpdateSettings(
-          store: store, controller: controller, automatic: .constant(true)))
+        rootView: UpdateSettingsFixture(store: store, controller: controller))
       parent.orderFront(nil)
-      parent.beginSheet(settings)
-      defer {
-        parent.endSheet(settings)
-        settings.orderOut(nil)
-        parent.orderOut(nil)
+      defer { parent.orderOut(nil) }
+      store.showSettings = true
+      try wait("settings sheet") { parent.attachedSheet != nil }
+      let settings = parent.attachedSheet
+      controller.prepareFromSettings { store.showSettings = false }
+      try wait("upgrade confirmation replaces settings") {
+        controller.phase == .ready && parent.attachedSheet != nil
+          && parent.attachedSheet !== settings
       }
-      controller.prepareFromSettings()
-      try wait("upgrade confirmation inside settings") {
-        controller.phase == .ready && settings.attachedSheet != nil
-      }
-      assert(settings.attachedSheet?.sheetParent === settings)
+      assert(parent.attachedSheet?.sheetParent === parent)
+      assert(parent.attachedSheet?.attachedSheet == nil)
       controller.cancel()
-      try wait("cancel settings upgrade") { settings.attachedSheet == nil }
-      assert(parent.attachedSheet === settings, "Cancelling upgrade dismissed the settings draft")
+      try wait("cancel upgrade returns to the workspace") { parent.attachedSheet == nil }
+      assert(!store.showSettings)
     }
     print(
-      "Settings upgrade passed: disabled for development, enabled after release check, nested confirmation preserves Settings on Cancel."
+      "Settings upgrade passed: development builds stay in Settings, managed upgrades return to the workspace on Cancel."
     )
   }
 
