@@ -14,6 +14,10 @@ struct WorktreeMove: Identifiable {
 
 extension Store {
   func regroup(_ move: WorktreeMove, into parent: String?) {
+    if isUIPreview {
+      uiDebug?.options.regroup(move.source.id, children: move.children.map(\.id), into: parent)
+      return
+    }
     if let batch = move.batch {
       guard let parent, validate(batch, for: .move),
         destinations(for: batch).contains(where: { $0.id == parent })
@@ -41,6 +45,9 @@ struct WorktreeDestinationPicker: View {
   @ObservedObject var store: Store
   @State private var selection: String?
   @Environment(\.dismiss) private var dismiss
+  private func close() {
+    if store.isUIPreview { store.uiDebug?.dialog = nil } else { dismiss() }
+  }
   private var destinations: [Workspace] {
     if let batch = move.batch { return store.destinations(for: batch) }
     let machine = WorkspaceSelection.endpoint(of: move.id)
@@ -94,11 +101,11 @@ struct WorktreeDestinationPicker: View {
       }
       HStack {
         Spacer()
-        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { close() }.keyboardShortcut(.cancelAction)
         Button("Move") {
           guard let selection else { return }
           store.regroup(move, into: selection)
-          dismiss()
+          close()
         }.keyboardShortcut(.defaultAction)
           .disabled(!destinations.contains { $0.id == selection })
       }

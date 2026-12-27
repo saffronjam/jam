@@ -2,6 +2,11 @@ import SwiftUI
 
 extension Store {
   func authorizeUsage(profile: String, completion: @escaping (String?) -> Void) {
+    if isUIPreview {
+      uiDebug?.options.usage = "Meters"
+      completion(nil)
+      return
+    }
     DispatchQueue.global(qos: .utility).async {
       let result = rpc(["AuthorizeUsage": ["profile": profile]])
       DispatchQueue.main.async {
@@ -115,6 +120,12 @@ struct UsagePanel: View {
   }
 
   private func open(_ report: AgentUsageReport, on page: AgentUsagePage) {
+    if let preview = store.uiDebug {
+      let same = preview.usageProvider == report.name && preview.dialog?.isUsage == true
+      preview.usageProvider = report.name
+      preview.dialog = same ? nil : .usage
+      return
+    }
     guard let endpoint = page.sources[report.id] else { return }
     store.usageSelection = UsageSelection(
       report: report, endpoint: endpoint,
@@ -159,7 +170,7 @@ struct UsagePanel: View {
                 loginRequired: page.loginRequiredOn[report.id]?.contains(store.currentEndpoint)
                   == true,
                 stale: page.sources[report.id].map(store.usageUnavailable) ?? true
-              ).transition(.opacity)
+              ).debugAnchor(store.isUIPreview ? report.name : nil).transition(.opacity)
             }
           }.fixedSize(horizontal: false, vertical: true)
         }.padding(.horizontal, 14).padding(.vertical, 8)
@@ -184,6 +195,7 @@ struct UsagePanel: View {
 }
 
 private struct UsageCard: View {
+  @EnvironmentObject private var store: Store
   let report: AgentUsageReport
   let showDetails: () -> Void
   let local: Bool
@@ -205,7 +217,7 @@ private struct UsageCard: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      if report.hasDetails {
+      if report.hasDetails || store.isUIPreview {
         Button(action: showDetails) { content }
           .buttonStyle(.plain).help("Usage details")
           .accessibilityLabel("Show \(report.name) usage details")
@@ -213,7 +225,9 @@ private struct UsageCard: View {
       } else {
         content
       }
-      if report.needsKeychainAccess, local { UsageKeychainAccess(report: report) }
+      if report.needsKeychainAccess, local {
+        UsageKeychainAccess(report: report)
+      }
     }
   }
   private var content: some View {

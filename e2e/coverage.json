@@ -716,24 +716,15 @@
     },
     {
       "id": "tasks",
-      "title": "Task and coordinator controls",
+      "title": "Coordinator controls",
       "cases": [
-        "COORD-001",
-        "COORD-002",
-        "COORD-003",
-        "COORD-004",
-        "COORD-005",
-        "COORD-006",
         "COORD-007",
         "COORD-008",
         "COORD-009",
-        "COORD-013",
-        "COORD-010",
-        "COORD-011",
-        "COORD-012"
+        "COORD-013"
       ],
       "assertions": [
-        "Verify task delivery, review and archive presentation, coordinator lifecycle, instructions and resumed conversation state."
+        "Verify coordinator creation, closure, focus restoration and conversation resumption."
       ]
     },
     {

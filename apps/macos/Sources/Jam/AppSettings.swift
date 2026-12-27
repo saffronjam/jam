@@ -19,6 +19,7 @@ final class SettingsDraft: ObservableObject {
   @Published var loaded = false
   @Published var saving = false
   @Published var installed: Set<String> = []
+  private(set) var original: JamConfig?
   private var revision = ""
   private var timer: Timer?
   private var checking = false
@@ -27,8 +28,18 @@ final class SettingsDraft: ObservableObject {
     let path: String
     let revision: String
   }
-  init(initialConfig: JamConfig? = nil) {
+  init(initialConfig: JamConfig? = nil, sampleState: String? = nil) {
     config = initialConfig ?? .defaults
+    if let sampleState {
+      installed = sampleState == "No agents" ? [] : ["claude", "codex"]
+      if installed.isEmpty { config.enabledAgents = [] }
+      if sampleState == "Invalid template" { config.worktreesDirectory = "{{invalid}}" }
+      loaded = sampleState != "Loading"
+      saving = sampleState == "Saving"
+      conflict = sampleState == "Conflict"
+      error = sampleState == "Save error" ? "Could not save settings. Permission denied." : ""
+      return
+    }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       do {
         let snapshot = try JSONDecoder().decode(Snapshot.self, from: configReply("snapshot"))
@@ -42,6 +53,7 @@ final class SettingsDraft: ObservableObject {
           })
         DispatchQueue.main.async {
           guard let self else { return }
+          self.original = snapshot.config
           self.config = snapshot.config
           self.path = snapshot.path
           self.revision = snapshot.revision
@@ -53,6 +65,10 @@ final class SettingsDraft: ObservableObject {
         }
       } catch { DispatchQueue.main.async { self?.error = error.localizedDescription } }
     }
+  }
+  func stopWatching() {
+    timer?.invalidate()
+    timer = nil
   }
   deinit { timer?.invalidate() }
   func check() {
@@ -126,6 +142,8 @@ struct AppSettingsView: View {
   @ObservedObject var store: Store
   let close: () -> Void
   @StateObject private var draft: SettingsDraft
+  @State private var debugMode = false
+  @State private var previewOpen = false
   @State private var section = "General"
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var theme: JamTheme
@@ -146,13 +164,28 @@ struct AppSettingsView: View {
   init(store: Store, initialSection: String = "General", close: @escaping () -> Void) {
     self.store = store
     self.close = close
-    _draft = StateObject(wrappedValue: SettingsDraft(initialConfig: store.config))
+    _draft = StateObject(
+      wrappedValue: SettingsDraft(
+        initialConfig: store.config,
+        sampleState: store.isUIPreview ? store.uiDebug?.options.settingsState ?? "Normal" : nil))
+    _debugMode = State(initialValue: store.isUIPreview)
     _section = State(initialValue: initialSection)
     _theme = State(initialValue: store.theme)
   }
   var body: some View {
+    if previewOpen {
+      UIDebugPreview(close: close)
+        .frame(
+          minWidth: 800, idealWidth: 1100, maxWidth: .infinity,
+          minHeight: 520, idealHeight: 760, maxHeight: .infinity)
+    } else {
+      settings.frame(width: store.isUIPreview ? nil : 860, height: store.isUIPreview ? nil : 600)
+    }
+  }
+
+  private var settings: some View {
     let appearance = draft.loaded ? draft.config.appearance : store.config?.appearance
-    HStack(spacing: 0) {
+    return HStack(spacing: 0) {
       sidebar
       VStack(alignment: .leading, spacing: 0) {
         Text(section).font(.title3.weight(.semibold))
@@ -164,16 +197,12 @@ struct AppSettingsView: View {
           ).font(.callout).foregroundStyle(.orange)
             .padding(.horizontal, 22).padding(.bottom, 16)
         }
-        if section == "Tasks and Agents" {
-          CoordinationView().environmentObject(store)
-        } else {
-          ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-              settingsContent
-            }.padding(.horizontal, 22).padding(.bottom, 20)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }.disabled(!draft.loaded || draft.saving)
-        }
+        ScrollView {
+          VStack(alignment: .leading, spacing: 24) {
+            settingsContent
+          }.padding(.horizontal, 22).padding(.bottom, 20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }.disabled(!draft.loaded || draft.saving)
         footer
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }.background(Color(nsColor: theme.background))
@@ -182,7 +211,7 @@ struct AppSettingsView: View {
       .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
       .onAppear {
         recorder = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-          guard store.showSettings, event.window?.sheetParent != nil,
+          guard store.showSettings || store.isUIPreview, event.window?.sheetParent != nil,
             event.window == NSApp.keyWindow, let id = recording
           else {
             return event
@@ -208,6 +237,7 @@ struct AppSettingsView: View {
       .onChange(of: theme) { previewAppearance() }
       .onChange(of: draft.config.appearance) { previewAppearance() }
       .onDisappear {
+        draft.stopWatching()
         if let recorder { NSEvent.removeMonitor(recorder) }
         withAnimation(reduceMotion ? nil : WorkspaceFinder.animation) {
           store.appearancePreview = nil
@@ -223,6 +253,7 @@ struct AppSettingsView: View {
   private func categoryButton(_ title: String, icon: Image) -> some View {
     Button {
       recording = nil
+      if let preview = store.uiDebug { preview.settingsPage = title }
       section = title
     } label: {
       Label {
@@ -245,7 +276,6 @@ struct AppSettingsView: View {
         categoryButton(category.0, icon: category.1)
       }
       Spacer(minLength: 16)
-      categoryButton("Tasks and Agents", icon: Image(systemName: "checklist"))
       Button {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: draft.path)])
       } label: {
@@ -271,22 +301,26 @@ struct AppSettingsView: View {
       HStack {
         Spacer()
         if draft.saving { ProgressView().controlSize(.small) }
-        Button(section == "Tasks and Agents" ? "Done" : "Cancel", action: close).keyboardShortcut(
-          .cancelAction
-        ).disabled(draft.saving)
-        if section != "Tasks and Agents" {
-          Button("Save") {
-            draft.save {
-              store.theme = theme
-              store.reloadConfig()
-              close()
-            }
-          }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-            .tint(Color(nsColor: theme.selectionFill))
-            .disabled(
-              !draft.loaded || draft.conflict || draft.saving
-                || WorktreePathPreview(template: draft.config.worktreesDirectory).error != nil)
-        }
+        Button("Cancel", action: close).keyboardShortcut(.cancelAction).disabled(draft.saving)
+        Button("Save") {
+          if store.isUIPreview {
+            close()
+            return
+          }
+          if debugMode && draft.config == draft.original && theme == JamTheme.saved {
+            previewOpen = true
+            return
+          }
+          draft.save {
+            store.theme = theme
+            store.reloadConfig()
+            if debugMode { previewOpen = true } else { close() }
+          }
+        }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+          .tint(Color(nsColor: theme.selectionFill))
+          .disabled(
+            !draft.loaded || draft.conflict || draft.saving
+              || WorktreePathPreview(template: draft.config.worktreesDirectory).error != nil)
       }.controlSize(.regular)
     }.padding(.horizontal, 22).padding(.vertical, 16)
   }
@@ -295,8 +329,8 @@ struct AppSettingsView: View {
     case "General":
       settingsGroup("Updates") {
         AppUpdateSettings(
-          store: store, controller: store.appUpgrade, automatic: $draft.config.automaticCheckUpdates
-        )
+          store: store, controller: store.appUpgrade,
+          automatic: $draft.config.automaticCheckUpdates)
       }
       settingsGroup("Workspaces") {
         settingToggle(
@@ -311,6 +345,11 @@ struct AppSettingsView: View {
       }
       settingsGroup("Worktrees") {
         WorktreeTemplateEditor(template: $draft.config.worktreesDirectory)
+      }
+      settingsGroup("Developer") {
+        settingToggle("UI debug mode", isOn: $debugMode).disabled(store.isUIPreview)
+        Text("Save to open an isolated preview with sample worktrees. Close the preview to exit.")
+          .font(.caption).foregroundStyle(.secondary)
       }
     case "Agents":
       settingsGroup("Enabled integrations") {
@@ -353,7 +392,16 @@ struct AppSettingsView: View {
       )
       modelSettings
     case "Integrations":
-      settingsGroup("File previews") { PreviewIntegrations(store: store) }
+      settingsGroup("File previews") {
+        if let preview = store.uiDebug {
+          ForEach(["Images", "Markdown", "Video"], id: \.self) { name in
+            Toggle(name, isOn: .constant(true)).disabled(true)
+          }
+          Button("Agent Integrations…") { preview.dialog = .integrations }
+        } else {
+          PreviewIntegrations(store: store)
+        }
+      }
     case "Appearance":
       settingsGroup("Theme") {
         Picker("Theme", selection: $theme) {
@@ -385,6 +433,15 @@ struct AppSettingsView: View {
   }
   private var catalogKey: String { modelEndpoint + ":" + modelProvider }
   private func loadModels(refresh: Bool = false) {
+    if store.isUIPreview {
+      if store.uiDebug?.options.settingsState == "Models loading" {
+        catalogLoading.insert(catalogKey)
+      }
+      if store.uiDebug?.options.settingsState == "Models failed" {
+        catalogErrors[catalogKey] = "Could not load models on Build server."
+      }
+      return
+    }
     let provider = modelProvider
     let endpoint = modelEndpoint
     let key = endpoint + ":" + provider

@@ -122,20 +122,69 @@ pub fn update_live(view: &gtk::Stack, status: Option<Status>, live: bool) {
     }
 }
 
+/// Keep activity aggregate, but identify only the focused pane. A shell in a
+/// split must not inherit its neighbour's brand.
+pub fn tab_provider<'a>(tab: &Tab, state: &'a State, focus: Option<&str>) -> Option<&'a str> {
+    let pane = match &tab.root {
+        jam_core::Node::Leaf(id) => id.as_str(),
+        _ => focus.filter(|id| tab.root.contains(id))?,
+    };
+    state
+        .panes
+        .iter()
+        .find(|p| p.id == pane)?
+        .agent_provider
+        .as_deref()
+}
+
+pub fn set_symbol(image: &gtk::Image, provider: Option<&str>, fallback: &str, selected: bool) {
+    if let Some(icon) = provider.and_then(|provider| brand_icon(provider, selected)) {
+        if image
+            .gicon()
+            .is_some_and(|existing| existing.equal(Some(&icon)))
+        {
+            return;
+        }
+        image.set_from_gicon(&icon);
+        image.set_tooltip_text(Some(if provider == Some("claude") {
+            "Claude"
+        } else {
+            "Codex"
+        }));
+    } else if image.icon_name().as_deref() != Some(fallback) {
+        image.set_icon_name(Some(fallback));
+        image.set_tooltip_text(None);
+    }
+}
+
 pub fn brand(provider: &str) -> Option<gio::BytesIcon> {
+    brand_icon(provider, false)
+}
+
+fn brand_icon(provider: &str, selected: bool) -> Option<gio::BytesIcon> {
     let svg = match provider {
         "claude" => include_str!("../../../assets/agent-icons/claude.svg"),
         "codex" => include_str!("../../../assets/agent-icons/openai.svg"),
         _ => return None,
     };
-    let color = if adw::StyleManager::default().is_dark() {
+    let color = if selected || adw::StyleManager::default().is_dark() {
         "#eeeef0"
     } else {
         "#252528"
     };
-    Some(gio::BytesIcon::new(&glib::Bytes::from_owned(
-        svg.replace("currentColor", color).into_bytes(),
-    )))
+    thread_local! {
+        static MARKS: [std::cell::OnceCell<gio::BytesIcon>; 4] = Default::default();
+    }
+    let index = usize::from(provider == "claude") * 2 + usize::from(color == "#eeeef0");
+    Some(MARKS.with(|marks| {
+        marks[index]
+            .get_or_init(|| {
+                gio::BytesIcon::new(&glib::Bytes::from_owned(
+                    svg.replace("currentColor", color).into_bytes(),
+                ))
+            })
+            .clone()
+    }))
 }
 
 #[gtk::test]

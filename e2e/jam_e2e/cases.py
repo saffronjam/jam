@@ -797,8 +797,8 @@ case(
 # The app downloads, unpacks and verifies a signed release before enabling
 # this button. Use the same deadline as the installed-version check.
 UPGRADE_READY = ("enabled", "Upgrade and Restart", "button", 90)
-# The progress sheet takes the release title only after verification.
-UPGRADE_CONFIRMATION = (UPGRADE_READY, ("single_sheet", "Jam 0.0.5"))
+# Show the restart prompt only after verification.
+UPGRADE_CONFIRMATION = (UPGRADE_READY, ("single_sheet", "Upgrade finished"))
 
 # Full integration cases use prepared external worlds, then perform real UI actions.
 INTEGRATION = [
@@ -886,11 +886,12 @@ INTEGRATION = [
          ("click", "Details", "disclosure"), ("visible", "signature")],
     ),
     ("UPDATE-008", "update-bad-checksum", [
-        ("click", "Upgrade available"), ("click", "Details", "disclosure"), ("visible", "checksum")]),
+        ("click", "Upgrade available"), ("visible", "Failed to upgrade"),
+        ("visible", "The downloaded update doesn’t match the signed release."), ("enabled", "Retry", "button")]),
     ("UPDATE-009", "update-download-failed", [
         ("remember_pids",), ("remember_layout",),
-        ("click", "Upgrade available"), ("click", "Details", "disclosure"),
-        ("visible", "http status: 503"), ("dismiss_upgrade_error",),
+        ("click", "Upgrade available"), ("visible", "Failed to upgrade"),
+        ("visible", "The update server is temporarily unavailable."), ("click", "Cancel", "button"),
         ("installed_version", "0.0.4"), ("same_layout",), ("same_pids",)]),
     (
         "UPDATE-010",
@@ -904,6 +905,7 @@ INTEGRATION = [
             ("click", "Upgrade and Restart", "button"),
             ("installed_version", "0.0.5"),
             ("client_restarted",),
+            ("visible", "Upgraded to 0.0.5"),
             ("visible", "Open Release Notes"),
             ("same_layout",),
             ("file_text", "update-executions", "x"),
@@ -1456,39 +1458,6 @@ case(
     ("file_text", "after-background-close", "parent"),
     fixture="stopped-coordinator",
 )
-case(
-    "COORD-010",
-    "Resume retains the conversation without submitting input",
-    ("remember_agent_session",),
-    ("remember_provider_inputs",),
-    ("settings", "Tasks and Agents"),
-    ("click", "Pause"),
-    ("visible", "Resume"),
-    ("agent_field", "paused", True),
-    ("click", "Resume"),
-    ("agent_field", "paused", False),
-    ("agent_field", "ready", True),
-    ("same_agent_session",),
-    ("provider_inputs_unchanged",),
-    fixture="single-coordinator",
-)
-case(
-    "COORD-011",
-    "Instructions include the workspace's actual instruction file",
-    ("settings", "Tasks and Agents"),
-    ("click", "Instructions"),
-    ("visible", "Fixture instruction: preserve user work."),
-    fixture="single-coordinator",
-)
-case(
-    "COORD-012",
-    "Finished reviewed work is hidden until archived history is requested",
-    ("settings", "Tasks and Agents"),
-    ("absent", "Fixture task objective"),
-    ("click", "Include archived"),
-    ("task_status", "Fixture task objective", "Archived · done"),
-    fixture="archived-task",
-)
 
 USER_HOOK_SETTINGS = {
     "fixture_user_setting": {"keep": True},
@@ -2029,7 +1998,7 @@ case(
     ("click", "Upgrade available"),
     *UPGRADE_CONFIRMATION,
     ("visible", "Fixture"),
-    ("visible", "1 running terminal"),
+    ("visible", "1 session"),
     ("click", "Cancel", "button"),
     ("remote_workspace_preserved",),
     ("remote_server_stable", 2),
@@ -3096,7 +3065,7 @@ case(
     ("count", "tabs", 2),
     ("click", "Upgrade available", "button"),
     UPGRADE_READY,
-    ("visible", "2 running terminals"),
+    ("visible", "2 sessions"),
     ("same_release_downloads",),
     ("click", "Cancel", "button"),
     ("count", "panes", 2),
@@ -3153,7 +3122,7 @@ case(
     ("visible", "Use reset…"),
     ("click", "Use reset…", "button"),
     ("click", "Use free reset", "button"),
-    ("visible", "Codex did not confirm this reset."),
+    ("visible", "Failed"),
     ("reset_receipts", "codex", 1, "unconfirmed"),
     ("click", "Done", "button"),
     ("relaunch",),

@@ -171,7 +171,7 @@ def operate(ui, case):
         elif verb == "settings":
             witness = {"General": "Automatically check for updates", "Agents": "Enabled integrations",
                        "Appearance": "Midnight", "Keyboard": "Record", "Coordination": "Maximum workers",
-                       "Integrations": "Check again", "Tasks and Agents": "Include archived"}[arg]
+                       "Integrations": "Check again"}[arg]
             def selected_page():
                 if ui.find(witness):
                     return True
@@ -226,7 +226,7 @@ def operate(ui, case):
 def verify_state(ui, case):
     key = case["id"]
     witnesses = {
-        "upgrades.error": "Dismiss warning", "settings.tasks-and-agents": "Instructions",
+        "upgrades.error": "Failed to upgrade",
         "settings.integrations": "Available",
         "agents.progress-details": "Implement", "chips.overflow-list": "Report 7", "chips.rename": "Rename preview link",
         "feedback.warning-details": "Less", "menus.chip": "Remove Chip", "menus.add-coordinator": "Codex",

@@ -59,6 +59,10 @@ extension Store {
   }
   func setTint(_ hex: String?, for workspace: String) {
     if let hex, WorkspaceTint.color(hex) == nil { return }
+    if isUIPreview {
+      uiDebug?.options.workspaceTints[workspace] = hex
+      return
+    }
     // Older servers and coordinator rows keep their desktop-local colors.
     if workspaces.contains(where: { $0.id == workspace }),
       capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: workspace)]?.contains(

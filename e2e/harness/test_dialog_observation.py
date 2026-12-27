@@ -22,12 +22,12 @@ def observe_two_frames(check, description):
 
 def test_sheet_count_uses_dialog_ownership(tmp_path):
     ui = Desktop("linux", "unused", Mock(), SimpleNamespace(repo=tmp_path))
-    upgrade = '<dialog name="Jam 0.0.5"><label name="Jam 0.0.5"/></dialog>'
+    upgrade = '<dialog name="Upgrade finished"><label name="Upgrade finished"/></dialog>'
     ui.tree = lambda: '<dialog name="Settings">' + upgrade + '</dialog>'
-    ui.expect_single_sheet("Jam 0.0.5")
+    ui.expect_single_sheet("Upgrade finished")
     ui.tree = lambda: '<frame>' + upgrade + upgrade + '</frame>'
     with pytest.raises(AssertionError, match="Duplicate sheet"):
-        ui.expect_single_sheet("Jam 0.0.5")
+        ui.expect_single_sheet("Upgrade finished")
 
 
 def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, monkeypatch):

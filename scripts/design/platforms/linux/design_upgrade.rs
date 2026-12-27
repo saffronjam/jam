@@ -3,7 +3,7 @@ fn design_download(release: &Release) -> Result<Prepared> {
     let data = crate::window::design_data();
     match data["id"].as_str() {
         Some("upgrades.staging") => std::thread::park(),
-        Some("upgrades.error") => anyhow::bail!("The downloaded archive could not be verified."),
+        Some("upgrades.error") => anyhow::bail!("Downloaded asset checksum differs from signed manifest"),
         _ => {}
     }
     let stage = serde_json::from_value(serde_json::json!({
@@ -37,7 +37,7 @@ impl Updates {
         if mode == "notice" {
             desktop
                 .notifications
-                .update("Jam is up to date.", Some(version));
+                .update(&completed(version), Some(version));
             return;
         }
         self.release.replace(Some(Release {

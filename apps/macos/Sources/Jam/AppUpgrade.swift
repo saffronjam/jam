@@ -310,11 +310,16 @@ final class AppUpgradeController: ObservableObject {
             self.error = ""
             self.onServerActionRequired?(required.endpoint)
           } else {
-            self.error = "Could not prepare the Jam upgrade.\n" + failure.localizedDescription
+            self.error = failure.localizedDescription
           }
         }
       }
     }
+  }
+  func retryPreparation() {
+    guard !error.isEmpty, phase == .idle || phase == .ready, !busy, available != nil else { return }
+    phase = .idle
+    prepare()
   }
   func cancel() {
     guard phase != .launching && phase != .applying else { return }
@@ -350,7 +355,7 @@ final class AppUpgradeController: ObservableObject {
           self.poll()
         case .failure(let failure):
           self.phase = .ready
-          self.error = "Could not start the Jam upgrade.\n" + failure.localizedDescription
+          self.error = failure.localizedDescription
         }
       }
     }
@@ -464,15 +469,16 @@ final class AppUpgradeController: ObservableObject {
             } else if phase == "complete" {
               self.available = nil
               self.schedule.release = nil
-              self.releaseNotesVersion = value?["version"] as? String ?? self.currentVersion
-              self.notice =
-                "Jam was upgraded to \(value?["version"] as? String ?? self.currentVersion)."
+              let version = value?["version"] as? String ?? self.currentVersion
+              self.releaseNotesVersion = version
+              self.notice = UpgradeNoticeToast.completed(version)
             } else if phase == "complete_with_pending" {
               self.available = nil
               self.schedule.release = nil
               self.notice = ""
             } else {
-              self.error = "The Jam upgrade did not complete." + (details.map { "\n" + $0 } ?? "")
+              self.error =
+                "Failed to upgrade" + (details.map { "\n" + upgradeFailureMessage($0) } ?? "")
             }
             self.persist()
             if phase == "failed" || phase == "rolled_back" {
@@ -496,6 +502,7 @@ final class AppUpgradeController: ObservableObject {
 }
 
 struct UpgradeNoticeToast: View {
+  static func completed(_ version: String) -> String { "Upgraded to \(version)" }
   private enum Action: Hashable { case dismiss, releaseNotes }
   let message: String
   let openReleaseNotes: (() -> Void)?
@@ -619,7 +626,7 @@ struct AppUpgradeOverlay: View {
       }
   }
 }
-private struct UpgradeProgress: View {
+struct UpgradeProgress: View {
   let message: String
   var body: some View {
     VStack(spacing: 10) {
@@ -629,60 +636,118 @@ private struct UpgradeProgress: View {
     }.frame(maxWidth: .infinity).padding(.vertical, 8)
   }
 }
-struct AppUpgradeSheet: View {
-  @ObservedObject var controller: AppUpgradeController
+struct UpgradeConsent: View {
+  struct Target: Identifiable {
+    let id: String
+    let name: String
+    let count: Int
+  }
+  let targets: [Target]
+  let offline: [String]
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      if controller.phase == .staging && controller.staged == nil {
-        UpgradeProgress(message: "Downloading and verifying the update…")
-      } else if controller.phase == .launching || controller.phase == .applying {
-        UpgradeProgress(message: "Installing the update and restarting Jam…")
-      } else if let stage = controller.staged {
-        Text("Jam \(stage.staged.release.version)").font(.title3.weight(.semibold))
-        Text(
-          "Jam and the following servers will restart. Running shell jobs may end. Workspace layouts and saved agent conversations are preserved."
-        )
-        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        if !stage.plan.targets.isEmpty || !stage.plan.offline.isEmpty {
-          ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-              ForEach(stage.plan.targets) { target in
-                HStack {
-                  Text(target.name)
-                  Spacer()
-                  Text(
-                    "\(target.panes.count) running terminal\(target.panes.count == 1 ? "" : "s")"
-                  )
-                  .foregroundStyle(.secondary)
-                }
-              }
-              if !stage.plan.offline.isEmpty {
-                Divider()
-                Text(
-                  "Offline machines will need confirmation when reachable: "
-                    + stage.plan.offline.joined(separator: ", ")
-                )
-                .font(.callout).foregroundStyle(.secondary)
+    Text("Upgrade finished").font(.title3.weight(.semibold))
+    Text("Jam needs to restart to finish the upgrade. All work is preserved.")
+      .fixedSize(horizontal: false, vertical: true)
+    if !targets.isEmpty || !offline.isEmpty {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 6) {
+            ForEach(targets) { target in
+              GridRow {
+                Text(target.id.isEmpty ? "Local" : target.name).foregroundStyle(.secondary)
+                Text("\(target.count) session\(target.count == 1 ? "" : "s")")
+                  .fixedSize().help("Running shell jobs may stop when Jam restarts.")
               }
             }
-          }.frame(maxHeight: 180)
-        }
-      }
-      if !controller.error.isEmpty { ErrorNotice(message: controller.error) }
+          }
+          if !offline.isEmpty {
+            Divider()
+            Text(
+              "Offline machines will need confirmation when reachable: "
+                + offline.joined(separator: ", ")
+            )
+            .font(.callout).foregroundStyle(.secondary)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+}
+
+struct UpgradeFailure: View {
+  let error: String
+  var body: some View {
+    Text("Failed to upgrade").font(.title3.weight(.semibold))
+    ScrollView {
+      Text(upgradeFailureMessage(error)).textSelection(.enabled).help(error)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }.frame(maxHeight: 220).fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+struct UpgradeSheetContent<Content: View>: View {
+  let applying: Bool
+  let canLaunch: Bool
+  var retry = false
+  let cancel: () -> Void
+  let launch: () -> Void
+  @ViewBuilder let content: () -> Content
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      content()
       Divider()
       HStack {
         Spacer()
-        Button("Cancel", action: controller.cancel)
-          .keyboardShortcut(.cancelAction).disabled(
-            controller.phase == .launching || controller.phase == .applying)
-        Button("Upgrade and Restart", action: controller.launch)
-          .keyboardShortcut(.defaultAction).disabled(!controller.canLaunch)
+        Button("Cancel", action: cancel).keyboardShortcut(.cancelAction).disabled(applying)
+        Button(retry ? "Retry" : "Upgrade and Restart", action: launch)
+          .keyboardShortcut(.defaultAction).disabled(!canLaunch)
       }
     }.padding(24).frame(width: 540)
-      .interactiveDismissDisabled(controller.phase == .launching || controller.phase == .applying)
-      .onDisappear {
-        if controller.phase == .staging || controller.phase == .ready { controller.cancel() }
+      .interactiveDismissDisabled(applying)
+  }
+}
+
+struct AppUpgradeSheet: View {
+  @ObservedObject var controller: AppUpgradeController
+  var body: some View {
+    let applying = controller.phase == .launching || controller.phase == .applying
+    let failed = !controller.error.isEmpty && !applying
+    UpgradeSheetContent(
+      applying: applying,
+      canLaunch: failed
+        ? controller.managed && controller.available != nil && !controller.busy
+        : controller.canLaunch,
+      retry: failed,
+      cancel: {
+        if failed { controller.error = "" }
+        controller.cancel()
+      },
+      launch: {
+        if failed {
+          controller.retryPreparation()
+        } else {
+          controller.launch()
+        }
       }
+    ) {
+      if failed {
+        UpgradeFailure(error: controller.error)
+      } else if controller.phase == .staging {
+        UpgradeProgress(message: "Downloading and verifying the update…")
+      } else if applying {
+        UpgradeProgress(message: "Installing the update and restarting Jam…")
+        if !controller.error.isEmpty { ErrorNotice(message: controller.error) }
+      } else if let stage = controller.staged {
+        UpgradeConsent(
+          targets: stage.plan.targets.map {
+            .init(id: $0.endpoint, name: $0.name, count: $0.panes.count)
+          }, offline: stage.plan.offline)
+      }
+    }
+    .onDisappear {
+      if controller.phase == .staging || controller.phase == .ready { controller.cancel() }
+    }
   }
 }
 struct AppUpgradeRecoverySheet: View {
@@ -723,25 +788,41 @@ struct AppUpdateSettings: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var success: UUID?
   @State private var checkError: String?
+  @State private var sampleCheck = false
   var body: some View {
+    let stage = store.uiDebug?.options.stage
+    let checking =
+      store.isUIPreview ? stage == "Checking" || sampleCheck : controller.phase == .checking
     VStack(alignment: .leading, spacing: 12) {
       Toggle("Automatically check for updates", isOn: $automatic)
         .accessibilityLabel("Automatically check for updates")
       HStack {
         Text(controller.currentVersion).foregroundStyle(.secondary)
         Spacer()
-        if controller.phase == .checking { ProgressView().controlSize(.small) }
-        if success != nil {
-          Text("Up to date").foregroundStyle(.secondary).transition(.opacity)
+        ZStack(alignment: .trailing) {
+          Text("Up to date").foregroundStyle(.secondary)
+            .opacity(success == nil ? 0 : 1).accessibilityHidden(success == nil)
+          if checking { ProgressView().controlSize(.small) }
         }
         Button("Check for Updates…") {
           success = nil
           checkError = nil
-          controller.check { error in
-            checkError = error
-            if error == nil { success = UUID() }
+          if store.isUIPreview {
+            sampleCheck = true
+          } else {
+            controller.check { error in
+              checkError = error
+              if error == nil { success = UUID() }
+            }
           }
-        }.disabled(controller.busy)
+        }.disabled(store.isUIPreview ? checking : controller.busy)
+      }
+      .onAppear { if stage == "Up to date" { success = UUID() } }
+      .task(id: sampleCheck) {
+        guard sampleCheck else { return }
+        do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+        sampleCheck = false
+        success = UUID()
       }
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: success)
       .task(id: success) {
@@ -749,24 +830,32 @@ struct AppUpdateSettings: View {
         do { try await Task.sleep(for: .seconds(3)) } catch { return }
         success = nil
       }
-      if let checkError { ErrorNotice(message: checkError) }
-      if let interrupted = controller.pendingRecoveries.first {
-        Button("Recover Interrupted Upgrade…") { controller.recovery = interrupted }
-          .disabled(controller.phase == .launching || controller.phase == .applying)
-      }
-      if let release = controller.settingsRelease {
-        HStack {
-          Text("\(release.version) is available").foregroundStyle(.secondary)
-          Spacer()
-          Button("Upgrade…", action: controller.prepareFromSettings).disabled(
-            !controller.canPrepareUpdate)
+      if store.isUIPreview {
+        if stage == "Available" || stage == "Required" {
+          Button("Upgrade…") { store.uiDebug?.upgrade("Downloading") }
+        } else if stage == "Interrupted" {
+          Button("Recover Interrupted Upgrade…") { store.uiDebug?.upgrade("Recovery") }
         }
+      } else {
+        if let checkError { ErrorNotice(message: checkError) }
+        if let interrupted = controller.pendingRecoveries.first {
+          Button("Recover Interrupted Upgrade…") { controller.recovery = interrupted }
+            .disabled(controller.phase == .launching || controller.phase == .applying)
+        }
+        if let release = controller.settingsRelease {
+          HStack {
+            Text("\(release.version) is available").foregroundStyle(.secondary)
+            Spacer()
+            Button("Upgrade…", action: controller.prepareFromSettings).disabled(
+              !controller.canPrepareUpdate)
+          }
+        }
+        if !controller.error.isEmpty { ErrorNotice(message: controller.error) }
       }
-      if !controller.error.isEmpty { ErrorNotice(message: controller.error) }
     }
     .jamSheet(
       isPresented: Binding(
-        get: { controller.showSheet || store.serverAction != nil },
+        get: { !store.isUIPreview && (controller.showSheet || store.serverAction != nil) },
         set: { presented in
           if !presented {
             controller.showSheet = false

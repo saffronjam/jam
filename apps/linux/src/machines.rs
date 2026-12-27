@@ -10,6 +10,21 @@ use std::{
 mod inspection;
 mod management;
 
+#[derive(Clone, Copy)]
+pub(super) enum MenuAction {
+    Reconnect,
+    Disconnect,
+    Edit,
+    Remove,
+    Add,
+    Inspect,
+    Update,
+    Restart,
+    Takeover,
+    UpdateJam,
+    CancelUpdate,
+}
+
 fn os_icon(platform: &str, distro: &str) -> String {
     let name = match (platform, distro) {
         ("macos", _) => "apple",
@@ -29,6 +44,80 @@ fn os_icon(platform: &str, distro: &str) -> String {
     format!("jam-machine-{name}-symbolic")
 }
 
+/// Shared empty state for an active workspace whose server became unavailable.
+pub(super) struct Unavailable {
+    pub view: gtk::Box,
+    icon: gtk::Image,
+    title: gtk::Label,
+    reconnect: gtk::Button,
+    action: gtk::Revealer,
+}
+
+impl Unavailable {
+    pub fn new(name: &str) -> Self {
+        let view = gtk::Box::builder()
+            .orientation(Orientation::Vertical)
+            .halign(gtk::Align::Center)
+            .valign(gtk::Align::Center)
+            .spacing(6)
+            .build();
+        let icon = gtk::Image::builder()
+            .pixel_size(40)
+            .margin_bottom(8)
+            .css_classes(["dim-label"])
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .build();
+        let title = gtk::Label::builder().css_classes(["title-2"]).build();
+        let machine = gtk::Label::builder()
+            .label(name)
+            .css_classes(["dim-label"])
+            .build();
+        let reconnect = gtk::Button::builder()
+            .label("Reconnect")
+            .halign(gtk::Align::Center)
+            .margin_top(12)
+            .build();
+        let action = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideDown)
+            .transition_duration(180)
+            .child(&reconnect)
+            .build();
+        view.append(&icon);
+        view.append(&title);
+        view.append(&machine);
+        view.append(&action);
+        Self {
+            view,
+            icon,
+            title,
+            reconnect,
+            action,
+        }
+    }
+    pub fn on_reconnect(&self, callback: impl Fn() + 'static) {
+        self.reconnect.connect_clicked(move |_| callback());
+    }
+    pub fn update(&self, status: &str) {
+        let (title, icon) = match status {
+            "Server unavailable" | "Offline" | "Connected" | "" => {
+                ("Offline", "network-offline-symbolic")
+            }
+            "Disconnected" => (status, "network-offline-symbolic"),
+            "Connecting…" | "Reconnecting…" | "Retrying…" => {
+                (status, "network-transmit-receive-symbolic")
+            }
+            s if s.ends_with('…') => (s, "software-update-available-symbolic"),
+            _ => (status, "dialog-warning-symbolic"),
+        };
+        self.icon.set_icon_name(Some(icon));
+        self.title.set_label(title);
+        self.action.set_reveal_child(matches!(
+            title,
+            "Offline" | "Disconnected" | "Inspection failed"
+        ));
+    }
+}
+
 pub struct Machine {
     pub view: gtk::Revealer,
     row: gtk::Box,
@@ -36,6 +125,7 @@ pub struct Machine {
     pub home: std::cell::RefCell<String>,
     endpoint: String,
     status: gtk::Label,
+    unavailable: std::cell::OnceCell<Unavailable>,
     open_details: Option<gtk::Button>,
     indicator: gtk::Box,
     offline: Cell<bool>,
@@ -130,6 +220,7 @@ impl Machine {
             home: Default::default(),
             endpoint: endpoint.into(),
             status,
+            unavailable: Default::default(),
             open_details,
             indicator,
             offline: Cell::new(!endpoint.is_empty()),
@@ -234,6 +325,35 @@ impl Machine {
         }
     }
 
+    pub(super) fn unavailable(self: &Rc<Self>) -> &gtk::Box {
+        &self
+            .unavailable
+            .get_or_init(|| {
+                let page = Unavailable::new(&self.name);
+                page.update(&self.status.text());
+                page.on_reconnect(glib::clone!(
+                    #[weak(rename_to=machine)]
+                    self,
+                    move || machine.reconnect()
+                ));
+                self.status.connect_label_notify(glib::clone!(
+                    #[weak(rename_to=machine)]
+                    self,
+                    move |status| {
+                        if let Some(page) = machine.unavailable.get() {
+                            page.update(&status.text());
+                        }
+                    }
+                ));
+                page
+            })
+            .view
+    }
+
+    pub(super) fn workspace_available(&self) -> bool {
+        self.connected() && !self.control.busy.get()
+    }
+
     pub fn connected(&self) -> bool {
         !self.offline.get()
     }
@@ -277,6 +397,49 @@ impl Machine {
         self.indicator.set_tooltip_text(Some(description));
         self.indicator
             .update_property(&[gtk::accessible::Property::Label(description)]);
+    }
+
+    pub(super) fn preview_actions(&self) {
+        let local = self.endpoint.is_empty();
+        crate::menu::on_context(&self.row, move |row, x, y| {
+            let _ = row.activate_action("debug.machine_menu", Some(&(local, x, y).to_variant()));
+        });
+        if let Some(button) = &self.open_details {
+            button.set_action_name(Some("debug.inspect"));
+        }
+    }
+
+    pub(super) fn menu_anchor(&self) -> &gtk::Widget {
+        self.row.upcast_ref()
+    }
+
+    pub(super) fn preview_status(&self, label: &str) {
+        self.preview_server_status(label);
+        if let Some(button) = &self.open_details {
+            button.set_sensitive(!self.control.busy.get());
+        }
+        self.offline.set(!matches!(
+            label,
+            "Connected" | "Update available" | "Update scheduled" | "Persistence warning"
+        ));
+        self.set_status(
+            label,
+            if matches!(
+                label,
+                "Update available"
+                    | "Client too old"
+                    | "Recovery required"
+                    | "Takeover required"
+                    | "Persistence warning"
+                    | "Inspection failed"
+            ) {
+                "attention"
+            } else if self.connected() {
+                "connected"
+            } else {
+                "offline"
+            },
+        );
     }
 
     pub fn reconnect(&self) {
@@ -522,102 +685,108 @@ impl Machine {
     }
 
     fn context(self: &Rc<Self>, desktop: &Rc<Desktop>, row: &gtk::Box) {
-        let menu = gtk::GestureClick::new();
-        menu.set_button(3);
-        menu.set_propagation_phase(gtk::PropagationPhase::Capture);
-        menu.connect_pressed(glib::clone!(
-            #[weak(rename_to=machine)]
-            self,
-            #[weak]
-            desktop,
-            move |gesture, _, x, y| {
-                let mut connection = Vec::new();
-                let mut removal = Vec::new();
-                if machine.offline.get() {
-                    let offline = gio::SimpleAction::new("offline", None);
-                    offline.set_enabled(false);
-                    connection.push(("Offline", offline));
-                }
-                if !machine.endpoint.is_empty() {
-                    let reconnect = gio::SimpleAction::new("reconnect", None);
-                    reconnect.set_enabled(machine.offline.get());
-                    reconnect.connect_activate(glib::clone!(
-                        #[weak]
-                        machine,
-                        move |_, _| machine.reconnect()
-                    ));
-                    connection.push(("Reconnect", reconnect));
-                    let disconnect = gio::SimpleAction::new("disconnect", None);
-                    disconnect.set_enabled(!machine.offline.get());
-                    disconnect.connect_activate(glib::clone!(
-                        #[weak]
-                        machine,
-                        #[weak]
-                        desktop,
-                        move |_, _| {
-                            machine.paused.set(true);
-                            machine.offline.set(true);
-                            desktop.set_machine_connected(&machine.endpoint, false);
-                            machine.interactive.set(false);
-                            machine.invalidate();
-                            transition::show(&machine.warning_slide, false);
-                            machine.set_status("Disconnected", "offline");
-                            desktop.usage.update(&machine.endpoint, &machine.name, None);
-                            let id = machine.endpoint.clone();
-                            gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
-                        }
-                    ));
-                    connection.push(("Disconnect", disconnect));
-                    let edit = gio::SimpleAction::new("edit", None);
-                    edit.connect_activate(glib::clone!(
-                        #[weak]
-                        machine,
-                        #[weak]
-                        desktop,
-                        move |_, _| editor(&desktop, Some(&machine))
-                    ));
-                    connection.push(("Edit Remote…", edit));
-                    let remove = gio::SimpleAction::new("remove", None);
-                    remove.connect_activate(glib::clone!(
-                        #[weak]
-                        machine,
-                        #[weak]
-                        desktop,
-                        move |_, _| {
-                            match jam_core::remote::remove(&machine.endpoint) {
-                                Ok(()) => {
-                                    machine.paused.set(true);
-                                    machine.invalidate();
-                                    let id = machine.endpoint.clone();
-                                    gio::spawn_blocking(move || jam_core::remote::disconnect(&id));
-                                    desktop.sidebar.load_machines(&desktop);
-                                    desktop.select(Selection::Keep);
+        crate::menu::on_context(
+            row,
+            glib::clone!(
+                #[weak(rename_to=machine)]
+                self,
+                #[weak]
+                desktop,
+                move |parent, x, y| {
+                    machine.popup_menu(
+                        parent,
+                        x,
+                        y,
+                        glib::clone!(
+                            #[weak]
+                            machine,
+                            #[weak]
+                            desktop,
+                            move |action| {
+                                use MenuAction::*;
+                                match action {
+                                    Reconnect => machine.reconnect(),
+                                    Disconnect => {
+                                        machine.paused.set(true);
+                                        machine.offline.set(true);
+                                        desktop.set_machine_connected(&machine.endpoint, false);
+                                        machine.interactive.set(false);
+                                        machine.invalidate();
+                                        transition::show(&machine.warning_slide, false);
+                                        machine.set_status("Disconnected", "offline");
+                                        desktop.usage.update(
+                                            &machine.endpoint,
+                                            &machine.name,
+                                            None,
+                                        );
+                                        let id = machine.endpoint.clone();
+                                        gio::spawn_blocking(move || {
+                                            jam_core::remote::disconnect(&id)
+                                        });
+                                    }
+                                    Edit => editor(&desktop, Some(&machine)),
+                                    Remove => match jam_core::remote::remove(&machine.endpoint) {
+                                        Ok(()) => {
+                                            machine.paused.set(true);
+                                            machine.invalidate();
+                                            let id = machine.endpoint.clone();
+                                            gio::spawn_blocking(move || {
+                                                jam_core::remote::disconnect(&id)
+                                            });
+                                            desktop.sidebar.load_machines(&desktop);
+                                            desktop.select(Selection::Keep);
+                                        }
+                                        Err(e) => desktop.error(&e.to_string()),
+                                    },
+                                    Add => editor(&desktop, None),
+                                    other => machine.server_action(&desktop, other),
                                 }
-                                Err(e) => desktop.error(&e.to_string()),
                             }
-                        }
-                    ));
-                    removal.push(("Remove Remote", remove));
-                } else {
-                    let add = gio::SimpleAction::new("add_remote", None);
-                    add.connect_activate(glib::clone!(
-                        #[weak]
-                        desktop,
-                        move |_, _| editor(&desktop, None)
-                    ));
-                    connection.push(("Add Remote…", add));
+                        ),
+                    );
                 }
-                let mut server = Vec::new();
-                machine.server_menu(&desktop, &mut server);
-                let Some(parent) = gesture.widget() else {
-                    return;
-                };
-                crate::menu::popup(&parent, x, y, &[&connection, &server, &removal]);
-                gesture.set_state(gtk::EventSequenceState::Claimed);
-            }
-        ));
-        row.add_controller(menu);
+            ),
+        );
     }
+    pub(super) fn popup_menu(
+        &self,
+        parent: &impl IsA<gtk::Widget>,
+        x: f64,
+        y: f64,
+        dispatch: impl Fn(MenuAction) + 'static,
+    ) {
+        use MenuAction::*;
+        let dispatch = Rc::new(dispatch);
+        let action = |name, command| {
+            let item = gio::SimpleAction::new(name, None);
+            let dispatch = dispatch.clone();
+            item.connect_activate(move |_, _| dispatch(command));
+            item
+        };
+        let mut connection = Vec::new();
+        let mut removal = Vec::new();
+        if self.offline.get() {
+            let offline = gio::SimpleAction::new("offline", None);
+            offline.set_enabled(false);
+            connection.push(("Offline", offline));
+        }
+        if self.endpoint.is_empty() {
+            connection.push(("Add Remote…", action("add_remote", Add)));
+        } else {
+            let reconnect = action("reconnect", Reconnect);
+            reconnect.set_enabled(self.offline.get());
+            connection.push(("Reconnect", reconnect));
+            let disconnect = action("disconnect", Disconnect);
+            disconnect.set_enabled(!self.offline.get());
+            connection.push(("Disconnect", disconnect));
+            connection.push(("Edit Remote…", action("edit", Edit)));
+            removal.push(("Remove Remote", action("remove", Remove)));
+        }
+        let mut server = Vec::new();
+        self.server_menu(action, &mut server);
+        crate::menu::popup(parent, x, y, &[&connection, &server, &removal]);
+    }
+
     fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
         if let Some((dialog, _)) = self.details.borrow().as_ref() {
             dialog.present(Some(&desktop.view));

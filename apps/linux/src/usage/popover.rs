@@ -56,14 +56,6 @@ impl UsagePopover {
         let inset = 31_f64.min(f64::from(bounds.height()) / 2.);
         let top = f64::from(bounds.y());
         let center = y.clamp(top + inset, top + f64::from(bounds.height()) - inset);
-        #[allow(deprecated)]
-        let (fill, border) = {
-            let style = self.style_context();
-            (
-                style.lookup_color("jam_bg")?,
-                style.lookup_color("jam_border")?,
-            )
-        };
         let cr = snapshot.append_cairo(&graphene::Rect::new(
             0.,
             0.,
@@ -74,20 +66,31 @@ impl UsagePopover {
         if !faces_left {
             cr.scale(-1., 1.);
         }
-        // Cover the native panel's edge at the join and stroke only the
-        // outside curve. The compositor still places and flips the popover.
-        cr.move_to(0.5, -12.);
-        cr.curve_to(0.5, -7.5, -9.5, -2.5, -9.5, 0.);
-        cr.curve_to(-9.5, 2.5, 0.5, 7.5, 0.5, 12.);
-        let edge = cr.copy_path().ok()?;
-        cr.line_to(2., 12.);
-        cr.line_to(2., -12.);
-        cr.close_path();
-        cr.set_source_color(&fill);
-        cr.fill().ok()?;
-        cr.append_path(&edge);
-        cr.set_line_width(1.);
-        cr.set_source_color(&border);
-        cr.stroke().ok()
+        paint_tip(self.upcast_ref(), &cr)
     }
+}
+
+pub(crate) fn paint_tip(widget: &gtk::Widget, cr: &gtk::cairo::Context) -> Option<()> {
+    #[allow(deprecated)]
+    let (fill, border) = {
+        let style = widget.style_context();
+        (
+            style.lookup_color("jam_bg")?,
+            style.lookup_color("jam_border")?,
+        )
+    };
+    // Stroke only the outside curve and cover the border at the join.
+    cr.move_to(0.5, -12.);
+    cr.curve_to(0.5, -7.5, -9.5, -2.5, -9.5, 0.);
+    cr.curve_to(-9.5, 2.5, 0.5, 7.5, 0.5, 12.);
+    let edge = cr.copy_path().ok()?;
+    cr.line_to(2., 12.);
+    cr.line_to(2., -12.);
+    cr.close_path();
+    cr.set_source_color(&fill);
+    cr.fill().ok()?;
+    cr.append_path(&edge);
+    cr.set_line_width(1.);
+    cr.set_source_color(&border);
+    cr.stroke().ok()
 }

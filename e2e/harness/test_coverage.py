@@ -11,8 +11,7 @@ def test_every_behavior_has_executable_coverage():
     assert owners["BIND-001"] == "desktop"
     assert owners["TERM-005"] == "pty"
     assert all(owners[key] == "native" for key in ("GIT-001", "GIT-002", "GIT-003"))
-    assert owners["COORD-001"] == "native"
-    assert owners["COORD-012"] == "desktop"
+    assert owners["COORD-013"] == "desktop"
     assert len(owners) == len({case for row in ledger["behaviors"] for case in row["cases"]})
 
 
@@ -21,8 +20,8 @@ def test_every_behavior_has_executable_coverage():
     "duplicate-case", "no-cases", "empty-assertion", "no-assertions", "schema",
 ])
 def test_incomplete_behavior_inventory_fails(defect):
-    desktop, native = ["TAB-001"], ["COORD-001"]
-    row = dict(id="tasks", cases=desktop + native, assertions=["Task label is visible"])
+    desktop, native = ["TAB-001"], ["BIND-009"]
+    row = dict(id="shortcuts", cases=desktop + native, assertions=["Shortcut label is visible"])
     ledger = dict(schema=2, behaviors=[row])
     if defect == "duplicate-behavior":
         ledger["behaviors"].append(deepcopy(row))

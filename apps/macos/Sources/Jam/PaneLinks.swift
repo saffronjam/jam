@@ -41,6 +41,9 @@ extension Store {
     _ link: HostedLink, pane: String, copy: Bool, pasteboard: NSPasteboard = .general,
     open: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }
   ) {
+    if isUIPreview {
+      return
+    }
     let endpoint = WorkspaceSelection.endpoint(of: pane)
     endpointQueue(endpoint).async {
       let result = remoteCommand([
@@ -70,6 +73,8 @@ struct PaneLinkChips: View {
   let pane: Pane
   let width: CGFloat
   @State private var showOverflow = false
+  @State private var hoveredLink: String?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.jamTheme) private var theme
   private func chipWidth(_ link: HostedLink) -> CGFloat {
     let font = NSFont.systemFont(ofSize: 10, weight: .medium)
@@ -78,7 +83,7 @@ struct PaneLinkChips: View {
 
   var inlineCount: Int {
     let reserve: CGFloat =
-      pane.progress.isEmpty || width < PaneProgress.minimumPaneWidth ? 200 : 340
+      pane.progress.isEmpty || width < PaneProgress.minimumPaneWidth ? 200 : 404
     // Include the overflow button when allocating the last few points.
     var remaining = width - reserve
     for (index, link) in pane.links.enumerated() {
@@ -179,19 +184,31 @@ struct PaneLinkChips: View {
         .font(.system(size: 10, weight: .medium))
         .padding(.horizontal, 6).frame(width: width, height: 20)
         .foregroundStyle(Color(nsColor: theme.accent))
-        .background(Color(nsColor: theme.accent).opacity(0.13), in: Capsule())
+        .background(
+          Color(nsColor: theme.accent).opacity(hoveredLink == link.id ? 0.20 : 0.13), in: Capsule()
+        )
+        .overlay(
+          Capsule().strokeBorder(
+            Color(nsColor: theme.accent).opacity(hoveredLink == link.id ? 0.65 : 0))
+        )
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hoveredLink == link.id)
+        .onHover { inside in
+          if inside { hoveredLink = link.id } else if hoveredLink == link.id { hoveredLink = nil }
+        }
     }.buttonStyle(.plain)
       .accessibilityLabel(link.name).accessibilityValue(
         link.error ?? (link.closing ? "Close requested" : link.url.absoluteString)
       )
       .help(link.error ?? (link.closing ? "Close requested" : link.url.absoluteString))
-      .jamContextMenu(enabled: !retiring) { menu(link) }
+      .jamContextMenu(enabled: !retiring && !store.isUIPreview) { menu(link) }
       .accessibilityActions {
-        Button("Copy URL") { store.openPreviewLink(link, pane: pane.id, copy: true) }
-        Button("Rename") { rename(link) }
-        Button("Remove Chip") { store.changePreviewLink(link.id, pane: pane.id, op: "dismiss") }
-        if link.canRequestClose {
-          Button("Close Preview") { store.changePreviewLink(link.id, pane: pane.id, op: "close") }
+        if !store.isUIPreview {
+          Button("Copy URL") { store.openPreviewLink(link, pane: pane.id, copy: true) }
+          Button("Rename") { rename(link) }
+          Button("Remove Chip") { store.changePreviewLink(link.id, pane: pane.id, op: "dismiss") }
+          if link.canRequestClose {
+            Button("Close Preview") { store.changePreviewLink(link.id, pane: pane.id, op: "close") }
+          }
         }
       }
   }

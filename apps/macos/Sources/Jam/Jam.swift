@@ -81,6 +81,7 @@ struct Workspace: Identifiable {
   var tabs: [Tab]
   var tint: String? = nil
   var linkedCheckout = false
+  var activePane: String? = nil
   var coordinator: WorkspaceCoordinator? = nil
   var hasCoordinator: Bool { coordinator != nil }
   var repository: String? = nil
@@ -115,6 +116,9 @@ enum TerminalInputGate { static var blocked = false }
   var id = JamDefaults.shared.string(forKey: "pane") ?? ""
 }
 final class Store: ObservableObject {
+  weak var uiDebug: UIDebugControls?
+  let isUIPreview: Bool
+  private var persistsSession: Bool { !isUIPreview && !CommandLine.arguments.contains("--preview") }
   let appUpgrade = AppUpgradeController()
   @Published var filePreviews: [String: FilePreview] = [:]
   @Published var expandedPreview: FilePreview? { didSet { updateInputGate() } }
@@ -130,7 +134,7 @@ final class Store: ObservableObject {
     JamDefaults.shared.bool(forKey: "coordinatorSurface") ? .coordinator : .terminals
   {
     didSet {
-      if !CommandLine.arguments.contains("--preview") {
+      if persistsSession {
         JamDefaults.shared.set(surface == .coordinator, forKey: "coordinatorSurface")
       }
     }
@@ -157,7 +161,7 @@ final class Store: ObservableObject {
     JamDefaults.shared.stringArray(forKey: "scheduledServerUpdates") ?? [])
   {
     didSet {
-      if !CommandLine.arguments.contains("--preview") {
+      if persistsSession {
         JamDefaults.shared.set(Array(scheduledServerUpdates), forKey: "scheduledServerUpdates")
       }
     }
@@ -197,7 +201,7 @@ final class Store: ObservableObject {
     machine: JamDefaults.shared.string(forKey: "machine") ?? ""
   ) {
     didSet {
-      if !CommandLine.arguments.contains("--preview") && !isCreatingWorkspace(selected) {
+      if persistsSession && !isCreatingWorkspace(selected) {
         JamDefaults.shared.set(selectedMachine, forKey: "machine")
       }
       updateInputGate()
@@ -304,7 +308,7 @@ final class Store: ObservableObject {
         let endpoint = WorkspaceSelection.endpoint(of: selected)
         if selectedMachine != endpoint { selectedMachine = endpoint }
       }
-      if !CommandLine.arguments.contains("--preview") && !isCreatingWorkspace(selected) {
+      if persistsSession && !isCreatingWorkspace(selected) {
         JamDefaults.shared.set(selected, forKey: "workspace")
       }
       updateInputGate()
@@ -312,20 +316,40 @@ final class Store: ObservableObject {
   }
   @Published var tab = JamDefaults.shared.string(forKey: "tab") ?? "" {
     didSet {
-      if !CommandLine.arguments.contains("--preview") && !isCreatingWorkspace(selected)
-        && !Self.layoutPlaceholder(tab)
-      {
+      if persistsSession && !isCreatingWorkspace(selected) && !Self.layoutPlaceholder(tab) {
         JamDefaults.shared.set(tab, forKey: "tab")
       }
     }
   }
   private let paneFocus = PaneFocus()
+  @Published var lastPaneByTab: [String: String] = [:]
+  func provider(for tab: Tab, in workspace: Workspace) -> String? {
+    let ids = tab.root.ids
+    let pane =
+      [tab.id == self.tab ? focus : nil, lastPaneByTab[tab.id], workspace.activePane]
+      .compactMap { $0 }.first { ids.contains($0) } ?? (ids.count == 1 ? ids.first : nil)
+    return pane.flatMap { panes[$0]?.agentProvider }
+  }
+
+  func provider(for workspace: Workspace) -> String? {
+    let ids = workspace.tabs.flatMap { $0.root.ids }
+    let pane =
+      [workspace.id == selected ? focus : nil, selections[workspace.id]?.1, workspace.activePane]
+      .compactMap { $0 }.first { ids.contains($0) } ?? (ids.count == 1 ? ids.first : nil)
+    return pane.flatMap { panes[$0]?.agentProvider }
+  }
+
   var focus: String {
     get { paneFocus.id }
     set {
       guard paneFocus.id != newValue else { return }
       paneFocus.id = newValue
-      reportFocus()
+      if !newValue.isEmpty, let currentTab, currentTab.root.ids.contains(newValue),
+        lastPaneByTab[currentTab.id] != newValue
+      {
+        lastPaneByTab[currentTab.id] = newValue
+      }
+      if !isUIPreview { reportFocus() }
       updateInputGate()
     }
   }
@@ -381,7 +405,7 @@ final class Store: ObservableObject {
     .compactMapValues { v in v.count == 2 ? (v[0], v[1]) : nil }
   {
     didSet {
-      if !CommandLine.arguments.contains("--preview") {
+      if persistsSession {
         JamDefaults.shared.set(
           selections.filter { !Self.layoutPlaceholder($0.value.0) }.mapValues { [$0.0, $0.1] },
           forKey: "workspaceSelections")
@@ -392,7 +416,7 @@ final class Store: ObservableObject {
     JamDefaults.shared.dictionary(forKey: "workspaceTints") as? [String: String] ?? [:]
   {
     didSet {
-      if !CommandLine.arguments.contains("--preview") {
+      if persistsSession {
         JamDefaults.shared.set(localWorkspaceTints, forKey: "workspaceTints")
       }
     }
@@ -439,6 +463,7 @@ final class Store: ObservableObject {
   var editingWorkspace: String? { didSet { updateInputGate() } }
   @Published var editingTab: String? { didSet { updateInputGate() } }
   func updateInputGate() {
+    guard !isUIPreview else { return }
     TerminalInputGate.blocked =
       expandedPreview != nil || coordinatorRecovery != nil || showFind || showPalette
       || showSettings || showAgentIntegrations
@@ -497,7 +522,17 @@ final class Store: ObservableObject {
     if surface == .coordinator { return current?.coordinator.map { [$0.pane] } ?? [] }
     return currentTab?.root.ids ?? []
   }
-  init() {
+  init(isUIPreview: Bool = false) {
+    self.isUIPreview = isUIPreview
+    if isUIPreview {
+      // No session subscriptions, shortcuts, polling, or server startup.
+      surface = .terminals
+      selectedMachine = ""
+      selected = ""
+      tab = ""
+      connected = true
+      return
+    }
     if CommandLine.arguments.contains("--preview") {
       preview()
       return
@@ -533,7 +568,7 @@ final class Store: ObservableObject {
     }
   }
   func start() {
-    guard !starting, !CommandLine.arguments.contains("--preview") else { return }
+    guard !starting, persistsSession else { return }
     starting = true
     let bin = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/jamd").path
     let root = ProcessInfo.processInfo.environment["JAM_DAEMON"] ?? bin
@@ -653,6 +688,7 @@ final class Store: ObservableObject {
     return RequestRouting.endpoint(value, fallback: currentEndpoint, localIDs: localIDs)
   }
   func request(_ value: Any) {
+    guard !isUIPreview else { return }
     let endpoint = requestEndpoint(value)
     guard !serverBusy.contains(endpoint) else { return }
     if !endpoint.isEmpty && remoteMessages[endpoint] != "Connected" {
@@ -844,6 +880,7 @@ final class Store: ObservableObject {
           id: id, name: name, path: path,
           tabs: tabs, tint: w["tint"] as? String,
           linkedCheckout: w["linked_checkout"] as? Bool ?? false,
+          activePane: w["active_pane"] as? String,
           coordinator: coordinator,
           repository: w["repository"] as? String, mainPath: w["main_path"] as? String,
           branch: w["branch"] as? String, parent: w["parent"] as? String,
@@ -907,6 +944,11 @@ final class Store: ObservableObject {
       if !focus.isEmpty { focus = "" }
     } else if currentRemoval == nil && !visiblePaneIDs.contains(focus) {
       focus = visiblePaneIDs.first ?? ""
+    }
+    if !lastPaneByTab.isEmpty {
+      let live = Set(workspaces.flatMap { $0.tabs.map(\.id) })
+      let kept = lastPaneByTab.filter { live.contains($0.key) && panes[$0.value] != nil }
+      if kept.count != lastPaneByTab.count { lastPaneByTab = kept }
     }
     if !awaitingCreatedFrames.isEmpty { awaitingCreatedFrames.formIntersection(panes.keys) }
     if previousVisible != visiblePaneIDs || previousPanes != panes.keys {
@@ -990,6 +1032,10 @@ final class Store: ObservableObject {
     }
   }
   func restartPane(_ id: String, automatic: Bool = false) {
+    if isUIPreview {
+      uiDebug?.options.status = "Working"
+      return
+    }
     guard let pane = panes[id], pane.needsResume else { return }
     let endpoint = WorkspaceSelection.endpoint(of: id)
     var request: [String: Any] = ["Restart": ["pane": id]]
@@ -1027,6 +1073,10 @@ final class Store: ObservableObject {
     }
   }
   func newTab() {
+    if isUIPreview {
+      uiDebug?.options.addTab()
+      return
+    }
     if editingTab != nil {
       let window = terminalViews.existing(focus)?.window ?? NSApp.keyWindow
       window?.makeFirstResponder(nil)
@@ -1035,6 +1085,7 @@ final class Store: ObservableObject {
     submitNewTab(workspace: w)
   }
   func canSplit(_ vertical: Bool, pane: String? = nil) -> Bool {
+    if isUIPreview { return panes[pane ?? focus]?.agentRole != "coordinator" }
     guard let tab = currentTab, pendingPaneSplits[tab.id] == nil,
       !Self.layoutPlaceholder(pane ?? focus), let size = paneSizes[pane ?? focus]
     else { return false }
@@ -1042,6 +1093,11 @@ final class Store: ObservableObject {
       && SplitLayout.canSplit(size, vertical: vertical)
   }
   func split(_ vertical: Bool) {
+    if isUIPreview {
+      uiDebug?.options.vertical = vertical
+      uiDebug?.options.split = true
+      return
+    }
     guard let tab = currentTab,
       let target = tab.root.ids.first(where: { $0 == focus }) ?? tab.root.ids.first
     else { return }
@@ -1069,6 +1125,16 @@ final class Store: ObservableObject {
     if !accepted { pendingPaneSplits.removeValue(forKey: tab.id) }
   }
   func close(_ pane: String) {
+    if isUIPreview {
+      if panes[pane]?.agentRole == "coordinator" {
+        uiDebug?.dialog = .closeCoordinator
+      } else if uiDebug?.options.split == true {
+        uiDebug?.options.split = false
+      } else if let currentTab {
+        closeTab(currentTab)
+      }
+      return
+    }
     guard currentRemoval == nil, !Self.layoutPlaceholder(pane) else { return }
     if let owner = workspaces.first(where: { $0.coordinator?.pane == pane }) {
       guard !isWorkspacePending(owner.id) else { return }
@@ -1080,6 +1146,10 @@ final class Store: ObservableObject {
   }
 
   func closeTab(_ target: Tab) {
+    if isUIPreview {
+      uiDebug?.options.closeTab(target.id)
+      return
+    }
     guard !Self.layoutPlaceholder(target.id) else { return }
     submitClose(target, pane: nil)
   }
@@ -1226,7 +1296,6 @@ final class Store: ObservableObject {
         .background(MainWindowPlacement())
         .jamSheet(isPresented: $store.showSettings) {
           AppSettingsView(store: store, close: { store.showSettings = false })
-            .frame(width: 860, height: 600)
         }
         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
         .jamSheet(isPresented: $store.showRemote) {
@@ -1318,7 +1387,7 @@ struct ContentView: View {
           Text("WORKSPACES").font(.caption).foregroundStyle(.secondary)
           Spacer()
           Button(action: store.newWorkspace) {
-            Image(systemName: "plus").frame(width: 28, height: 28).contentShape(Rectangle())
+            SidebarAddIcon()
           }.buttonStyle(.plain).accessibilityLabel("New Workspace").help("New Workspace")
         }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 5)
         WorkspaceSidebar(store: store) { width, splitWidth, inset in
@@ -1443,23 +1512,21 @@ struct ContentView: View {
         ProgressView("Connecting to \(selectedMachineName)…")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .transition(.opacity)
-      } else if !store.currentEndpoint.isEmpty, store.current == nil,
+      } else if !store.currentEndpoint.isEmpty,
         store.remoteConnectionState(store.currentEndpoint) != .connected
+          || store.serverBusy.contains(store.currentEndpoint)
       {
-        VStack(spacing: 10) {
-          Text(selectedMachineName).font(.title2).fontWeight(.semibold)
-          if let cause = store.remoteMessages[store.currentEndpoint] {
-            Text(cause).foregroundStyle(.secondary)
-          }
-          if let state = store.remoteConnectionState(store.currentEndpoint).label,
-            state != store.remoteMessages[store.currentEndpoint]
-          {
-            Text(state).font(.caption).foregroundStyle(.secondary)
-          }
-          if store.machineActions(store.currentEndpoint).canReconnect {
-            Button("Reconnect") { store.reconnectMachine(store.currentEndpoint) }
-          }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        let endpoint = store.currentEndpoint
+        let state = store.remoteConnectionState(endpoint)
+        let phase = store.serverPhases[endpoint].map { $0.hasSuffix("…") ? $0 : $0 + "…" }
+        RemoteUnavailable(
+          name: selectedMachineName,
+          status: phase ?? (state.isAttempting ? state.label ?? "Connecting…" : "Offline"),
+          canReconnect: store.machineActions(endpoint).canReconnect
+            && !store.serverBusy.contains(endpoint)
+        ) {
+          store.reconnectMachine(endpoint)
+        }
       } else {
         VStack(spacing: 0) {
           if store.displayedWorkspaces.isEmpty && store.currentEndpoint.isEmpty {
@@ -1548,7 +1615,7 @@ struct ContentView: View {
     }
   }
 }
-private struct WorkspaceTitleBar: View {
+struct WorkspaceTitleBar: View {
   @ObservedObject var store: Store
   let current: Workspace
   let tabWidthLimit: CGFloat
@@ -1559,6 +1626,7 @@ private struct WorkspaceTitleBar: View {
     let tabID: String
     let name: String
     let status: ActivityStatus?
+    let provider: String?
     let width: CGFloat
     let tint: String?
     let selected: Bool
@@ -1569,7 +1637,7 @@ private struct WorkspaceTitleBar: View {
       let status = store.activityStatus(for: tab)
       return Chip(
         id: store.tabCreationOrigins[tab.id] ?? tab.id, tabID: tab.id, name: tab.name,
-        status: status,
+        status: status, provider: store.provider(for: tab, in: current),
         width: TabDragView.preferredWidth(for: tab.name, showsStatus: status != nil),
         tint: tab.tint, selected: store.currentTab?.id == tab.id)
     }
@@ -1620,7 +1688,7 @@ private struct WorkspaceTitleBar: View {
         DraggableTab(
           id: id, origin: entry.id, title: entry.name,
           selected: selected, tint: tint,
-          activityStatus: entry.status,
+          activityStatus: entry.status, provider: entry.provider,
           editing: store.editingTab == id,
           tintMenu: { store.tintEntry(for: .tab(id)) },
           edit: { if !Store.layoutPlaceholder(id) { store.editingTab = id } },
@@ -1639,7 +1707,7 @@ private struct WorkspaceTitleBar: View {
           close: {
             if let tab = current.tabs.first(where: { $0.id == id }) { store.closeTab(tab) }
           },
-          begin: { store.beginTabDrag(id) }, end: { store.cancelTabDrag() },
+          begin: { !store.isUIPreview && store.beginTabDrag(id) }, end: { store.cancelTabDrag() },
           siblings: current.tabs.map(\.id),
           reorder: { store.previewTabMove(to: $0) },
           drop: { store.finishTabDrag() }
@@ -1774,26 +1842,32 @@ struct PaneCard: View {
     }
   }
   var pane: Pane? { store.panes[id] }
+  private var paneHeaderTitle: String? {
+    if pane?.agentRole == "coordinator" { return "Coordinator" }
+    if pane?.agentRole == "reviewer" { return "Reviewer" }
+    if let provider = pane?.agentProvider {
+      return AgentBrand.image(provider) == nil ? provider : nil
+    }
+    return pane?.title ?? "Terminal"
+  }
+
   private func header(width: CGFloat) -> some View {
     HStack(spacing: 8) {
-      HStack(spacing: 0) {
+      HStack(spacing: 8) {
         HStack(spacing: 8) {
           HStack(spacing: 8) {
             if let pane, pane.isAIPane {
               ActivityIndicator(status: pane.activityStatus).frame(width: 10, height: 10)
             }
             AgentBrandIcon(provider: pane?.agentProvider)
-            Text(
-              pane?.agentProvider.map {
-                AgentBrand.name($0)
-                  + (pane?.agentRole == "coordinator"
-                    ? " · Coordinator" : pane?.agentRole == "reviewer" ? " · Reviewer" : "")
-              } ?? pane?.title ?? "Terminal"
-            )
-            .font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(
-              .secondary
-            )
-            .lineLimit(1).truncationMode(.middle)
+              .accessibilityLabel(pane?.agentProvider.map(AgentBrand.name) ?? "Terminal")
+              .help(pane?.agentProvider.map(AgentBrand.name) ?? "Terminal")
+            if let title = paneHeaderTitle {
+              Text(title)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(1).truncationMode(.middle)
+            }
           }
           .id(pane?.agentProvider)
           .transition(.opacity)
@@ -1802,24 +1876,31 @@ struct PaneCard: View {
             Text((pane.cwd as NSString).lastPathComponent)
               .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
           }
-          Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: pane?.agentProvider)
         .overlay {
-          if !starting && pane?.agentRole != "coordinator" {
+          if !store.isUIPreview && !starting && pane?.agentRole != "coordinator" {
             PaneDragHandle(pane: id, store: store)
           }
         }
+        if let pane, !starting, !pane.needsResume, !pane.progress.isEmpty,
+          width >= PaneProgress.minimumPaneWidth
+        {
+          PaneProgress(steps: pane.progress, preview: store.uiDebug)
+        }
+        Spacer(minLength: 0)
+          .frame(maxHeight: .infinity)
+          .overlay {
+            if !store.isUIPreview && !starting && pane?.agentRole != "coordinator" {
+              PaneDragHandle(pane: id, store: store)
+            }
+          }
         if let pane, !starting, !pane.needsResume {
           PaneLinkChips(store: store, pane: pane, width: width)
         }
       }
-      if let pane, !starting, !pane.needsResume, !pane.progress.isEmpty,
-        width >= PaneProgress.minimumPaneWidth
-      {
-        PaneProgress(steps: pane.progress)
-      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: pane?.agentProvider)
+      .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: pane?.progress.isEmpty)
       if let pane,
         pane.status == "recovery_failed" && !pane.exited
           && (pane.agentRole == nil || store.resumeState(for: pane)?.canResume == true)
@@ -1861,6 +1942,31 @@ struct PaneCard: View {
       .background(store.theme.panelFill(overlayOpacity: 0.025))
   }
 
+  private var previewOutput: String {
+    if id == "preview-c" { return "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok." }
+    if store.isUIPreview {
+      if pane?.agentRole == "coordinator" {
+        return
+          "Claude · Coordinator\n\n› Review the worktree changes and assign follow-up tasks.\n\n  search    Working\n  sidebar   Blocked\n  docs      Done"
+      }
+      if pane?.agentProvider == nil { return "❯ " }
+      if store.selected == "sample-build|build" {
+        return
+          "demo@build:~/Projects/release $ git status\nOn branch main\n\nNothing to commit, working tree clean."
+      }
+      if store.selected == "jam" {
+        return "❯ git status\nOn branch main\n\nNothing to commit, working tree clean."
+      }
+      return
+        "❯ git status\nOn branch feature/\(store.selected)\n\n❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n    Finished dev profile\n\n❯ "
+    }
+    if id == "preview-a" {
+      return "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
+    }
+    return
+      "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       GeometryReader { geometry in header(width: geometry.size.width) }
@@ -1870,14 +1976,8 @@ struct PaneCard: View {
         ProgressView().accessibilityLabel("Starting terminal")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(Color(nsColor: store.theme.terminalBackground))
-      } else if id.hasPrefix("preview") {
-        Text(
-          id == "preview-c"
-            ? "❯ cargo test\n\nrunning 3 tests\n\ntest result: ok."
-            : id == "preview-a"
-              ? "❯ git status\nOn branch main\n\nNothing to commit, working tree clean.\n\n❯ "
-              : "❯ cargo build\n   Compiling jam-core\n   Compiling jam-render\n\n    Finished dev profile\n\nWatching for changes…"
-        ).font(.system(size: 12, design: .monospaced)).foregroundStyle(.primary)
+      } else if store.isUIPreview ? pane?.exited != true : id.hasPrefix("preview") {
+        Text(previewOutput).font(.system(size: 12, design: .monospaced)).foregroundStyle(.primary)
           .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .background(Color(nsColor: store.theme.terminalBackground))
       } else if pane?.exited == true {
@@ -1963,6 +2063,7 @@ struct PaneCard: View {
       .opacity(store.draggingPane == id ? 0.65 : 1)
       .onTapGesture {
         if !starting && (pane?.exited == true || store.terminalViews.existing(id) == nil) {
+          if store.isUIPreview { store.uiDebug?.options.secondFocused = id == "preview-c" }
           store.focus = id
         }
       }

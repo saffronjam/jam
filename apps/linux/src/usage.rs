@@ -1,5 +1,6 @@
 mod meters;
 mod popover;
+pub(crate) use popover::paint_tip;
 
 use crate::sidebar::{section_label, transition};
 use adw::prelude::*;
@@ -12,6 +13,7 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 pub struct Usage {
     pub view: gtk::Revealer,
+    preview: std::cell::OnceCell<Box<dyn Fn(Provider)>>,
     content: gtk::Box,
     header: gtk::Box,
     providers: [(Provider, gtk::Revealer, RefCell<Option<Card>>); 2],
@@ -110,6 +112,7 @@ impl Usage {
         view.set_child(Some(&content));
         Rc::new(Self {
             view,
+            preview: Default::default(),
             content,
             header,
             providers,
@@ -122,6 +125,9 @@ impl Usage {
             endpoint: Default::default(),
             open_details: Default::default(),
         })
+    }
+    pub fn on_preview_details(&self, open: impl Fn(Provider) + 'static) {
+        let _ = self.preview.set(Box::new(open));
     }
     pub fn update(self: &Rc<Self>, endpoint: &str, name: &str, data: Option<Vec<Report>>) {
         let mut hosts = self.hosts.borrow_mut();
@@ -329,6 +335,11 @@ impl Usage {
                     #[strong]
                     source,
                     move |b| {
+                        if let Some(show) = usage.preview.get() {
+                            let provider = source.borrow().report.provider;
+                            show(provider);
+                            return;
+                        }
                         if let Some(open) = details(b, &usage, &source.borrow()) {
                             usage.open_details.replace(Some(open));
                         }
@@ -407,7 +418,6 @@ fn timestamp(seconds: i64) -> Option<String> {
 
 fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<OpenDetails> {
     let anchor = &usage.content;
-    let r = &source.report;
     let dialog = popover::UsagePopover::new().upcast::<gtk::Popover>();
     dialog.add_css_class("jam-usage-popover");
     let rect = button.compute_bounds(anchor)?;
@@ -418,17 +428,59 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
         rect.width() as i32,
         rect.height() as i32,
     )));
+    let (panel, mut open, done) = details_panel(usage, source, None);
+    open.popover = dialog.downgrade();
+    done.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        move |_| dialog.popdown()
+    ));
+    dialog.set_child(Some(&panel));
+    dialog.connect_map(move |popover| {
+        done.grab_focus();
+        crate::motion::animate(
+            popover,
+            200,
+            glib::clone!(
+                #[weak]
+                popover,
+                move |progress| popover.set_opacity(progress)
+            ),
+        );
+    });
+    dialog.connect_closed(|p| p.unparent());
+    dialog.popup();
+    Some(open)
+}
+
+fn details_panel(
+    usage: &Rc<Usage>,
+    source: &Source,
+    sample: Option<crate::usage_resets::Sample>,
+) -> (gtk::Box, OpenDetails, gtk::Button) {
+    let r = &source.report;
     let panel = gtk::Box::new(Orientation::Vertical, 14);
     panel.set_width_request(368);
     panel.set_margin_top(16);
     panel.set_margin_bottom(16);
     panel.set_margin_start(16);
     panel.set_margin_end(16);
-    panel.append(&provider_heading(
+    let heading = provider_heading(
         &format!("{} usage", provider_name(r.provider)),
         r.account_label.as_deref(),
         true,
-    ));
+    );
+    let provider = match r.provider {
+        Provider::Claude => "claude",
+        Provider::Codex => "codex",
+    };
+    if let Some(icon) = crate::activity::brand(provider) {
+        let image = gtk::Image::from_gicon(&icon);
+        image.set_pixel_size(18);
+        image.set_accessible_role(gtk::AccessibleRole::Presentation);
+        heading.prepend(&image);
+    }
+    panel.append(&heading);
     panel.append(&gtk::Separator::new(Orientation::Horizontal));
     let body = gtk::Box::new(Orientation::Vertical, 14);
     let meters = Meters::new(true);
@@ -437,11 +489,19 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
     body.append(&notes);
     let resets = gtk::Box::new(Orientation::Vertical, 7);
     let reset_section = gtk::Revealer::builder()
-        .transition_type(gtk::RevealerTransitionType::Crossfade)
+        .transition_type(gtk::RevealerTransitionType::SlideDown)
         .transition_duration(180)
         .child(&resets)
         .reveal_child(true)
         .build();
+    reset_section.add_css_class("jam-reset-section");
+    reset_section.connect_reveal_child_notify(|section| {
+        if section.reveals_child() {
+            section.remove_css_class("closing");
+        } else {
+            section.add_css_class("closing");
+        }
+    });
     body.append(&reset_section);
     resets.append(&gtk::Separator::new(Orientation::Horizontal));
     if r.display_error() == Some(LOGIN_REQUIRED) {
@@ -453,7 +513,9 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
             #[weak]
             usage,
             move |_| {
-                if let Some(sender) = usage.pollers.borrow_mut().get_mut(&endpoint) {
+                if sample.is_some() {
+                    let _ = usage.view.activate_action("debug.retry_usage", None);
+                } else if let Some(sender) = usage.pollers.borrow_mut().get_mut(&endpoint) {
                     let _ = sender.try_send(());
                 }
             }
@@ -471,6 +533,7 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
             &resets,
             &reset_section,
             &source,
+            sample,
             glib::clone!(
                 #[weak]
                 usage,
@@ -482,13 +545,6 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
     }
     let done = gtk::Button::with_label("Done");
     done.set_halign(gtk::Align::End);
-    done.connect_clicked(glib::clone!(
-        #[weak]
-        dialog,
-        move |_| {
-            dialog.popdown();
-        }
-    ));
     let footer = gtk::Box::new(Orientation::Horizontal, 0);
     let updated = text("");
     updated.set_css_classes(&["caption", "dim-label"]);
@@ -498,26 +554,12 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .propagate_natural_height(true)
-        .max_content_height(395)
+        .max_content_height(if sample.is_some() { 340 } else { 395 })
         .child(&body)
         .build();
     panel.append(&scroll);
     panel.append(&gtk::Separator::new(Orientation::Horizontal));
     panel.append(&footer);
-    dialog.set_child(Some(&panel));
-    dialog.connect_map(move |popover| {
-        done.grab_focus();
-        crate::motion::animate(
-            popover,
-            200,
-            glib::clone!(
-                #[weak]
-                popover,
-                move |progress| popover.set_opacity(progress)
-            ),
-        );
-    });
-    dialog.connect_closed(|p| p.unparent());
     let open = OpenDetails {
         endpoint: source.endpoint.clone(),
         profile_key: r.profile_key.clone(),
@@ -525,14 +567,30 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
         account_label: r.account_label.clone(),
         offline: source.offline,
         login_required: r.display_error() == Some(LOGIN_REQUIRED),
-        popover: dialog.downgrade(),
+        popover: Default::default(),
         meters,
         notes,
         updated,
     };
     open.update(r, &source.machine);
-    dialog.popup();
-    Some(open)
+    (panel, open, done)
+}
+
+impl Usage {
+    pub(super) fn preview_details(
+        self: &Rc<Self>,
+        provider: Provider,
+        sample: crate::usage_resets::Sample,
+    ) -> Option<(gtk::Widget, gtk::Box)> {
+        let (_, slide, card) = self
+            .providers
+            .iter()
+            .find(|(kind, slide, _)| *kind == provider && slide.reveals_child())?;
+        let source = card.borrow().as_ref()?.source.borrow().clone();
+        let (panel, _, done) = details_panel(self, &source, Some(sample));
+        done.set_action_name(Some("debug.dismiss"));
+        Some((slide.child()?, panel))
+    }
 }
 
 impl OpenDetails {

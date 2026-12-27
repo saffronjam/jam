@@ -109,6 +109,37 @@ pub fn begin(
     id: &str,
     name: &str,
 ) {
+    let id = id.to_owned();
+    edit(
+        host,
+        label,
+        target,
+        name,
+        glib::clone!(
+            #[weak]
+            desktop,
+            move |name: Option<&str>, restore_focus| {
+                if let Some(name) = name {
+                    desktop.request(Request::Rename {
+                        id: id.clone(),
+                        name: name.into(),
+                    });
+                }
+                if restore_focus {
+                    desktop.restore_focus();
+                }
+            }
+        ),
+    );
+}
+
+pub(super) fn edit(
+    host: &gtk::Overlay,
+    label: &impl IsA<gtk::Widget>,
+    target: Target,
+    name: &str,
+    finish_edit: impl Fn(Option<&str>, bool) + 'static,
+) {
     if host.last_child() != host.child() {
         return;
     }
@@ -132,12 +163,9 @@ pub fn begin(
     label.set_opacity(0.);
     label.update_state(&[gtk::accessible::State::Hidden(true)]);
     host.add_overlay(&entry);
-    let id = id.to_owned();
     let original = name.to_owned();
     let finished = Cell::new(false);
     let finish = Rc::new(glib::clone!(
-        #[weak]
-        desktop,
         #[weak]
         host,
         #[weak]
@@ -150,18 +178,12 @@ pub fn begin(
             }
             let text = entry.text();
             let name = text.trim();
-            if save && name != original && (!name.is_empty() || matches!(target, Target::Workspace))
-            {
-                desktop.request(Request::Rename {
-                    id: id.clone(),
-                    name: name.into(),
-                });
-            }
+            let changed = save
+                && name != original
+                && (!name.is_empty() || matches!(target, Target::Workspace));
             label.set_opacity(1.);
             label.reset_state(gtk::AccessibleState::Hidden);
-            if restore_focus {
-                desktop.restore_focus();
-            }
+            finish_edit(changed.then_some(name), restore_focus);
             // GTK still walks the old focus chain while emitting focus-leave.
             glib::idle_add_local_once(move || host.remove_overlay(&entry));
         }

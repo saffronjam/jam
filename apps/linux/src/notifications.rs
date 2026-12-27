@@ -16,7 +16,7 @@ pub(super) struct Notifications {
 
 impl Notifications {
     pub fn install(
-        window: &adw::ApplicationWindow,
+        window: Option<&adw::ApplicationWindow>,
         overlay: &gtk::Overlay,
         size: &gtk::DrawingArea,
     ) -> Self {
@@ -47,13 +47,15 @@ impl Notifications {
                 .sync_create()
                 .build();
         }
-        window.connect_visible_dialog_notify(glib::clone!(
-            #[weak]
-            status,
-            move |window| {
-                status.set_visible(window.visible_dialog().is_none());
-            }
-        ));
+        if let Some(window) = window {
+            window.connect_visible_dialog_notify(glib::clone!(
+                #[weak]
+                status,
+                move |window| {
+                    status.set_visible(window.visible_dialog().is_none());
+                }
+            ));
+        }
         overlay.add_overlay(&status);
 
         let quick = Slot::new(
@@ -71,6 +73,12 @@ impl Notifications {
             update,
             recovery,
             quick,
+        }
+    }
+
+    pub fn dismiss_all(&self) {
+        for slot in [&self.warning, &self.update, &self.recovery, &self.quick] {
+            slot.dismiss();
         }
     }
 
@@ -482,7 +490,7 @@ fn warning_icon_is_centered_and_dismissible() {
     let size = gtk::DrawingArea::new();
     overlay.set_child(Some(&size));
     window.set_content(Some(&overlay));
-    let notices = Notifications::install(&window, &overlay, &size);
+    let notices = Notifications::install(Some(&window), &overlay, &size);
     notices.warning("Could not load preview", None);
     let view = &notices.warning.view;
     assert!(view.reveals_child());

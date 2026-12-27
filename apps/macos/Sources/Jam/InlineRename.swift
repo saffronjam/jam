@@ -92,6 +92,14 @@ struct PendingRename {
 extension Store {
   func rename(_ id: String, to value: String) {
     let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+    if isUIPreview {
+      if workspaces.contains(where: { $0.id == id }) {
+        uiDebug?.options.workspaceNames[id] = name.isEmpty ? nil : name
+      } else {
+        uiDebug?.options.renameTab(id, to: name)
+      }
+      return
+    }
     guard !name.isEmpty else {
       request(["Rename": ["id": id, "name": name]])
       return

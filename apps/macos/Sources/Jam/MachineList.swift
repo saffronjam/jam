@@ -1,5 +1,49 @@
 import SwiftUI
 
+struct SidebarAddIcon: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var hovered = false
+
+  var body: some View {
+    Image(systemName: "plus")
+      .foregroundStyle(Color.primary.opacity(hovered ? 1 : 0.65))
+      .shadow(color: Color.primary.opacity(hovered ? 0.5 : 0), radius: 3)
+      .frame(width: 28, height: 28).contentShape(Rectangle())
+      .onHover { hovered = $0 }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovered)
+  }
+}
+
+struct RemoteUnavailable: View {
+  let name: String
+  let status: String
+  let canReconnect: Bool
+  let reconnect: () -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var symbol: String {
+    switch status {
+    case "Offline", "Disconnected": return "network.slash"
+    case "Connecting…", "Reconnecting…", "Retrying…": return "network"
+    default:
+      return status.hasSuffix("…") ? "arrow.triangle.2.circlepath" : "exclamationmark.triangle"
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: 6) {
+      Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(.secondary)
+        .padding(.bottom, 8).accessibilityHidden(true)
+      Text(status).font(.title2.weight(.semibold))
+      Text(name).foregroundStyle(.secondary)
+      if canReconnect && !status.hasSuffix("…") {
+        Button("Reconnect", action: reconnect).padding(.top, 12).transition(.opacity)
+      }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: status)
+  }
+}
+
 struct MachineList: View {
   @EnvironmentObject var store: Store
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,12 +58,15 @@ struct MachineList: View {
         Text("MACHINES").font(.caption).foregroundStyle(.secondary)
         Spacer()
         Button {
+          if let preview = store.uiDebug {
+            preview.dialog = .addMachine
+            return
+          }
           store.inspectingRemote = false
           store.editingRemote = nil
           store.showRemote = true
         } label: {
-          Image(systemName: "plus")
-            .frame(width: 28, height: 28).contentShape(Rectangle())
+          SidebarAddIcon()
         }.buttonStyle(.plain).accessibilityLabel("Add Machine").help("Add Machine")
       }.padding(.leading, 12).padding(.trailing, 4).padding(.top, 2)
       ScrollView {
@@ -91,7 +138,11 @@ struct MachineList: View {
         content
       } else {
         Button {
-          store.openServerDetails(id)
+          if let preview = store.uiDebug {
+            preview.present(.inspect)
+          } else {
+            store.openServerDetails(id)
+          }
         } label: {
           content
         }
@@ -99,8 +150,16 @@ struct MachineList: View {
         .accessibilityValue(presentation.label ?? "")
       }
       if !warning && !id.isEmpty && connected && store.remotePersistence[id] == false {
-        MachinePersistenceWarning(endpoint: id, name: name)
-          .frame(width: 24, height: 24).padding(.trailing, 8)
+        if let preview = store.uiDebug {
+          Button {
+            preview.dialog = .persistence
+          } label: {
+            Image(systemName: "exclamationmark.triangle")
+          }.buttonStyle(.plain)
+        } else {
+          MachinePersistenceWarning(endpoint: id, name: name)
+            .frame(width: 24, height: 24).padding(.trailing, 8)
+        }
       }
     }.font(.caption).frame(height: 28)
       .background(
@@ -115,6 +174,7 @@ struct MachineList: View {
       .accessibilityElement(children: .contain)
       .accessibilityLabel(name)
       .accessibilityIdentifier("machine." + (id.isEmpty ? "local" : id))
+      .debugAnchor(store.isUIPreview ? (id.isEmpty ? "local" : "machine") : nil)
 
   }
 }
@@ -196,8 +256,21 @@ extension Store {
     guard endpoint.isEmpty || snapshot.remote != nil else { return }
     menu.autoenablesItems = false
     let state = snapshot.actions
-    func add(_ title: String, _ enabled: Bool = true, _ action: @escaping () -> Void) {
-      let item = SidebarMenuItem(title: title, action: action)
+    func add(
+      _ title: String, _ enabled: Bool = true, preview: ((UIDebugControls) -> Void)? = nil,
+      _ action: @escaping () -> Void
+    ) {
+      let item = SidebarMenuItem(title: title) { [weak self] in
+        guard let self else { return }
+        if self.isUIPreview {
+          guard let controls = self.uiDebug else { return }
+          controls.localServer = endpoint.isEmpty
+          controls.dialog = nil
+          preview?(controls)
+          return
+        }
+        action()
+      }
       item.isEnabled = enabled
       menu.addItem(item)
     }
@@ -221,35 +294,77 @@ extension Store {
       if let status { add(status, false) {} }
     }
     if state.status?.state == "client_update_required" {
-      add("Update Jam…", !state.busy) { self.appUpgrade.check() }
+      add(
+        "Update Jam…", !state.busy, preview: { $0.upgrade("Required") },
+        {
+          self.appUpgrade.check()
+        })
     } else if state.status?.blocked == true {
-      add("Take Over Server…", state.canTakeover) { self.reconnectMachine(endpoint) }
+      add(
+        "Take Over Server…", state.canTakeover, preview: { $0.dialog = .takeover },
+        {
+          self.reconnectMachine(endpoint)
+        })
     }
     if snapshot.unavailable || !endpoint.isEmpty {
-      add("Server Details…", !state.busy) { self.openServerDetails(endpoint) }
+      add(
+        "Server Details…", !state.busy, preview: { $0.dialog = .inspect },
+        {
+          self.openServerDetails(endpoint)
+        })
     }
-    add("Update Server…", state.canUpdate) { self.showServerAction(endpoint, kind: .update) }
+    add(
+      "Update Server…", state.canUpdate, preview: { $0.dialog = .serverUpdate },
+      {
+        self.showServerAction(endpoint, kind: .update)
+      })
     if snapshot.scheduled {
-      add("Cancel Scheduled Update", state.canRestart) {
-        self.scheduledServerUpdates.remove(endpoint)
-      }
+      add(
+        "Cancel Scheduled Update", state.canRestart, preview: { $0.options.remote = "Connected" },
+        {
+          self.scheduledServerUpdates.remove(endpoint)
+        })
     }
-    add("Restart Server…", state.canRestart) { self.showServerAction(endpoint, kind: .restart) }
+    add(
+      "Restart Server…", state.canRestart, preview: { $0.dialog = .restart },
+      {
+        self.showServerAction(endpoint, kind: .restart)
+      })
     menu.addItem(.separator())
-    add("Reconnect", state.canReconnect) {
-      if endpoint.isEmpty { self.openMachineStatus(endpoint) } else { self.connectRemote(endpoint) }
-    }
+    add(
+      "Reconnect", state.canReconnect, preview: { $0.options.remote = "Connected" },
+      {
+        if endpoint.isEmpty {
+          self.openMachineStatus(endpoint)
+        } else {
+          self.connectRemote(endpoint)
+        }
+      })
     if let remote = snapshot.remote {
-      add("Disconnect", state.canDisconnect) { self.disconnectRemote(endpoint) }
+      add(
+        "Disconnect", state.canDisconnect, preview: { $0.options.remote = "Disconnected" },
+        {
+          self.disconnectRemote(endpoint)
+        })
       if snapshot.offerPersistence {
-        add("Enable Persistence", state.canRestart) { self.enableRemotePersistence(endpoint) }
+        add(
+          "Enable Persistence", state.canRestart, preview: { $0.options.remote = "Connected" },
+          {
+            self.enableRemotePersistence(endpoint)
+          })
       }
-      add("Edit Remote…", state.canRestart) {
-        self.inspectingRemote = false
-        self.editingRemote = remote
-        self.showRemote = true
-      }
-      add("Remove Remote", !state.busy) { self.removeRemote(endpoint) }
+      add(
+        "Edit Remote…", state.canRestart, preview: { $0.dialog = .editMachine },
+        {
+          self.inspectingRemote = false
+          self.editingRemote = remote
+          self.showRemote = true
+        })
+      add(
+        "Remove Remote", !state.busy, preview: { $0.dialog = .removeMachine },
+        {
+          self.removeRemote(endpoint)
+        })
     }
   }
 }

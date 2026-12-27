@@ -5,6 +5,8 @@ use std::{
     rc::{Rc, Weak},
 };
 
+pub const MIN_PANE_WIDTH: i32 = 404;
+
 struct Track {
     bar: gtk::ProgressBar,
     generation: Rc<Cell<u64>>,
@@ -50,7 +52,7 @@ impl Track {
 pub struct Progress {
     pub view: gtk::Box,
     label: gtk::Label,
-    single: Track,
+    caption: gtk::Revealer,
     summary: Track,
     button: gtk::Button,
     popover: Rc<glib::WeakRef<gtk::Popover>>,
@@ -61,20 +63,21 @@ pub struct Progress {
 }
 impl Progress {
     pub fn new() -> Self {
-        let view = gtk::Box::new(Orientation::Horizontal, 6);
+        let view = gtk::Box::new(Orientation::Horizontal, 0);
         let label = gtk::Label::builder()
-            .css_classes(["caption", "dim-label"])
+            .css_classes(["dim-label"])
             .max_width_chars(13)
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
-        let single = Track::new(64);
-        let summary = Track::new(64);
+        let summary = Track::new(128);
         let button = gtk::Button::builder()
             .css_classes(["flat", "jam-progress-summary"])
             .has_frame(false)
             .focus_on_click(false)
+            .valign(gtk::Align::Center)
             .child(&summary.bar)
             .build();
+        button.set_cursor_from_name(Some("pointer"));
         button.update_property(&[gtk::accessible::Property::Label("Task progress")]);
         let rows = gtk::Box::new(Orientation::Vertical, 8);
         rows.set_margin_top(12);
@@ -91,6 +94,10 @@ impl Progress {
             #[strong]
             popover,
             move |button| {
+                if desktop.borrow().upgrade().is_none() {
+                    let _ = button.activate_action("debug.progress", None);
+                    return;
+                }
                 if let Some(pop) = popover.upgrade() {
                     pop.popdown();
                     return;
@@ -126,14 +133,20 @@ impl Progress {
                 pop.popup();
             }
         ));
-        view.append(&label);
-        view.append(&single.bar);
+        let caption = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideRight)
+            .transition_duration(200)
+            .child(&label)
+            .build();
+        label.set_margin_start(4);
+        label.set_margin_end(2);
+        view.append(&caption);
         view.append(&button);
-        view.set_visible(false);
+
         Self {
             view,
             label,
-            single,
+            caption,
             summary,
             button,
             rows,
@@ -143,36 +156,36 @@ impl Progress {
             desktop,
         }
     }
+    pub(super) fn details(&self) -> (&gtk::Button, &gtk::Box) {
+        (&self.button, &self.rows)
+    }
     pub fn set(&self, steps: &[ProgressStep], desktop: Weak<crate::window::Desktop>) {
         if self.steps.borrow().as_slice() == steps {
             return;
         }
         self.steps.replace(steps.to_vec());
         self.desktop.replace(desktop);
-        self.view.set_visible(!steps.is_empty());
-        self.label.set_visible(steps.len() == 1);
-        self.single.bar.set_visible(steps.len() == 1);
-        self.button.set_visible(steps.len() > 1);
-        if steps.len() < 2
-            && let Some(popover) = self.popover.upgrade()
-        {
-            popover.popdown();
+        if let Some(slot) = self.view.parent().and_downcast::<gtk::Revealer>() {
+            slot.set_reveal_child(!steps.is_empty());
         }
-        if let [step] = steps {
-            self.label.set_label(&step.label);
-            self.single.set(&step.label, step.percent);
-        }
-        if steps.len() < 2 {
+        self.caption.set_reveal_child(steps.len() == 1);
+        if steps.is_empty() {
+            if let Some(popover) = self.popover.upgrade() {
+                popover.popdown();
+            }
             return;
         }
         let average = (steps.iter().map(|s| f64::from(s.percent)).sum::<f64>() / steps.len() as f64)
             .round() as u8;
+        let description = if let [step] = steps {
+            self.label.set_label(&step.label);
+            format!("{} · {average} percent", step.label)
+        } else {
+            format!("{average} percent across {} steps", steps.len())
+        };
         self.summary.set("Task progress", average);
         self.button
-            .update_property(&[gtk::accessible::Property::Description(&format!(
-                "{average} percent across {} steps",
-                steps.len()
-            ))]);
+            .update_property(&[gtk::accessible::Property::Description(&description)]);
         let mut tracks = self.tracks.borrow_mut();
         if !tracks
             .iter()

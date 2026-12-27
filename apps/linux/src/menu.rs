@@ -2,6 +2,39 @@ use adw::prelude::*;
 use gtk::{gdk, gio, glib};
 use std::{cell::Cell, rc::Rc, time::Duration};
 
+// Only map the menu after the secondary button has been released. Otherwise
+// the release can land on an item when GTK flips the menu near a window edge.
+pub fn on_context(widget: &impl IsA<gtk::Widget>, open: impl Fn(&gtk::Widget, f64, f64) + 'static) {
+    let click = gtk::GestureClick::new();
+    click.set_button(3);
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(|gesture, _, x, y| {
+        if gesture
+            .widget()
+            .and_then(|parent| parent.pick(x, y, gtk::PickFlags::DEFAULT))
+            .as_ref()
+            .and_then(crate::rename::editor_at)
+            .is_some()
+        {
+            gesture.set_state(gtk::EventSequenceState::Denied);
+        } else {
+            gesture.set_state(gtk::EventSequenceState::Claimed);
+        }
+    });
+    let open = Rc::new(open);
+    click.connect_released(move |gesture, _, x, y| {
+        if let Some(parent) = gesture.widget() {
+            let open = open.clone();
+            glib::idle_add_local_once(move || {
+                if parent.is_mapped() {
+                    open(&parent, x, y);
+                }
+            });
+        }
+    });
+    widget.add_controller(click);
+}
+
 pub fn option_button(name: &str) -> gtk::Button {
     let label = gtk::Label::builder()
         .label(name)
@@ -109,9 +142,12 @@ fn configure_submenu_hover(
 
 fn configure_input(widget: &gtk::Widget, keyboard: &Rc<Cell<bool>>) {
     if let Some(menu) = widget.downcast_ref::<gtk::PopoverMenu>() {
-        // A popup grab gives GTK's hover state to the menu immediately, even
-        // while the physical pointer is still over the row that opened it.
-        menu.set_autohide(false);
+        // A non-grabbing X11 popup can send the first click through to the
+        // underlying row. Only the root needs the grab. On Wayland retain the
+        // opener's hover state until the pointer actually enters the menu.
+        let grab = menu.display().type_().name() == "GdkX11Display"
+            && menu.parent().is_some_and(|p| p.is::<gtk::Overlay>());
+        menu.set_autohide(grab);
         if let Some(opener) = menu.parent()
             && opener.accessible_role() == gtk::AccessibleRole::MenuItem
         {
@@ -378,6 +414,7 @@ pub fn popup_with_providers(
                 event.event_type(),
                 gdk::EventType::ButtonPress | gdk::EventType::TouchBegin
             ) && event.surface() == window.surface()
+                && !menu.is_autohide()
             {
                 menu.popdown();
                 return glib::Propagation::Stop;
@@ -389,7 +426,7 @@ pub fn popup_with_providers(
     let active = Cell::new(Some(window.connect_is_active_notify(glib::clone!(
         #[weak]
         menu,
-        move |window| if !window.is_active() {
+        move |window| if !window.is_active() && !menu.is_autohide() {
             menu.popdown();
         }
     ))));

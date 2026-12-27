@@ -32,7 +32,15 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-tab.raised { background: @jam_selection; color: white; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
-.jam-desktop button.jam-sidebar-add image { color: @window_fg_color; opacity: .68; }
+.jam-desktop button.jam-sidebar-add image {
+  color: @window_fg_color; opacity: .68;
+  transition: opacity 140ms ease-out, -gtk-icon-shadow 140ms ease-out;
+}
+.jam-desktop button.jam-sidebar-add:hover image,
+.jam-desktop button.jam-sidebar-add:focus-visible image {
+  opacity: 1;
+  -gtk-icon-shadow: 0 0 5px alpha(currentColor, .58);
+}
 .jam-sidebar-caption { font-size: 10px; font-weight: normal; }
 .jam-usage-provider { font-size: 10px; font-weight: 500; }
 .jam-usage-account { font-size: 9px; }
@@ -114,9 +122,12 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-desktop dialog floating-sheet > sheet { outline: none; background-color: @jam_bg; }
 
-.jam-desktop button.jam-settings-category label { font-weight: 600; }
+.jam-desktop button.jam-settings-category label { font-weight: 500; }
 .jam-desktop button.jam-settings-category.selected { color: white; background-color: @jam_selection; }
 .jam-desktop switch:checked { background-color: @jam_selection; }
+.jam-reset-section { transition: opacity 180ms ease-in-out; }
+.jam-reset-section.closing { opacity: 0; }
+.jam-desktop button.jam-reset-result:disabled { opacity: 1; color: @window_fg_color; }
 .jam-usage-meter { font-variant-numeric: tabular-nums; }
 .jam-usage-meter trough, .jam-usage-meter progress { min-height: 4px; border-radius: 99px; border: 0; }
 .jam-usage-meter.detailed trough, .jam-usage-meter.detailed progress { min-height: 8px; }
@@ -185,10 +196,35 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-workspace-row.jam-grabbed > .jam-sidebar-transition.open { transition: none; }
 
-button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border-radius: 20px; font: 500 10px sans-serif; background: alpha(@jam_accent, 0.13); color: @jam_accent; }
+button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border-radius: 20px; font: 500 10px sans-serif; background: alpha(@jam_accent, 0.13); color: @jam_accent;
+  box-shadow: inset 0 0 0 1px transparent;
+  transition: box-shadow 140ms ease-out, background-color 140ms ease-out;
+}
+button.jam-preview-chip:hover, button.jam-preview-chip:focus-visible {
+  background-color: alpha(@jam_accent, .20);
+  box-shadow: inset 0 0 0 1px alpha(@jam_accent, .65);
+}
 
-.jam-progress-track trough, .jam-progress-track progress { min-height: 5px; border-radius: 6px; }
-.jam-pane-header button.jam-progress-summary { background: transparent; box-shadow: none; }
+.jam-progress-track trough, .jam-progress-track progress { min-height: 6.5px; border-radius: 6px; }
+.jam-pane-header button.flat.jam-progress-summary {
+  padding: 0 5px;
+  min-height: 22px;
+  background: transparent;
+  box-shadow: none;
+}
+.jam-progress-summary .jam-progress-track trough,
+.jam-progress-summary .jam-progress-track progress {
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.jam-progress-summary:hover .jam-progress-track trough,
+.jam-progress-summary:focus-visible .jam-progress-track trough {
+  background: alpha(currentColor, .36);
+  box-shadow: 0 0 5px alpha(currentColor, .16);
+}
+.jam-progress-summary:hover .jam-progress-track progress,
+.jam-progress-summary:focus-visible .jam-progress-track progress {
+  box-shadow: 0 0 6px alpha(currentColor, .58);
+}
 .jam-progress-track trough { min-width: 0; }
 .jam-progress-track trough { background: alpha(currentColor,.20); }
 .jam-progress-track progress { background: #252830; }
@@ -224,10 +260,45 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-settings-nav { padding: 8px; }
 .jam-settings .boxed-list > row { min-height: 34px; padding-top: 0; padding-bottom: 0; }
 .jam-settings row > box.header { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+.jam-settings .boxed-list > row.jam-settings-update > box.header,
+.jam-settings .boxed-list > row.jam-settings-toggle > box.header {
+  min-height: 36px; padding-top: 3px; padding-bottom: 3px;
+}
 .jam-settings row .title { margin-top: 1px; margin-bottom: 1px; }
 .jam-settings row button { min-height: 24px; padding: 2px 8px; }
 .jam-settings row entry { min-height: 24px; padding: 1px 5px; }
-.jam-settings .linked button:checked { background: @jam_selection; color: white; }
+.jam-settings .boxed-list > row.jam-settings-picker > box.header { min-height: 48px; }
+.jam-settings .jam-segments {
+  background: alpha(@window_fg_color, .09);
+  border-radius: 7px;
+}
+.jam-settings row .jam-segments > button {
+  background: transparent;
+  border-radius: 7px;
+  min-height: 22px;
+  padding: 1px 9px;
+  font-size: .88em;
+  font-weight: 400;
+  box-shadow: none;
+}
+.jam-settings .jam-segments > button:not(:checked) + button:not(:checked) {
+  background-image: linear-gradient(@jam_border, @jam_border);
+  background-repeat: no-repeat;
+  background-size: 1px 55%;
+  background-position: left center;
+}
+.jam-settings row .jam-segments > button:hover { background-color: alpha(@window_fg_color, .06); }
+.jam-settings row .jam-segments > button:checked { background: @jam_selection; color: white; }
+.jam-settings .jam-shortcut { padding: 10px 14px; }
+.jam-settings .jam-shortcut entry { font-size: .88em; min-height: 22px; }
+.jam-settings .jam-shortcut button {
+  font-size: .85em;
+  font-weight: 400;
+  min-height: 20px;
+  padding: 2px 9px;
+  border-radius: 6px;
+}
+.jam-settings .jam-shortcut button.jam-record { min-width: 80px; }
 .jam-settings entry { border: 1px solid @jam_border; border-radius: 5px; }
 
 .jam-desktop entry.jam-tab-rename:focus-within { outline: 1px solid @jam_accent; outline-offset: -1px; }
@@ -242,6 +313,40 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-upgrade-chip { border: 1px solid alpha(#cb9540, .7); border-radius: 16px; }
 .jam-upgrade-chip button { min-height: 23px; padding: 0 6px; background: transparent; }
 
-.jam-desktop popover.menu modelbutton { min-height: 23px; padding: 1px 8px; }
+.jam-desktop popover.menu > contents {
+  padding: 6px;
+  background-color: mix(@jam_bg, @window_fg_color, .075);
+  border: 1px solid alpha(@window_fg_color, .24);
+  box-shadow: 0 6px 20px alpha(black, .32);
+}
+.jam-desktop popover.menu modelbutton { min-height: 27px; padding: 3px 12px; }
 .jam-desktop popover.menu modelbutton radio:not(:checked) { opacity: 0; }
 .jam-desktop popover.menu modelbutton radio:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
+
+.jam-debug-panel {
+  background: @jam_surface;
+  border: 1px solid @jam_border;
+  border-radius: 16px;
+  padding: 12px;
+  box-shadow: 0 8px 26px alpha(black, .32);
+}
+.jam-debug-panel stackswitcher button { padding: 4px 8px; min-width: 0; }
+.jam-sample-terminal { padding: 14px; }
+
+.jam-debug-shade { background: alpha(black, .32); padding: 12px; }
+.jam-debug-sheet {
+  background: @jam_bg;
+  border-radius: 18px;
+  border: 1px solid @jam_border;
+  box-shadow: 0 10px 32px alpha(black, .42);
+}
+
+/* Move the sheet surface while its dimming layer and editor layout stay put. */
+@keyframes jam-settings-arrive {
+  from { opacity: 0; transform: translate(0, -32px); }
+  to { opacity: 1; transform: translate(0, 0); }
+}
+dialog.jam-settings-enter floating-sheet > sheet,
+.jam-debug-sheet.jam-settings-enter {
+  animation: jam-settings-arrive 240ms cubic-bezier(.22, 1, .36, 1);
+}

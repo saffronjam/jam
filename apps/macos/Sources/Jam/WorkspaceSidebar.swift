@@ -122,6 +122,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let fields: [String] = [
         workspace.id, store.workspaceCreations[workspace.id]?.failure ?? "", workspace.parent ?? "",
         workspace.repository ?? "", workspace.name, String(workspace.linkedCheckout),
+        store.provider(for: workspace) ?? "",
         store.workspaceRemovals[workspace.id].map { "\($0.action.label) \($0.showsSpinner)" } ?? "",
         coordinator?.id ?? "", coordinator?.pane ?? "", workspace.sidebarBranch ?? "",
         context?.path ?? "", context?.repository ?? "", String(context?.ready ?? false),
@@ -129,6 +130,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
         String(summary?.removed ?? 0), summary?.review?.displaySignature ?? "",
       ]
       return fields.joined(separator: "|")
+    }
+    private func worktreeProvider(_ item: Item) -> String? {
+      guard !item.isCoordinator, !item.repositoryGroup, let workspace = item.workspace,
+        workspace.linkedCheckout
+      else { return nil }
+      return store.provider(for: workspace)
     }
     private func rowSignature(for item: Item) -> (String, [String]) {
       let workspace = item.workspace
@@ -143,7 +150,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         String(summary?.added ?? 0), String(summary?.removed ?? 0),
         summary?.review?.displaySignature ?? "",
         parentItem?.key ?? "",
-        iconLoadingLabel(for: item) ?? "",
+        iconLoadingLabel(for: item) ?? "", worktreeProvider(item) ?? "",
         item.machine.flatMap { store.remoteMessages[$0] } ?? "",
         item.machine.flatMap { store.remoteOS($0)?.icon } ?? "",
       ]
@@ -408,7 +415,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
     private func visibleWorkspaces(_ outline: NSOutlineView) -> [(Int, String)] {
       (0..<outline.numberOfRows).compactMap { row in
         guard let item = outline.item(atRow: row) as? Item, !item.isCoordinator,
-          let workspace = item.workspace
+          let workspace = item.workspace, isLive(item) || workspace.id == store.selected
         else { return nil }
         return (row, workspace.id)
       }
@@ -522,7 +529,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
       return !item.loading && !item.children.isEmpty
     }
     func outlineView(_ outlineView: NSOutlineView, shouldSelectItem item: Any) -> Bool {
-      (item as? Item)?.workspace != nil
+      guard let item = item as? Item else { return false }
+      return item.workspace != nil && isLive(item)
     }
     func outlineView(_ outlineView: NSOutlineView, heightOfRowByItem item: Any) -> CGFloat {
       let item = item as! Item
@@ -590,17 +598,20 @@ struct WorkspaceSidebar: NSViewRepresentable {
         detail: item.machineLabel,
         image: item.isCoordinator
           ? CoordinatorMark.image
-          : item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
+          : worktreeProvider(item).flatMap(AgentBrand.image)
+            ?? item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
       cell.nameField.textColor =
         item.workspace == nil ? .secondaryLabelColor : store.theme.foreground
       cell.setLive(isLive(item))
       return cell
     }
-    private func isLive(_ item: Item) -> Bool {
+    func isLive(_ item: Item) -> Bool {
       guard item.machine == nil, let owner = item.workspace ?? item.children.first?.workspace
       else { return true }
       let endpoint = WorkspaceSelection.endpoint(of: owner.id)
-      return endpoint.isEmpty || store.remoteMessages[endpoint] == "Connected"
+      return endpoint.isEmpty
+        || (store.remoteConnectionState(endpoint) == .connected
+          && !store.serverBusy.contains(endpoint))
     }
     func status(for item: Item) -> String {
       if let endpoint = item.machine {
@@ -615,8 +626,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
     }
     func outlineViewSelectionDidChange(_ notification: Notification) {
       guard !updating, let outline = notification.object as? NSOutlineView,
-        let item = outline.item(atRow: outline.selectedRow) as? Item
+        let item = outline.item(atRow: outline.selectedRow) as? Item, isLive(item)
       else { return }
+      if let preview = store.uiDebug {
+        preview.select(item)
+        return
+      }
       guard item.machine == nil else { return }
       selection = Set(
         visibleWorkspaces(outline).filter {
@@ -721,7 +736,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
       }
     }
     func beginRename(_ item: Item, outline: NSOutlineView) {
-      guard editing == nil, !item.isCoordinator, let workspace = item.workspace,
+      guard editing == nil, !item.isCoordinator, isLive(item), let workspace = item.workspace,
         !store.isWorkspacePending(workspace.id)
       else { return }
       let row = outline.row(forItem: item)
@@ -766,22 +781,39 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let menu = NSMenu()
       menu.allowsContextMenuPlugIns = false
       menu.autoenablesItems = false
+      func entry(
+        _ title: String, preview: @escaping (UIDebugControls) -> Void,
+        _ live: @escaping () -> Void
+      ) -> NSMenuItem {
+        SidebarMenuItem(title: title) { [weak self] in
+          guard let self else { return }
+          if self.store.isUIPreview {
+            if let controls = self.store.uiDebug { preview(controls) }
+            return
+          }
+          live()
+        }
+      }
       guard let item else {
-        menu.addItem(SidebarMenuItem(title: "New Workspace") { self.store.newWorkspace() })
-        menu.addItem(SidebarMenuItem(title: "Open Workspace…") { self.store.openFolder() })
+        menu.addItem(
+          entry("New Workspace", preview: { $0.present(.workspace) }) { self.store.newWorkspace() })
+        menu.addItem(
+          entry("Open Workspace…", preview: { $0.present(.folder) }) { self.store.openFolder() })
         return menu
       }
       if let endpoint = item.machine {
-        let create = SidebarMenuItem(title: "New Workspace") {
-          self.store.beginCreation(.new, endpoint: endpoint)
-        }
+        let create = entry(
+          "New Workspace", preview: { $0.present(.workspace) },
+          { self.store.beginCreation(.new, endpoint: endpoint) })
         let state = store.machineActions(endpoint)
         create.isEnabled = state.connected && !state.busy
         menu.addItem(create)
         return menu
       }
-      guard let w = item.workspace else { return menu }
-      if !item.isCoordinator, selection.count > 1, selection.contains(w.id), let outline {
+      guard let w = item.workspace, isLive(item) else { return menu }
+      if !store.isUIPreview, !item.isCoordinator, selection.count > 1, selection.contains(w.id),
+        let outline
+      {
         let ids = visibleWorkspaces(outline).map { $0.1 }.filter(selection.contains)
         if ids.count == selection.count { store.addBatchItems(to: menu, ids: ids) }
         return menu
@@ -789,7 +821,8 @@ struct WorkspaceSidebar: NSViewRepresentable {
       guard !store.isWorkspacePending(w.id) else { return menu }
       if item.isCoordinator {
         if let pane = w.coordinator?.pane {
-          let resume = SidebarMenuItem(title: "Resume") { self.store.restartPane(pane) }
+          let resume = entry(
+            "Resume", preview: { $0.options.status = "Working" }, { self.store.restartPane(pane) })
           resume.isEnabled =
             store.panes[pane].map {
               $0.needsResume && store.resumeState(for: $0)?.canResume == true
@@ -797,27 +830,33 @@ struct WorkspaceSidebar: NSViewRepresentable {
           menu.addItem(resume)
           if let id = item.tintID { menu.addItem(store.tintEntry(for: .sidebar(id))) }
           menu.addItem(.separator())
-          menu.addItem(SidebarMenuItem(title: "Close Coordinator") { self.store.close(pane) })
+          menu.addItem(
+            entry("Close Coordinator", preview: { $0.present(.closeCoordinator) }) {
+              self.store.close(pane)
+            })
         }
         return menu
       }
-      func add(_ name: String, _ action: @escaping () -> Void) {
-        let entry = SidebarMenuItem(title: name, action: action)
-        menu.addItem(entry)
-      }
-      add("Rename") { [weak self] in
-        guard let self, let outline = self.outline else { return }
-        DispatchQueue.main.async { self.beginRename(item, outline: outline) }
-      }
+      menu.addItem(
+        SidebarMenuItem(title: "Rename") { [weak self] in
+          guard let self, let outline = self.outline else { return }
+          DispatchQueue.main.async { self.beginRename(item, outline: outline) }
+        })
       let coordinator = NSMenuItem(title: "Add Coordinator", action: nil, keyEquivalent: "")
       let choices = NSMenu()
       choices.autoenablesItems = false
       let endpoint = WorkspaceSelection.endpoint(of: w.id)
       for provider in ["claude", "codex"]
       where store.config?.enabledAgents.contains(provider) != false {
-        let choice = SidebarMenuItem(title: AgentBrand.name(provider)) {
-          self.store.addCoordinator(w.id, provider: provider)
-        }
+        let choice = entry(
+          AgentBrand.name(provider),
+          preview: {
+            $0.options.coordinator = true
+            $0.options.select("Coordinator")
+            $0.options.agent = AgentBrand.name(provider)
+          },
+          { self.store.addCoordinator(w.id, provider: provider) }
+        )
         choice.image = AgentBrand.image(provider)
         // The menu can open before the first host poll. Until detection
         // finishes, let the selected machine check the provider at launch.
@@ -836,10 +875,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
       menu.addItem(store.tintEntry(for: .sidebar(w.id)))
       if w.activeRepository != nil {
         let reason = store.worktreeReason(w)
-        let create = SidebarMenuItem(title: "New Worktree…") {
-          self.store.select(w.id)
-          self.store.execute("new_worktree")
-        }
+        let create = entry(
+          "New Worktree…", preview: { $0.present(.worktree) },
+          {
+            self.store.select(w.id)
+            self.store.execute("new_worktree")
+          })
         create.isEnabled = reason == nil && !store.busy
         create.toolTip = reason
         menu.addItem(create)
@@ -849,10 +890,12 @@ struct WorkspaceSidebar: NSViewRepresentable {
           explanation.indentationLevel = 1
           menu.addItem(explanation)
         }
-        let open = SidebarMenuItem(title: "Open Worktree…") {
-          self.store.select(w.id)
-          self.store.openWorktree()
-        }
+        let open = entry(
+          "Open Worktree…", preview: { $0.present(.openTree) },
+          {
+            self.store.select(w.id)
+            self.store.openWorktree()
+          })
         open.isEnabled =
           store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: w.id)]?.contains(
             "workspace_containers") == true && !store.busy
@@ -862,20 +905,33 @@ struct WorkspaceSidebar: NSViewRepresentable {
         && store.capabilitiesByEndpoint[endpoint]?.contains("worktree_regroup") == true
       {
         menu.addItem(.separator())
-        add("Move to Workspace…") {
-          self.store.regrouping = WorktreeMove(w, workspaces: self.store.workspaces)
-        }
+        menu.addItem(
+          entry("Move to Workspace…", preview: { $0.present(.move, workspace: w) }) {
+            self.store.regrouping = WorktreeMove(w, workspaces: self.store.workspaces)
+          })
         if w.parent != nil {
-          add("Convert to Workspace") {
-            self.store.regroup(WorktreeMove(w, workspaces: self.store.workspaces), into: nil)
-          }
+          menu.addItem(
+            entry(
+              "Convert to Workspace", preview: { $0.options.regroup(w.id, children: [], into: nil) }
+            ) {
+              self.store.regroup(WorktreeMove(w, workspaces: self.store.workspaces), into: nil)
+            })
         }
       }
       let root = parent(of: item) == nil || parent(of: item)?.machine != nil
       menu.addItem(.separator())
-      add("Close Workspace") { self.store.closeWorkspace(w, group: root) }
+      menu.addItem(
+        entry(
+          "Close Workspace",
+          preview: {
+            $0.present(root ? .closeGroup : .closeWorkspace, workspace: w)
+          }
+        ) { self.store.closeWorkspace(w, group: root) })
       if !root && store.config?.allowWorkspaceDeletion != false {
-        add("Delete Checkout…") { self.store.removeWorktree(w) }
+        menu.addItem(
+          entry("Delete Checkout…", preview: { $0.present(.delete, workspace: w) }) {
+            self.store.removeWorktree(w)
+          })
       }
       return menu
     }
@@ -952,6 +1008,7 @@ final class WorkspaceOutline: NSOutlineView {
     guard let hit = super.hitTest(point) else { return nil }
     let local = convert(point, from: superview)
     let row = row(at: local)
+    if coordinator?.store.isUIPreview == true && coordinator?.editing == nil { return self }
     if row >= 0, disclosureHitRect(atRow: row).contains(local) { return self }
     return hit
   }
@@ -964,6 +1021,8 @@ final class WorkspaceOutline: NSOutlineView {
           let item = item(atRow: $0) as? WorkspaceSidebar.Item
         else { return false }
         return item.workspace != nil
+          && (coordinator?.isLive(item) == true
+            || item.workspace?.id == coordinator?.store.selected)
       })
     guard indexes.isEmpty || !selectable.isEmpty else { return }
     super.selectRowIndexes(selectable, byExtendingSelection: extend)
@@ -1001,7 +1060,15 @@ final class WorkspaceOutline: NSOutlineView {
       dragOrigin = nil
       draggedItem = nil
       reorderSession = nil
-      if let endpoint = item.machine { coordinator?.store.openMachineStatus(endpoint) }
+      return
+    }
+    guard coordinator?.isLive(item) == true else { return }
+    if let preview = coordinator?.store.uiDebug {
+      if event.clickCount == 2, !item.isCoordinator {
+        coordinator?.beginRename(item, outline: self)
+      } else {
+        preview.select(item)
+      }
       return
     }
     if !item.isCoordinator, let id = item.workspace?.id,
@@ -1114,7 +1181,7 @@ final class WorkspaceOutline: NSOutlineView {
     }
     let row = row(at: convert(event.locationInWindow, from: nil))
     let item = row >= 0 ? item(atRow: row) as? WorkspaceSidebar.Item : nil
-    guard let menu = coordinator?.menu(item) else { return }
+    guard let menu = coordinator?.menu(item), !menu.items.isEmpty else { return }
     JamContextMenu.show(menu, event: event, view: self, theme: coordinator?.store.theme ?? .saved)
   }
 }
@@ -1199,6 +1266,7 @@ final class WorkspaceRow: NSTableRowView {
   }
   private var isMouseInside = false
   override func mouseEntered(with event: NSEvent) {
+    guard item?.machine == nil else { return }
     isMouseInside = true
     if tint != nil { needsDisplay = true }
   }

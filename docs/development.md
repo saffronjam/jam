@@ -13,6 +13,33 @@ just dev
 
 On Linux, this reuses available server bundles. Use `just dev --build-remote-bundles` to build missing bundles when testing SSH setup.
 
+## Preview UI states
+
+On Linux or macOS, go to **Settings → General → Developer**, enable **UI debug mode**, and choose **Save**.
+Jam opens a temporary preview with three sample worktrees. It leaves your running terminals alone and creates no Git checkouts.
+Use **Exit UI Debug** next to the settings gear to return to your session. The preview discards all sample changes.
+
+Drag the panel by its title. It stays above the sample dialogs and warnings.
+Use the chevron to collapse it or **Reset** to restore the sample values.
+
+- **Worktrees** lets you select a project, worktree, coordinator or remote checkout. Click any online workspace in the sidebar. If the active machine goes offline, its status replaces the panes until it reconnects.
+- **Panes** controls agent activity, progress, preview links and splits. Choose a running state to show progress and links.
+- **Window** adjusts sidebar width, server status and agent usage. Click a usage card or remote machine for details. Right-click a machine for server actions.
+- **Dialogs** lets you filter and open samples. Choose a settings state to jump to the relevant page, or click the gear to edit a disposable draft. The reset examples show success, an already-used credit and failure in the confirmation button.
+- **Upgrades** shows the update check, download, verification, restart confirmation and recovery states. **Applying** combines installation and restart. **Complete** shows the new version in a toast.
+
+Right-click a sample workspace or worktree to open its usual context menu. Rename, Tint, and Convert to Workspace affect only the preview.
+To try **Move to Workspace…**, convert one worktree first so another has a destination on the same machine.
+
+Use **+** beside the tabs to add a sample shell. Double-click a tab to rename it inline.
+Switch between the shell and an agent to see the worktree icon follow the active pane. The activity indicator still reflects all agents in that worktree.
+Click the progress bar in a pane header to see the individual steps.
+
+The preview uses in-memory examples. Settings, server operations, usage resets and upgrades have no external effects.
+Some dialogs are visual samples, so their action buttons may dismiss them or advance to another example.
+
+## Development commands
+
 | Command | Purpose |
 | --- | --- |
 | `just check` | Run workspace tests, lint, formatting checks, and the app build on macOS |

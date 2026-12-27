@@ -25,7 +25,7 @@ pub struct Links {
 }
 
 impl Links {
-    pub fn new(desktop: &Rc<Desktop>, pane: &str) -> Rc<Self> {
+    pub fn new(desktop: Weak<Desktop>, pane: &str) -> Rc<Self> {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         row.set_valign(gtk::Align::Center);
         let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -51,13 +51,18 @@ impl Links {
             overflow,
             list,
             pane: pane.into(),
-            desktop: Rc::downgrade(desktop),
+            desktop,
             links: Default::default(),
             visible: Default::default(),
             count: Cell::new(0),
             width: Cell::new(0),
             progress: Cell::new(false),
         })
+    }
+    pub(super) fn show_overflow(&self) {
+        if self.overflow.is_mapped() {
+            self.overflow.popup();
+        }
     }
     pub fn resize(self: &Rc<Self>, width: i32) {
         if self.width.replace(width) != width && !self.links.borrow().is_empty() {
@@ -79,8 +84,9 @@ impl Links {
     }
     fn layout(self: &Rc<Self>, changed: bool) {
         let links = self.links.borrow();
-        let reserve = if self.progress.get() && self.width.get() >= 360 {
-            340
+        let reserve = if self.progress.get() && self.width.get() >= crate::progress::MIN_PANE_WIDTH
+        {
+            404
         } else {
             200
         };
@@ -146,6 +152,10 @@ impl Links {
     fn button(self: &Rc<Self>, id: &str) -> gtk::Button {
         let button = gtk::Button::builder().focus_on_click(false).build();
         button.add_css_class("jam-preview-chip");
+        if self.desktop.upgrade().is_none() {
+            button.set_tooltip_text(Some("Links stay inside UI debug mode"));
+            return button;
+        }
         let id = id.to_string();
         button.connect_clicked(glib::clone!(
             #[weak(rename_to=this)]

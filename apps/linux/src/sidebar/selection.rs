@@ -36,6 +36,7 @@ impl Sidebar {
                 !row.coordinator
                     && !row.id.starts_with("machine:")
                     && !row.id.starts_with("repository:")
+                    && self.connected(jam_client::endpoint::of(&row.id))
             })
             .map(|row| row.id.clone())
             .collect()
