@@ -2540,8 +2540,6 @@
       "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
     },
     {
-      "revision": "ee08c64e0ddba5dc1dbbe018762c3e510b599d1d",
-      "driver_revision": "ee08c64e0ddba5dc1dbbe018762c3e510b599d1d",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2549,7 +2547,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": false,
+      "sheet": true,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -2558,7 +2556,7 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "dad30cba38e88b463453ffa7ac0ce25328780918532870e3cc05ce3b04f220e7",
+      "sha256": "bca483f54bf0aaa0a14f5917a9d235d68104636367e0adab022e412a8e5c184f",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2571,7 +2569,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "revision": "f75d019362aa0a3030743ca5020d6436573fcb14",
+      "driver_revision": "f75d019362aa0a3030743ca5020d6436573fcb14"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",

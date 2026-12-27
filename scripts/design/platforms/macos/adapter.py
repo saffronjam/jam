@@ -149,6 +149,9 @@ class Adapter:
 
 
 def reference_case(case, revision=None):
+    # The pinned macOS release presented preparation errors in a toast.
+    if revision == RELEASE["commit"] and case["id"] == "upgrades.error":
+        return dict(case, sheet=False)
     if revision != RELEASE["commit"] and case["actions"] and case["actions"][0].split()[0] == "find":
         return dict(case, source="native")
     return case
