@@ -3771,14 +3771,17 @@ struct WorktreeListFixture: View {
       if let drag = view as? PaneHeaderDragView { return [drag.convert(drag.bounds, to: nil)] }
       return view.subviews.flatMap(dragRects).sorted { $0.minX < $1.minX }
     }
+    // The 128-point track has 5 points of hit padding and 8 points of header spacing per side.
+    let aggregateGap: CGFloat = 128 + 2 * (5 + 8)
     func gap() -> CGFloat? {
       let rects = dragRects(host)
       guard rects.count == 2 else { return nil }
       return rects[1].minX - rects[0].maxX
     }
     func clickBar() {
-      let drag = dragRects(host)[0]
-      let point = NSPoint(x: drag.maxX + 80, y: drag.midY)
+      // Single-step progress adds a label before the track. Anchor to its trailing edge.
+      let drag = dragRects(host)[1]
+      let point = NSPoint(x: drag.minX - aggregateGap / 2, y: drag.midY)
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         window.sendEvent(
           NSEvent.mouseEvent(
@@ -3789,7 +3792,7 @@ struct WorktreeListFixture: View {
     }
     try wait("progress fits between the pane name and drag space") {
       guard let width = gap() else { return false }
-      return (128...152).contains(width) && dragRects(host)[0].maxX < host.bounds.width / 2
+      return abs(width - aggregateGap) <= 1 && dragRects(host)[0].maxX < host.bounds.width / 2
     }
     assert(PaneProgress(steps: store.panes[id]!.progress).average == 60)
     let existing = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
