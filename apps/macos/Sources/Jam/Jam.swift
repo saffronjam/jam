@@ -1508,6 +1508,10 @@ struct ContentView: View {
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if let creation = store.workspaceCreations[store.selected] {
+        // A transport failure must leave Dismiss and Retry visible during reconnection.
+        WorkspaceCreationView(creation: creation).environmentObject(store)
+          .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
       } else if store.isLoadingSelectedRemote {
         ProgressView("Connecting to \(selectedMachineName)…")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1542,9 +1546,6 @@ struct ContentView: View {
           } else {
             if store.surface == .coordinator, let coordinator = store.current?.coordinator {
               PaneCard(id: coordinator.pane).padding(5)
-            } else if let creation = store.workspaceCreations[store.selected] {
-              WorkspaceCreationView(creation: creation).environmentObject(store)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity)
             } else if let t = store.currentTab {
               GeometryReader { geometry in
                 let viewport = CGSize(

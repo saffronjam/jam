@@ -2428,7 +2428,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the opening message names Atlas while the previous tab is cleared.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the opening message names Atlas while the previous tab is cleared.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nKeep the selected worktree creation screen visible during a remote outage. Check Dismiss and disabled Retry."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2456,7 +2456,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the checkout error, workspace name and Retry action.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the checkout error, workspace name and Retry action.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nKeep the selected worktree creation screen visible during a remote outage. Check Dismiss and disabled Retry."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
