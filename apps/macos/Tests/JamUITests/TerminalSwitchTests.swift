@@ -3107,24 +3107,33 @@ struct WorktreeListFixture: View {
     assert(!machine.connectionAttempt && machine.offline)
     let selected = store.selected
     let selection = outline.selectedRowIndexes
-    let point = NSPoint(x: outline.rect(ofRow: row).midX, y: outline.rect(ofRow: row).midY)
-    let click = NSEvent.mouseEvent(
-      with: .leftMouseDown, location: outline.convert(point, to: nil), modifierFlags: [],
-      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-      context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    func clickRow(_ index: Int) {
+      let rect = outline.rect(ofRow: index)
+      let point = NSPoint(x: rect.midX, y: rect.midY)
+      let click = NSEvent.mouseEvent(
+        with: .leftMouseDown, location: outline.convert(point, to: nil), modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+      outline.mouseDown(with: click)
+    }
     let generation = store.remoteConnectionGenerations[remote, default: 0]
-    outline.mouseDown(with: click)
-    assert(
-      store.remoteConnecting.contains(remote),
-      "Clicking an offline machine must immediately reconnect")
-    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    clickRow(row)
+    clickRow(outline.row(forItem: cached))
+    assert(store.pausedRemotes.contains(remote) && !store.remoteConnecting.contains(remote))
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation)
     assert(
       store.selected == selected && outline.selectedRowIndexes == selection,
-      "A reconnect click must not select the machine")
-    outline.mouseDown(with: click)
-    assert(
-      store.remoteConnectionGenerations[remote, default: 0] == generation + 1,
-      "Repeated clicks must not start duplicate attempts")
+      "An offline heading and its cached workspace must leave selection unchanged")
+
+    let menu = store.machineMenu(remote)
+    assert(menu.item(withTitle: "Reconnect")?.isEnabled == true)
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Reconnect"))
+    assert(store.remoteConnecting.contains(remote))
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    assert(store.machineMenu(remote).item(withTitle: "Reconnect")?.isEnabled == false)
+    clickRow(row)
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    assert(store.selected == selected && outline.selectedRowIndexes == selection)
     // Invalidate this fake remote's asynchronous completion before continuing.
     store.remoteConnectionGenerations[remote, default: 0] &+= 1
     store.remoteConnecting.remove(remote)
