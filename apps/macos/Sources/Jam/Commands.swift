@@ -94,6 +94,10 @@ extension Store {
     _ workspace: String, tab: String? = nil, pane: String? = nil,
     surface: WorkspaceSurface = .terminals
   ) {
+    if isUIPreview {
+      if let tab { uiDebug?.options.selectTab(tab) }
+      return
+    }
     if self.surface == .terminals
       && (selections[selected]?.0 != self.tab || selections[selected]?.1 != focus)
     {

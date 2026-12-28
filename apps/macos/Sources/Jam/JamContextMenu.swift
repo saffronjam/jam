@@ -62,7 +62,7 @@ final class JamContextMenu {
       items = next.items.filter { !$0.isHidden }
       selected = items.indices.first { items[$0].title == selectedTitle && enabled($0) }
     }
-    func height(_ item: NSMenuItem) -> CGFloat { item.isSeparatorItem ? 9 : 26 }
+    func height(_ item: NSMenuItem) -> CGFloat { item.isSeparatorItem ? 9 : 30 }
   }
 
   private init(menu: NSMenu, owner: NSWindow, theme: JamTheme) {
@@ -162,7 +162,7 @@ final class JamContextMenu {
           level.items.reduce(CGFloat.zero) { w, item in
             max(
               w,
-              ceil((item.title as NSString).size(withAttributes: [.font: font]).width) + 71
+              ceil((item.title as NSString).size(withAttributes: [.font: font]).width) + 77
                 + secondColumn)
           })))
     let height = min(screen.height, level.items.reduce(CGFloat(12)) { $0 + level.height($1) })
@@ -267,7 +267,7 @@ final class JamContextMenu {
   }
 }
 
-private struct MenuSurface: View {
+struct MenuSurface: View {
   @ObservedObject var level: JamContextMenu.Level
   let theme: JamTheme
   let hover: (Int) -> Void
@@ -305,7 +305,7 @@ private struct MenuSurface: View {
                   if item.hasSubmenu {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                   }
-                }.padding(.horizontal, 7).frame(height: level.height(item))
+                }.padding(.horizontal, 10).frame(height: level.height(item))
                   .background(
                     RoundedRectangle(cornerRadius: 5).fill(
                       level.selectedItem === item

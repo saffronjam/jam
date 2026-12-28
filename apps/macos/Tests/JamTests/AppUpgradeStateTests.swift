@@ -37,21 +37,31 @@ struct AppUpgradeStateTests {
     let decoded = try JSONDecoder().decode(AppUpgradeStage.self, from: data)
     assert(decoded.plan.targets[0].sessions == sessions)
     assert(decoded.plan.targets[1].sessions.isEmpty && decoded.plan.targets[1].version == nil)
-    let encoded =
-      try JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as! [String: Any]
+    // Compare canonical JSON so Foundation's Swift/Objective-C bridging
+    // of nested dictionaries and null values cannot affect the result.
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
+    let expected = try JSONSerialization.data(withJSONObject: fixture, options: options)
+    let expectedPlan = try JSONSerialization.data(
+      withJSONObject: fixture["plan"]!, options: options)
+    let encoded = try encoder.encode(decoded)
+    let encodedPlan = try encoder.encode(decoded.plan)
+    assert(encoded == expected, "The stage must preserve every core field")
     assert(
-      NSDictionary(dictionary: fixture).isEqual(to: encoded),
-      "Stage and plan must preserve every core field, including session generations and a null version"
-    )
-    let encodedPlan =
-      try JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded.plan)) as! [String: Any]
-    assert(NSDictionary(dictionary: fixture["plan"] as! [String: Any]).isEqual(to: encodedPlan))
+      encodedPlan == expectedPlan, "The plan must preserve session generations and a null version")
     print(
       "Upgrade plan round trip passed: live session generations, empty target maps, nullable versions, assets, offline machines, and app PIDs."
     )
   }
 
   static func run() throws {
+    assert(upgradeFailureMessage("download: http status: 503").contains("temporarily unavailable"))
+    assert(
+      upgradeFailureMessage("Downloaded asset checksum differs from signed manifest").contains(
+        "signed release"))
+    let diagnostic = "archive: could not read local metadata"
+    assert(upgradeFailureMessage(diagnostic) == diagnostic)
     try stageRoundTrip()
     assert(
       AppReleaseNotes.url(version: "0.0.3")?.absoluteString

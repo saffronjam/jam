@@ -3,6 +3,25 @@ import Foundation
 /// Native failures have an error-only envelope. A successful status response
 /// also carries an error diagnostic; its phase must reach the progress reader.
 struct ServerActionRequired: Error { let endpoint: String }
+func upgradeFailureMessage(_ error: String) -> String {
+  let message = error.trimmingCharacters(in: .whitespacesAndNewlines)
+  if message.contains("Downloaded asset checksum differs from signed manifest")
+    || message.contains("Downloaded asset size differs from signed manifest")
+  {
+    return "The downloaded update doesn’t match the signed release."
+  }
+  if message.contains("Release signature verification failed") {
+    return "Jam couldn’t verify the update’s signature."
+  }
+  if message.contains("http status: 503") {
+    return "The update server is temporarily unavailable. Try again later."
+  }
+  if message.contains("No space left on device") {
+    return "There isn’t enough disk space for the update. Free up some space and try again."
+  }
+  return message.isEmpty ? "The updater stopped without reporting an error." : message
+}
+
 enum AppUpgradeResponse {
   static func validate(_ data: Data, action: String) throws -> Data {
     if let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],

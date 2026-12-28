@@ -322,7 +322,9 @@ private enum OfflineReplies {
     switch mode {
     case "available": u.available = release
     case "notice": u.showCurrentVersionNotice("0.0.17")
-    case "error": u.error = "Could not verify the downloaded update."
+    case "error":
+      u.error = "Downloaded asset checksum differs from signed manifest"
+      u.showSheet = true
     case "staging", "applying":
       u.phase = mode == "staging" ? .staging : .applying
       u.showSheet = true

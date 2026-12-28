@@ -24,26 +24,21 @@
 +include!("design_scene.rs");
 --- a/apps/linux/src/machines.rs
 +++ b/apps/linux/src/machines.rs
-@@ -8,7 +8,7 @@
-     time::Duration,
+@@ -9,5 +9,5 @@
  };
  mod inspection;
 -mod management;
 +pub(crate) mod management;
  
- fn os_icon(platform: &str, distro: &str) -> String {
-     let name = match (platform, distro) {
-@@ -284,7 +284,7 @@
-     }
+ #[derive(Clone, Copy)]
+@@ -454,5 +454,5 @@
  
      pub fn connect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
 -        self.watch_server(desktop);
 +        // Capture supplies machine status and capabilities before the first frame.
          if let Some(button) = &self.open_details {
              button.connect_clicked(glib::clone!(
-                 #[weak(rename_to=machine)]
-@@ -357,6 +357,10 @@
-             }
+@@ -527,4 +527,8 @@
          ));
          self.context(desktop, &self.row);
 +        if std::env::var_os("DESIGN_SCENE").is_some() {
@@ -52,18 +47,14 @@
 +        }
          let weak = Rc::downgrade(desktop);
          let machine = Rc::downgrade(self);
-         let mut usage_wakeup = desktop.usage.poll_wakeup(&self.endpoint);
-@@ -608,7 +612,7 @@
-         ));
-         row.add_controller(menu);
+@@ -788,5 +792,5 @@
      }
+
 -    fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
 +    pub(crate) fn inspect(self: &Rc<Self>, desktop: &Rc<Desktop>) {
          if let Some((dialog, _)) = self.details.borrow().as_ref() {
              dialog.present(Some(&desktop.view));
-             return;
-@@ -755,3 +759,5 @@
-     ));
+@@ -948,2 +952,4 @@
      dialog.present(Some(&desktop.view));
  }
 +
@@ -125,24 +116,20 @@
              .and_then(|m| m.inspection.borrow().clone())
 --- a/apps/linux/src/sidebar.rs
 +++ b/apps/linux/src/sidebar.rs
-@@ -39,7 +39,7 @@
- pub struct Sidebar {
+@@ -44,5 +44,5 @@
      desktop: std::cell::OnceCell<std::rc::Weak<Desktop>>,
      pub(super) local: Rc<crate::machines::Machine>,
 -    remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
 +    pub(crate) remotes: RefCell<std::collections::BTreeMap<String, Rc<crate::machines::Machine>>>,
      pub view: adw::ToolbarView,
      pub footer: gtk::Box,
-     machines: gtk::Box,
-@@ -55,7 +55,7 @@
-     indicators: RefCell<HashMap<String, gtk::Stack>>,
+@@ -58,5 +58,5 @@
      operations: RefCell<HashMap<String, String>>,
      workspace_icons: RefCell<HashMap<String, gtk::Stack>>,
 -    titles: RefCell<HashMap<String, WorkspaceTitle>>,
 +    pub(crate) titles: RefCell<HashMap<String, WorkspaceTitle>>,
  }
  
- impl Sidebar {
 --- a/apps/linux/src/coordinator.rs
 +++ b/apps/linux/src/coordinator.rs
 @@ -253,7 +253,7 @@
@@ -156,16 +143,13 @@
          .content_width(550)
 --- a/apps/linux/src/updates.rs
 +++ b/apps/linux/src/updates.rs
-@@ -17,6 +17,7 @@
- 
+@@ -18,4 +18,5 @@
  impl Prepared {
      fn download(release: &Release) -> Result<Self> {
 +        if std::env::var_os("DESIGN_SCENE").is_some() { return design_download(release); }
          let staged = upgrade::stage_for_app(release)?;
          let plan = upgrade::plan(&staged)?;
-         Ok(Self {
-@@ -26,6 +27,10 @@
-     }
+@@ -27,4 +28,8 @@
  
      fn apply(self) -> Result<PathBuf> {
 +        if std::env::var_os("DESIGN_SCENE").is_some() {
@@ -174,18 +158,14 @@
 +        }
          let current = upgrade::plan(&self.stage)?;
          anyhow::ensure!(
-             serde_json::to_value(&self.plan)? == serde_json::to_value(current)?,
-@@ -113,7 +118,7 @@
-             view,
+@@ -269,5 +274,5 @@
              chip,
              options,
 -            managed: upgrade::appimage::current().is_some()
 +            managed: std::env::var_os("DESIGN_SCENE").is_some() || upgrade::appimage::current().is_some()
                  || upgrade::managed_installation().is_ok(),
              automatic: Cell::new(true),
-             checking: Default::default(),
-@@ -766,3 +771,5 @@
-         });
+@@ -905,2 +910,4 @@
      }
  }
 +

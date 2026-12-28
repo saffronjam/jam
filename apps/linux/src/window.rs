@@ -74,6 +74,7 @@ pub(super) struct Desktop {
     pub(super) palette: crate::palette::Palette,
     pub(super) sidebar: crate::sidebar::Sidebar,
     pub(super) view: adw::ToolbarView,
+    pub(super) pages: gtk::Stack,
     pub(super) creations: crate::creation::Creations,
     tabs: gtk::Stack,
     strip: RefCell<crate::tabs::Strip>,
@@ -143,6 +144,14 @@ fn animate_drawer(split: &gtk::Paned, opening: bool, generation: &Rc<Cell<u64>>)
     );
 }
 
+pub(super) fn workspace_header(toggle: &gtk::ToggleButton) -> adw::HeaderBar {
+    let header = adw::HeaderBar::new();
+    header.set_decoration_layout(Some(":minimize,maximize,close"));
+    header.set_title_widget(Some(&gtk::Box::new(Orientation::Horizontal, 0)));
+    header.pack_start(toggle);
+    header
+}
+
 pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
@@ -152,9 +161,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         .default_width(960)
         .default_height(620)
         .build();
-    let header = adw::HeaderBar::new();
-    header.set_title_widget(Some(&gtk::Box::new(Orientation::Horizontal, 0)));
-
+    let sidebar = crate::sidebar::Sidebar::new();
+    let header = workspace_header(&sidebar.toggle);
     let updates = crate::updates::Updates::new();
     header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
@@ -177,7 +185,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
 
     let config_error = adw::Banner::new("Could not load settings");
     view.add_top_bar(&config_error);
-    let sidebar = crate::sidebar::Sidebar::new();
     let sidebar_host = gtk::Overlay::new();
     sidebar_host.set_child(Some(&sidebar.view));
     let divider = gtk::Box::new(Orientation::Vertical, 0);
@@ -274,26 +281,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         }
     });
     columns.add_controller(drag);
-    let toggle = gtk::ToggleButton::builder()
-        .icon_name("sidebar-show-symbolic")
-        .tooltip_text("Show Sidebar")
-        .build();
-    columns
-        .bind_property("show-sidebar", &toggle, "active")
-        .bidirectional()
-        .sync_create()
-        .build();
-    columns
-        .bind_property("show-sidebar", &toggle, "visible")
-        .invert_boolean()
-        .sync_create()
-        .build();
-    columns
-        .bind_property("show-sidebar", &sidebar.toggle, "active")
-        .bidirectional()
-        .sync_create()
-        .build();
-    header.pack_start(&toggle);
+    sidebar.bind_toggle(&columns);
     header.pack_start(&tabs);
     // Collapse to an overlay on small windows; keep the terminal reachable.
     let breakpoint =
@@ -302,10 +290,11 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     breakpoint.add_setter(&columns, "show-sidebar", Some(&false.to_value()));
     window.add_breakpoint(breakpoint);
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&columns));
+    let pages = crate::ui_debug::host(&window, &columns);
+    overlay.set_child(Some(&pages));
     overlay.add_overlay(&size);
     let notifications =
-        crate::notifications::Notifications::install(&window, &detail, &detail_size);
+        crate::notifications::Notifications::install(Some(&window), &detail, &detail_size);
     window.set_content(Some(&overlay));
     let (session, mut events) = Session::open(directory.clone(), daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
@@ -344,6 +333,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         pending_tab: Default::default(),
         tab_buttons: Default::default(),
         view,
+        pages,
         tabs,
         strip: RefCell::new(strip),
         notifications,
@@ -396,6 +386,29 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                     .borrow_mut()
                     .insert(desktop.tab.borrow().clone(), id.to_owned());
                 desktop.pane_status(Some(id));
+                // Refresh the focused split immediately, even when the daemon's
+                // next layout snapshot has not arrived yet.
+                let layout = desktop.layout.borrow();
+                if let Some(workspace) = layout
+                    .workspaces
+                    .iter()
+                    .find(|w| w.id == *desktop.workspace.borrow())
+                    && let Some(tab) = workspace
+                        .tabs
+                        .iter()
+                        .find(|t| t.id == *desktop.tab.borrow() && t.root.contains(id))
+                    && let Some((_, _, button)) = desktop
+                        .tab_buttons
+                        .borrow()
+                        .iter()
+                        .find(|(key, _, _)| *key == tab.id)
+                {
+                    let provider = crate::activity::tab_provider(tab, &layout, Some(id));
+                    crate::tabs::set_symbol(button, provider, true);
+                    if workspace.linked_checkout {
+                        desktop.sidebar.worktree_symbol(&workspace.id, provider);
+                    }
+                }
             }
         }
     ));
@@ -521,7 +534,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         glib::Propagation::Proceed,
         move |_, key, _, state| {
             let focus = gtk::prelude::RootExt::focus(&window);
-            if window.visible_dialog().is_some()
+            if crate::ui_debug::active(&desktop.pages)
+                || window.visible_dialog().is_some()
                 || focus.is_some_and(|w| {
                     w.is::<gtk::Editable>()
                         || w.is::<TerminalPane>()
@@ -626,6 +640,19 @@ fn watch_layout(desktop: &Rc<Desktop>) -> Option<gio::FileMonitor> {
 }
 
 impl Desktop {
+    pub(super) fn update_machine_availability(&self, endpoint: &str) {
+        self.sidebar.update_activity(&self.layout.borrow());
+        if !endpoint.is_empty()
+            && !self.sidebar.connected(endpoint)
+            && jam_client::endpoint::of(&self.workspace.borrow()) == endpoint
+            && self.creations.selected().is_empty()
+            && let Some(machine) = self.sidebar.machine(endpoint)
+        {
+            self.rendered.take();
+            self.view.set_content(Some(machine.unavailable()));
+        }
+    }
+
     pub(super) fn set_machine_connected(&self, endpoint: &str, connected: bool) {
         if endpoint.is_empty() {
             return;
@@ -633,7 +660,7 @@ impl Desktop {
         if !connected {
             self.invalidate_drags(endpoint);
         }
-        self.sidebar.update_activity(&self.layout.borrow());
+        self.update_machine_availability(endpoint);
         self.creations.set_machine_connected(endpoint, connected);
         for (id, pane) in self.panes.borrow().iter() {
             if jam_client::endpoint::of(id) == endpoint {
@@ -1085,6 +1112,9 @@ impl Desktop {
         }
     }
     pub(super) fn command(self: &Rc<Self>, name: &str) {
+        if crate::ui_debug::active(&self.pages) {
+            return;
+        }
         match name {
             "find" => self.find.open(self),
             "find_next" => self.find.step(1),
@@ -1092,16 +1122,11 @@ impl Desktop {
             "settings" => {
                 if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
                     let weak = Rc::downgrade(self);
-                    if let Err(e) = crate::settings::open(
-                        &window,
-                        &self.workspace.borrow(),
-                        self,
-                        move |cfg, warm| {
-                            if let Some(d) = weak.upgrade() {
-                                d.apply_config(cfg, warm);
-                            }
-                        },
-                    ) {
+                    if let Err(e) = crate::settings::open(&window, self, move |cfg, warm| {
+                        if let Some(d) = weak.upgrade() {
+                            d.apply_config(cfg, warm);
+                        }
+                    }) {
                         self.error(&format!("Could not load settings: {e}"));
                     }
                 }
@@ -1348,10 +1373,7 @@ impl Desktop {
             button.remove_css_class("raised");
             button.add_css_class("flat");
         }
-        let title = (1..)
-            .map(|n| format!("Tab {n}"))
-            .find(|name| !labels.iter().any(|(_, s, _)| s == name))
-            .unwrap();
+        let title = crate::tabs::next_name(labels.iter().map(|(_, name, _)| name.as_str()));
         let strip = self.strip.borrow();
         let row = &strip.row;
         let button = crate::tabs::mount(row, &title, true);
@@ -1514,6 +1536,11 @@ impl Desktop {
         }
         let layout = self.layout.borrow();
         let current = self.workspace.borrow().clone();
+        if let Selection::Workspace(id) | Selection::Pane(id) | Selection::Tab(id) = &target
+            && !self.sidebar.connected(jam_client::endpoint::of(id))
+        {
+            return;
+        }
         let workspace = layout
             .workspaces
             .iter()
@@ -1533,7 +1560,10 @@ impl Desktop {
                         .iter()
                         .find(|w| jam_client::endpoint::of(&w.id) == endpoint)
                 } else {
-                    layout.workspaces.first()
+                    layout
+                        .workspaces
+                        .iter()
+                        .find(|w| self.sidebar.connected(jam_client::endpoint::of(&w.id)))
                 }
             });
         let Some(w) = workspace else {
@@ -1650,6 +1680,14 @@ impl Desktop {
         self.tab
             .replace(tab.map(|t| t.id.clone()).unwrap_or_default());
         self.update_strip(Some(w));
+        let endpoint = jam_client::endpoint::of(&w.id);
+        if !self.sidebar.connected(endpoint)
+            && let Some(machine) = self.sidebar.machine(endpoint)
+        {
+            self.rendered.take();
+            self.view.set_content(Some(machine.unavailable()));
+            return;
+        }
         let focused = self
             .focus
             .borrow()
@@ -1748,7 +1786,7 @@ impl Desktop {
         }
         for pane in &layout.panes {
             if let Some(card) = self.cards.borrow().get(&pane.id) {
-                card.update(self, pane);
+                card.update(Some(self), pane);
             }
         }
         if self
@@ -1979,36 +2017,20 @@ impl Desktop {
         let selected = self.tab.borrow();
         for ((id, name, button), tab) in buttons.iter_mut().zip(tabs) {
             self.tints.apply(button, tab.tint.as_deref());
-            if name != &tab.name {
-                if let Some(label) = button
-                    .child()
-                    .and_then(|c| c.last_child())
-                    .and_downcast::<gtk::Label>()
-                {
-                    label.set_text(&tab.name);
-                }
-                button.set_tooltip_text(Some(&tab.name));
-                button.update_property(&[gtk::accessible::Property::Label(&tab.name)]);
-                name.clone_from(&tab.name);
-            }
-            if let Some(indicator) = button
-                .child()
-                .and_then(|c| c.first_child())
-                .and_downcast::<gtk::Stack>()
-            {
-                crate::activity::update(
-                    &indicator,
-                    crate::activity::Status::tab(tab, &self.layout.borrow()),
-                );
-            }
-            if id == &*selected && !button.has_css_class("raised") {
-                button.remove_css_class("flat");
-                button.add_css_class("raised");
-                crate::tabs::reveal(button, &row);
-            } else if id != &*selected && !button.has_css_class("flat") {
-                button.remove_css_class("raised");
-                button.add_css_class("flat");
-            }
+            crate::tabs::update(
+                &row,
+                button,
+                name,
+                tab,
+                id == &*selected,
+                &self.layout.borrow(),
+                self.focus
+                    .borrow()
+                    .get(id)
+                    .map(String::as_str)
+                    .filter(|id| tab.root.contains(id))
+                    .or_else(|| workspace.and_then(|w| w.active_pane.as_deref())),
+            );
         }
     }
 
@@ -2455,7 +2477,7 @@ fn build(
     if let Node::Leaf(id) = root
         && let Some(pane) = desktop.layout.borrow().panes.iter().find(|p| &p.id == id)
     {
-        let card = crate::pane_card::PaneCard::new(desktop, pane, &content);
+        let card = crate::pane_card::PaneCard::new(Some(desktop), pane, &content);
         let frame = card.view.clone();
         desktop.cards.borrow_mut().insert(id.clone(), card);
         return Ok(frame.upcast());

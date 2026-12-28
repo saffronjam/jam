@@ -35,14 +35,116 @@ impl Prepared {
     }
 }
 
+pub(super) struct VersionRow {
+    pub check: gtk::Button,
+    pub feedback: gtk::Stack,
+    pub upgrade: gtk::Button,
+    available: gtk::Label,
+    actions: gtk::Stack,
+}
+
+impl VersionRow {
+    pub fn set_release(&self, version: Option<&str>) {
+        if let Some(version) = version {
+            self.available.set_label(&format!("{version} is available"));
+            self.actions.set_visible_child_name("upgrade");
+        } else {
+            self.actions.set_visible_child_name("check");
+        }
+    }
+}
+
+/// Keep both actions in one fixed-height row and crossfade the whole suffix.
+/// A new check cancels the previous success timeout, including in the preview.
+pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
+    let version = adw::ActionRow::builder()
+        .title(jam_core::RELEASE_VERSION)
+        .css_classes(["jam-settings-update"])
+        .build();
+    let check = gtk::Button::with_label("Check for Updates…");
+    check.set_valign(gtk::Align::Center);
+    let inline = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(180)
+        .hhomogeneous(true)
+        .vhomogeneous(true)
+        .valign(gtk::Align::Center)
+        .build();
+    let spinner = gtk::Spinner::builder()
+        .spinning(true)
+        .halign(gtk::Align::End)
+        .build();
+    let current = gtk::Label::new(Some("Up to date"));
+    current.add_css_class("dim-label");
+    inline.add_named(&gtk::Box::new(Orientation::Horizontal, 0), Some("idle"));
+    inline.add_named(&spinner, Some("checking"));
+    inline.add_named(&current, Some("current"));
+    let controls = gtk::Box::new(Orientation::Horizontal, 6);
+    controls.append(&inline);
+    controls.append(&check);
+    controls.set_halign(gtk::Align::End);
+    let upgrade = gtk::Button::with_label("Upgrade…");
+    upgrade.set_valign(gtk::Align::Center);
+    let available = gtk::Label::new(None);
+    available.add_css_class("dim-label");
+    let offer = gtk::Box::new(Orientation::Horizontal, 6);
+    offer.set_halign(gtk::Align::End);
+    offer.append(&available);
+    offer.append(&upgrade);
+    let actions = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(180)
+        .build();
+    actions.add_named(&controls, Some("check"));
+    actions.add_named(&offer, Some("upgrade"));
+    version.add_suffix(&actions);
+    group.add(&version);
+    let timer: Rc<Cell<Option<glib::SourceId>>> = Rc::default();
+    inline.connect_visible_child_name_notify(move |stack| {
+        if let Some(timer) = timer.take() {
+            timer.remove();
+        }
+        if stack.visible_child_name().as_deref() == Some("current") {
+            timer.set(Some(glib::timeout_add_local_once(
+                Duration::from_secs(3),
+                glib::clone!(
+                    #[weak]
+                    stack,
+                    #[strong]
+                    timer,
+                    move || {
+                        timer.take();
+                        stack.set_visible_child_name("idle");
+                    }
+                ),
+            )));
+        }
+    });
+    VersionRow {
+        check,
+        feedback: inline,
+        upgrade,
+        available,
+        actions,
+    }
+}
+
+pub(super) fn upgrade_spinner() -> gtk::Spinner {
+    gtk::Spinner::builder()
+        .spinning(true)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
+        .vexpand(true)
+        .width_request(24)
+        .height_request(24)
+        .build()
+}
+
 struct Settings {
-    feedback: glib::WeakRef<gtk::Stack>,
-    release_row: glib::WeakRef<gtk::Box>,
-    status: glib::WeakRef<gtk::Label>,
-    check: glib::WeakRef<gtk::Button>,
-    upgrade: glib::WeakRef<gtk::Button>,
-    recover: glib::WeakRef<gtk::Button>,
-    error: glib::WeakRef<gtk::Expander>,
+    row: VersionRow,
+    status: gtk::Label,
+    recover: gtk::Button,
+    error: gtk::Expander,
 }
 
 pub struct Updates {
@@ -52,7 +154,6 @@ pub struct Updates {
     managed: bool,
     automatic: Cell<bool>,
     checking: Cell<bool>,
-    check_generation: Cell<u64>,
     release: RefCell<Option<Release>>,
     required: RefCell<std::collections::BTreeMap<String, String>>,
     skipped: RefCell<String>,
@@ -90,6 +191,97 @@ fn show_error(details: &gtk::Expander, error: &str) {
     details.set_visible(!error.is_empty());
 }
 
+pub(super) const FAILED_TITLE: &str = "Failed to upgrade";
+
+fn failure_message(error: &str) -> &str {
+    let message = error.trim();
+    if message.contains("Downloaded asset checksum differs from signed manifest")
+        || message.contains("Downloaded asset size differs from signed manifest")
+    {
+        "The downloaded update doesn’t match the signed release."
+    } else if message.contains("Release signature verification failed") {
+        "Jam couldn’t verify the update’s signature."
+    } else if message.contains("http status: 503") {
+        "The update server is temporarily unavailable. Try again later."
+    } else if message.contains("No space left on device") {
+        "There isn’t enough disk space for the update. Free up some space and try again."
+    } else if message.is_empty() {
+        "The updater stopped without reporting an error."
+    } else {
+        message
+    }
+}
+
+pub(super) fn failure_body(error: &str) -> gtk::Label {
+    let message = failure_message(error);
+    let label = text(message);
+    label.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    label.set_max_width_chars(55);
+    label.set_selectable(true);
+    if message != error.trim() {
+        label.set_tooltip_text(Some(error));
+    }
+    label
+}
+
+fn failed(dialog: &adw::Dialog, body: &gtk::Box, button: &gtk::Button, error: &str) {
+    dialog.set_title(FAILED_TITLE);
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height(260)
+        .child(&failure_body(error))
+        .build();
+    body.append(&scroll);
+    button.set_label("Retry");
+    button.set_sensitive(true);
+}
+
+pub(super) const READY_TITLE: &str = "Upgrade finished";
+pub(super) const STAGING_TITLE: &str = "Downloading and verifying the update…";
+pub(super) const APPLYING_TITLE: &str = "Installing the update and restarting Jam…";
+
+pub(super) fn completed(version: &str) -> String {
+    format!("Upgraded to {version}")
+}
+
+pub(super) fn consent<'a>(
+    body: &gtk::Box,
+    targets: impl IntoIterator<Item = (&'a str, usize)>,
+    offline: &[String],
+) {
+    body.append(&text(
+        "Jam needs to restart to finish the upgrade. All work is preserved.",
+    ));
+    let grid = gtk::Grid::builder()
+        .row_spacing(6)
+        .column_spacing(24)
+        .margin_top(6)
+        .build();
+    for (row, (name, count)) in targets.into_iter().enumerate() {
+        let machine = text(name);
+        machine.set_max_width_chars(28);
+        machine.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        machine.add_css_class("dim-label");
+        let sessions = text(&format!(
+            "{count} session{}",
+            if count == 1 { "" } else { "s" }
+        ));
+        sessions.set_tooltip_text(Some("Running shell jobs may stop when Jam restarts."));
+        grid.attach(&machine, 0, row as i32, 1, 1);
+        grid.attach(&sessions, 1, row as i32, 1, 1);
+    }
+    if grid.first_child().is_some() {
+        body.append(&grid);
+    }
+    if !offline.is_empty() {
+        body.append(&text(&format!(
+            "Offline machines require separate confirmation: {}",
+            offline.join(", ")
+        )));
+    }
+}
+
 impl Updates {
     pub fn new() -> Rc<Self> {
         let view = gtk::Box::new(Orientation::Horizontal, 0);
@@ -117,7 +309,6 @@ impl Updates {
                 || upgrade::managed_installation().is_ok(),
             automatic: Cell::new(true),
             checking: Default::default(),
-            check_generation: Default::default(),
             release: Default::default(),
             required: Default::default(),
             skipped: RefCell::new(read_preference("skipped-upgrade-version")),
@@ -131,7 +322,7 @@ impl Updates {
         this.chip.connect_clicked(glib::clone!(
             #[weak]
             this,
-            move |b| this.prepare(b.upcast_ref())
+            move |_| this.prepare()
         ));
         skip.connect_clicked(glib::clone!(
             #[weak]
@@ -231,8 +422,6 @@ impl Updates {
         if self.checking.replace(true) {
             return;
         }
-        let generation = self.check_generation.get().wrapping_add(1);
-        self.check_generation.set(generation);
         self.error.take();
         self.refresh();
         glib::spawn_future_local(glib::clone!(
@@ -245,8 +434,8 @@ impl Updates {
                 match result {
                     Ok(Ok(found)) => {
                         let release = found.release.filter(|r| u.compatible(&r.version));
-                        let message = if let Some(r) = &release {
-                            format!("Jam {} is available", r.version)
+                        let message = if release.is_some() {
+                            String::new()
                         } else if let Some(v) = u.required.borrow().values().find(|v| {
                             jam_core::release_version::require_client_at_least(
                                 Some(v),
@@ -273,20 +462,6 @@ impl Updates {
                             }
                             if let Some(inline) = inline {
                                 inline.set_visible_child_name("current");
-                                glib::timeout_add_local_once(
-                                    Duration::from_secs(3),
-                                    glib::clone!(
-                                        #[weak]
-                                        u,
-                                        #[weak]
-                                        inline,
-                                        move || {
-                                            if u.check_generation.get() == generation {
-                                                inline.set_visible_child_name("idle");
-                                            }
-                                        }
-                                    ),
-                                );
                             }
                             String::new()
                         };
@@ -320,98 +495,72 @@ impl Updates {
         self.options.set_visible(show);
         self.view.set_visible(show);
         if let Some(rows) = self.settings.borrow().as_ref() {
-            if let Some(feedback) = rows.feedback.upgrade() {
-                if self.checking.get() {
-                    feedback.set_visible_child_name("checking");
-                } else if feedback.visible_child_name().as_deref() == Some("checking") {
-                    feedback.set_visible_child_name("idle");
-                }
+            let row = &rows.row;
+            if self.checking.get() {
+                row.feedback.set_visible_child_name("checking");
+            } else if row.feedback.visible_child_name().as_deref() == Some("checking") {
+                row.feedback.set_visible_child_name("idle");
             }
-            if let Some(label) = rows.status.upgrade() {
-                label.set_label(&self.message.borrow());
-            }
-            if let Some(row) = rows.release_row.upgrade() {
-                row.set_visible(release.is_some() || !self.message.borrow().is_empty());
-            }
-            if let Some(b) = rows.check.upgrade() {
-                b.set_sensitive(!self.checking.get());
-            }
-            if let Some(b) = rows.upgrade.upgrade() {
-                b.set_visible(release.is_some());
-                b.set_sensitive(
-                    self.managed && !self.checking.get() && self.dialog.borrow().is_none(),
-                );
-            }
-            if let Some(b) = rows.recover.upgrade() {
-                b.set_visible(self.recovery.borrow().is_some());
-            }
-            if let Some(e) = rows.error.upgrade() {
-                show_error(&e, &self.error.borrow());
-            }
+            row.set_release(release.as_ref().map(|r| r.version.as_str()));
+            row.check.set_sensitive(!self.checking.get());
+            row.upgrade.set_sensitive(
+                self.managed && !self.checking.get() && self.dialog.borrow().is_none(),
+            );
+            let message = self.message.borrow();
+            rows.status.set_label(&message);
+            rows.status.set_visible(!message.is_empty());
+            rows.recover.set_visible(self.recovery.borrow().is_some());
+            show_error(&rows.error, &self.error.borrow());
         }
     }
-    pub fn settings(self: &Rc<Self>, group: &adw::PreferencesGroup) {
-        let version = adw::ActionRow::builder()
-            .title(format!("Jam {}", jam_core::RELEASE_VERSION))
-            .build();
-        let check = gtk::Button::with_label("Check for Updates…");
-        check.set_valign(gtk::Align::Center);
-        let inline = gtk::Stack::builder()
-            .transition_type(gtk::StackTransitionType::Crossfade)
-            .transition_duration(140)
-            .valign(gtk::Align::Center)
-            .build();
-        let spinner = gtk::Spinner::builder()
-            .spinning(true)
-            .halign(gtk::Align::End)
-            .build();
-        let current = gtk::Label::new(Some("Up to date"));
-        current.add_css_class("dim-label");
-        inline.add_named(&gtk::Box::new(Orientation::Horizontal, 0), Some("idle"));
-        inline.add_named(&spinner, Some("checking"));
-        inline.add_named(&current, Some("current"));
-        let controls = gtk::Box::new(Orientation::Horizontal, 6);
-        controls.append(&inline);
-        controls.append(&check);
-        version.add_suffix(&controls);
-        group.add(&version);
+    pub fn settings(self: &Rc<Self>, group: &adw::PreferencesGroup, dialog: &adw::Dialog) {
+        let row = version_row(group);
         let status = text("");
-        let upgrade = gtk::Button::with_label("Upgrade…");
         let recover = gtk::Button::with_label("Recover Interrupted Upgrade…");
         let error = details();
-        let row = gtk::Box::new(Orientation::Horizontal, 6);
-        status.set_hexpand(true);
-        row.append(&status);
-        row.append(&upgrade);
-        group.add(&row);
+        group.add(&status);
         group.add(&error);
         group.add(&recover);
-        self.settings.replace(Some(Settings {
-            feedback: inline.downgrade(),
-            release_row: row.downgrade(),
-            status: status.downgrade(),
-            upgrade: upgrade.downgrade(),
-            recover: recover.downgrade(),
-            error: error.downgrade(),
-            check: check.downgrade(),
-        }));
-        check.connect_clicked(glib::clone!(
+        row.check.connect_clicked(glib::clone!(
+            #[weak(rename_to=u)]
+            self,
+            #[weak(rename_to=inline)]
+            row.feedback,
+            move |_| u.check_for(Some(inline.clone()), true)
+        ));
+        row.upgrade.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
             #[weak]
-            inline,
-            move |_| u.check_for(Some(inline.clone()), true)
-        ));
-        upgrade.connect_clicked(glib::clone!(
-            #[weak(rename_to=u)]
-            self,
-            move |b| u.prepare(b.upcast_ref())
+            dialog,
+            move |_| {
+                // Let Settings finish dismissing before presenting from the main window.
+                dialog.connect_closed(glib::clone!(
+                    #[weak]
+                    u,
+                    move |_| u.prepare()
+                ));
+                dialog.close();
+            }
         ));
         recover.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
             move |b| u.recovery_dialog(b.upcast_ref())
         ));
+        dialog.connect_closed(glib::clone!(
+            #[weak(rename_to=u)]
+            self,
+            move |_| {
+                u.settings.take();
+            }
+        ));
+        self.settings.replace(Some(Settings {
+            row,
+            status,
+            recover,
+            error,
+        }));
         self.refresh();
     }
     fn sheet(
@@ -479,27 +628,17 @@ impl Updates {
         d.present(Some(parent));
         Some((d, body, confirm))
     }
-    fn prepare(self: &Rc<Self>, parent: &gtk::Widget) {
-        let Some(release) = self.release.borrow().clone().filter(|_| self.managed) else {
+    fn prepare(self: &Rc<Self>) {
+        if !self.managed || self.release.borrow().is_none() {
+            return;
+        }
+        let Some((dialog, body, confirm)) =
+            self.sheet(STAGING_TITLE, "Upgrade and Restart", self.chip.upcast_ref())
+        else {
             return;
         };
-        let Some((dialog, body, confirm)) = self.sheet(
-            "Downloading and verifying the update…",
-            "Upgrade and Restart",
-            parent,
-        ) else {
-            return;
-        };
-        confirm.set_sensitive(false);
-        let spinner = gtk::Spinner::builder()
-            .spinning(true)
-            .halign(gtk::Align::Center)
-            .build();
-        body.append(&spinner);
-        let error = details();
-        body.append(&error);
         let prepared = Rc::new(RefCell::new(None::<Prepared>));
-        glib::spawn_future_local(glib::clone!(
+        let stage = glib::clone!(
             #[weak(rename_to=u)]
             self,
             #[weak]
@@ -507,106 +646,98 @@ impl Updates {
             #[weak]
             body,
             #[weak]
-            spinner,
-            #[weak]
-            error,
-            #[weak]
             confirm,
             #[strong]
             prepared,
-            async move {
-                let version = release.version.clone();
-                let result = gio::spawn_blocking(move || Prepared::download(&release)).await;
-                if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
+            move || {
+                let Some(release) = u.release.borrow().clone() else {
                     return;
+                };
+                confirm.set_sensitive(false);
+                confirm.set_label("Upgrade and Restart");
+                dialog.set_title(STAGING_TITLE);
+                while let Some(child) = body.first_child() {
+                    body.remove(&child);
                 }
-                spinner.set_visible(false);
-                match result {
-                    Ok(Ok(update)) => {
-                        dialog.set_title(&format!("Jam {version}"));
-                        let plan = &update.plan;
-                        body.append(&text("Jam will restart. Running shell jobs may stop. Workspace layouts and saved agent conversations will be preserved."));
-                        for t in &plan.targets {
-                            let n = t.panes.len();
-                            body.append(&text(&format!(
-                                "{} · {n} running terminal{}",
-                                t.name,
-                                if n == 1 { "" } else { "s" }
-                            )));
+                let spinner = upgrade_spinner();
+                body.append(&spinner);
+                glib::spawn_future_local(glib::clone!(
+                    #[strong]
+                    prepared,
+                    async move {
+                        let result =
+                            gio::spawn_blocking(move || Prepared::download(&release)).await;
+                        if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
+                            return;
                         }
-                        if !plan.offline.is_empty() {
-                            body.append(&text(&format!(
-                                "Offline machines require separate confirmation: {}",
-                                plan.offline.join(", ")
-                            )));
+                        body.remove(&spinner);
+                        match result {
+                            Ok(Ok(update)) => {
+                                dialog.set_title(READY_TITLE);
+                                let plan = &update.plan;
+                                consent(
+                                    &body,
+                                    plan.targets
+                                        .iter()
+                                        .map(|t| (t.name.as_str(), t.panes.len())),
+                                    &plan.offline,
+                                );
+                                prepared.replace(Some(update));
+                                confirm.set_sensitive(true);
+                            }
+                            Ok(Err(e)) if e.is::<jam_core::server_control::OwnershipConflict>() => {
+                                dialog.close();
+                                if let Some(d) = u.desktop.borrow().upgrade() {
+                                    d.sidebar.local_takeover(&d);
+                                }
+                            }
+                            Ok(Err(e)) => failed(&dialog, &body, &confirm, &format!("{e:#}")),
+                            Err(_) => {
+                                failed(&dialog, &body, &confirm, "Update preparation stopped.")
+                            }
                         }
-                        prepared.replace(Some(update));
-                        confirm.set_sensitive(true);
                     }
-                    Ok(Err(e)) if e.is::<jam_core::server_control::OwnershipConflict>() => {
-                        dialog.close();
-                        if let Some(d) = u.desktop.borrow().upgrade() {
-                            d.sidebar.local_takeover(&d);
-                        }
-                    }
-                    Ok(Err(e)) => {
-                        if let Some(desktop) = u.desktop.borrow().upgrade() {
-                            dialog.close();
-                            desktop.error(&format!("Could not prepare the Jam upgrade.\n{e:#}"));
-                        } else {
-                            dialog.set_title("Could not prepare the upgrade");
-                            show_error(&error, &format!("{e:#}"));
-                        }
-                    }
-                    Err(_) => dialog.set_title("Update preparation stopped"),
-                }
+                ));
             }
-        ));
+        );
+        stage();
         confirm.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
             self,
             #[weak]
             dialog,
             #[weak]
-            error,
-            #[weak]
             body,
-            #[weak]
-            spinner,
-            move |b| {
+            move |button| {
                 let Some(update) = prepared.take() else {
+                    stage();
                     return;
                 };
-                b.set_sensitive(false);
+                button.set_sensitive(false);
                 dialog.set_can_close(false);
-                dialog.set_title("Installing the update and restarting Jam…");
-                for child in std::iter::successors(body.first_child(), |c| c.next_sibling()) {
-                    child.set_visible(child == *spinner.upcast_ref::<gtk::Widget>());
+                dialog.set_title(APPLYING_TITLE);
+                while let Some(child) = body.first_child() {
+                    body.remove(&child);
                 }
+                let spinner = upgrade_spinner();
+                body.append(&spinner);
                 glib::spawn_future_local(glib::clone!(
-                    #[weak]
-                    u,
-                    #[weak]
-                    dialog,
-                    #[weak]
-                    error,
-                    #[weak]
-                    spinner,
+                    #[strong]
+                    button,
                     async move {
                         let restarting = update.plan.local_running;
                         let launched = gio::spawn_blocking(move || update.apply()).await;
                         dialog.set_can_close(true);
-                        spinner.set_visible(false);
+                        body.remove(&spinner);
                         match launched {
                             Ok(Ok(journal)) => {
                                 dialog.close();
                                 u.launched(&journal, restarting);
                             }
-                            Ok(Err(e)) => {
-                                dialog.set_title(&e.to_string());
-                                show_error(&error, &format!("{e:#}"));
+                            Ok(Err(e)) => failed(&dialog, &body, &button, &format!("{e:#}")),
+                            Err(_) => {
+                                failed(&dialog, &body, &button, "Could not start the upgrade.")
                             }
-                            Err(_) => dialog.set_title("Could not start upgrade"),
                         }
                     }
                 ));
@@ -725,7 +856,7 @@ impl Updates {
                             .unwrap_or(jam_core::RELEASE_VERSION);
                         desktop
                             .notifications
-                            .update(&format!("Jam was upgraded to {version}."), Some(version));
+                            .update(&completed(version), Some(version));
                     }
                     Some("complete_with_pending") => {
                         u.release.take();
@@ -745,10 +876,10 @@ impl Updates {
                         desktop.notifications.update(&message, None);
                     }
                     Some("failed" | "rolled_back") => {
-                        let mut message = String::from("The Jam upgrade did not complete.");
+                        let mut message = FAILED_TITLE.to_owned();
                         if let Some(detail) = status["error"].as_str() {
                             message.push('\n');
-                            message.push_str(detail);
+                            message.push_str(failure_message(detail));
                         }
                         desktop.error(&message);
                     }
@@ -764,5 +895,62 @@ impl Updates {
                 desktop.session.set_local_server_restarting(false);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upgrade_diagnostics_preserve_unknown_failures() {
+        let diagnostic = "archive: could not read local metadata";
+        assert_eq!(failure_message(diagnostic), diagnostic);
+        assert!(failure_message("download: http status: 503").contains("temporarily unavailable"));
+        assert!(
+            failure_message("Downloaded asset checksum differs from signed manifest")
+                .contains("signed release")
+        );
+        assert_eq!(completed("0.0.19"), "Upgraded to 0.0.19");
+    }
+
+    #[gtk::test]
+    fn version_and_button_stay_in_one_row() {
+        adw::init().unwrap();
+        let group = adw::PreferencesGroup::new();
+        let version = version_row(&group);
+        let button = &version.check;
+        let status = &version.feedback;
+        let row = button
+            .ancestor(adw::ActionRow::static_type())
+            .and_downcast::<adw::ActionRow>()
+            .unwrap();
+        assert_eq!(row.title(), jam_core::RELEASE_VERSION);
+        assert_eq!(status.next_sibling().as_ref(), Some(button.upcast_ref()));
+        let size = || {
+            (
+                row.measure(Orientation::Vertical, 550).1,
+                status.measure(Orientation::Horizontal, -1).1,
+            )
+        };
+        let initial = size();
+        for name in ["checking", "current", "checking", "idle"] {
+            status.set_visible_child_name(name);
+            assert_eq!(size(), initial);
+        }
+        version.set_release(Some("0.0.5"));
+        assert_eq!(
+            version.actions.visible_child_name().as_deref(),
+            Some("upgrade")
+        );
+        assert_eq!(version.available.label(), "0.0.5 is available");
+        assert!(version.upgrade.is_ancestor(&row));
+        assert_eq!(size(), initial);
+        version.set_release(None);
+        assert_eq!(
+            version.actions.visible_child_name().as_deref(),
+            Some("check")
+        );
+        assert_eq!(size(), initial);
     }
 }

@@ -22,29 +22,52 @@ pub struct Tints {
     local: RefCell<BTreeMap<String, String>>,
     colors: RefCell<BTreeSet<String>>,
     provider: gtk::CssProvider,
+    display: gdk::Display,
 }
 
 fn path() -> std::path::PathBuf {
     jam_core::config::path().with_file_name("workspace-tints.json")
 }
 
+impl Drop for Tints {
+    fn drop(&mut self) {
+        gtk::style_context_remove_provider_for_display(&self.display, &self.provider);
+    }
+}
+
 impl Tints {
     pub fn new(display: &gdk::Display) -> Self {
+        let local = std::fs::read(path())
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let tints = Self::in_memory(display);
+        tints.local.replace(local);
+        tints
+    }
+    pub fn in_memory(display: &gdk::Display) -> Self {
         let provider = gtk::CssProvider::new();
         gtk::style_context_add_provider_for_display(
             display,
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION + 1,
         );
-        let local = std::fs::read(path())
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default();
         Self {
-            local: RefCell::new(local),
+            local: Default::default(),
             colors: Default::default(),
             provider,
+            display: display.clone(),
         }
+    }
+    pub fn set_sample(&self, id: &str, color: String) {
+        if valid(&color) {
+            self.local.borrow_mut().insert(id.into(), color);
+        } else {
+            self.local.borrow_mut().remove(id);
+        }
+    }
+    pub fn clear_sample(&self) {
+        self.local.borrow_mut().clear();
     }
     pub fn value(&self, id: &str, shared: Option<&str>) -> Option<String> {
         shared
@@ -187,7 +210,6 @@ fn build_menu(
     tab: bool,
     batch: Option<crate::sidebar::Batch>,
 ) -> Menu {
-    let group = gio::SimpleActionGroup::new();
     let enabled = desktop
         .sidebar
         .supports(jam_client::endpoint::of(id), "tab_appearance")
@@ -215,11 +237,8 @@ fn build_menu(
     } else {
         desktop.tints.value(id, shared)
     };
-    let current_swatch = color.as_deref().map(swatch);
-    let (model, select) = choices(color.as_deref(), mixed);
-    select.set_enabled(enabled);
     let id = id.to_owned();
-    let apply = Rc::new(glib::clone!(
+    let apply = glib::clone!(
         #[weak]
         desktop,
         move |color: String| {
@@ -286,10 +305,25 @@ fn build_menu(
                 }
             }
         }
-    ));
+    );
+    color_menu(desktop.view.upcast_ref(), color, mixed, enabled, apply)
+}
+
+pub fn color_menu(
+    parent: &gtk::Widget,
+    color: Option<String>,
+    mixed: bool,
+    enabled: bool,
+    apply: impl Fn(String) + 'static,
+) -> Menu {
+    let group = gio::SimpleActionGroup::new();
+    let current_swatch = color.as_deref().map(swatch);
+    let (model, select) = choices(color.as_deref(), mixed);
+    select.set_enabled(enabled);
+    let apply = Rc::new(apply);
     select.connect_activate(glib::clone!(
         #[weak]
-        desktop,
+        parent,
         move |_, param| {
             let Some(value) = param.and_then(|v| v.str()) else {
                 return;
@@ -304,7 +338,7 @@ fn build_menu(
                 .build();
             let initial = color.as_ref().and_then(|v| gdk::RGBA::parse(v).ok());
             dialog.choose_rgba(
-                desktop.view.root().and_downcast::<gtk::Window>().as_ref(),
+                parent.root().and_downcast::<gtk::Window>().as_ref(),
                 initial.as_ref(),
                 gio::Cancellable::NONE,
                 glib::clone!(

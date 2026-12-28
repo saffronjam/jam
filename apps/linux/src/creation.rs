@@ -934,8 +934,54 @@ fn move_dialog(
 ) {
     let (dialog, fields, submit) = form("Move to Workspace", "Cancel", "Move");
     let state = desktop.layout.borrow();
+    let list = move_choices(
+        &fields,
+        &submit,
+        source,
+        &children,
+        &state.workspaces,
+        batch.as_ref().map(|batch| (desktop.as_ref(), batch)),
+        |id| desktop.removing.borrow().contains_key(id),
+    );
+    let workspace = source.id.clone();
+    let from = source.parent.clone();
+    submit.connect_clicked(glib::clone!(
+        #[weak]
+        desktop,
+        #[weak]
+        dialog,
+        move |_| {
+            let Some(row) = list.selected_row() else {
+                return;
+            };
+            if let Some(batch) = &batch {
+                batch.regroup(&desktop, Some(row.widget_name().into()));
+                dialog.close();
+                return;
+            }
+            desktop.request(Request::RegroupWorktree {
+                workspace: workspace.clone(),
+                from: from.clone(),
+                parent: Some(row.widget_name().into()),
+                children: children.clone(),
+            });
+            dialog.close();
+        }
+    ));
+    dialog.present(Some(&desktop.view));
+}
+
+pub(super) fn move_choices(
+    fields: &gtk::Box,
+    submit: &gtk::Button,
+    source: &jam_core::Workspace,
+    children: &[String],
+    workspaces: &[jam_core::Workspace],
+    batch: Option<(&Desktop, &crate::sidebar::Batch)>,
+    removing: impl Fn(&str) -> bool,
+) -> gtk::ListBox {
     for workspace in
-        std::iter::once(source).chain(state.workspaces.iter().filter(|w| children.contains(&w.id)))
+        std::iter::once(source).chain(workspaces.iter().filter(|w| children.contains(&w.id)))
     {
         fields.append(
             &gtk::Label::builder()
@@ -946,15 +992,15 @@ fn move_dialog(
     }
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
-    for w in state.workspaces.iter().filter(|w| {
-        if let Some(batch) = &batch {
+    for w in workspaces.iter().filter(|w| {
+        if let Some((desktop, batch)) = batch {
             return batch.destination(desktop, w);
         }
         w.parent.is_none()
             && w.id != source.id
             && source.parent.as_ref() != Some(&w.id)
             && jam_client::endpoint::of(&w.id) == jam_client::endpoint::of(&source.id)
-            && !desktop.removing.borrow().contains_key(&w.id)
+            && !removing(&w.id)
     }) {
         let row = adw::ActionRow::builder()
             .title(glib::markup_escape_text(&w.name))
@@ -983,32 +1029,7 @@ fn move_dialog(
         submit,
         move |_, row| submit.set_sensitive(row.is_some())
     ));
-    let workspace = source.id.clone();
-    let from = source.parent.clone();
-    submit.connect_clicked(glib::clone!(
-        #[weak]
-        desktop,
-        #[weak]
-        dialog,
-        move |_| {
-            let Some(row) = list.selected_row() else {
-                return;
-            };
-            if let Some(batch) = &batch {
-                batch.regroup(&desktop, Some(row.widget_name().into()));
-                dialog.close();
-                return;
-            }
-            desktop.request(Request::RegroupWorktree {
-                workspace: workspace.clone(),
-                from: from.clone(),
-                parent: Some(row.widget_name().into()),
-                children: children.clone(),
-            });
-            dialog.close();
-        }
-    ));
-    dialog.present(Some(&desktop.view));
+    list
 }
 
 pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {

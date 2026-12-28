@@ -142,7 +142,7 @@
     },
     {
       "id": "update-settings",
-      "title": "Nested settings update flows",
+      "title": "Updating from Settings",
       "cases": [
         "UPDATE-004",
         "UPDATE-007",
@@ -167,7 +167,7 @@
         "A newer server offers an app upgrade instead of server replacement",
         "A slow signed download shows progress with install disabled and cancellation preserves state",
         "A foreign server is presented as a takeover confirmation before applying an app upgrade",
-        "Settings presents exactly one native upgrade or recovery sheet and retains the surrounding Settings controls after cancellation",
+        "Upgrade replaces Check for Updates and closes Settings before downloading. Cancelling recovery keeps Settings open.",
         "Unmanaged installations show the checked release in Settings with upgrade disabled and no updater notice in the main window",
         "Missing the minimum client release leaves the remote server and shells intact without enabling an app upgrade",
         "A skipped release can still be staged explicitly in Settings"
@@ -716,24 +716,15 @@
     },
     {
       "id": "tasks",
-      "title": "Task and coordinator controls",
+      "title": "Coordinator controls",
       "cases": [
-        "COORD-001",
-        "COORD-002",
-        "COORD-003",
-        "COORD-004",
-        "COORD-005",
-        "COORD-006",
         "COORD-007",
         "COORD-008",
         "COORD-009",
-        "COORD-013",
-        "COORD-010",
-        "COORD-011",
-        "COORD-012"
+        "COORD-013"
       ],
       "assertions": [
-        "Verify task delivery, review and archive presentation, coordinator lifecycle, instructions and resumed conversation state."
+        "Verify coordinator creation, closure, focus restoration and conversation resumption."
       ]
     },
     {

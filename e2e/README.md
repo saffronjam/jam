@@ -6,7 +6,7 @@ Run commands from the repository root. Start with a scenario ID for local work.
 | --- | --- |
 | `just verify LAYOUT-003 RECOVERY-008` | Only the named installed application journeys |
 | `just verify TERM-003 TERM-005` | Selected real PTY and daemon capture tests |
-| `just test native` | Native GTK or AppKit tests, including delivery states |
+| `just test native` | Native GTK or AppKit tests, including shortcut editing |
 | `just test core` | Rust core, client, CLI, scripts and macOS model tests |
 | `just e2e-harness` | Driver infrastructure, failure handling and coverage |
 | `just test desktop` | All installed desktop journeys on this host |
@@ -19,7 +19,7 @@ scenario IDs and test suite for each guarantee. Edit `e2e/coverage.json` alongsi
 executable checks. Each ID must have one owner. A behavior can involve multiple suites.
 PTY test IDs come from named Rust integration tests in `crates/jam/tests/persistence.rs`.
 Each one uses the real daemon and a fresh shell. Native tests on both platforms consume
-`e2e/task-states.json`, `e2e/shortcut-states.json` and `e2e/git-summaries.json`.
+`e2e/shortcut-states.json` and `e2e/git-summaries.json`.
 Both runners check that every case ran exactly once. A focused native ID runs the
 containing native suite. Git cases also compare the summaries with a real daemon
 reading temporary repositories through the GitHub and GitLab CLI fixtures.

@@ -94,6 +94,9 @@ def check_settings(desktop, showing, origin, output):
     field = wait(lambda: showing(Atspi.Role.TEXT, "Command Palette"), "palette binding")[0]
     def binding():
         return Atspi.Text.get_text(field, 0, -1)
+    fields = [rect(wait(lambda: showing(Atspi.Role.TEXT, title), title)[0])
+              for title in ("Find in Tab History", "Find Next", "Command Palette", "New Workspace")]
+    assert len({(r.x, r.width) for r in fields}) == 1
     original_binding = binding()
     activate_binding_control("Record")
     button("Press keys…")
@@ -126,9 +129,9 @@ def check_settings(desktop, showing, origin, output):
         return None
 
     save = wait(aligned_footer, "aligned Cancel and Save buttons after the dialog opens")
-    assert rect(button("Tasks and Agents")).y > rect(button("Keyboard")).y + 60
-    assert rect(button("Settings File")).y > rect(button("Tasks and Agents")).y
-    assert save.y > rect(button("Tasks and Agents")).y - 10
+    assert not showing(Atspi.Role.PUSH_BUTTON, "Tasks and Agents")
+    assert rect(button("Settings File")).y > rect(button("Keyboard")).y + 60
+    assert abs(save.y - rect(button("Settings File")).y) < 20
     capture("settings-agents")
     agent = wait(lambda: showing(getattr(Atspi.Role, "SWITCH", Atspi.Role.TOGGLE_BUTTON), "Claude") or
                  showing(Atspi.Role.TOGGLE_BUTTON, "Claude") or
@@ -136,8 +139,6 @@ def check_settings(desktop, showing, origin, output):
     original = agent.get_state_set().contains(Atspi.StateType.CHECKED)
     click(agent)
     wait(lambda: agent.get_state_set().contains(Atspi.StateType.CHECKED) != original, "agent toggle")
-    click(button("Tasks and Agents"))
-    assert button("Done") and not showing(Atspi.Role.PUSH_BUTTON, "Save")
     click(button("Coordination"))
     names = ("Coordinator model", "Worker model", "Reviewer model", "Complex work model")
     entries = [rect(wait(lambda: showing(Atspi.Role.TEXT, name), name)[0]) for name in names]

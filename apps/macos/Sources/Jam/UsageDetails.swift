@@ -21,13 +21,37 @@ struct UsageDetails: View {
   let selection: UsageSelection
   @ObservedObject var cache: UsageResetCache
   private var cacheKey: String { selection.report.id }
-  private var credits: ResetCredits? { cache.snapshot(for: cacheKey)?.credits }
+  private var credits: ResetCredits? {
+    if store.isUIPreview {
+      if report.accountKey == nil { return nil }
+      return ResetCredits(
+        available: previewRedeemed || report.loginRequired ? 0 : 1, credits: nil
+      )
+    }
+    return cache.snapshot(for: cacheKey)?.credits
+  }
   private var resetError: String? { cache.errors[cacheKey] }
-  private var redeeming: Bool { cache.redeeming.contains(cacheKey) }
+  private var redeeming: Bool {
+    store.isUIPreview ? store.uiDebug?.dialog == .resetting : cache.redeeming.contains(cacheKey)
+  }
+  private func close() {
+    if store.isUIPreview { store.uiDebug?.dialog = nil } else { dismiss() }
+  }
   @State private var confirmation: ResetCredits.Credit?
   @State private var refreshingCredits = false
   private var applyingReset: Bool { redeeming || refreshingCredits }
-  @State private var feedback: String?
+  private enum Feedback {
+    case done, alreadyUsed, failed
+    var label: String {
+      switch self {
+      case .done: "Use free reset"
+      case .alreadyUsed: "Success"
+      case .failed: "Failed"
+      }
+    }
+  }
+  @State private var feedback: Feedback?
+  @State private var previewRedeemed = false
   @State private var detailsHeight: CGFloat = 0
 
   private var current: AgentUsageReport? {
@@ -50,7 +74,8 @@ struct UsageDetails: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
+      HStack(spacing: 8) {
+        AgentBrandIcon(provider: report.provider).accessibilityHidden(true)
         Text("\(report.name) usage").font(.title3.weight(.semibold)).fixedSize()
         Spacer(minLength: 0)
         if let account = report.accountLabel {
@@ -72,7 +97,7 @@ struct UsageDetails: View {
           Text("Updated \(timestamp(updated))").font(.caption).foregroundStyle(.secondary)
         }
         Spacer()
-        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+        Button("Done") { close() }.keyboardShortcut(.defaultAction)
       }
     }
     .foregroundStyle(Color(nsColor: .labelColor))
@@ -83,7 +108,7 @@ struct UsageDetails: View {
       if let active = store.agentUsage[selection.endpoint]?.first(where: {
         $0.profileKey == selection.report.profileKey
       }), !active.hasDetails {
-        dismiss()
+        close()
       }
     }
     .onChange(of: credits?.redeemable.map(\.id)) {
@@ -94,6 +119,16 @@ struct UsageDetails: View {
       }
     }
     .task(id: resetSource) {
+      if store.isUIPreview {
+        switch store.uiDebug?.dialog {
+        case .reset, .resetting: confirmation = credits?.redeemable.first
+        case .resetError, .resetDone, .resetUsed:
+          confirmation = credits?.redeemable.first
+          if let confirmation { await redeem(confirmation) }
+        default: break
+        }
+        return
+      }
       guard report.accountKey != nil else { return }
       while !Task.isCancelled {
         await loadCredits()
@@ -141,24 +176,35 @@ struct UsageDetails: View {
       if let source = resetSource, source.endpoint != selection.endpoint {
         Text("Using this account on \(source.machine)").font(.caption).foregroundStyle(.secondary)
       }
-      if let selected = confirmation {
+      if confirmation != nil || applyingReset {
         Text("Use one free reset for \(report.accountLabel ?? "this account")?")
-          .opacity(applyingReset ? 0 : 1).accessibilityHidden(applyingReset)
           .transition(.opacity)
         HStack {
           Spacer()
-          if applyingReset {
-            applyingSpinner
-          } else {
-            Button("Cancel") { confirmation = nil }
-            Button("Use free reset") { Task { await redeem(selected) } }
+          Button("Cancel") { confirmation = nil }
+          Button {
+            guard let selected = confirmation, !applyingReset else { return }
+            Task { await redeem(selected) }
+          } label: {
+            HStack(spacing: 6) {
+              if applyingReset {
+                Group {
+                  if let feedback {
+                    Image(systemName: feedback == .failed ? "xmark.circle" : "checkmark.circle")
+                      .accessibilityLabel(feedback == .failed ? "Failed" : "Success")
+                  } else {
+                    applyingSpinner
+                  }
+                }.frame(width: 16, height: 16)
+                  .transition(.opacity.combined(with: .move(edge: .leading)))
+              }
+              ZStack {
+                Text("Use free reset").hidden().accessibilityHidden(true)
+                Text(feedback?.label ?? "Use free reset").contentTransition(.opacity)
+              }
+            }
           }
-        }.frame(minHeight: 24).transition(.opacity)
-      } else if applyingReset {
-        HStack {
-          Spacer()
-          applyingSpinner
-        }
+        }.disabled(applyingReset).frame(minHeight: 24).transition(.opacity)
       } else if let credits {
         ForEach(credits.redeemable) { credit in
           HStack {
@@ -175,23 +221,25 @@ struct UsageDetails: View {
       } else if resetError == nil && report.accountKey != nil {
         ProgressView("Checking availability…").controlSize(.small)
       }
-      if let feedback { Text(feedback) }
-      if let resetError {
-        Text(resetError).font(.caption).foregroundStyle(.secondary)
-        Button("Retry") { Task { await loadCredits(force: true) } }.disabled(redeeming)
-      } else if report.accountKey == nil {
-        Text("Account identity unavailable. Refresh usage after signing in.").font(.caption)
-          .foregroundStyle(.secondary)
-      } else if let credits, credits.available > 0 && credits.redeemable.isEmpty {
-        Text("No reset is currently claimable.").font(.caption).foregroundStyle(.secondary)
+      if !applyingReset {
+        if let resetError {
+          Text(resetError).font(.caption).foregroundStyle(.secondary)
+          Button("Retry") { Task { await loadCredits(force: true) } }.disabled(redeeming)
+        } else if report.accountKey == nil {
+          Text("Account identity unavailable. Refresh usage after signing in.").font(.caption)
+            .foregroundStyle(.secondary)
+        } else if let credits, credits.available > 0 && credits.redeemable.isEmpty {
+          Text("No reset is currently claimable.").font(.caption).foregroundStyle(.secondary)
+        }
       }
     }
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: confirmation != nil)
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: applyingReset)
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: feedback)
   }
 
   private var applyingSpinner: some View {
-    ProgressView().controlSize(.small).accessibilityLabel("Applying reset").transition(.opacity)
+    ProgressView().controlSize(.small).accessibilityLabel("Applying reset")
   }
 
   private func timestamp(_ seconds: Int64) -> String {
@@ -219,7 +267,7 @@ struct UsageDetails: View {
   }
 
   @MainActor private func loadCredits(force: Bool = false) async {
-    guard !stale, selection.report.accountKey != nil else { return }
+    guard !store.isUIPreview, !stale, selection.report.accountKey != nil else { return }
     await cache.refresh(cacheKey, force: force) {
       let reply = await request("UsageResetCredits")
       guard let reading = reply["UsageResetCredits"] else {
@@ -237,6 +285,17 @@ struct UsageDetails: View {
   }
 
   @MainActor private func redeem(_ credit: ResetCredits.Credit) async {
+    if store.isUIPreview {
+      refreshingCredits = true
+      do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+      switch store.uiDebug?.dialog {
+      case .resetError: feedback = .failed
+      case .resetUsed: feedback = .alreadyUsed
+      default: feedback = .done
+      }
+      await finishFeedback()
+      return
+    }
     guard !stale, let account = selection.report.accountKey, cache.beginRedemption(cacheKey) else {
       return
     }
@@ -251,16 +310,12 @@ struct UsageDetails: View {
     let reply = await request("RedeemUsageReset", additional: params)
     let outcome = reply["UsageResetOutcome"] as? String
     switch outcome {
-    case "reset": feedback = nil
-    case "alreadyRedeemed": feedback = "This reset was already used."
-    case "nothingToReset":
-      feedback = "No usage window needs a reset yet. Your reset is still available."
-    case "noCredit": feedback = "This account has no free resets left."
-    case "cooldown": feedback = "Claude is on cooldown. Try again later."
-    case "ineligible": feedback = "This account is ineligible for this reset."
-    case "unavailable": feedback = "This reset is currently unavailable."
+    case "reset": feedback = .done
+    case "alreadyRedeemed": feedback = .alreadyUsed
     default:
-      feedback = reply["error"] as? String ?? "\(report.name) did not confirm this reset."
+      feedback = .failed
+      let reason = outcome ?? reply["error"] as? String ?? "Missing provider response"
+      NSLog("Jam usage reset failed: %@", reason)
     }
     if reply["UsageResetOutcome"] != nil { JamDefaults.shared.removeObject(forKey: attemptKey) }
     if outcome == "reset" || outcome == "alreadyRedeemed" {
@@ -269,8 +324,18 @@ struct UsageDetails: View {
     refreshingCredits = true
     cache.finishRedemption(
       cacheKey, invalidate: outcome != "nothingToReset" && outcome != "cooldown")
-    await loadCredits(force: true)
+    let refresh = Task { await loadCredits(force: true) }
+    await finishFeedback()
+    await refresh.value
+  }
+
+  @MainActor private func finishFeedback() async {
+    do { try await Task.sleep(for: .milliseconds(feedback == .failed ? 2200 : 1450)) } catch {
+      return
+    }
     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+      if store.isUIPreview { previewRedeemed = feedback != .failed }
+      feedback = nil
       confirmation = nil
       refreshingCredits = false
     }

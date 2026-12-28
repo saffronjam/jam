@@ -15,15 +15,15 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("find_next", "Find Next"),
     ("find_previous", "Find Previous"),
     ("palette", "Command Palette"),
+    ("new_workspace", "New Workspace"),
+    ("open_workspace", "Open Workspace"),
     ("new_tab", "New Tab"),
     ("split_right", "Split Right"),
     ("split_down", "Split Down"),
-    ("close_pane", "Close Pane"),
-    ("new_workspace", "New Workspace"),
-    ("open_workspace", "Open Workspace"),
-    ("close_workspace", "Close Workspace"),
     ("new_worktree", "New Worktree"),
     ("open_worktree", "Open Worktree"),
+    ("close_pane", "Close Pane"),
+    ("close_workspace", "Close Workspace"),
     ("settings", "Settings"),
     ("agent_integrations", "Agent Integrations"),
 ];
@@ -33,10 +33,32 @@ fn shortcut_entry(
     draft: &Draft,
     key: &'static str,
     title: &str,
-) -> gtk::Entry {
+) -> (gtk::Box, gtk::Entry) {
     let initial = crate::terminal::effective_bindings(&draft.borrow(), key);
     let edited = draft.clone();
-    field(group, title, &initial, move |s| {
+    let row = gtk::Box::builder()
+        .spacing(10)
+        .css_classes(["jam-shortcut"])
+        .build();
+    let label = gtk::Label::builder()
+        .label(title)
+        .xalign(0.)
+        .width_request(155)
+        .build();
+    row.append(&label);
+    let entry = gtk::Entry::builder()
+        .text(&initial)
+        .placeholder_text("Unassigned")
+        .valign(gtk::Align::Center)
+        .hexpand(true)
+        .width_chars(10)
+        .css_classes(["monospace"])
+        .build();
+    entry.update_property(&[gtk::accessible::Property::Label(title)]);
+    row.append(&entry);
+    let item = adw::PreferencesRow::builder().child(&row).build();
+    group.add(&item);
+    let change = Rc::new(move |s: &str| {
         edited.borrow_mut().bindings.insert(
             key.into(),
             s.split(',')
@@ -45,7 +67,123 @@ fn shortcut_entry(
                 .map(str::to_owned)
                 .collect(),
         );
-    })
+    });
+    entry.connect_changed(glib::clone!(
+        #[strong]
+        change,
+        move |e| change(&e.text())
+    ));
+    // Clearing an already-empty shortcut is an explicit unbinding in TOML.
+    // GtkEditable does not emit "changed" when Backspace has nothing to remove.
+    let clear = gtk::EventControllerKey::new();
+    clear.set_propagation_phase(gtk::PropagationPhase::Capture);
+    clear.connect_key_pressed(glib::clone!(
+        #[weak]
+        entry,
+        #[upgrade_or]
+        glib::Propagation::Proceed,
+        move |_, key, _, _| {
+            if entry.text().is_empty()
+                && matches!(key, gtk::gdk::Key::BackSpace | gtk::gdk::Key::Delete)
+            {
+                change("");
+            }
+            glib::Propagation::Proceed
+        }
+    ));
+    entry.add_controller(clear);
+    (row, entry)
+}
+
+fn keyboard(content: &gtk::Box, draft: &Draft, pages: &gtk::Stack) {
+    let group = island(content, "Shortcuts");
+    let recording = Rc::new(RefCell::new(None::<(gtk::Entry, gtk::Button)>));
+    let stop = glib::clone!(
+        #[strong]
+        recording,
+        move || {
+            if let Some((_, button)) = recording.take() {
+                button.set_label("Record");
+            }
+        }
+    );
+    let key_controller = gtk::EventControllerKey::new();
+    key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+    key_controller.connect_key_pressed(glib::clone!(
+        #[strong]
+        recording,
+        #[strong]
+        stop,
+        move |_, key, _, mods| {
+            let Some((entry, _)) = recording.borrow().clone() else {
+                return glib::Propagation::Proceed;
+            };
+            if key == gtk::gdk::Key::Escape {
+                stop();
+            } else if mods
+                .intersects(gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::ALT_MASK)
+                && let Some(chord) = crate::terminal::shortcut_chord(key, mods)
+                && key.to_unicode().is_some_and(|c| !c.is_control())
+            {
+                entry.set_text(&chord);
+                stop();
+            }
+            glib::Propagation::Stop
+        }
+    ));
+    pages.add_controller(key_controller);
+    pages.connect_visible_child_name_notify(glib::clone!(
+        #[strong]
+        stop,
+        move |_| stop()
+    ));
+    pages.connect_unmap(glib::clone!(
+        #[strong]
+        stop,
+        move |_| stop()
+    ));
+    for &(key, title) in SHORTCUTS {
+        let (row, entry) = shortcut_entry(&group, draft, key, title);
+        let record = gtk::Button::with_label("Record");
+        record.set_valign(gtk::Align::Center);
+        record.connect_clicked(glib::clone!(
+            #[strong]
+            stop,
+            #[strong]
+            recording,
+            #[weak]
+            entry,
+            move |b| {
+                stop();
+                b.grab_focus();
+                b.set_label("Press keys…");
+                recording.replace(Some((entry.clone(), b.clone())));
+            }
+        ));
+        let reset = gtk::Button::with_label("Reset");
+        reset.set_valign(gtk::Align::Center);
+        reset.connect_clicked(glib::clone!(
+            #[weak]
+            entry,
+            #[strong]
+            stop,
+            #[strong]
+            draft,
+            move |_| {
+                stop();
+                let defaults = Config::default();
+                entry.set_text(&crate::terminal::effective_bindings(&defaults, key));
+                draft.borrow_mut().bindings.insert(
+                    key.into(),
+                    defaults.bindings.get(key).cloned().unwrap_or_default(),
+                );
+            }
+        ));
+        // Keep both action columns aligned while the recorder is listening.
+        record.add_css_class("jam-record");
+        row.append(&record);
+        row.append(&reset);
+    }
 }
 
 fn theme_path() -> std::path::PathBuf {
@@ -101,6 +239,7 @@ fn toggle(
         .title(title)
         .active(initial)
         .build();
+    row.add_css_class("jam-settings-toggle");
     row.upcast_ref::<gtk::Widget>()
         .update_property(&[gtk::accessible::Property::Label(title)]);
     row.connect_active_notify(move |row| change(row.is_active()));
@@ -122,31 +261,7 @@ fn field(
         .width_chars(18)
         .build();
     entry.update_property(&[gtk::accessible::Property::Label(title)]);
-    let change = Rc::new(change);
-    entry.connect_changed(glib::clone!(
-        #[strong]
-        change,
-        move |e| change(&e.text())
-    ));
-    // Clearing an already-empty shortcut is an explicit unbinding in TOML.
-    // GtkEditable does not emit "changed" when Backspace has nothing to remove.
-    let clear = gtk::EventControllerKey::new();
-    clear.set_propagation_phase(gtk::PropagationPhase::Capture);
-    clear.connect_key_pressed(glib::clone!(
-        #[weak]
-        entry,
-        #[upgrade_or]
-        glib::Propagation::Proceed,
-        move |_, key, _, _| {
-            if entry.text().is_empty()
-                && matches!(key, gtk::gdk::Key::BackSpace | gtk::gdk::Key::Delete)
-            {
-                change("");
-            }
-            glib::Propagation::Proceed
-        }
-    ));
-    entry.add_controller(clear);
+    entry.connect_changed(move |e| change(&e.text()));
     row.add_suffix(&entry);
     row.set_activatable_widget(Some(&entry));
     group.add(&row);
@@ -162,7 +277,9 @@ fn segment(
 ) -> adw::ActionRow {
     let row = adw::ActionRow::new();
     let buttons = gtk::Box::new(Orientation::Horizontal, 0);
-    buttons.add_css_class("linked");
+    row.add_css_class("jam-settings-picker");
+    buttons.add_css_class("jam-segments");
+    buttons.set_homogeneous(true);
     buttons.update_property(&[gtk::accessible::Property::Label(label)]);
     buttons.set_valign(gtk::Align::Center);
     let change = Rc::new(change);
@@ -190,7 +307,7 @@ fn segment(
 fn general(
     body: &gtk::Box,
     draft: &Draft,
-    desktop: &crate::window::Desktop,
+    install_updates: impl FnOnce(&adw::PreferencesGroup),
     save: &gtk::Button,
     conflict: &Rc<Cell<bool>>,
 ) {
@@ -206,7 +323,7 @@ fn general(
             move |on| draft.borrow_mut().automatic_check_updates = on
         ),
     );
-    desktop.updates.settings(&updates);
+    install_updates(&updates);
     let workspaces = island(body, "Workspaces");
     type Flag = fn(&mut Config) -> &mut bool;
     let flags: &[(&str, Flag)] = &[
@@ -365,7 +482,7 @@ fn general(
     buffer.connect_changed(change);
 }
 
-fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
+fn agents(group: &adw::PreferencesGroup, draft: &Draft, sample: Option<bool>) {
     for (id, title) in [("claude", "Claude"), ("codex", "Codex")] {
         let draft = draft.clone();
         let initial = draft.borrow().enabled_agents.iter().any(|p| p == id);
@@ -388,8 +505,11 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft) {
             icon.set_pixel_size(16);
             row.add_prefix(&icon);
         }
-        let detected = glib::find_program_in_path(id).is_some()
-            || glib::find_program_in_path(glib::home_dir().join(".local/bin").join(id)).is_some();
+        let detected = sample.unwrap_or_else(|| {
+            glib::find_program_in_path(id).is_some()
+                || glib::find_program_in_path(glib::home_dir().join(".local/bin").join(id))
+                    .is_some()
+        });
         let status = gtk::Label::new(Some(if detected {
             "Detected"
         } else {
@@ -471,7 +591,7 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
     (button, selected)
 }
 
-fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
+fn team(body: &gtk::Box, draft: &Draft) {
     let team = island(body, "Team");
     team.set_description(Some("Shared by this workspace and its worktrees. Lowering the limit leaves existing workers running."));
     let group = &team;
@@ -501,6 +621,9 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
             move |on| draft.borrow_mut().resume_interrupted_work = on
         ),
     );
+}
+fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
+    team(body, draft);
     let model_group = island(body, "Models");
     let group = &model_group;
     let models = gtk::Stack::new();
@@ -735,21 +858,19 @@ async fn reveal_settings_file(
     Ok(())
 }
 
-pub fn open(
-    parent: &adw::ApplicationWindow,
-    workspace: &str,
-    desktop: &Rc<crate::window::Desktop>,
-    saved: impl Fn(Config, crate::theme::Theme) + 'static,
-) -> anyhow::Result<()> {
-    let (cfg, revision) = config::load_versioned()?;
-    let draft = Rc::new(RefCell::new(cfg));
-    let theme = Rc::new(Cell::new(saved_theme()));
-    let dialog = adw::Dialog::builder()
-        .css_classes(["jam-settings"])
-        .title("Settings")
-        .content_width(860)
-        .content_height(600)
-        .build();
+struct Editor {
+    shell: adw::ToolbarView,
+    nav: gtk::Box,
+    pages: gtk::Stack,
+    cancel: gtk::Button,
+    save: gtk::Button,
+    conflict: Rc<Cell<bool>>,
+    error: adw::Banner,
+}
+
+fn editor(
+    mut fill: impl FnMut(&'static str, gtk::Box, &gtk::Button, &Rc<Cell<bool>>, &gtk::Stack),
+) -> Editor {
     let shell = adw::ToolbarView::new();
     let cancel = gtk::Button::with_label("Cancel");
     let save = gtk::Button::with_label("Save");
@@ -786,7 +907,7 @@ pub fn open(
     detail.append(&footer);
     body.append(&detail);
     shell.set_content(Some(&body));
-    dialog.set_child(Some(&shell));
+
     let conflict = Rc::new(Cell::new(false));
     for (name, icon) in [
         ("General", "preferences-system-symbolic"),
@@ -795,13 +916,7 @@ pub fn open(
         ("Integrations", "application-x-addon-symbolic"),
         ("Appearance", "applications-graphics-symbolic"),
         ("Keyboard", "input-keyboard-symbolic"),
-        ("Tasks and Agents", "checkbox-checked-symbolic"),
     ] {
-        if name == "Tasks and Agents" {
-            let spacer = gtk::Box::new(Orientation::Vertical, 0);
-            spacer.set_vexpand(true);
-            nav.append(&spacer);
-        }
         let button = nav_button(name, icon);
         if name == "General" {
             button.add_css_class("selected");
@@ -824,168 +939,114 @@ pub fn open(
         ));
         nav.append(&button);
         let content = page(&pages, name);
-        match name {
-            "General" => general(&content, &draft, desktop, &save, &conflict),
-            "Agents" => agents(&island(&content, "Enabled integrations"), &draft),
-            "Coordination" => coordination(&content, &draft, desktop),
-            "Tasks and Agents" => {
-                let state = desktop.layout.borrow();
-                let title = state
-                    .workspaces
-                    .iter()
-                    .find(|w| w.id == workspace)
-                    .map_or("All workspaces", |w| w.name.as_str());
-                crate::tasks::install(&island(&content, title), workspace)
-            }
-            "Integrations" => {
-                crate::preview_integrations::install(&island(&content, "File previews"))
-            }
-            "Appearance" => {
-                let group = island(&content, "Theme");
-                segment(
-                    &group,
-                    "Theme",
-                    &["Midnight", "Warm", "Night Owl", "Afterglow"],
-                    theme.get().title(),
-                    glib::clone!(
-                        #[strong]
-                        theme,
-                        #[strong]
-                        draft,
-                        #[weak]
-                        desktop,
-                        move |s| {
-                            theme.set(crate::theme::Theme::from_name(s));
-                            desktop.preview_theme(Some((
-                                theme.get(),
-                                draft.borrow().appearance.clone(),
-                            )));
-                        }
-                    ),
-                );
-                let group = island(&content, "Color scheme");
-                let initial = draft.borrow().appearance.clone();
-                segment(
-                    &group,
-                    "Color scheme",
-                    &["System", "Light", "Dark"],
-                    &initial,
-                    glib::clone!(
-                        #[strong]
-                        draft,
-                        #[strong]
-                        theme,
-                        #[weak]
-                        desktop,
-                        move |s| {
-                            let scheme = s.to_ascii_lowercase();
-                            draft.borrow_mut().appearance = scheme.clone();
-                            desktop.preview_theme(Some((theme.get(), scheme)));
-                        }
-                    ),
-                );
-            }
-            "Keyboard" => {
-                let group = island(&content, "Shortcuts");
-                let recording = Rc::new(RefCell::new(None::<(gtk::Entry, gtk::Button)>));
-                let stop = glib::clone!(
-                    #[strong]
-                    recording,
-                    move || {
-                        if let Some((_, button)) = recording.take() {
-                            button.set_label("Record");
-                        }
-                    }
-                );
-                let key_controller = gtk::EventControllerKey::new();
-                key_controller.set_propagation_phase(gtk::PropagationPhase::Capture);
-                key_controller.connect_key_pressed(glib::clone!(
-                    #[strong]
-                    recording,
-                    #[strong]
-                    stop,
-                    move |_, key, _, mods| {
-                        let Some((entry, _)) = recording.borrow().clone() else {
-                            return glib::Propagation::Proceed;
-                        };
-                        if key == gtk::gdk::Key::Escape {
-                            stop();
-                        } else if mods.intersects(
-                            gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::ALT_MASK,
-                        ) && let Some(chord) = crate::terminal::shortcut_chord(key, mods)
-                            && key.to_unicode().is_some_and(|c| !c.is_control())
-                        {
-                            entry.set_text(&chord);
-                            stop();
-                        }
-                        glib::Propagation::Stop
-                    }
-                ));
-                dialog.add_controller(key_controller);
-                pages.connect_visible_child_name_notify(glib::clone!(
-                    #[strong]
-                    stop,
-                    move |_| stop()
-                ));
-                dialog.connect_closed(glib::clone!(
-                    #[strong]
-                    stop,
-                    move |_| stop()
-                ));
-                let entry_sizes = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
-                for &(key, title) in SHORTCUTS {
-                    let entry = shortcut_entry(&group, &draft, key, title);
-                    entry.set_width_chars(26);
-                    entry.set_placeholder_text(Some("Unassigned"));
-                    entry.set_hexpand(false);
-                    entry_sizes.add_widget(&entry);
-                    entry.add_css_class("monospace");
-                    let row = entry
-                        .ancestor(adw::ActionRow::static_type())
-                        .and_downcast::<adw::ActionRow>()
-                        .unwrap();
-                    let record = gtk::Button::with_label("Record");
-                    record.set_valign(gtk::Align::Center);
-                    record.connect_clicked(glib::clone!(
-                        #[strong]
-                        stop,
-                        #[strong]
-                        recording,
-                        #[weak]
-                        entry,
-                        move |b| {
-                            stop();
-                            b.set_label("Press keys…");
-                            recording.replace(Some((entry.clone(), b.clone())));
-                        }
-                    ));
-                    let reset = gtk::Button::with_label("Reset");
-                    reset.set_valign(gtk::Align::Center);
-                    reset.connect_clicked(glib::clone!(
-                        #[weak]
-                        entry,
-                        #[strong]
-                        stop,
-                        #[strong]
-                        draft,
-                        move |_| {
-                            stop();
-                            let defaults = Config::default();
-                            entry.set_text(&crate::terminal::effective_bindings(&defaults, key));
-                            draft.borrow_mut().bindings.insert(
-                                key.into(),
-                                defaults.bindings.get(key).cloned().unwrap_or_default(),
-                            );
-                        }
-                    ));
-                    row.add_suffix(&record);
-                    row.add_suffix(&reset);
-                    gtk::prelude::EditableExt::set_alignment(&entry, 0.);
-                }
-            }
-            _ => unreachable!(),
-        }
+        fill(name, content, &save, &conflict, &pages);
     }
+    let spacer = gtk::Box::new(Orientation::Vertical, 0);
+    spacer.set_vexpand(true);
+    nav.append(&spacer);
+    pages.set_visible_child_name("General");
+    Editor {
+        shell,
+        nav,
+        pages,
+        cancel,
+        save,
+        conflict,
+        error,
+    }
+}
+
+pub(super) const EDITOR_WIDTH: i32 = 860;
+pub(super) const EDITOR_HEIGHT: i32 = 720;
+
+pub fn open(
+    parent: &adw::ApplicationWindow,
+    desktop: &Rc<crate::window::Desktop>,
+    saved: impl Fn(Config, crate::theme::Theme) + 'static,
+) -> anyhow::Result<()> {
+    let (cfg, revision) = config::load_versioned()?;
+    let draft = Rc::new(RefCell::new(cfg.clone()));
+    let debug = Rc::new(Cell::new(false));
+    let theme = Rc::new(Cell::new(saved_theme()));
+    let dialog = adw::Dialog::builder()
+        .css_classes(["jam-settings"])
+        .title("Settings")
+        .content_width(EDITOR_WIDTH)
+        .content_height(EDITOR_HEIGHT)
+        .build();
+    let Editor {
+        shell,
+        cancel,
+        save,
+        nav,
+        error,
+        conflict,
+        ..
+    } = editor(|name, content, save, conflict, pages| match name {
+        "General" => {
+            general(
+                &content,
+                &draft,
+                |g| desktop.updates.settings(g, &dialog),
+                save,
+                conflict,
+            );
+            let developer = island(&content, "Developer");
+            toggle(&developer, "UI debug mode", false, glib::clone!(
+                    #[strong] debug,
+                    move |on| debug.set(on)
+                )).set_subtitle("Save to open an isolated preview with sample worktrees. Choose Exit UI Debug to return.");
+        }
+        "Agents" => agents(&island(&content, "Enabled integrations"), &draft, None),
+        "Coordination" => coordination(&content, &draft, desktop),
+        "Integrations" => crate::preview_integrations::install(&island(&content, "File previews")),
+        "Appearance" => {
+            let group = island(&content, "Theme");
+            segment(
+                &group,
+                "Theme",
+                &["Midnight", "Warm", "Night Owl", "Afterglow"],
+                theme.get().title(),
+                glib::clone!(
+                    #[strong]
+                    theme,
+                    #[strong]
+                    draft,
+                    #[weak]
+                    desktop,
+                    move |s| {
+                        theme.set(crate::theme::Theme::from_name(s));
+                        desktop
+                            .preview_theme(Some((theme.get(), draft.borrow().appearance.clone())));
+                    }
+                ),
+            );
+            let group = island(&content, "Color scheme");
+            let initial = draft.borrow().appearance.clone();
+            segment(
+                &group,
+                "Color scheme",
+                &["System", "Light", "Dark"],
+                &initial,
+                glib::clone!(
+                    #[strong]
+                    draft,
+                    #[strong]
+                    theme,
+                    #[weak]
+                    desktop,
+                    move |s| {
+                        let scheme = s.to_ascii_lowercase();
+                        draft.borrow_mut().appearance = scheme.clone();
+                        desktop.preview_theme(Some((theme.get(), scheme)));
+                    }
+                ),
+            );
+        }
+        "Keyboard" => keyboard(&content, &draft, pages),
+        _ => unreachable!(),
+    });
+    dialog.set_child(Some(&shell));
     let file = nav_button("Settings File", "text-x-generic-symbolic");
     let path = config::path();
     let opening_file = Rc::new(Cell::new(false));
@@ -1015,18 +1076,6 @@ pub fn open(
         }
     ));
     nav.append(&file);
-    pages.connect_visible_child_name_notify(glib::clone!(
-        #[weak]
-        cancel,
-        #[weak]
-        save,
-        move |pages| {
-            let tasks = pages.visible_child_name().as_deref() == Some("Tasks and Agents");
-            cancel.set_label(if tasks { "Done" } else { "Cancel" });
-            save.set_visible(!tasks);
-        }
-    ));
-    pages.set_visible_child_name("General");
     cancel.connect_clicked(glib::clone!(
         #[weak]
         dialog,
@@ -1034,12 +1083,26 @@ pub fn open(
             dialog.close();
         }
     ));
+    let launch_preview = Rc::new(Cell::new(false));
     dialog.connect_closed(glib::clone!(
         #[weak]
         desktop,
+        #[strong]
+        launch_preview,
         move |_| {
             desktop.preview_theme(None);
-            desktop.restore_focus();
+            if launch_preview.get() {
+                crate::ui_debug::open(
+                    &desktop.pages,
+                    glib::clone!(
+                        #[weak]
+                        desktop,
+                        move || desktop.restore_focus()
+                    ),
+                );
+            } else {
+                desktop.restore_focus();
+            }
         }
     ));
     let expected = revision.clone();
@@ -1050,6 +1113,10 @@ pub fn open(
         dialog,
         move |_| {
             let commit = || -> anyhow::Result<()> {
+                // Entering the preview alone must not rewrite the user's settings.
+                if debug.get() && *draft.borrow() == cfg && theme.get() == saved_theme() {
+                    return Ok(());
+                }
                 let mut normalized = draft.borrow().clone();
                 normalized.worktrees_directory =
                     jam_core::worktree_template::normalize(&normalized.worktrees_directory)?;
@@ -1071,6 +1138,7 @@ pub fn open(
             };
             match commit() {
                 Ok(()) => {
+                    launch_preview.set(debug.get());
                     dialog.close();
                 }
                 Err(e) => {
@@ -1105,6 +1173,9 @@ pub fn open(
     );
     // Closing destroys the dialog and releases the timer's weak widget references.
     let _ = check;
+    if parent.settings().is_gtk_enable_animations() {
+        dialog.add_css_class("jam-settings-enter");
+    }
     dialog.present(Some(parent));
     Ok(())
 }
@@ -1128,7 +1199,7 @@ fn shortcuts_keep_their_own_assignments_and_explicit_unbindings() {
                     .find(|(_, title)| item["title"] == *title)
                     .unwrap();
                 assert_eq!(key, item["key"]);
-                let entry = shortcut_entry(&group, &draft, key, title);
+                let (_, entry) = shortcut_entry(&group, &draft, key, title);
                 let chord = item["chord"].as_str().unwrap();
                 if clear {
                     assert_eq!(entry.text(), chord);
@@ -1154,4 +1225,195 @@ fn shortcuts_keep_their_own_assignments_and_explicit_unbindings() {
         }
         println!("Passed {}", case["id"].as_str().unwrap());
     }
+}
+
+/// Reuse the editor chrome and pure controls with a disposable draft. No file
+/// watcher, model discovery, OS integration, theme persistence or config writer.
+pub(super) fn preview(
+    selection: Rc<Cell<&'static str>>,
+    state: &'static str,
+    stage: &'static str,
+    action: impl Fn(&str) + 'static,
+) -> adw::ToolbarView {
+    let draft = Rc::new(RefCell::new(Config::default()));
+    if state == "Invalid template" {
+        draft.borrow_mut().worktrees_directory = "{{invalid}}".into();
+    }
+    if state == "No agents" {
+        draft.borrow_mut().enabled_agents.clear();
+    }
+    let action = Rc::new(action);
+    let Editor {
+        shell,
+        pages,
+        cancel,
+        save,
+        error,
+        nav,
+        ..
+    } = editor(|name, content, save, conflict, pages| {
+        pages.connect_visible_child_name_notify(glib::clone!(
+            #[strong]
+            selection,
+            move |pages| {
+                if pages.visible_child_name().as_deref() == Some(name) {
+                    selection.set(name);
+                }
+            }
+        ));
+        match name {
+            "General" => {
+                general(
+                    &content,
+                    &draft,
+                    |updates| {
+                        let row = crate::updates::version_row(updates);
+                        if matches!(stage, "Available" | "Required") {
+                            row.set_release(Some("9.0.0"));
+                            row.upgrade.connect_clicked(glib::clone!(
+                                #[strong]
+                                action,
+                                move |_| action("Upgrade")
+                            ));
+                            return;
+                        }
+                        let button = row.check;
+                        let inline = row.feedback;
+                        match stage {
+                            "Checking" => {
+                                button.set_sensitive(false);
+                                inline.set_visible_child_name("checking");
+                            }
+                            "Up to date" => inline.set_visible_child_name("current"),
+                            _ => {}
+                        }
+                        button.connect_clicked(glib::clone!(
+                            #[weak]
+                            inline,
+                            move |button| {
+                                button.set_sensitive(false);
+                                inline.set_visible_child_name("checking");
+                                glib::timeout_add_local_once(
+                                    Duration::from_millis(650),
+                                    glib::clone!(
+                                        #[weak]
+                                        button,
+                                        #[weak]
+                                        inline,
+                                        move || {
+                                            button.set_sensitive(true);
+                                            inline.set_visible_child_name("current");
+                                        }
+                                    ),
+                                );
+                            }
+                        ));
+                        if stage == "Interrupted" {
+                            let button = gtk::Button::with_label("Recover Interrupted Upgrade…");
+                            button.connect_clicked(glib::clone!(
+                                #[strong]
+                                action,
+                                move |_| action("Recover")
+                            ));
+                            updates.add(&button);
+                        }
+                    },
+                    save,
+                    conflict,
+                );
+                toggle(
+                    &island(&content, "Developer"),
+                    "UI debug mode",
+                    true,
+                    |_| {},
+                )
+                .set_sensitive(false);
+            }
+            "Agents" => agents(
+                &island(&content, "Enabled integrations"),
+                &draft,
+                Some(state != "No agents"),
+            ),
+            "Coordination" => {
+                team(&content, &draft);
+                let group = island(&content, "Models");
+                segment(&group, "Models", &["Claude", "Codex"], "Claude", |_| {});
+                match state {
+                    "Models loading" => group.set_description(Some("Loading models…")),
+                    "Models failed" => {
+                        group.set_description(Some("Could not load models on Build server."))
+                    }
+                    _ => {}
+                }
+                for label in [
+                    "Coordinator model",
+                    "Worker model",
+                    "Reviewer model",
+                    "Complex work model",
+                ] {
+                    field(&group, label, "Provider default", |_| {});
+                }
+            }
+            "Integrations" => {
+                let group = island(&content, "File previews");
+                for name in ["Images", "Markdown", "Video"] {
+                    toggle(&group, name, true, |_| {});
+                }
+                let agents = gtk::Button::with_label("Agent Integrations…");
+                agents.connect_clicked(glib::clone!(
+                    #[strong]
+                    action,
+                    move |_| action("Integrations")
+                ));
+                content.append(&agents);
+            }
+            "Appearance" => {
+                segment(
+                    &island(&content, "Theme"),
+                    "Theme",
+                    &["Midnight", "Warm", "Night Owl", "Afterglow"],
+                    "Midnight",
+                    |_| {},
+                );
+                segment(
+                    &island(&content, "Color scheme"),
+                    "Color scheme",
+                    &["System", "Light", "Dark"],
+                    "System",
+                    |_| {},
+                );
+            }
+            "Keyboard" => keyboard(&content, &draft, pages),
+            _ => unreachable!(),
+        }
+    });
+    let file = nav_button("Settings File", "text-x-generic-symbolic");
+    file.set_sensitive(false);
+    nav.append(&file);
+    shell.add_css_class("jam-settings");
+    shell.set_vexpand(true);
+    pages.set_visible_child_name(selection.get());
+    let message = match state {
+        "Conflict" => "Settings changed outside this window",
+        "Save error" => "Could not save settings. Permission denied.",
+        "Loading" => "Loading settings…",
+        "Saving" => "Saving settings…",
+        _ => "",
+    };
+    if !message.is_empty() {
+        error.set_title(message);
+        error.set_revealed(true);
+    }
+    pages.set_sensitive(!matches!(state, "Loading" | "Saving"));
+    if matches!(state, "Conflict" | "Loading" | "Saving") {
+        save.set_sensitive(false);
+    }
+    for b in [&save, &cancel] {
+        b.connect_clicked(glib::clone!(
+            #[strong]
+            action,
+            move |_| action("Close")
+        ));
+    }
+    shell
 }

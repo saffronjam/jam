@@ -18,7 +18,7 @@ use std::{
     os::unix::fs::OpenOptionsExt,
     path::PathBuf,
     rc::Rc,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 struct Account {
@@ -137,7 +137,43 @@ impl Account {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Sample {
+    Offer,
+    Confirm,
+    Applying,
+    Failed,
+    Done,
+    AlreadyUsed,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Feedback {
+    Done,
+    AlreadyUsed,
+    Failed,
+}
+
+impl Feedback {
+    fn from_outcome(outcome: ResetOutcome) -> Self {
+        match outcome {
+            ResetOutcome::Reset => Self::Done,
+            ResetOutcome::AlreadyRedeemed => Self::AlreadyUsed,
+            _ => Self::Failed,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Done => "Use free reset",
+            Self::AlreadyUsed => "Success",
+            Self::Failed => "Failed",
+        }
+    }
+}
+
 struct Controls {
+    sample: Option<Sample>,
     account: std::sync::Arc<Account>,
     account_label: String,
     section: glib::WeakRef<gtk::Revealer>,
@@ -146,13 +182,13 @@ struct Controls {
     view: gtk::Box,
     confirmation: gtk::Box,
     credits: RefCell<Option<ResetCredits>>,
-    feedback: gtk::Label,
 }
 
 pub fn install(
     body: &gtk::Box,
     section: &gtk::Revealer,
     src: &Source,
+    sample: Option<Sample>,
     refresh_usage: impl Fn() + 'static,
 ) {
     let Some(key) = src.report.account_key.clone() else {
@@ -169,11 +205,9 @@ pub fn install(
         .build();
     stack.add_child(&view);
     stack.add_child(&confirmation);
-    let feedback = text("");
     body.append(&stack);
-    feedback.set_visible(false);
-    body.append(&feedback);
     let state = Rc::new(Controls {
+        sample,
         account: std::sync::Arc::new(Account {
             key,
             profile: src.report.profile_key.clone(),
@@ -191,7 +225,6 @@ pub fn install(
         view,
         confirmation,
         credits: Default::default(),
-        feedback,
     });
     // The containing widget owns the controller. Widget callbacks hold weak references.
     let controller = state.clone();
@@ -206,6 +239,19 @@ impl Controls {
     }
     fn load(self: &Rc<Self>, force: bool) {
         self.clear();
+        // Keep the offer, confirmation and spinner identical while bypassing
+        // both the persistent credit cache and the redeem request.
+        if let Some(sample) = self.sample {
+            self.credits.replace(Some(ResetCredits {
+                available: 1,
+                credits: None,
+            }));
+            self.offers();
+            if sample != Sample::Offer {
+                self.confirm(None);
+            }
+            return;
+        }
         self.view.append(&text("Checking availability…"));
         let account = self.account.clone();
         let weak = Rc::downgrade(self);
@@ -244,7 +290,7 @@ impl Controls {
             return;
         };
         if let Some(section) = self.section.upgrade() {
-            section.set_reveal_child(credits.available > 0 || self.feedback.is_visible());
+            section.set_reveal_child(credits.available > 0);
         }
         if credits.available == 0 {
             return;
@@ -293,94 +339,167 @@ impl Controls {
             self,
             move |_| state.stack.set_visible_child(&state.view)
         ));
-        let redeem = gtk::Button::with_label("Use free reset");
-        let actions = gtk::Stack::builder()
+        let spinner = gtk::Spinner::new();
+        spinner.update_property(&[gtk::accessible::Property::Label("Applying reset")]);
+        let outcome = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
             .transition_duration(180)
-            .halign(gtk::Align::End)
+            .hhomogeneous(false)
+            .interpolate_size(true)
             .build();
-        let spinner = gtk::Spinner::builder()
-            .halign(gtk::Align::End)
-            .valign(gtk::Align::Center)
-            .width_request(18)
-            .height_request(18)
+        spinner.set_margin_end(6);
+        let busy = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideRight)
+            .transition_duration(180)
+            .child(&spinner)
             .build();
-        spinner.update_property(&[gtk::accessible::Property::Label("Applying reset")]);
-        actions.add_child(&row);
-        actions.add_child(&spinner);
+        let label = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        label.set_halign(gtk::Align::Center);
+        label.append(&busy);
+        label.append(&gtk::Label::new(Some("Use free reset")));
+        outcome.add_named(&label, Some("pending"));
+        for result in [Feedback::Done, Feedback::AlreadyUsed, Feedback::Failed] {
+            let status = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            status.set_halign(gtk::Align::Center);
+            let image = gtk::Image::from_icon_name(if result == Feedback::Failed {
+                "window-close-symbolic"
+            } else {
+                "object-select-symbolic"
+            });
+            image.add_css_class(if result == Feedback::Failed {
+                "error"
+            } else {
+                "success"
+            });
+            status.append(&image);
+            status.append(&gtk::Label::new(Some(result.label())));
+            outcome.add_named(&status, Some(result.label()));
+        }
+        let redeem = gtk::Button::builder().child(&outcome).build();
+        redeem.update_property(&[gtk::accessible::Property::Label("Use free reset")]);
         redeem.connect_clicked(glib::clone!(
             #[weak(rename_to=state)]
             self,
             #[weak]
-            actions,
+            busy,
             #[weak]
             spinner,
             #[weak]
-            prompt,
+            cancel,
+            #[weak]
+            outcome,
             move |redeem| {
                 if !redeem.is_sensitive() {
                     return;
                 }
+                cancel.set_sensitive(false);
                 redeem.set_sensitive(false);
-                state.feedback.set_visible(false);
                 spinner.start();
-                actions.set_visible_child(&spinner);
-                prompt.update_state(&[gtk::accessible::State::Hidden(true)]);
-                crate::motion::animate(
-                    &prompt,
-                    180,
-                    glib::clone!(
-                        #[weak]
-                        prompt,
-                        move |p| prompt.set_opacity(1. - p)
-                    ),
-                );
+                busy.set_reveal_child(true);
                 let account = state.account.clone();
                 let credit = credit.clone();
-                let weak = Rc::downgrade(&state);
                 let refresh_usage = state.refresh_usage.clone();
-                glib::spawn_future_local(async move {
-                    let result = gio::spawn_blocking(move || account.redeem(credit)).await;
-                    if matches!(
-                        result,
-                        Ok(Ok(ResetOutcome::Reset | ResetOutcome::AlreadyRedeemed))
-                    ) {
-                        refresh_usage();
-                    }
-                    let Some(state) = weak.upgrade() else {
-                        return;
-                    };
-                    let message = match result {
-                        Ok(Ok(ResetOutcome::Reset)) => "",
-                        Ok(Ok(ResetOutcome::AlreadyRedeemed)) => "This reset was already used.",
-                        Ok(Ok(ResetOutcome::NothingToReset)) => {
-                            "No usage window needs a reset yet. Your reset is still available."
-                        }
-                        Ok(Ok(ResetOutcome::NoCredit)) => "No free resets remain.",
-                        Ok(Ok(ResetOutcome::Cooldown)) => {
-                            "A reset was used recently. Try again later."
-                        }
-                        Ok(Ok(ResetOutcome::Ineligible)) => {
-                            "This account is not eligible for a reset."
-                        }
-                        Ok(Ok(ResetOutcome::Unavailable)) => "Free resets are unavailable.",
-                        Ok(Err(ref e)) => {
-                            state.feedback.set_label(&e.to_string());
-                            state.feedback.set_visible(true);
+                let sample = state.sample;
+                glib::spawn_future_local(glib::clone!(
+                    #[weak]
+                    state,
+                    #[strong]
+                    redeem,
+                    async move {
+                        let feedback = match sample {
+                            Some(Sample::Applying) => return,
+                            Some(sample) => {
+                                glib::timeout_future(Duration::from_millis(650)).await;
+                                match sample {
+                                    Sample::Failed => Feedback::Failed,
+                                    Sample::AlreadyUsed => Feedback::AlreadyUsed,
+                                    _ => Feedback::Done,
+                                }
+                            }
+                            None => {
+                                let result =
+                                    gio::spawn_blocking(move || account.redeem(credit)).await;
+                                match result {
+                                    Ok(Ok(outcome)) => {
+                                        let feedback = Feedback::from_outcome(outcome);
+                                        if feedback == Feedback::Failed {
+                                            eprintln!("Jam usage reset failed: {outcome:?}");
+                                        } else {
+                                            refresh_usage();
+                                        }
+                                        feedback
+                                    }
+                                    Ok(Err(err)) => {
+                                        eprintln!("Jam usage reset failed: {err:#}");
+                                        Feedback::Failed
+                                    }
+                                    Err(_) => {
+                                        eprintln!("Jam usage reset worker stopped");
+                                        Feedback::Failed
+                                    }
+                                }
+                            }
+                        };
+                        // Hold the expanded button width through the result crossfade.
+                        outcome.set_hhomogeneous(true);
+                        outcome.set_visible_child_name(feedback.label());
+                        redeem.add_css_class("jam-reset-result");
+                        redeem.update_property(&[gtk::accessible::Property::Label(
+                            if feedback == Feedback::Failed {
+                                "Failed"
+                            } else {
+                                "Success"
+                            },
+                        )]);
+                        glib::timeout_future(Duration::from_millis(
+                            if feedback == Feedback::Failed {
+                                2200
+                            } else {
+                                1450
+                            },
+                        ))
+                        .await;
+                        spinner.stop();
+                        if sample.is_none() {
                             state.load(true);
-                            return;
+                        } else if feedback == Feedback::Failed {
+                            state.stack.set_visible_child(&state.view);
+                        } else if let Some(section) = state.section.upgrade() {
+                            section.set_reveal_child(false);
                         }
-                        _ => "The provider did not confirm this reset.",
-                    };
-                    state.feedback.set_label(message);
-                    state.feedback.set_visible(!message.is_empty());
-                    state.load(true);
-                });
+                    }
+                ));
             }
         ));
         row.append(&cancel);
         row.append(&redeem);
-        self.confirmation.append(&actions);
+        if matches!(
+            self.sample,
+            Some(Sample::Applying | Sample::Done | Sample::Failed | Sample::AlreadyUsed)
+        ) {
+            redeem.emit_clicked();
+        }
+        self.confirmation.append(&row);
         self.stack.set_visible_child(&self.confirmation);
     }
+}
+
+#[test]
+fn reset_feedback_distinguishes_reused_credits_from_failures() {
+    assert_eq!(
+        Feedback::from_outcome(ResetOutcome::Reset).label(),
+        "Use free reset"
+    );
+    assert_eq!(
+        Feedback::from_outcome(ResetOutcome::AlreadyRedeemed).label(),
+        "Success"
+    );
+    assert_eq!(
+        Feedback::from_outcome(ResetOutcome::NoCredit).label(),
+        "Failed"
+    );
+    assert_eq!(
+        Feedback::from_outcome(ResetOutcome::Cooldown).label(),
+        "Failed"
+    );
 }

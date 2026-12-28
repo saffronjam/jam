@@ -1,4 +1,4 @@
-use super::{Desktop, Machine};
+use super::{Desktop, Machine, MenuAction};
 use adw::prelude::*;
 use anyhow::{Context, Result};
 use gtk::{gio, glib};
@@ -177,64 +177,82 @@ impl Machine {
             });
     }
 
+    pub(super) fn preview_server_status(&self, label: &str) {
+        self.control.busy.set(label.ends_with('…'));
+        self.control.scheduled.set(label == "Update scheduled");
+        self.control.info.replace(json!({
+            "state": match label {
+                "Update available" | "Update scheduled" => "update_available",
+                "Client too old" => "client_update_required",
+                "Inspection failed" => "inspection_failed",
+                "Takeover required" => "takeover_required",
+                _ => "connected",
+            },
+            "can_takeover": label == "Takeover required",
+            "update_available": label == "Update available",
+        }));
+    }
+
     pub(super) fn server_menu(
-        self: &Rc<Self>,
-        desktop: &Rc<Desktop>,
+        &self,
+        action: impl Fn(&'static str, MenuAction) -> gio::SimpleAction,
         items: &mut Vec<(&'static str, gio::SimpleAction)>,
     ) {
         let status = self.control.info.borrow();
-        if !self.endpoint.is_empty()
-            || status["state"] == "inspection_failed"
-            || (self.endpoint.is_empty() && self.offline.get())
+        if !self.endpoint.is_empty() || status["state"] == "inspection_failed" || self.offline.get()
         {
-            let inspect = gio::SimpleAction::new("inspect", None);
+            let inspect = action("inspect", MenuAction::Inspect);
             inspect.set_enabled(!self.control.busy.get());
-            inspect.connect_activate(glib::clone!(
-                #[weak(rename_to=machine)]
-                self,
-                #[weak]
-                desktop,
-                move |_, _| machine.open_server_details(&desktop)
-            ));
             items.push(("Server Details…", inspect));
         }
-        let mut action = |name, label, kind| {
-            let button = gio::SimpleAction::new(name, None);
+        let mut add = |name, label, kind, command| {
+            let button = action(name, command);
             self.bind_server_action(kind, &button);
-            button.connect_activate(glib::clone!(
-                #[weak(rename_to=m)]
-                self,
-                #[weak]
-                desktop,
-                move |_, _| m.confirm(&desktop, kind)
-            ));
             items.push((label, button));
         };
-        action("update_server", "Update Server…", Action::Update);
-        action("restart", "Restart Server…", Action::Restart);
+        add(
+            "update_server",
+            "Update Server…",
+            Action::Update,
+            MenuAction::Update,
+        );
+        add(
+            "restart",
+            "Restart Server…",
+            Action::Restart,
+            MenuAction::Restart,
+        );
         if status["can_takeover"] == true && !self.paused.get() {
-            action("takeover", "Take Over Server…", Action::Takeover);
+            add(
+                "takeover",
+                "Take Over Server…",
+                Action::Takeover,
+                MenuAction::Takeover,
+            );
         }
         if status["state"] == "client_update_required" {
-            let update = gio::SimpleAction::new("update_jam", None);
-            update.connect_activate(glib::clone!(
-                #[weak]
-                desktop,
-                move |_, _| {
-                    desktop.updates.check();
-                    desktop.command("settings");
-                }
-            ));
-            items.push(("Update Jam…", update));
+            items.push(("Update Jam…", action("update_jam", MenuAction::UpdateJam)));
         }
         if self.control.scheduled.get() {
-            let cancel = gio::SimpleAction::new("cancel_update", None);
-            cancel.connect_activate(glib::clone!(
-                #[weak(rename_to=m)]
-                self,
-                move |_, _| m.control.scheduled.set(false)
+            items.push((
+                "Cancel Scheduled Update",
+                action("cancel_update", MenuAction::CancelUpdate),
             ));
-            items.push(("Cancel Scheduled Update", cancel));
+        }
+    }
+
+    pub(super) fn server_action(self: &Rc<Self>, desktop: &Rc<Desktop>, action: MenuAction) {
+        match action {
+            MenuAction::Inspect => self.open_server_details(desktop),
+            MenuAction::Update => self.confirm(desktop, Action::Update),
+            MenuAction::Restart => self.confirm(desktop, Action::Restart),
+            MenuAction::Takeover => self.confirm(desktop, Action::Takeover),
+            MenuAction::UpdateJam => {
+                desktop.updates.check();
+                desktop.command("settings");
+            }
+            MenuAction::CancelUpdate => self.control.scheduled.set(false),
+            _ => unreachable!(),
         }
     }
 
@@ -382,6 +400,9 @@ impl Machine {
             .map(|p| p.id())
             .filter(|id| jam_client::endpoint::of(id) == endpoint)
             .collect::<Vec<_>>();
+        if !endpoint.is_empty() {
+            desktop.update_machine_availability(&endpoint);
+        }
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to=m)]
             self,
@@ -448,6 +469,9 @@ impl Machine {
                     }
                 }
                 m.show_server_status();
+                if !m.endpoint.is_empty() {
+                    desktop.select(crate::session::Selection::Keep);
+                }
             }
         ));
     }

@@ -19,7 +19,7 @@ class VerifyTests(unittest.TestCase):
             return run.call_args_list
 
     def test_selects_each_suite_only_once(self):
-        calls = self.invoke("TERM-005", "BIND-009", "COORD-001", "LAYOUT-003", "TERM-008")
+        calls = self.invoke("TERM-005", "BIND-009", "BIND-013", "LAYOUT-003", "TERM-008")
         self.assertEqual(calls, [
             call("cargo", "test", "--locked", "-p", "jam", "--test", "persistence", "--", "--exact",
                  "term_005_large_output_reaches_its_last_line", "term_008_alternate_screen_restores_history"),

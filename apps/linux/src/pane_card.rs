@@ -27,7 +27,7 @@ mod imp {
     pub struct CardFrame {
         pub(super) links: OnceCell<Rc<crate::pane_links::Links>>,
         pub(super) docking: Cell<Option<PanePlacement>>,
-        pub(super) controls: OnceCell<(gtk::Button, gtk::Button, gtk::Box)>,
+        pub(super) controls: OnceCell<(gtk::Button, gtk::Button, gtk::Revealer)>,
     }
     #[glib::object_subclass]
     impl ObjectSubclass for CardFrame {
@@ -86,7 +86,7 @@ mod imp {
             if let Some((right, down, progress)) = self.controls.get() {
                 right.set_sensitive(fits_split(width, height, false));
                 down.set_sensitive(fits_split(width, height, true));
-                progress.set_child_visible(width >= 360);
+                progress.set_child_visible(width >= crate::progress::MIN_PANE_WIDTH);
             }
             if let Some(child) = self.obj().first_child() {
                 // The card clips the last few pixels during a collapse. Keep its
@@ -110,7 +110,7 @@ pub struct PaneCard {
     directory: gtk::Label,
     activity: gtk::Stack,
     brand: gtk::Image,
-    progress: Progress,
+    pub(super) progress: Progress,
     recovery: gtk::Box,
     split_right: gtk::Button,
     split_down: gtk::Button,
@@ -118,12 +118,15 @@ pub struct PaneCard {
 }
 
 impl PaneCard {
+    pub(super) fn show_links(&self) {
+        self.view.imp().links.get().unwrap().show_overflow();
+    }
     pub(super) fn can_split(&self, down: bool) -> bool {
         self.view.is_mapped()
             && self.split_right.is_visible()
             && fits_split(self.view.width(), self.view.height(), down)
     }
-    pub fn new(desktop: &Rc<Desktop>, pane: &Pane, content: &gtk::Widget) -> Self {
+    pub fn new(desktop: Option<&Rc<Desktop>>, pane: &Pane, content: &gtk::Widget) -> Self {
         let view: CardFrame = glib::Object::new();
         view.set_overflow(gtk::Overflow::Hidden);
         view.set_margin_top(1);
@@ -135,7 +138,7 @@ impl PaneCard {
         let header = gtk::Box::new(Orientation::Horizontal, 4);
         header.add_css_class("jam-pane-header");
         let handle = gtk::Box::new(Orientation::Horizontal, 8);
-        handle.set_hexpand(true);
+
         handle.set_margin_start(12);
         let activity = crate::activity::indicator();
         handle.append(&activity);
@@ -155,8 +158,17 @@ impl PaneCard {
         handle.append(&directory);
         header.append(&handle);
         let progress = Progress::new();
-        header.append(&progress.view);
-        let links = crate::pane_links::Links::new(desktop, &pane.id);
+        let slot = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideRight)
+            .transition_duration(200)
+            .child(&progress.view)
+            .build();
+        header.append(&slot);
+        let space = gtk::Box::new(Orientation::Horizontal, 0);
+        space.set_hexpand(true);
+        header.append(&space);
+        let links =
+            crate::pane_links::Links::new(desktop.map(Rc::downgrade).unwrap_or_default(), &pane.id);
         header.append(&links.row);
         let _ = view.imp().links.set(links);
         let recovery = gtk::Box::new(Orientation::Horizontal, 8);
@@ -172,6 +184,10 @@ impl PaneCard {
             (&split_down, "split_down"),
             (&close, "close_pane"),
         ] {
+            let Some(desktop) = desktop else {
+                button.set_action_name(Some(&format!("debug.{action}")));
+                continue;
+            };
             let id = pane.id.clone();
             button.connect_clicked(glib::clone!(
                 #[weak]
@@ -181,11 +197,7 @@ impl PaneCard {
         }
         view.imp()
             .controls
-            .set((
-                split_right.clone(),
-                split_down.clone(),
-                progress.view.clone(),
-            ))
+            .set((split_right.clone(), split_down.clone(), slot.clone()))
             .unwrap();
         column.append(&header);
         let body = gtk::Box::new(Orientation::Vertical, 0);
@@ -199,16 +211,20 @@ impl PaneCard {
         body.append(content);
         column.append(&body);
         column.set_parent(&view);
-        let click = gtk::GestureClick::new();
-        let id = pane.id.clone();
-        click.connect_pressed(glib::clone!(
-            #[weak]
-            desktop,
-            move |_, _, _, _| desktop.focus_card(&id)
-        ));
-        handle.add_controller(click);
-        if pane.agent_role.as_deref() != Some("coordinator") {
-            install_drag(&handle, &view, &pane.id, desktop);
+        if let Some(desktop) = desktop {
+            for area in [&handle, &space] {
+                let click = gtk::GestureClick::new();
+                let id = pane.id.clone();
+                click.connect_pressed(glib::clone!(
+                    #[weak]
+                    desktop,
+                    move |_, _, _, _| desktop.focus_card(&id)
+                ));
+                area.add_controller(click);
+                if pane.agent_role.as_deref() != Some("coordinator") {
+                    install_drag(area, &view, &pane.id, desktop);
+                }
+            }
         }
         let card = Self {
             view,
@@ -226,24 +242,19 @@ impl PaneCard {
         card
     }
 
-    pub fn update(&self, desktop: &Rc<Desktop>, pane: &Pane) {
+    pub fn update(&self, desktop: Option<&Rc<Desktop>>, pane: &Pane) {
         let coordinator = pane.agent_role.as_deref() == Some("coordinator");
-        let name = match pane.agent_provider.as_deref() {
-            Some(provider) => {
-                let provider = match provider {
-                    "codex" => "Codex",
-                    "claude" => "Claude",
-                    other => other,
-                };
-                match pane.agent_role.as_deref() {
-                    Some("coordinator") => format!("{provider} · Coordinator"),
-                    Some("reviewer") => format!("{provider} · Reviewer"),
-                    _ => provider.into(),
-                }
-            }
-            None => pane.title.clone(),
+        let provider = pane.agent_provider.as_deref();
+        let icon = provider.and_then(crate::activity::brand);
+        let name = match (provider, pane.agent_role.as_deref()) {
+            (_, Some("coordinator")) => "Coordinator",
+            (_, Some("reviewer")) => "Reviewer",
+            (Some(_), _) if icon.is_some() => "",
+            (Some(other), _) => other,
+            (None, _) => &pane.title,
         };
-        self.title.set_label(&name);
+        self.title.set_visible(!name.is_empty());
+        self.title.set_label(name);
         self.directory.set_label(
             Path::new(&pane.cwd)
                 .file_name()
@@ -252,10 +263,15 @@ impl PaneCard {
         );
         self.directory.set_tooltip_text(Some(&pane.cwd));
         crate::activity::update(&self.activity, crate::activity::Status::pane(pane));
-        let icon = pane
-            .agent_provider
-            .as_deref()
-            .and_then(crate::activity::brand);
+        let brand_name = match provider {
+            Some("claude") => "Claude",
+            Some("codex") => "Codex",
+            Some(other) => other,
+            None => "Terminal",
+        };
+        self.brand.set_tooltip_text(Some(brand_name));
+        self.brand
+            .update_property(&[gtk::accessible::Property::Label(brand_name)]);
         if let Some(icon) = icon {
             self.brand.set_from_gicon(&icon);
         } else {
@@ -270,20 +286,25 @@ impl PaneCard {
             if !pane.exited {
                 let resume = gtk::Button::with_label("Resume");
                 resume.add_css_class("flat");
-                if pane.agent_role.is_some() {
-                    let action = crate::coordinator::resume_action(desktop, Some(pane));
-                    action
-                        .bind_property("enabled", &resume, "visible")
-                        .sync_create()
-                        .build();
-                    resume.connect_clicked(move |_| action.activate(None));
-                } else {
-                    let id = pane.id.clone();
-                    resume.connect_clicked(glib::clone!(
-                        #[weak]
-                        desktop,
-                        move |_| desktop.resume(&id, None)
-                    ));
+                if let Some(desktop) = desktop {
+                    if pane.agent_role.is_some() {
+                        let action = crate::coordinator::resume_action(desktop, Some(pane));
+                        action
+                            .bind_property("enabled", &resume, "visible")
+                            .sync_create()
+                            .build();
+                        resume.connect_clicked(move |_| action.activate(None));
+                    } else {
+                        let id = pane.id.clone();
+                        resume.connect_clicked(glib::clone!(
+                            #[weak]
+                            desktop,
+                            move |_| desktop.resume(&id, None)
+                        ));
+                    }
+                }
+                if desktop.is_none() {
+                    resume.set_action_name(Some("debug.resume"));
                 }
                 self.recovery.append(&resume);
             }
@@ -306,7 +327,10 @@ impl PaneCard {
             .get()
             .unwrap()
             .update(&pane.links, !pane.progress.is_empty());
-        self.progress.set(&pane.progress, Rc::downgrade(desktop));
+        self.progress.set(
+            &pane.progress,
+            desktop.map(Rc::downgrade).unwrap_or_default(),
+        );
     }
 }
 

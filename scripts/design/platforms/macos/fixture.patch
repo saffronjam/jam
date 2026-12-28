@@ -1,9 +1,8 @@
 --- a/AppSettings.swift
 +++ b/AppSettings.swift
-@@ -29,30 +29,8 @@
-   }
-   init(initialConfig: JamConfig? = nil) {
-     config = initialConfig ?? .defaults
+@@ -41,29 +41,6 @@
+       return
+     }
 -    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
 -      do {
 -        let snapshot = try JSONDecoder().decode(Snapshot.self, from: configReply("snapshot"))
@@ -17,6 +16,7 @@
 -          })
 -        DispatchQueue.main.async {
 -          guard let self else { return }
+-          self.original = snapshot.config
 -          self.config = snapshot.config
 -          self.path = snapshot.path
 -          self.revision = snapshot.revision
@@ -31,8 +31,7 @@
 +    loaded = true
 +    installed = ["claude", "codex"]
    }
-   deinit { timer?.invalidate() }
-   func check() {
+   func stopWatching() {
 --- a/Commands.swift
 +++ b/Commands.swift
 @@ -348,7 +348,7 @@
@@ -46,8 +45,7 @@
    struct Entry: Identifiable {
 --- a/Jam.swift
 +++ b/Jam.swift
-@@ -1181,14 +1181,15 @@
-   }
+@@ -1273,12 +1273,13 @@
  }
  @main struct JamApp: App {
 +  @Environment(\.openWindow) var openDesignWindow
@@ -63,24 +61,19 @@
 +      ContentView().environmentObject(store).onAppear { DesignCapture.start(store) }
          .onReceive(
            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-         ) { _ in InteractionTiming.event("App became active") }
-@@ -1225,7 +1226,7 @@
-         .frame(minWidth: 800, minHeight: 520)
+@@ -1296,5 +1297,5 @@
          .background(MainWindowPlacement())
          .jamSheet(isPresented: $store.showSettings) {
 -          AppSettingsView(store: store, close: { store.showSettings = false })
 +          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })
-             .frame(width: 860, height: 600)
          }
          .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
-@@ -1233,6 +1234,7 @@
-       .unifiedCompact(showsTitle: false)
+@@ -1325,4 +1326,5 @@
      ).commands {
        CommandGroup(after: .appSettings) {
 +        Button("Open Design Scene") { openDesignWindow(id: "main") }
          Button("Check for Updates…") { store.appUpgrade.check() }
          Button("Settings…") { store.execute("settings") }.keyboardShortcut(",", modifiers: .command)
-         Button("Agent Integrations…") { store.execute("agent_integrations") }
 --- a/JamContextMenu.swift
 +++ b/JamContextMenu.swift
 @@ -368,3 +368,15 @@
@@ -101,26 +94,22 @@
 +}
 --- a/PaneLinks.swift
 +++ b/PaneLinks.swift
-@@ -69,7 +69,7 @@
-   @ObservedObject var store: Store
+@@ -73,5 +73,5 @@
    let pane: Pane
    let width: CGFloat
 -  @State private var showOverflow = false
 +  @State private var showOverflow = DesignCapture.scene.actions.contains("popover links")
-   @Environment(\.jamTheme) private var theme
-   private func chipWidth(_ link: HostedLink) -> CGFloat {
-     let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+   @State private var hoveredLink: String?
+   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 --- a/PaneProgress.swift
 +++ b/PaneProgress.swift
-@@ -21,7 +21,7 @@
- struct PaneProgress: View {
-   let steps: [PaneProgressStep]
+@@ -23,5 +23,5 @@
+   var preview: UIDebugControls? = nil
    @Environment(\.jamTheme) private var theme
 -  @State private var showsSteps = false
 +  @State private var showsSteps = DesignCapture.scene.actions.contains("popover progress")
 
-   static let minimumPaneWidth: CGFloat = 360
-   var average: Double {
+   static let minimumPaneWidth: CGFloat = 404
 --- a/SSHAuthentication.swift
 +++ b/SSHAuthentication.swift
 @@ -74,6 +74,7 @@
@@ -133,15 +122,13 @@
    return result == .OK ? answer : nil
 --- a/UsageDetails.swift
 +++ b/UsageDetails.swift
-@@ -24,7 +24,7 @@
-   private var credits: ResetCredits? { cache.snapshot(for: cacheKey)?.credits }
-   private var resetError: String? { cache.errors[cacheKey] }
-   private var redeeming: Bool { cache.redeeming.contains(cacheKey) }
+@@ -38,5 +38,5 @@
+     if store.isUIPreview { store.uiDebug?.dialog = nil } else { dismiss() }
+   }
 -  @State private var confirmation: ResetCredits.Credit?
 +  @State private var confirmation: ResetCredits.Credit? = DesignCapture.scene.actions.contains("reset-confirm") ? .init(creditId: "fixture", title: "Free limit reset", expiresAt: nil) : nil
    @State private var refreshingCredits = false
    private var applyingReset: Bool { redeeming || refreshingCredits }
-   @State private var feedback: String?
 --- a/WarningToast.swift
 +++ b/WarningToast.swift
 @@ -149,7 +149,7 @@

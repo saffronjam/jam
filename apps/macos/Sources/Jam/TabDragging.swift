@@ -134,6 +134,7 @@ struct DraggableTab: NSViewRepresentable {
   let selected: Bool
   var tint: NSColor? = nil
   var activityStatus: ActivityStatus? = nil
+  var provider: String? = nil
   let editing: Bool
   var tintMenu: (() -> NSMenuItem)? = nil
   let edit: () -> Void
@@ -156,6 +157,10 @@ struct DraggableTab: NSViewRepresentable {
     view.label.stringValue = title
     view.label.textColor = selected ? .white : theme.foreground
     view.editor?.textColor = view.label.textColor
+    view.icon.image =
+      provider.flatMap(AgentBrand.image)
+      ?? NSImage(systemSymbolName: "terminal", accessibilityDescription: nil)
+    view.icon.toolTip = provider.map(AgentBrand.name)
     view.icon.contentTintColor = selected ? .white : .secondaryLabelColor
     view.setAccessibilityLabel(title)
     view.setAccessibilityValue(selected ? "Selected" : "")

@@ -125,13 +125,7 @@ pub(super) fn resume_action(desktop: &Rc<Desktop>, pane: Option<&Pane>) -> gio::
     action
 }
 
-pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
-    let title = match pane.agent_role.as_deref() {
-        Some("coordinator") => "Coordinator stopped",
-        Some(_) => "Agent stopped",
-        None => "Session stopped",
-    };
-
+pub(super) fn stopped_page(title: &str) -> (gtk::ScrolledWindow, gtk::Label, gtk::Box) {
     let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
     body.set_valign(gtk::Align::Center);
     body.set_margin_top(24);
@@ -164,6 +158,17 @@ pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
         .child(&clamp)
         .build();
     page.add_css_class("jam-stopped-page");
+    (page, description, controls)
+}
+
+pub fn stopped(desktop: &Rc<Desktop>, pane: &Pane) -> gtk::Widget {
+    let title = match pane.agent_role.as_deref() {
+        Some("coordinator") => "Coordinator stopped",
+        Some(_) => "Agent stopped",
+        None => "Session stopped",
+    };
+
+    let (page, description, controls) = stopped_page(title);
     if pane.agent_role.is_none() {
         description.set_label(
             pane.launch_error

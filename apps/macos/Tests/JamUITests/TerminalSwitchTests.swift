@@ -19,7 +19,6 @@ struct ServerSheetFixture: View {
       .frame(minWidth: 800, minHeight: 520)
       .jamSheet(isPresented: $store.showSettings) {
         AppSettingsView(store: store, close: { store.showSettings = false })
-          .frame(width: 860, height: 600)
       }
       .jamSheet(item: $store.serverAction) {
         ServerActionSheet(action: $0).environmentObject(store)
@@ -34,8 +33,19 @@ struct SettingsSheetFixture: View {
   var body: some View {
     Color.clear.jamSheet(isPresented: $store.showSettings) {
       AppSettingsView(store: store, close: { store.showSettings = false })
-        .frame(width: 860, height: 600)
     }
+  }
+}
+
+struct UpdateSettingsFixture: View {
+  @ObservedObject var store: Store
+  @ObservedObject var controller: AppUpgradeController
+  var body: some View {
+    AppStatusOverlay(store: store, controller: controller)
+      .jamSheet(isPresented: $store.showSettings, onDismiss: controller.settingsDismissed) {
+        AppUpdateSettings(store: store, controller: controller, automatic: .constant(true))
+          .frame(width: 600, height: 300)
+      }
   }
 }
 
@@ -89,7 +99,6 @@ struct WorktreeListFixture: View {
     let workspaceOnly = CommandLine.arguments.contains("--workspace-only")
     let previewsOnly = CommandLine.arguments.contains("--previews-only")
     if !workspaceOnly && !previewsOnly {
-      try checkDeliveryLabels()
       try checkGitSummaryLabels()
       try checkControls()
     }
@@ -389,8 +398,137 @@ struct WorktreeListFixture: View {
     )
   }
 
+  @MainActor static func checkUIDebugPreview() {
+    let keys = ["workspace", "machine", "pane", "tab", "coordinatorSurface"]
+    let before = keys.map { JamDefaults.shared.string(forKey: $0) }
+    let blocked = TerminalInputGate.blocked
+    defer { TerminalInputGate.blocked = blocked }
+    TerminalInputGate.blocked = true
+    let sample = Store(isUIPreview: true)
+    var options = UIDebugOptions()
+    options.render(in: sample)
+    assert(sample.timer == nil && sample.monitor == nil && sample.focusReport == nil)
+    assert(sample.workspaces.filter(\.linkedCheckout).count == 3)
+    assert(sample.current?.id == "search")
+    assert(sample.gitSummaries["search"]?.review?.label == "#42")
+    assert(sample.provider(for: sample.current!) == "codex")
+    options.split = true
+    options.secondFocused = true
+    options.render(in: sample)
+    assert(sample.focus == "preview-c")
+    assert(sample.provider(for: sample.current!) == nil)
+    assert(sample.provider(for: sample.currentTab!, in: sample.current!) == nil)
+    assert(sample.activityStatus(for: sample.currentTab!) == .working)
+    options.split = false
+    options.render(in: sample)
+    assert(sample.provider(for: sample.current!) == "codex")
+    options.addTab()
+    options.render(in: sample)
+    assert(sample.provider(for: sample.current!) == nil)
+    options.select("sidebar")
+    options.render(in: sample)
+    assert(sample.provider(for: sample.current!) == "claude" && options.status == "Blocked")
+    options.select("search")
+    options.render(in: sample)
+    assert(sample.currentTab?.name == "Tab 1" && sample.provider(for: sample.current!) == nil)
+    options.select("docs")
+    assert(options.status == "Done")
+    options.review = "GitLab"
+    options.status = "Blocked"
+    options.progress = "Steps"
+    options.links = 8
+    options.remote = "Offline"
+    options.usage = "Login required"
+    options.render(in: sample)
+    assert(sample.current?.id == "docs")
+    assert(sample.gitSummaries["docs"]?.review?.label == "!42")
+    assert(sample.gitSummaries["search"] == nil)
+    assert(sample.panes["preview-a"]?.progress.count == 2)
+    assert(sample.panes["preview-a"]?.links.count == 8)
+    assert(sample.panes["preview-a"]?.activityStatus == .blocked)
+    assert(sample.agentUsage[""]?.first?.loginRequired == true)
+    options.status = "Recovery paused"
+    options.remote = "Hidden"
+    options.coordinator = false
+    options.render(in: sample)
+    assert(sample.panes["preview-a"]?.links.isEmpty == true)
+    assert(sample.panes["preview-coordinator"] == nil && sample.remotes.isEmpty)
+    options.status = "Stopped"
+    options.render(in: sample)
+    assert(sample.panes["preview-a"]?.exited == true)
+    assert(sample.panes["preview-a"]?.agentResume == .managed("sample"))
+    let debug = UIDebugControls()
+    sample.uiDebug = debug
+    debug.options.render(in: sample)
+    let sidebar = WorkspaceSidebar.Coordinator(sample)
+    let target = sample.workspaces.first { $0.id == "sidebar" }!
+    let item = WorkspaceSidebar.Item(key: target.id, workspace: target, path: target.path)
+    let rootWorkspace = sample.workspaces.first { $0.id == "jam" }!
+    let root = WorkspaceSidebar.Item(key: "jam", workspace: rootWorkspace, path: rootWorkspace.path)
+    root.children = [item]
+    sidebar.roots = [root]
+    let menu = sidebar.menu(item)
+    assert(menu.item(withTitle: "Rename") != nil)
+    assert(menu.item(withTitle: "New Worktree…")?.isEnabled == true)
+    assert(menu.item(withTitle: "Convert to Workspace") != nil)
+    let tint = menu.item(withTitle: "Tint")!.submenu!
+    tint.performActionForItem(at: tint.indexOfItem(withTitle: "Orange"))
+    debug.options.render(in: sample)
+    assert(sample.workspaceTintValue("sidebar") == "#EAA45D")
+    assert(sample.workspaceTintValue("search") == nil)
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Delete Checkout…"))
+    assert(debug.dialog == .delete && debug.targetWorkspace?.id == "sidebar")
+    assert(sample.selected == "search")
+    debug.dialog = nil
+    let remote = sample.workspaces.first { $0.name == "release" }!
+    let remoteItem = WorkspaceSidebar.Item(key: remote.id, workspace: remote, path: remote.path)
+    debug.options.remote = "Offline"
+    debug.options.render(in: sample)
+    assert(!sidebar.isLive(remoteItem) && sidebar.menu(remoteItem).items.isEmpty)
+    debug.select(remoteItem)
+    assert(debug.options.tree == "search")
+    debug.options.remote = "Connected"
+    debug.options.select("Coordinator")
+    debug.options.render(in: sample)
+    assert(sample.surface == .coordinator && sample.current?.coordinator?.pane == "preview-a")
+    sample.close("preview-a")
+    assert(debug.dialog == .closeCoordinator)
+    debug.options.select("release")
+    debug.options.provider = "Both"
+    debug.options.remote = "Update available"
+    debug.options.render(in: sample)
+    assert(sample.current?.name == "release")
+    assert(sample.agentUsage["sample-build"]?.count == 2)
+    assert(sample.serverStatuses["sample-build"]?.updateAvailable == true)
+    let original = sample.tab
+    sample.newTab()
+    debug.options.render(in: sample)
+    assert(sample.tab != original && sample.currentTab?.name == "Tab 1")
+    assert(debug.dialog == .closeCoordinator || debug.dialog == nil)
+    assert(sample.panes["preview-a"]?.agentProvider == nil)
+    sample.rename(sample.tab, to: "Logs")
+    debug.options.render(in: sample)
+    assert(sample.currentTab?.name == "Logs")
+    sample.select(sample.selected, tab: original)
+    debug.options.render(in: sample)
+    assert(sample.tab == original && sample.current?.tabs.count == 2)
+    assert(sample.provider(for: sample.currentTab!, in: sample.current!) == "codex")
+    for stage in UIDebugControls.stages {
+      debug.upgrade(stage)
+      assert(debug.options.stage == stage)
+      assert(sample.appUpgrade.phase == .idle)
+    }
+    let draft = SettingsDraft(sampleState: "Conflict")
+    assert(draft.loaded && draft.path.isEmpty && draft.conflict)
+    assert(TerminalInputGate.blocked)
+    assert(keys.map { JamDefaults.shared.string(forKey: $0) } == before)
+  }
+
   static func checkControls() throws {
-    try MainActor.assumeIsolated { try checkThemedContextMenus() }
+    try MainActor.assumeIsolated {
+      checkUIDebugPreview()
+      try checkThemedContextMenus()
+    }
     checkFirstServerObservation()
     checkPersistenceObservation()
     try checkMachineConfirmation()
@@ -2632,7 +2770,7 @@ struct WorktreeListFixture: View {
 
     var upgradeDismissed = false
     let upgrade = UpgradeNoticeToast(
-      message: "Jam was upgraded to 0.0.9.", openReleaseNotes: {},
+      message: "Upgraded to 0.0.9", openReleaseNotes: {},
       dismiss: { upgradeDismissed = true }, duration: .milliseconds(500))
     window.contentView = NSHostingView(rootView: upgrade)
     try wait("upgrade success toast automatically dismissed") { upgradeDismissed }
@@ -2775,7 +2913,9 @@ struct WorktreeListFixture: View {
         controller.notice.isEmpty, "The available version must not become an explanatory notice")
       if !managed {
         assert(controller.available == nil, "Development builds must not show the upgrade chip")
-        controller.prepareFromSettings()
+        controller.prepareFromSettings {
+          assertionFailure("Development builds must keep Settings open")
+        }
         assert(!controller.showSheet, "Development builds must not start an upgrade")
         continue
       }
@@ -2787,33 +2927,27 @@ struct WorktreeListFixture: View {
       let parent = NSWindow(
         contentRect: NSRect(x: -3000, y: -3000, width: 800, height: 600),
         styleMask: [.titled], backing: .buffered, defer: false)
-      let settings = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 700, height: 400),
-        styleMask: [.titled], backing: .buffered, defer: false)
-      store.showSettings = true
+      store.showSettings = false
       parent.contentView = NSHostingView(
-        rootView: AppStatusOverlay(store: store, controller: controller))
-      settings.contentView = NSHostingView(
-        rootView: AppUpdateSettings(
-          store: store, controller: controller, automatic: .constant(true)))
+        rootView: UpdateSettingsFixture(store: store, controller: controller))
       parent.orderFront(nil)
-      parent.beginSheet(settings)
-      defer {
-        parent.endSheet(settings)
-        settings.orderOut(nil)
-        parent.orderOut(nil)
+      defer { parent.orderOut(nil) }
+      store.showSettings = true
+      try wait("settings sheet") { parent.attachedSheet != nil }
+      let settings = parent.attachedSheet
+      controller.prepareFromSettings { store.showSettings = false }
+      try wait("upgrade confirmation replaces settings") {
+        controller.phase == .ready && parent.attachedSheet != nil
+          && parent.attachedSheet !== settings
       }
-      controller.prepareFromSettings()
-      try wait("upgrade confirmation inside settings") {
-        controller.phase == .ready && settings.attachedSheet != nil
-      }
-      assert(settings.attachedSheet?.sheetParent === settings)
+      assert(parent.attachedSheet?.sheetParent === parent)
+      assert(parent.attachedSheet?.attachedSheet == nil)
       controller.cancel()
-      try wait("cancel settings upgrade") { settings.attachedSheet == nil }
-      assert(parent.attachedSheet === settings, "Cancelling upgrade dismissed the settings draft")
+      try wait("cancel upgrade returns to the workspace") { parent.attachedSheet == nil }
+      assert(!store.showSettings)
     }
     print(
-      "Settings upgrade passed: disabled for development, enabled after release check, nested confirmation preserves Settings on Cancel."
+      "Settings upgrade passed: development builds stay in Settings, managed upgrades return to the workspace on Cancel."
     )
   }
 
@@ -2973,24 +3107,33 @@ struct WorktreeListFixture: View {
     assert(!machine.connectionAttempt && machine.offline)
     let selected = store.selected
     let selection = outline.selectedRowIndexes
-    let point = NSPoint(x: outline.rect(ofRow: row).midX, y: outline.rect(ofRow: row).midY)
-    let click = NSEvent.mouseEvent(
-      with: .leftMouseDown, location: outline.convert(point, to: nil), modifierFlags: [],
-      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-      context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    func clickRow(_ index: Int) {
+      let rect = outline.rect(ofRow: index)
+      let point = NSPoint(x: rect.midX, y: rect.midY)
+      let click = NSEvent.mouseEvent(
+        with: .leftMouseDown, location: outline.convert(point, to: nil), modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+      outline.mouseDown(with: click)
+    }
     let generation = store.remoteConnectionGenerations[remote, default: 0]
-    outline.mouseDown(with: click)
-    assert(
-      store.remoteConnecting.contains(remote),
-      "Clicking an offline machine must immediately reconnect")
-    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    clickRow(row)
+    clickRow(outline.row(forItem: cached))
+    assert(store.pausedRemotes.contains(remote) && !store.remoteConnecting.contains(remote))
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation)
     assert(
       store.selected == selected && outline.selectedRowIndexes == selection,
-      "A reconnect click must not select the machine")
-    outline.mouseDown(with: click)
-    assert(
-      store.remoteConnectionGenerations[remote, default: 0] == generation + 1,
-      "Repeated clicks must not start duplicate attempts")
+      "An offline heading and its cached workspace must leave selection unchanged")
+
+    let menu = store.machineMenu(remote)
+    assert(menu.item(withTitle: "Reconnect")?.isEnabled == true)
+    menu.performActionForItem(at: menu.indexOfItem(withTitle: "Reconnect"))
+    assert(store.remoteConnecting.contains(remote))
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    assert(store.machineMenu(remote).item(withTitle: "Reconnect")?.isEnabled == false)
+    clickRow(row)
+    assert(store.remoteConnectionGenerations[remote, default: 0] == generation + 1)
+    assert(store.selected == selected && outline.selectedRowIndexes == selection)
     // Invalidate this fake remote's asynchronous completion before continuing.
     store.remoteConnectionGenerations[remote, default: 0] &+= 1
     store.remoteConnecting.remove(remote)
@@ -3632,13 +3775,22 @@ struct WorktreeListFixture: View {
     window.contentView = host
     window.makeKeyAndOrderFront(nil)
     defer { window.orderOut(nil) }
-    func dragRect(_ view: NSView) -> NSRect? {
-      if let drag = view as? PaneHeaderDragView { return drag.convert(drag.bounds, to: nil) }
-      return view.subviews.lazy.compactMap(dragRect).first
+    // Progress is immediately after the pane name, with drag regions on both sides.
+    func dragRects(_ view: NSView) -> [NSRect] {
+      if let drag = view as? PaneHeaderDragView { return [drag.convert(drag.bounds, to: nil)] }
+      return view.subviews.flatMap(dragRects).sorted { $0.minX < $1.minX }
+    }
+    // The 128-point track has 5 points of hit padding and 8 points of header spacing per side.
+    let aggregateGap: CGFloat = 128 + 2 * (5 + 8)
+    func gap() -> CGFloat? {
+      let rects = dragRects(host)
+      guard rects.count == 2 else { return nil }
+      return rects[1].minX - rects[0].maxX
     }
     func clickBar() {
-      let drag = dragRect(host)!
-      let point = NSPoint(x: drag.maxX + 40, y: drag.midY)
+      // Single-step progress adds a label before the track. Anchor to its trailing edge.
+      let drag = dragRects(host)[1]
+      let point = NSPoint(x: drag.minX - aggregateGap / 2, y: drag.midY)
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         window.sendEvent(
           NSEvent.mouseEvent(
@@ -3647,9 +3799,11 @@ struct WorktreeListFixture: View {
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
       }
     }
-    try wait("progress header layout") { (dragRect(host)?.width ?? 0) > 200 }
+    try wait("progress fits between the pane name and drag space") {
+      guard let width = gap() else { return false }
+      return abs(width - aggregateGap) <= 1 && dragRects(host)[0].maxX < host.bounds.width / 2
+    }
     assert(PaneProgress(steps: store.panes[id]!.progress).average == 60)
-    let widthWithProgress = dragRect(host)!.width
     let existing = Set(NSApp.windows.filter(\.isVisible).map(ObjectIdentifier.init))
     func popoverOpen() -> Bool {
       NSApp.windows.contains { $0.isVisible && !existing.contains(ObjectIdentifier($0)) }
@@ -3660,14 +3814,13 @@ struct WorktreeListFixture: View {
     try wait("single progress step dismisses details") { !popoverOpen() }
     assert(PaneProgress(steps: store.panes[id]!.progress).average == 20)
     clickBar()
-    RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-    assert(!popoverOpen())
+    try wait("clicking single progress opens details") { popoverOpen() }
     window.setContentSize(NSSize(width: PaneProgress.minimumPaneWidth - 1, height: 220))
     try wait("narrow pane reclaims progress space") {
-      guard let drag = dragRect(host), host.bounds.width < PaneProgress.minimumPaneWidth else {
+      guard let width = gap(), host.bounds.width < PaneProgress.minimumPaneWidth else {
         return false
       }
-      return host.bounds.width - drag.width < 580 - widthWithProgress - 60
+      return width < 16
     }
     print("Pane progress passed: aggregate, clickable breakdown, single step and narrow pane.")
   }
