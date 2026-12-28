@@ -39,7 +39,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -73,7 +73,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -107,7 +107,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -142,7 +142,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -177,7 +177,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -212,7 +212,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -246,7 +246,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -283,7 +283,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -321,7 +321,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -355,7 +355,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -389,7 +389,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -423,7 +423,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -457,7 +457,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -492,7 +492,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -524,7 +524,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -556,7 +556,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -588,7 +588,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -620,7 +620,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -652,7 +652,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -684,7 +684,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -716,7 +716,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -748,7 +748,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -780,7 +780,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -812,7 +812,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -846,7 +846,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -881,7 +881,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -916,7 +916,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -950,7 +950,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -984,7 +984,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -1018,7 +1018,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -1054,7 +1054,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1088,7 +1088,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1123,7 +1123,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Verify the machine reconnect indicator stays visible while cached activity is hidden.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Verify the machine reconnect indicator stays visible while cached activity is hidden.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1157,7 +1157,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -1191,7 +1191,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check that unavailable workspaces dim together and cached activity stops while the machine status remains visible.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check that unavailable workspaces dim together and cached activity stops while the machine status remains visible.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1225,7 +1225,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1259,7 +1259,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1293,7 +1293,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1327,7 +1327,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1361,7 +1361,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1395,7 +1395,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1429,7 +1429,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1465,7 +1465,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1500,7 +1500,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1534,7 +1534,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1568,7 +1568,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1602,7 +1602,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -1637,7 +1637,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1672,7 +1672,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1708,7 +1708,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Compare the selected swatch with a tinted sidebar row and check the surrounding group background.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Compare the selected swatch with a tinted sidebar row and check the surrounding group background.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1742,7 +1742,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1776,7 +1776,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the context menu spacing, contrast and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck tighter menu corners and the six-pixel gutter around the highlighted row."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1811,7 +1811,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1846,7 +1846,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1881,7 +1881,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1916,7 +1916,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the compact zoom and larger close controls, plus fitting smaller images to the pane.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1951,7 +1951,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the Fit control and centered image at one source pixel per display pixel.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -1987,7 +1987,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -2022,7 +2022,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -2057,7 +2057,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2092,7 +2092,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2127,7 +2127,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2162,7 +2162,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2196,7 +2196,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2230,7 +2230,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2264,7 +2264,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2298,7 +2298,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check UI debug mode in the Developer section below Worktrees.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nUpgrade replaces Check for Updates in the version row and closes Settings before downloading."
+      "stale": "Check UI debug mode in the Developer section below Worktrees.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nUpgrade replaces Check for Updates in the version row and closes Settings before downloading.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations.\nCheck that update failures appear beside Check for Updates without moving the next group."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2332,7 +2332,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the new WebM playback status alongside MP4 and MOV.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "686e72395953ede57040ed4a5227c1821a7e11d0",
@@ -2366,7 +2366,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck inset dividers, agent captions, worker stepper, model fields and preview availability icons.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2400,7 +2400,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2434,7 +2434,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2469,7 +2469,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2503,7 +2503,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "148ec73f27f04f7023c2ccf12e5da26d8905e074",
@@ -2537,7 +2537,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "f75d019362aa0a3030743ca5020d6436573fcb14",
@@ -2570,7 +2570,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Check the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2604,7 +2605,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2638,7 +2639,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2672,7 +2673,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2707,7 +2708,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2741,7 +2742,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button."
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the pointed usage popover at rest and verify the uniform scale and fade from its arrow tip.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2775,7 +2776,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button."
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the pointed usage popover at rest and verify the uniform scale and fade from its arrow tip.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2809,7 +2810,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button."
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the pointed usage popover at rest and verify the uniform scale and fade from its arrow tip.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2844,7 +2845,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button."
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the pointed usage popover at rest and verify the uniform scale and fade from its arrow tip.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2878,7 +2879,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button."
+      "stale": "Check sidebar account text and spacing with the machine-specific login warning.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the pointed usage popover at rest and verify the uniform scale and fade from its arrow tip.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2912,7 +2913,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2947,7 +2948,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -2981,7 +2982,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3015,7 +3016,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3049,7 +3050,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck that the sibling fills the space behind the lifted pane, with a compact drag image and the target edge highlighted.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -3084,7 +3085,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels.\nCheck the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3152,7 +3153,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -3186,7 +3187,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -3220,7 +3221,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bf4b76a7cbf16302b9008464d1754185c88e6445",
@@ -3254,7 +3255,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3288,7 +3289,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3322,7 +3323,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3356,7 +3357,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3390,7 +3391,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3422,7 +3423,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3456,7 +3457,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3490,7 +3491,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -3525,7 +3526,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3559,7 +3560,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3593,7 +3594,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3627,7 +3628,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -3661,7 +3662,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
@@ -3695,7 +3696,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3729,7 +3730,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3763,7 +3764,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3797,7 +3798,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations."
     }
   ]
 }
