@@ -136,7 +136,7 @@ jobs:
           cache-bin: 'false'
       - name: Run real GTK controls under Xvfb
         run: |
-          sudo scripts/ci-ubuntu-install --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev dbus-x11 xvfb xauth
+          sudo scripts/ci-ubuntu-install --no-install-recommends libgtk-4-dev libadwaita-1-dev libgstreamer1.0-dev librsvg2-common dbus-x11 xvfb xauth
           just test native
   harness:
     strategy:
