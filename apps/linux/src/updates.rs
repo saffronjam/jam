@@ -241,7 +241,7 @@ fn failed(dialog: &adw::Dialog, body: &gtk::Box, button: &gtk::Button, error: &s
 }
 
 pub(super) const READY_TITLE: &str = "Upgrade finished";
-pub(super) const STAGING_TITLE: &str = "Downloading and verifying the update…";
+pub(super) const STAGING_TITLE: &str = "Downloading update…";
 pub(super) const APPLYING_TITLE: &str = "Installing the update and restarting Jam…";
 
 pub(super) fn completed(version: &str) -> String {

@@ -638,7 +638,7 @@ struct UpgradeDownloadBar: View {
 
   var body: some View {
     VStack(spacing: 8) {
-      Text("Downloading and verifying the update…").font(.callout)
+      Text("Downloading update…").font(.callout)
       ProgressView(value: Double(percent), total: 100)
         .progressViewStyle(.linear).tint(.primary)
         .accessibilityLabel("Update download")

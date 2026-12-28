@@ -98,17 +98,24 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop popover.jam-usage-popover > arrow { background: transparent; border-color: transparent; }
 .jam-desktop dialog bottom-sheet > sheet { border-radius: 24px 24px 0 0; }
 
-.jam-desktop dialog floating-sheet > sheet {
-  border-radius: 24px;
-  outline: none;
+.jam-dialog-background { transition: filter 340ms ease-in-out; }
+.jam-dialog-background.obscured { filter: blur(2px); }
+.jam-desktop dialog dimming, .jam-debug-shade { background: alpha(black, .46); }
+.jam-desktop dialog floating-sheet > sheet,
+.jam-desktop dialog bottom-sheet > sheet,
+.jam-debug-sheet.modal {
   background-color: @jam_bg;
+  box-shadow: 0 0 0 1px alpha(@window_fg_color, .20), 0 12px 32px alpha(black, .42);
 }
+.jam-desktop.dark dialog sheet,
+.jam-desktop.dark dialog toolbarview,
+.jam-desktop.dark dialog headerbar,
+.jam-desktop.dark .jam-debug-sheet.modal {
+  background-color: mix(@jam_bg, black, .15);
+}
+.jam-desktop dialog floating-sheet > sheet { border-radius: 18px; outline: none; }
 .jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 16px; }
 .jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 16px 16px 0 0; }
-.jam-desktop dialog.jam-confirmation floating-sheet > sheet {
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px @jam_border, 0 10px 32px alpha(black, .42);
-}
 
 /* Text actions in sheets and popovers share the same compact footprint. */
 .jam-desktop dialog button.text-button:not(.toggle):not(.flat),
@@ -445,10 +452,12 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-debug-panel stackswitcher button { padding: 4px 8px; min-width: 0; }
 .jam-sample-terminal { padding: 14px; }
 
-.jam-debug-shade { background: alpha(black, .32); padding: 12px; }
+.jam-debug-shade { padding: 12px; }
 .jam-debug-sheet {
   background: @jam_bg;
   border-radius: 18px;
+}
+.jam-debug-sheet:not(.modal) {
   border: 1px solid @jam_border;
   box-shadow: 0 10px 32px alpha(black, .42);
 }

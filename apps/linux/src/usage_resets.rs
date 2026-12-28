@@ -226,9 +226,9 @@ pub fn install(
         confirmation,
         credits: Default::default(),
     });
-    // The containing widget owns the controller. Widget callbacks hold weak references.
-    let controller = state.clone();
-    body.connect_map(move |_| controller.load(false));
+    // The revealer maps even while its child is collapsed. Start the lookup
+    // there, and leave the popover at its natural size until there is content.
+    section.connect_map(move |_| state.load(false));
 }
 
 impl Controls {
@@ -238,7 +238,6 @@ impl Controls {
         }
     }
     fn load(self: &Rc<Self>, force: bool) {
-        self.clear();
         // Keep the offer, confirmation and spinner identical while bypassing
         // both the persistent credit cache and the redeem request.
         if let Some(sample) = self.sample {
@@ -252,19 +251,18 @@ impl Controls {
             }
             return;
         }
-        self.view.append(&text("Checking availability…"));
         let account = self.account.clone();
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let result = gio::spawn_blocking(move || account.credits(force)).await;
             let Some(state) = weak.upgrade() else { return };
-            state.clear();
             match result {
                 Ok(Ok(credits)) => {
                     state.credits.replace(Some(credits));
                     state.offers();
                 }
                 other => {
+                    state.clear();
                     state.credits.take();
                     let message = match other {
                         Ok(Err(e)) => e.to_string(),
@@ -275,26 +273,33 @@ impl Controls {
                     retry.connect_clicked(glib::clone!(
                         #[weak]
                         state,
-                        move |_| state.load(true)
+                        move |retry| {
+                            retry.set_sensitive(false);
+                            state.load(true);
+                        }
                     ));
                     state.view.append(&retry);
+                    if let Some(section) = state.section.upgrade() {
+                        section.set_reveal_child(true);
+                    }
                 }
             }
             state.stack.set_visible_child(&state.view);
         });
     }
     fn offers(self: &Rc<Self>) {
-        self.clear();
         let borrowed = self.credits.borrow();
         let Some(credits) = borrowed.as_ref() else {
             return;
         };
-        if let Some(section) = self.section.upgrade() {
-            section.set_reveal_child(credits.available > 0);
-        }
+        let Some(section) = self.section.upgrade() else {
+            return;
+        };
         if credits.available == 0 {
+            section.set_reveal_child(false);
             return;
         }
+        self.clear();
         if let Some(rows) = &credits.credits {
             if rows.is_empty() {
                 self.view.append(&text("No reset is currently claimable."));
@@ -310,6 +315,7 @@ impl Controls {
         } else {
             self.offer(None, None);
         }
+        section.set_reveal_child(true);
     }
     fn offer(self: &Rc<Self>, credit: Option<String>, title: Option<&str>) {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);

@@ -87,8 +87,11 @@ struct UsageDetails: View {
       ScrollView {
         details.onGeometryChange(for: CGFloat.self) {
           $0.size.height
-        } action: {
-          detailsHeight = $0
+        } action: { height in
+          let animate = detailsHeight > 0 && !reduceMotion
+          withAnimation(animate ? .easeInOut(duration: 0.18) : nil) {
+            detailsHeight = height
+          }
         }
       }.scrollBounceBehavior(.basedOnSize).frame(height: min(detailsHeight, 395))
       Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
@@ -164,7 +167,9 @@ struct UsageDetails: View {
         Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
           .secondary)
         Text("Reconnect to check availability.").font(.caption).foregroundStyle(.secondary)
-      } else if credits?.available != 0 || resetError != nil || applyingReset || feedback != nil {
+      } else if (credits?.available ?? 0) > 0 || resetError != nil || applyingReset
+        || feedback != nil || report.accountKey == nil
+      {
         Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
         resetSection
       }
@@ -218,8 +223,6 @@ struct UsageDetails: View {
             Button("Use reset…") { confirmation = credit }
           }
         }
-      } else if resetError == nil && report.accountKey != nil {
-        ProgressView("Checking availability…").controlSize(.small)
       }
       if !applyingReset {
         if let resetError {

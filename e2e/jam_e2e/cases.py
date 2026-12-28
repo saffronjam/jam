@@ -2458,7 +2458,7 @@ case(
     ("enabled", "Upgrade…", "button"),
     ("click", "Upgrade…", "button"),
     ("no_control", "Save", "button"),
-    ("single_sheet", "Downloading and verifying the update…"),
+    ("single_sheet", "Downloading update…"),
     ("target_visible", "Update download", "progress"),
     ("disabled", "Upgrade and Restart", "button"),
     ("click", "Cancel", "button"),

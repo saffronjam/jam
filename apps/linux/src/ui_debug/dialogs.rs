@@ -204,6 +204,7 @@ impl Surface {
             reveal
         };
         let shade = layer(&gtk::Box::builder().css_classes(["jam-debug-shade"]).build());
+        shade.set_transition_duration(crate::motion::SHEET_MS as u32);
         shade.set_margin_top(46);
         let reveal = layer(&card);
         reveal.set_overflow(gtk::Overflow::Visible);
@@ -414,11 +415,13 @@ impl Scene {
         s.tip.queue_draw();
         let modal = dialog != None && !dialog.popover();
         if modal {
+            self.columns.add_css_class("obscured");
             s.card.add_css_class("modal");
             s.card.add_css_class("open");
             s.reveal
                 .set_transition_duration(crate::motion::SHEET_MS as u32);
         } else {
+            self.columns.remove_css_class("obscured");
             s.card.remove_css_class("open");
             if dialog != None {
                 s.card.remove_css_class("modal");

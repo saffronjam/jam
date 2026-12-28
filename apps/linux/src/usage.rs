@@ -471,19 +471,23 @@ fn details_panel(
     }
     panel.append(&heading);
     panel.append(&gtk::Separator::new(Orientation::Horizontal));
-    let body = gtk::Box::new(Orientation::Vertical, 14);
+    let body = gtk::Box::new(Orientation::Vertical, 0);
+    let details = gtk::Box::new(Orientation::Vertical, 14);
+    body.append(&details);
     let meters = Meters::new(true);
-    body.append(&meters.view);
+    details.append(&meters.view);
     let notes = gtk::Box::new(Orientation::Vertical, 14);
-    body.append(&notes);
+    details.append(&notes);
     let resets = gtk::Box::new(Orientation::Vertical, 7);
+    // Reveal the separator and its spacing together with the reset controls.
+    resets.set_margin_top(14);
     let reset_section = gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideDown)
         .transition_duration(180)
         .child(&resets)
-        .reveal_child(true)
         .build();
     reset_section.add_css_class("jam-reset-section");
+    reset_section.add_css_class("closing");
     reset_section.connect_reveal_child_notify(|section| {
         if section.reveals_child() {
             section.remove_css_class("closing");
@@ -493,6 +497,9 @@ fn details_panel(
     });
     body.append(&reset_section);
     resets.append(&gtk::Separator::new(Orientation::Horizontal));
+    if r.account_key.is_none() || source.offline || sample.is_some() {
+        reset_section.set_reveal_child(true);
+    }
     if r.account_key.is_none() {
         resets.append(&text(
             "Account identity unavailable. Refresh usage after signing in.",

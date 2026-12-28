@@ -229,6 +229,7 @@ impl Scene {
         detail.add_overlay(&size);
         let notices = Notifications::install(None, &detail, &size);
         let columns = adw::OverlaySplitView::builder()
+            .css_classes(["jam-dialog-background"])
             .sidebar(&sidebar.view)
             .content(&detail)
             .min_sidebar_width(196.)

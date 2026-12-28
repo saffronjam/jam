@@ -11,13 +11,21 @@ fn sheet_progress(t: f64) -> f64 {
 }
 
 pub(super) fn install_dialog_motion(window: &adw::ApplicationWindow, overlay: &gtk::Overlay) {
+    // Only the workspace is filtered. Native sheets and the closing snapshot
+    // are separate siblings, so neither the text nor the motion layer blurs.
+    let workspace = overlay.child().expect("dialog host needs its workspace");
+    workspace.add_css_class("jam-dialog-background");
     window.connect_visible_dialog_notify(glib::clone!(
         #[weak]
         overlay,
+        #[weak]
+        workspace,
         move |window| {
             let Some(dialog) = window.visible_dialog() else {
+                workspace.remove_css_class("obscured");
                 return;
             };
+            workspace.add_css_class("obscured");
             let Some(sheet) = floating_sheet(dialog.upcast_ref()) else {
                 return;
             };
@@ -298,6 +306,7 @@ fn sheet_holds_its_size_and_reverses_on_close() {
         .child(&gtk::Entry::new())
         .build();
     dialog.present(Some(&window));
+    assert!(overlay.child().unwrap().has_css_class("obscured"));
     let sheet = floating_sheet(dialog.upcast_ref()).unwrap();
     let parent = sheet.parent().unwrap();
     let samples = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -331,6 +340,7 @@ fn sheet_holds_its_size_and_reverses_on_close() {
         wait(300);
         assert!(layer.parent().is_none());
     }
+    assert!(!overlay.child().unwrap().has_css_class("obscured"));
     window.destroy();
     let sizes = samples.borrow();
     assert!(!sizes.is_empty());
