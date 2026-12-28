@@ -55,7 +55,7 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 
 #[derive(Clone)]
 enum Document {
-    Markdown,
+    Web(&'static str),
     Svg(Result<crate::preview_image::Image, String>),
     TooLarge(&'static str),
 }
@@ -107,7 +107,7 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             return Ok((f.path.clone(), Content::Unsupported));
         }
     }
-    let document = matches!(ext.as_str(), "md" | "markdown" | "svg");
+    let document = matches!(ext.as_str(), "md" | "markdown" | "htm" | "html" | "svg");
     let complete = image || (document && f.size <= DOCUMENT_LIMIT);
     let target = if !image && let Some(line) = location.line {
         read(
@@ -186,10 +186,10 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
     let document = if !document {
         None
     } else if !complete {
-        Some(Document::TooLarge(if ext == "svg" {
-            "SVG over 2 MiB opens in Raw view."
-        } else {
-            "Markdown over 2 MiB opens in Raw view."
+        Some(Document::TooLarge(match ext.as_str() {
+            "svg" => "SVG over 2 MiB opens in Raw view.",
+            "htm" | "html" => "HTML over 2 MiB opens in Raw view.",
+            _ => "Markdown over 2 MiB opens in Raw view.",
         }))
     } else if ext == "svg" {
         // Decode bytes from the owning machine as a static image. No web
@@ -201,7 +201,10 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
     } else {
         // Warm the cache off the GTK thread before presenting the drawer.
         let _ = crate::preview_renderer::check(false);
-        Some(Document::Markdown)
+        Some(Document::Web(match ext.as_str() {
+            "htm" | "html" => "HTML view",
+            _ => "Markdown view",
+        }))
     };
     Ok((
         f.path.clone(),
@@ -876,14 +879,14 @@ impl Drawer {
                     Some(jam_core::file_preview::Change::Modified { .. })
                 );
                 let modes = match document {
-                    Some(Document::Markdown) => {
+                    Some(Document::Web(label)) => {
                         let result = crate::markdown::view(&source, &path, &self.pane, theme)
                             .map(|document| {
                                 pages.add_named(&document.view, Some("formatted"));
                                 self.web.borrow_mut().push(document);
                             })
                             .map_err(|reason| reason.to_string());
-                        Some(("Markdown view", "Formatted", result.err()))
+                        Some((label, "Formatted", result.err()))
                     }
                     Some(Document::Svg(image)) => {
                         let result = image.map(|image| {

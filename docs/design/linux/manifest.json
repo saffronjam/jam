@@ -7,6 +7,8 @@
   "scale": 2,
   "cases": [
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -36,11 +38,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -70,10 +72,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -102,11 +105,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -136,11 +139,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -170,11 +173,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -204,11 +207,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -238,10 +241,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -273,11 +277,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -310,11 +314,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -347,11 +351,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -381,10 +385,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -413,11 +418,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -446,11 +451,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -479,11 +484,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -513,11 +518,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -544,11 +549,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -575,11 +580,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -606,11 +611,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -637,11 +642,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -668,11 +673,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -699,11 +704,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -730,11 +735,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -761,11 +766,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -792,11 +797,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -823,11 +828,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -856,11 +861,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -890,11 +895,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -925,10 +930,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -957,11 +963,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Worktrees",
@@ -992,11 +998,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs"
@@ -1026,11 +1032,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1061,11 +1067,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1096,11 +1102,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1132,11 +1138,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1167,11 +1173,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1202,11 +1208,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1237,11 +1243,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1273,11 +1279,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Panes"
@@ -1307,11 +1313,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Upgrades"
@@ -1341,11 +1347,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Upgrades",
@@ -1376,11 +1382,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Window"
@@ -1410,11 +1416,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "debug Worktrees"
@@ -1444,11 +1450,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "toast"
@@ -1477,11 +1483,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "warning"
@@ -1510,11 +1516,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1545,11 +1551,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1579,10 +1585,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1612,11 +1619,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1646,10 +1653,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1678,11 +1686,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1712,10 +1720,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1745,10 +1754,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1778,10 +1788,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1811,10 +1822,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1844,10 +1856,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1876,11 +1889,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1909,11 +1922,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1944,11 +1957,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1978,11 +1991,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -2011,11 +2024,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -2044,11 +2057,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -2077,11 +2090,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -2111,11 +2124,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -2145,11 +2158,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -2180,11 +2193,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -2213,11 +2226,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -2246,11 +2259,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2281,10 +2294,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2314,11 +2328,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2349,10 +2363,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2383,10 +2398,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check saved divider positions on the first frame"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2416,11 +2432,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2451,11 +2467,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2485,11 +2501,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2519,11 +2535,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2553,11 +2569,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2587,11 +2603,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2621,11 +2637,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2655,10 +2671,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2688,10 +2705,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2721,10 +2739,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2754,10 +2773,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2787,10 +2807,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2820,10 +2841,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2852,11 +2874,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "native",
       "actions": [
         "layout single"
@@ -2885,11 +2907,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2920,10 +2942,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2952,11 +2975,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2986,10 +3009,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -3019,10 +3043,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -3051,11 +3076,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -3084,11 +3109,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -3118,10 +3143,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -3152,10 +3178,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast\nCheck the shorter download heading"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -3185,10 +3212,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -3218,10 +3246,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -3250,11 +3279,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -3285,10 +3314,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -3317,11 +3347,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "confirm batch"
@@ -3351,10 +3381,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -3384,10 +3415,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -3417,11 +3449,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -3450,11 +3482,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -3484,10 +3516,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -3516,11 +3549,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3550,11 +3583,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -3583,11 +3616,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -3616,11 +3649,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "find build"
@@ -3649,11 +3682,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "find"
@@ -3682,11 +3715,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "find unmatched"
@@ -3715,11 +3748,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3749,10 +3782,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "git"
@@ -3782,10 +3816,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the centered diff and stacked review link"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3815,10 +3850,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check saved divider positions on the first frame"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3848,10 +3884,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -3878,11 +3915,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3912,10 +3949,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3945,10 +3983,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3978,11 +4017,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -4011,11 +4050,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -4044,11 +4083,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -4078,10 +4117,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check saved divider positions on the first frame"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -4110,11 +4150,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -4143,11 +4183,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      }
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -4177,10 +4217,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -4210,10 +4251,11 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     },
     {
+      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
+      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -4243,8 +4285,10 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "a556c474b431adb21ca50a5b989c73db619a5320",
-      "driver_revision": "a556c474b431adb21ca50a5b989c73db619a5320"
+      "stale": "Check the outlined sheet, dimmed and blurred workspace, and dialog contrast"
     }
-  ]
+  ],
+  "pending": {
+    "previews.html": "Check the formatted HTML document and raw source switch"
+  }
 }

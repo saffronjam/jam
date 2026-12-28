@@ -146,6 +146,10 @@ done
         from .previews import check_markdown_modes
 
         check_markdown_modes(ui)
+    elif op == "html_modes":
+        from .previews import check_html_modes
+
+        check_html_modes(ui)
     elif op == "remote_markdown":
         from .previews import check_remote_markdown
 

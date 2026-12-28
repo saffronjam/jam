@@ -1,0 +1,3 @@
+title = "Rendered HTML"
+actions = ["layout single", "preview html"]
+note = "Check that the page uses its inline styling and Raw switches back to source."

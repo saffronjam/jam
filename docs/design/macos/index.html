@@ -16,7 +16,7 @@
     }
     article { min-width: 0; }
     article:target { outline: 2px solid Highlight; outline-offset: 6px; }
-    img { width: 100%; height: auto; display: block; background: #19191b; }
+    img { width: 100%; height: auto; aspect-ratio: auto 1200 / 760; display: block; background: #19191b; }
     h1, h2 { line-height: 1.15; }
     h2 { font-size: 1.15rem; margin: .75rem 0 .25rem; }
     p, small { margin: .25rem 0; }
@@ -27,10 +27,10 @@
   <header>
     <h1>Jam / macos</h1>
     <label>Find a reference<br>
-      <input type="search" placeholder="Search cases, actions or design notes">
+      <input type="search" data-jam-filter="references" placeholder="Search cases, actions or design notes">
     </label>
   </header>
-  <main>
+  <main id="references">
     <article id="agents.progress-hover"><h2>agents.progress-hover</h2><p><strong>First capture pending</strong> Check the task progress track under the pointer</p></article>
 <article id="debug.collapsed"><h2>debug.collapsed</h2><p><strong>First capture pending</strong> Show every UI Debug tab, dialog section and the collapsed panel</p></article>
 <article id="debug.dialogs"><h2>debug.dialogs</h2><p><strong>First capture pending</strong> Show every UI Debug tab, dialog section and the collapsed panel</p></article>
@@ -46,6 +46,7 @@
 <article id="debug.upgrades-end"><h2>debug.upgrades-end</h2><p><strong>First capture pending</strong> Show every UI Debug tab, dialog section and the collapsed panel</p></article>
 <article id="debug.window"><h2>debug.window</h2><p><strong>First capture pending</strong> Show every UI Debug tab, dialog section and the collapsed panel</p></article>
 <article id="debug.worktrees"><h2>debug.worktrees</h2><p><strong>First capture pending</strong> Show every UI Debug tab, dialog section and the collapsed panel</p></article>
+<article id="previews.html"><h2>previews.html</h2><p><strong>First capture pending</strong> Check the formatted HTML document and raw source switch</p></article>
 <article id="workspaces.close-batch"><h2>workspaces.close-batch</h2><p><strong>First capture pending</strong> Show the aligned multi-machine workspace confirmation</p></article>
 <article id="agents.blocked"><a href="agents/blocked.png"><img loading="lazy" src="agents/blocked.png" alt="Worker and reviewer / blocked"></a><h2>Worker and reviewer / blocked</h2><a href="#agents.blocked">agents.blocked</a><p>agents blocked</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
 Check agent icons on worktrees and tabs, the compact pane title and clickable progress track.
@@ -344,19 +345,22 @@ Check the one-pixel gap between workspace highlights in the sidebar.</p></articl
 Check centered activity, session counts, upgrade errors and version feedback.
 Check the one-pixel gap between workspace highlights in the sidebar.
 Check the download percentage and progress bar before restart confirmation.
-Use the foreground color for download progress</p></article>
+Use the foreground color for download progress
+Check the shorter download heading</p></article>
 <article id="usage.claude"><a href="usage/claude.png"><img loading="lazy" src="usage/claude.png" alt="Usage details / claude"></a><h2>Usage details / claude</h2><a href="#usage.claude">usage.claude</a><p>usage claude</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Verify current and cached usage, refresh and reset availability.
 Check provider and account placement, percentages and reset dates.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
 Check the provider icon and reset confirmation and feedback inside the action button.
 Check the one-pixel gap between workspace highlights in the sidebar.
-Check that a machine requiring login cannot open usage details for a shared account.</p></article>
+Check that a machine requiring login cannot open usage details for a shared account.
+Check the reset offer, animated section and confirmation without a checking placeholder</p></article>
 <article id="usage.codex"><a href="usage/codex.png"><img loading="lazy" src="usage/codex.png" alt="Usage details / codex"></a><h2>Usage details / codex</h2><a href="#usage.codex">usage.codex</a><p>usage codex</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Verify current and cached usage, refresh and reset availability.
 Check provider and account placement and anchoring at the invoking row.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
 Check the provider icon and reset confirmation and feedback inside the action button.
 Check the one-pixel gap between workspace highlights in the sidebar.
-Check that a machine requiring login cannot open usage details for a shared account.</p></article>
+Check that a machine requiring login cannot open usage details for a shared account.
+Check the reset offer, animated section and confirmation without a checking placeholder</p></article>
 <article id="usage.keychain"><a href="usage/keychain.png"><img loading="lazy" src="usage/keychain.png" alt="Usage details / keychain"></a><h2>Usage details / keychain</h2><a href="#usage.keychain">usage.keychain</a><p>usage keychain</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Verify current and cached usage, refresh and reset availability.
 Check the credential-access action and the distinction between cached and fresh data.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
@@ -368,7 +372,8 @@ Check that the inline confirmation names the account and gives both choices bala
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
 Check the provider icon and reset confirmation and feedback inside the action button.
 Check the one-pixel gap between workspace highlights in the sidebar.
-Check that a machine requiring login cannot open usage details for a shared account.</p></article>
+Check that a machine requiring login cannot open usage details for a shared account.
+Check the reset offer, animated section and confirmation without a checking placeholder</p></article>
 <article id="usage.stale"><a href="usage/stale.png"><img loading="lazy" src="usage/stale.png" alt="Usage details / stale"></a><h2>Usage details / stale</h2><a href="#usage.stale">usage.stale</a><p>usage stale</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Verify current and cached usage, refresh and reset availability.
 Check that cached values remain readable with reconnect guidance and no available reset.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
@@ -435,7 +440,8 @@ Check the centered heading and aligned workspace names and paths</p></article>
 Check the review-link affordance separately from the addition and deletion counts.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.
 Check worktree and tab icons, pane progress and sidebar controls.
-Check the one-pixel gap between workspace highlights in the sidebar.</p></article>
+Check the one-pixel gap between workspace highlights in the sidebar.
+Check the centered diff and stacked review link</p></article>
 <article id="workspaces.mixed-splits"><a href="workspaces/mixed-splits.png"><img loading="lazy" src="workspaces/mixed-splits.png" alt="Nested split layout"></a><h2>Nested split layout</h2><a href="#workspaces.mixed-splits">workspaces.mixed-splits</a><p>layout mixed</p><small>e0dda28fa742 · fixture · 1200 × 760 pt · midnight / dark</small><p><strong>Stale</strong> Verify the Tests pane displays its own transcript.
 Check the saved split, Coordinator child and distinct Tests transcript.
 Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.

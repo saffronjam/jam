@@ -33,7 +33,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     func render(in view: WKWebView) {
       guard ready, let page else { return }
       view.callAsyncJavaScript(
-        "await renderMarkdown(source, dark, path); return true",
+        "await renderDocument(source, dark, path); return true",
         arguments: ["source": page.text, "dark": dark, "path": path],
         in: nil, in: .page
       ) { [weak self] result in
@@ -67,7 +67,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-      onError?("The Markdown renderer stopped.")
+      onError?("The document renderer stopped.")
     }
 
     func webView(
@@ -100,7 +100,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     if let document = Self.document {
       view.loadFileURL(document, allowingReadAccessTo: document.deletingLastPathComponent())
     } else {
-      DispatchQueue.main.async { onError("Markdown preview resources are missing.") }
+      DispatchQueue.main.async { onError("Document preview resources are missing.") }
     }
     return view
   }

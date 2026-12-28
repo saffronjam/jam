@@ -129,7 +129,8 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 "palette" => gtk::prelude::WidgetExt::activate_action(window, "win.palette", None).unwrap(),
                 "preview" => {
                     let file = match arg {
-                        "markdown" | "raw" => "Guide.md", "image" | "actual-size" => "signal.png",
+                        "markdown" | "raw" => "Guide.md", "html" => "index.html",
+                        "image" | "actual-size" => "signal.png",
                         "video" => "sample.mp4", "error" => "missing.swift", "unsupported" => "sample.bin",
                         _ => "settings.swift",
                     };
@@ -140,8 +141,10 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 "warning" => d.error("SSH setup check: ssh: connect to host build-server port 22:\nOperation timed out\nConnection closed."),
                 "upgrade" => d.updates.design_show(d, arg),
                 "git" => {
-                    let summary = serde_json::from_value(scene["replies"]["GitSummary"]["GitSummary"].clone()).unwrap();
+                    let mut summary: jam_core::worktree::GitSummary = serde_json::from_value(scene["replies"]["GitSummary"]["GitSummary"].clone()).unwrap();
                     d.sidebar.titles.borrow()[ws].set_summary(Some(&summary));
+                    summary.review = None;
+                    d.sidebar.titles.borrow()["worktree"].set_summary(Some(&summary));
                 }
                 // The driver operates these controls after layout, or supplies their data before launch.
                 "layout" | "tabs" | "agents" | "stopped" | "progress" | "links" | "usage" | "tint"

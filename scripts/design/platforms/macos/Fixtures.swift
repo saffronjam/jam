@@ -139,6 +139,7 @@ private enum OfflineReplies {
       s.coordinatorRecovery = CoordinatorRecovery(
         id: "jam", pane: "preview-coordinator", endpoint: "", provider: "claude")
     case "git":
+      s.gitSummaries["worktree"] = GitSummary(added: 142, removed: 28, review: nil)
       s.gitSummaries["jam"] = GitSummary(
         added: 142, removed: 28,
         review: ReviewRequest(
@@ -270,7 +271,7 @@ private enum OfflineReplies {
     let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
     let file =
       [
-        "markdown": "Guide.md", "raw": "Guide.md", "image": "signal.png",
+        "markdown": "Guide.md", "raw": "Guide.md", "html": "index.html", "image": "signal.png",
         "actual-size": "signal.png", "video": "sample.mp4", "unsupported": "sample.bin", "error": "missing.swift",
       ][mode] ?? "settings.swift"
     let data =
@@ -307,10 +308,10 @@ private enum OfflineReplies {
       s.capabilitiesByEndpoint["", default: []].insert("file_preview")
     case "unsupported":
       model.content = try reader.load(model.location, file: info)
-    case "image", "actual-size", "video", "text", "raw", "markdown", "diff", "expanded":
+    case "image", "actual-size", "video", "text", "raw", "markdown", "html", "diff", "expanded":
       model.content = try reader.load(model.location, file: info)
       model.drawerActualSize = mode == "actual-size"
-      model.markdownMode = mode == "markdown" ? .formatted : .raw
+      model.documentMode = ["markdown", "html"].contains(mode) ? .formatted : .raw
     default: throw DesignError("Unknown preview mode \(mode)")
     }
     if mode == "diff" {

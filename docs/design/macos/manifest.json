@@ -2234,7 +2234,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the download percentage and progress bar before restart confirmation.\nUse the foreground color for download progress"
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the download percentage and progress bar before restart confirmation.\nUse the foreground color for download progress\nCheck the shorter download heading"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2262,7 +2262,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement, percentages and reset dates.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement, percentages and reset dates.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2290,7 +2290,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement and anchoring at the invoking row.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement and anchoring at the invoking row.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2347,7 +2347,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that the inline confirmation names the account and gives both choices balanced weight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account."
+      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that the inline confirmation names the account and gives both choices balanced weight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2741,7 +2741,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered diff and stacked review link"
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3151,6 +3151,7 @@
     "debug.upgrades-end": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.window": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.worktrees": "Show every UI Debug tab, dialog section and the collapsed panel",
+    "previews.html": "Check the formatted HTML document and raw source switch",
     "workspaces.close-batch": "Show the aligned multi-machine workspace confirmation"
   }
 }

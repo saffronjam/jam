@@ -4,21 +4,93 @@ const markdown = window.markdownit({ html: true });
 const escapeHtml = markdown.utils.escapeHtml;
 const safeTags = new Set("p div span h1 h2 h3 h4 h5 h6 sub sup br hr strong em b i s kbd details summary".split(" "));
 
+function renderDocument(source, dark, path) {
+  if (!/\.html?$/i.test(path)) return renderMarkdown(source, dark, path);
+  renderHTML(source, dark, path);
+}
+
+// The bundled renderer is already loaded. Lock down the view before importing
+// any document content, including styles, then install only Jam's own handlers.
+function renderHTML(source, dark, path) {
+  const doc = document;
+  const policy = doc.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src jam-image:; base-uri 'none'; form-action 'none'";
+  doc.head.append(policy);
+  const page = new DOMParser().parseFromString(source, "text/html");
+  page.querySelectorAll("script,base,link,meta,iframe,frame,frameset,object,embed,source,input[type=file]")
+    .forEach(element => element.remove());
+  for (const element of page.querySelectorAll("*")) {
+    for (const attribute of element.getAttributeNames()) {
+      if (/^(on|autofocus$|srcset$|ping$|target$|download$|xlink:href$|name$)/i.test(attribute)) {
+        element.removeAttribute(attribute);
+      }
+    }
+  }
+  const base = new URL("jam-file://preview/");
+  base.pathname = path;
+  for (const link of page.querySelectorAll("a[href],area[href]")) {
+    const href = link.getAttribute("href").trim();
+    if (href.startsWith("#")) continue;
+    link.removeAttribute("href");
+    try {
+      const url = new URL(href, base);
+      if (["http:", "https:"].includes(url.protocol) ||
+          (url.protocol === "jam-file:" && url.host === "preview" && !href.includes(":"))) {
+        link.setAttribute("href", url.href);
+      }
+    } catch { /* Leave malformed links as text. */ }
+  }
+  for (const img of page.querySelectorAll("img[src]")) {
+    const src = img.getAttribute("src").trim();
+    img.removeAttribute("src");
+    const url = localImage(src);
+    if (url) img.src = url;
+  }
+  const defaults = page.createElement("style");
+  defaults.textContent = ":root { color-scheme: " + (dark ? "dark" : "light") + " } body { " +
+    doc.body.style.cssText + " }";
+  page.head.prepend(defaults);
+  doc.documentElement.replaceWith(doc.importNode(page.documentElement, true));
+  doc.head.prepend(policy);
+  doc.documentElement.addEventListener("click", event => {
+    const href = event.target.closest("a,area")?.getAttribute("href");
+    if (!href?.startsWith("#")) return;
+    event.preventDefault();
+    try { doc.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView(); } catch {}
+  });
+  // A gallery can opt into text filtering without running its own JavaScript.
+  for (const search of doc.querySelectorAll('input[type="search"][data-jam-filter]')) {
+    const list = doc.getElementById(search.dataset.jamFilter);
+    if (!list) continue;
+    search.addEventListener("input", () => {
+      const query = search.value.toLowerCase();
+      for (const item of list.children) item.hidden = !item.textContent.toLowerCase().includes(query);
+    });
+  }
+}
+
 function dimension(value) {
   return /^\d{1,5}$/.test(value || "") && Number(value) > 0 ? Number(value) : null;
+}
+
+function localImage(src) {
+  if (!src || /^[a-z][a-z0-9+.-]*:|^[/\\]/i.test(src)) return null;
+  const url = new URL("jam-image://preview/");
+  try { url.searchParams.set("path", decodeURIComponent(src.split(/[?#]/)[0])); }
+  catch { return null; }
+  return url.href;
 }
 
 function imageMarkup(src, description, width, height) {
   const alt = escapeHtml(description || "Image");
   if (/^https?:\/\//i.test(src)) return '<a href="' + escapeHtml(src) + '">' + alt + '</a>';
-  if (!src || /^[a-z][a-z0-9+.-]*:|^[/\\]/i.test(src)) return alt;
-  const url = new URL("jam-image://preview/");
-  try { url.searchParams.set("path", decodeURIComponent(src.split(/[?#]/)[0])); }
-  catch { return alt; }
+  const url = localImage(src);
+  if (!url) return alt;
   const attrs = (width ? ' width="' + width + '"' : '') + (height ? ' height="' + height + '"' : '');
   const style = (width ? 'width:' + width + 'px;' : '') +
     (width && height ? 'aspect-ratio:' + width + '/' + height : width ? 'aspect-ratio:1' : '');
-  return '<span class="image-slot" style="' + style + '"><img loading="lazy" decoding="async" src="' + escapeHtml(url.href) +
+  return '<span class="image-slot" style="' + style + '"><img loading="lazy" decoding="async" src="' + escapeHtml(url) +
     '" alt="' + alt + '"' + attrs + '></span>';
 }
 

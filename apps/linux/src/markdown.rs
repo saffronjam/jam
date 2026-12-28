@@ -118,7 +118,7 @@ impl WebKit {
                 load().map_err(|e| e.to_string())
             })
             .as_ref()
-            .map_err(|e| anyhow::anyhow!("Formatted Markdown requires WebKitGTK 6.0: {e}"))
+            .map_err(|e| anyhow::anyhow!("Formatted previews require WebKitGTK 6.0: {e}"))
     }
 }
 
@@ -420,7 +420,7 @@ fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, markdown: bool) -> 
 
 pub fn view(source: &str, path: &Path, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
     let script = format!(
-        "renderMarkdown({},document.documentElement.style.colorScheme==='dark',{})",
+        "renderDocument({},document.documentElement.style.colorScheme==='dark',{})",
         serde_json::to_string(source)?,
         serde_json::to_string(path)?
     );

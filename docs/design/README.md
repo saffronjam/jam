@@ -1,6 +1,6 @@
 # Jam design references
 
-Browse the [Linux gallery](linux/index.html) or the [macOS gallery](macos/index.html). Both work offline. Search by case, action, or design note. The same case IDs identify corresponding states across desktops.
+Browse the [Linux gallery](linux/index.html) or the [macOS gallery](macos/index.html). Both work offline. In Jam, Control-click `docs/design/linux/index.html` or `docs/design/macos/index.html` in terminal output to open a gallery in Formatted view. Search by case, action, or design note. The same case IDs identify corresponding states across desktops.
 
 The [desktop parity review](desktop-parity-review.md) compares all 112 screenshot pairs and records which design details to keep from each platform.
 

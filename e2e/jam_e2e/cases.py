@@ -2840,10 +2840,13 @@ case(
 )
 case(
     "PREVIEW-002",
-    "Markdown preserves its source and offers formatting when the desktop supports it",
+    "Markdown and HTML offer formatted previews and preserve the source",
     ("resize", 900, 580),
     ("open_file_preview", "markdown"),
     ("markdown_modes",),
+    ("click", "Close preview", "button"),
+    ("open_file_preview", "html"),
+    ("html_modes",),
     ("click", "Close preview", "button"),
     ("run_focused", "printf markdown-shell-alive"),
     ("output", "markdown-shell-alive"),

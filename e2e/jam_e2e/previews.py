@@ -20,7 +20,7 @@ from .remote import peer_command
 def open_file(jam, recipe, remote=False):
     profile, ui = jam.profile, jam.ui
     filename = {
-        "text": "./notes.txt", "line": "notes.md:2:4", "markdown": "notes.md",
+        "text": "./notes.txt", "line": "notes.md:2:4", "markdown": "notes.md", "html": "index.htm",
         "large": "large.md", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
         "quoted": '"sample notes.txt"', "git_modified": "sample.rs", "git_new": "sample.rs",
     }[recipe]
@@ -44,6 +44,10 @@ def open_file(jam, recipe, remote=False):
             raise ValueError(f"Unknown remote preview recipe {recipe}")
     elif recipe in {"text", "quoted"}:
         (profile.repo / filename.strip('"')).write_text("Private drawer content\n")
+    elif recipe == "html":
+        (profile.repo / filename).write_text(
+            "<h1>Gallery heading</h1>\n<script>document.body.remove()</script>\n"
+        )
     elif recipe in {"markdown", "line"}:
         (profile.repo / "notes.md").write_text(
             "# Fixture heading\n**Source marker**\n\n| Field | Value |\n|---|---|\n| Fruit | Pear |\n"
@@ -208,6 +212,22 @@ def check_markdown_modes(ui):
     screenshot(ui, "preview-frame-markdown", window)
     assert window["x"] <= close["x"] and close["x"] + close["width"] <= window["x"] + window["width"], (
         "Close preview must fit inside the window", close, window)
+
+
+def check_html_modes(ui):
+    supported = supports_web_sandbox(ui.platform)
+    source = "<h1>Gallery heading</h1>"
+    if supported:
+        ui.expect("Gallery heading")
+        wait(lambda: not ui.has(source), "HTML opens formatted")
+        ui.click("Raw", "preview_mode")
+    else:
+        check_raw_only(ui)
+    ui.expect(source)
+    if supported:
+        ui.click("Formatted", "preview_mode")
+        ui.expect("Gallery heading")
+        wait(lambda: not ui.has(source), "formatted HTML replaces its source")
 
 
 def check_remote_markdown(jam):

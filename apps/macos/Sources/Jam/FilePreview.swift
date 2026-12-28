@@ -42,7 +42,7 @@ struct PreviewReader {
 
   static let pageSize = 64 * 1024
   static let chunkSize = 512 * 1024
-  static let markdownLimit = 2 * 1024 * 1024
+  static let documentLimit = 2 * 1024 * 1024
 
   static let imageTypes: Set<String> = [
     "public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "public.heic",
@@ -94,7 +94,7 @@ struct PreviewReader {
         throw PreviewFailure("Invalid line position.")
       }
       target = offset
-      start = file.canFormatMarkdown ? 0 : max(0, offset - Self.pageSize / 4)
+      start = file.canFormatDocument ? 0 : max(0, offset - Self.pageSize / 4)
     } else if ext == "log"
       || (file.path as NSString).lastPathComponent.range(
         of: #"\.log\.\d+$"#, options: .regularExpression) != nil
@@ -105,10 +105,10 @@ struct PreviewReader {
       start = 0
     }
     let end =
-      file.canFormatMarkdown
+      file.canFormatDocument
       ? file.size : min(file.size, start + Self.pageSize)
     let data: Data
-    if file.canFormatMarkdown {
+    if file.canFormatDocument {
       data = try remainingBytes(file, after: sample)
     } else if start == 0 && end <= sample.count {
       data = Data(sample.prefix(end))
@@ -166,10 +166,14 @@ struct PreviewInfo: Equatable {
   let path: String
   let size: Int
   let version: String
-  var isMarkdown: Bool {
-    ["md", "markdown"].contains((path as NSString).pathExtension.lowercased())
+  var documentName: String? {
+    switch (path as NSString).pathExtension.lowercased() {
+    case "md", "markdown": "Markdown"
+    case "html", "htm": "HTML"
+    default: nil
+    }
   }
-  var canFormatMarkdown: Bool { isMarkdown && size <= PreviewReader.markdownLimit }
+  var canFormatDocument: Bool { documentName != nil && size <= PreviewReader.documentLimit }
 }
 struct PreviewPage {
   let text: String
@@ -184,7 +188,7 @@ enum PreviewContent {
   case movie(PreviewMovie)
 }
 
-enum MarkdownMode { case raw, formatted }
+enum DocumentMode { case raw, formatted }
 
 final class FilePreview: ObservableObject, Identifiable {
   let id = UUID()
@@ -198,7 +202,7 @@ final class FilePreview: ObservableObject, Identifiable {
   var drawerScroll: NSPoint?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
-  @Published var markdownMode: MarkdownMode
+  @Published var documentMode: DocumentMode
   @Published var gitChange: PreviewGitChange?
   var openShowingChanges = false
   private var gitProbe: PreviewInfo?
@@ -216,7 +220,7 @@ final class FilePreview: ObservableObject, Identifiable {
   init(reader: PreviewReader, location: PreviewLocation) {
     self.reader = reader
     self.location = location
-    markdownMode = location.line == nil ? .formatted : .raw
+    documentMode = location.line == nil ? .formatted : .raw
   }
   func cancel() {
     generation = UUID()

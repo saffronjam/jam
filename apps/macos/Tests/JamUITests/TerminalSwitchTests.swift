@@ -2707,7 +2707,7 @@ struct WorktreeListFixture: View {
     guard let split = ancestors.first(where: { $0 is NSSplitView }) as? NSSplitView else {
       throw NSError(domain: "Missing workspace split view", code: 1)
     }
-    // A compact sidebar hides the review link when the diff counts fill the row.
+    // Use a width that fits both the counts and the review link.
     let originalWidth = split.arrangedSubviews[0].frame.width
     split.setPosition(280, ofDividerAt: 0)
     defer { split.setPosition(originalWidth, ofDividerAt: 0) }
@@ -4792,10 +4792,15 @@ extension TerminalSwitchTests {
       fatalError("Missing Markdown source")
     }
     assert(page.text == document && page.anchor == firstLine.utf8.count + 1)
-    assert(FilePreview(reader: reader, location: location).markdownMode == .raw)
+    assert(FilePreview(reader: reader, location: location).documentMode == .raw)
+    for path in ["index.html", "page.HTM"] {
+      let html = PreviewInfo(path: path, size: PreviewReader.documentLimit, version: "v")
+      assert(html.canFormatDocument && html.documentName == "HTML")
+      assert(!PreviewInfo(path: path, size: html.size + 1, version: "v").canFormatDocument)
+    }
     assert(
-      !PreviewInfo(path: "large.md", size: PreviewReader.markdownLimit + 1, version: "v")
-        .canFormatMarkdown)
+      !PreviewInfo(path: "large.md", size: PreviewReader.documentLimit + 1, version: "v")
+        .canFormatDocument)
     let file = directory.appendingPathComponent("example.MD")
     let image = Data(
       base64Encoded:
@@ -4882,7 +4887,7 @@ extension TerminalSwitchTests {
       }
       return missing.isEmpty
     }
-    model.markdownMode = .raw
+    model.documentMode = .raw
     store.expandedPreview = model
     try wait("expanded Markdown keeps the selected raw view") {
       child(NSTextView.self, in: window.attachedSheet?.contentView)?.string == source
@@ -4894,7 +4899,7 @@ extension TerminalSwitchTests {
     picker.sendAction(picker.action, to: picker.target)
     try wait("expanded formatted mode leaves the drawer in raw mode") {
       child(WKWebView.self, in: window.attachedSheet?.contentView) != nil
-        && model.markdownMode == .raw
+        && model.documentMode == .raw
     }
     store.expandedPreview = nil
     try wait("return to the raw Markdown drawer") {

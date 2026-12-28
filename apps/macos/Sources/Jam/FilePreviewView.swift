@@ -261,18 +261,18 @@ struct FilePreviewView: View {
   var expanded = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var overlayActualSize = false
-  @State private var expandedMode: MarkdownMode?
+  @State private var expandedMode: DocumentMode?
   @State private var showingChanges = false
-  @State private var markdownError: String?
+  @State private var documentError: String?
   private var actualSize: Bool { expanded ? overlayActualSize : model.drawerActualSize }
-  private var markdownMode: Binding<MarkdownMode> {
+  private var documentMode: Binding<DocumentMode> {
     expanded
-      ? Binding(get: { expandedMode ?? model.markdownMode }, set: { expandedMode = $0 })
-      : $model.markdownMode
+      ? Binding(get: { expandedMode ?? model.documentMode }, set: { expandedMode = $0 })
+      : $model.documentMode
   }
   private var rawText: Bool {
     guard case .text = model.content else { return false }
-    return model.info?.canFormatMarkdown != true || markdownMode.wrappedValue == .raw
+    return model.info?.canFormatDocument != true || documentMode.wrappedValue == .raw
   }
   private var gitFile: PreviewInfo? {
     rawText
@@ -286,10 +286,12 @@ struct FilePreviewView: View {
         Text(((model.info?.path ?? model.location.path) as NSString).lastPathComponent)
           .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
           .help(model.info?.path ?? model.location.path)
-        if case .text = model.content, model.info?.canFormatMarkdown == true {
-          Picker("Markdown view", selection: markdownMode) {
-            Text("Raw").tag(MarkdownMode.raw)
-            Text("Formatted").tag(MarkdownMode.formatted)
+        if case .text = model.content, let file = model.info, file.canFormatDocument,
+          let name = file.documentName
+        {
+          Picker("\(name) view", selection: documentMode) {
+            Text("Raw").tag(DocumentMode.raw)
+            Text("Formatted").tag(DocumentMode.formatted)
           }.pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.small)
             .tint(Color(nsColor: store.theme.segmentFill))
         }
@@ -342,7 +344,7 @@ struct FilePreviewView: View {
         }.fixedSize()
       }.buttonStyle(.plain).padding(10)
         .animation(
-          reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatMarkdown)
+          reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument)
       Divider()
       if let error = model.error {
         VStack(spacing: 8) {
@@ -360,9 +362,9 @@ struct FilePreviewView: View {
           Text("This binary file has no preview.").foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .text(let page):
-          if model.info?.canFormatMarkdown == true, markdownMode.wrappedValue == .formatted {
-            if let markdownError {
-              Text(markdownError).foregroundStyle(.secondary).padding()
+          if model.info?.canFormatDocument == true, documentMode.wrappedValue == .formatted {
+            if let documentError {
+              Text(documentError).foregroundStyle(.secondary).padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let file = model.info {
               PreviewMarkdown(page: page, file: file, reader: model.reader) { path in
@@ -371,7 +373,7 @@ struct FilePreviewView: View {
                   store.expandedPreview = store.filePreviews[key]
                 }
               } onError: {
-                markdownError = $0
+                documentError = $0
               }
             } else {
               Color.clear
@@ -387,8 +389,8 @@ struct FilePreviewView: View {
                   .vertical, 7)
               Divider()
             }
-            if model.info?.isMarkdown == true, model.info?.canFormatMarkdown == false {
-              Text("Markdown over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
+            if let file = model.info, let name = file.documentName, !file.canFormatDocument {
+              Text("\(name) over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
                 .secondary)
             }
             FileTextCanvas(
@@ -414,8 +416,8 @@ struct FilePreviewView: View {
     }
     .background(Color(nsColor: store.theme.background))
     .task(id: gitFile?.version) { if let file = gitFile { await model.inspectGit(file) } }
-    .onChange(of: markdownMode.wrappedValue) { _, mode in
-      markdownError = nil
+    .onChange(of: documentMode.wrappedValue) { _, mode in
+      documentError = nil
       if mode == .formatted { showingChanges = false }
     }
     .onDisappear {
@@ -425,7 +427,7 @@ struct FilePreviewView: View {
     }
     .onAppear {
       if expanded {
-        expandedMode = model.markdownMode
+        expandedMode = model.documentMode
         showingChanges = model.openShowingChanges
       }
       if !expanded, model.needsRefresh {

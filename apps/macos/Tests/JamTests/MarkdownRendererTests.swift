@@ -43,6 +43,38 @@ struct MarkdownRendererTests {
     assert(
       values == ["Offscreen", "Two", "Caption", "diagram"], "Rendered \(String(describing: values))"
     )
+    rendered = nil
+    view.callAsyncJavaScript(
+      """
+      await renderDocument(source, true, "/docs/index.HTML");
+      const search = document.querySelector("input");
+      search.value = "one";
+      search.dispatchEvent(new Event("input"));
+      return [
+        document.querySelector("h1").textContent,
+        document.querySelector("a").href,
+        document.querySelector("img").src,
+        String(document.querySelector("article:last-child").hidden),
+        String(document.querySelectorAll("script,iframe,[onerror]").length)
+      ];
+      """,
+      arguments: [
+        "source": """
+        <h1>Gallery</h1><a href="test file.md">Read</a>
+        <img src="local.png" onerror="document.body.remove()">
+        <input type="search" data-jam-filter="list">
+        <main id="list"><article>One</article><article>Two</article></main>
+        <script>document.body.remove()</script><iframe></iframe>
+        """
+      ], in: nil, in: .page
+    ) { rendered = $0 }
+    try wait("render a static HTML gallery") { rendered != nil }
+    let html = try rendered?.get() as? [String]
+    assert(
+      html == [
+        "Gallery", "jam-file://preview/docs/test%20file.md", "jam-image://preview/?path=local.png",
+        "true", "0",
+      ])
     assert(view.window == nil && !NSApp.isActive)
   }
 

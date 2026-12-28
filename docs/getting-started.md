@@ -53,7 +53,9 @@ On Linux, drag a terminal or preview by its header. The remaining panes fill the
 
 Control-click a file path in terminal output to preview it beside the terminal. On Linux, the preview opens on the right. Drag the filename to a terminal edge to share its space, or to the outer edge of the tab to span the full height or width. Opening another file reuses that pane. The expand button opens a larger view.
 
-Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables, Mermaid diagrams, supported inline HTML, and images from the document’s directory. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
+Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML.
+
+Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` and `.htm`) open as static pages with inline styles. Jam skips page scripts and external resources. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
 
 In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
 
