@@ -135,37 +135,31 @@ final class WorkspaceCell: NSView {
       x: leadingInset, y: floor((bounds.height - SidebarGeometry.iconSize) / 2),
       width: SidebarGeometry.iconSize, height: SidebarGeometry.iconSize)
     spinner?.frame = icon.frame
-    titleRow.frame = NSRect(x: textLeading, y: nameY, width: width, height: 16)
-    branchField?.frame = NSRect(x: textLeading, y: bottom, width: width, height: 14)
-    var nameWidth = width
-    var right = width
-    if let addedField, let removedField {
-      let added = ceil(addedField.intrinsicContentSize.width)
-      let removed = ceil(removedField.intrinsicContentSize.width)
-      let countsWidth = added + removed + 10
-      let fits = width >= countsWidth + 36
-      addedField.isHidden = !fits
-      removedField.isHidden = !fits
-      if fits {
-        right -= removed
-        removedField.frame = NSRect(x: right, y: 0, width: removed, height: 16)
-        right -= added + 5
-        addedField.frame = NSRect(x: right, y: 0, width: added, height: 16)
-        right -= 5
-      }
+    titleRow.frame = NSRect(x: textLeading, y: 0, width: width, height: bounds.height)
+    let added = ceil(addedField?.intrinsicContentSize.width ?? 0)
+    let removed = ceil(removedField?.intrinsicContentSize.width ?? 0)
+    let counts = added + removed + 5
+    let review = ceil(reviewButton?.intrinsicContentSize.width ?? 0)
+    let showCounts = addedField != nil && width >= counts + 41
+    let showReview = reviewButton != nil && width >= review + 41
+    let center = floor((bounds.height - 16) / 2)
+    let stacked = showCounts && showReview
+    let countsY = center + (stacked ? 8 : 0)
+    let reviewY = center - (stacked ? 8 : 0)
+    addedField?.isHidden = !showCounts
+    removedField?.isHidden = !showCounts
+    reviewButton?.isHidden = !showReview
+    if showCounts {
+      addedField?.frame = NSRect(x: width - counts, y: countsY, width: added, height: 16)
+      removedField?.frame = NSRect(x: width - removed, y: countsY, width: removed, height: 16)
     }
-    if let reviewButton {
-      let reviewWidth = ceil(reviewButton.intrinsicContentSize.width)
-      let fits = right >= reviewWidth + 36
-      reviewButton.isHidden = !fits
-      if fits {
-        right -= reviewWidth
-        reviewButton.frame = NSRect(x: right, y: 0, width: reviewWidth, height: 16)
-        right -= 6
-      }
+    if showReview {
+      reviewButton?.frame = NSRect(x: width - review, y: reviewY, width: review, height: 16)
     }
-    nameWidth = max(0, right)
-    nameField.frame = NSRect(x: 0, y: 0, width: nameWidth, height: 16)
+    let badges = max(showCounts ? counts : 0, showReview ? review : 0)
+    var nameWidth = max(0, width - (badges > 0 ? badges + 5 : 0))
+    branchField?.frame = NSRect(x: textLeading, y: bottom, width: nameWidth, height: 14)
+    nameField.frame = NSRect(x: 0, y: nameY, width: nameWidth, height: 16)
     if let detailField {
       // Keep text clear of the outline's rounded trailing edge. Include a
       // little glyph overhang instead of clipping the final letter.
@@ -174,7 +168,7 @@ final class WorkspaceCell: NSView {
       nameWidth = max(0, detailRight - detailWidth - 8)
       nameField.frame.size.width = nameWidth
       detailField.frame = NSRect(
-        x: max(0, detailRight - detailWidth), y: 0, width: detailWidth, height: 16)
+        x: max(0, detailRight - detailWidth), y: nameY, width: detailWidth, height: 16)
     }
   }
 }

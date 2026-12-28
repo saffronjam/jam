@@ -7,7 +7,7 @@ mod tree;
 use crate::{session::Selection, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, glib};
-use jam_core::{Message, Request, State, Workspace, worktree::GitSummary};
+use jam_core::{Message, Request, State, worktree::GitSummary};
 use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 use title::WorkspaceTitle;
 
@@ -28,15 +28,6 @@ struct Row {
     branches: Vec<bool>,
     has_children: bool,
     expanded: bool,
-}
-
-fn summary_path(w: &Workspace) -> Option<&str> {
-    if w.parent.is_none()
-        && let Some(ctx) = &w.context
-    {
-        return ctx.repository.as_ref().map(|_| ctx.path.as_str());
-    }
-    w.repository.as_ref().map(|_| w.path.as_str())
 }
 
 pub struct Sidebar {
@@ -250,7 +241,7 @@ impl Sidebar {
                 }
                 let mut groups = HashMap::<(String, String), Vec<String>>::new();
                 for w in &desktop.layout.borrow().workspaces {
-                    if let Some(path) = summary_path(w) {
+                    if let Some(path) = w.summary_path() {
                         let host = jam_client::endpoint::of(&w.id);
                         groups
                             .entry((host.to_owned(), path.to_owned()))
@@ -284,7 +275,7 @@ impl Sidebar {
                         if !layout
                             .workspaces
                             .iter()
-                            .any(|w| w.id == id && summary_path(w) == Some(path.as_str()))
+                            .any(|w| w.id == id && w.summary_path() == Some(path.as_str()))
                             || summaries.get(&id).is_some_and(|(observed, previous)| {
                                 observed == &path && previous == &info
                             })
@@ -608,7 +599,7 @@ impl Sidebar {
             let valid = state
                 .workspaces
                 .iter()
-                .any(|w| &w.id == id && summary_path(w) == Some(path.as_str()));
+                .any(|w| &w.id == id && w.summary_path() == Some(path.as_str()));
             if !valid && let Some(title) = self.titles.borrow().get(id) {
                 title.set_summary(None);
             }
@@ -827,9 +818,7 @@ impl Sidebar {
                     previous.remove(&icon);
                 }
                 line.append(&icon);
-                let labels = gtk::Box::new(Orientation::Vertical, 2);
-                labels.set_hexpand(true);
-                let title = WorkspaceTitle::new(&item.name);
+                let title = WorkspaceTitle::new(&item.name, item.branch.as_deref());
                 title.set_summary(
                     self.summaries
                         .borrow()
@@ -838,22 +827,12 @@ impl Sidebar {
                 );
                 let host = gtk::Overlay::new();
                 host.set_child(Some(&title));
-                labels.append(&host);
+                host.set_hexpand(true);
                 self.titles.borrow_mut().insert(item.id.clone(), title);
-                if let Some(branch) = &item.branch {
-                    let sub = gtk::Label::builder()
-                        .label(branch)
-                        .xalign(0.)
-                        .ellipsize(gtk::pango::EllipsizeMode::End)
-                        .build();
-                    sub.add_css_class("caption");
-                    sub.add_css_class("dim-label");
-                    labels.append(&sub);
-                }
                 if repository {
-                    labels.add_css_class("dim-label");
+                    host.add_css_class("dim-label");
                 }
-                line.append(&labels);
+                line.append(&host);
                 self.add_disclosure(&line, item);
                 slide.set_child(Some(&tree::content(&line, &indicator, item)));
                 transition::show(&slide, true);

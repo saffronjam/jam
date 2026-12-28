@@ -7,8 +7,12 @@ mod imp {
     #[derive(Default)]
     pub struct WorkspaceTitle {
         pub name: gtk::Label,
-        pub review: gtk::Box,
-        pub counts: gtk::Box,
+        pub branch: gtk::Label,
+        pub counts_slide: gtk::Revealer,
+        pub review_slide: gtk::Revealer,
+        pub review: gtk::LinkButton,
+        pub added: gtk::Label,
+        pub removed: gtk::Label,
     }
     #[glib::object_subclass]
     impl ObjectSubclass for WorkspaceTitle {
@@ -20,15 +24,26 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             let row = self.obj();
-            self.name.set_xalign(0.);
-            self.name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            self.counts.set_spacing(5);
-            for w in [
-                self.name.upcast_ref::<gtk::Widget>(),
-                self.review.upcast_ref(),
-                self.counts.upcast_ref(),
-            ] {
-                w.set_parent(&*row);
+            for label in [&self.name, &self.branch] {
+                label.set_xalign(0.);
+                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                label.set_parent(&*row);
+            }
+            self.branch.add_css_class("caption");
+            self.branch.add_css_class("dim-label");
+            let counts = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+            for (label, class) in [(&self.added, "success"), (&self.removed, "error")] {
+                label.add_css_class("jam-git-count");
+                label.add_css_class(class);
+                counts.append(label);
+            }
+            self.review.add_css_class("jam-review-link");
+            self.counts_slide.set_child(Some(&counts));
+            self.review_slide.set_child(Some(&self.review));
+            for slide in self.groups() {
+                slide.set_transition_type(gtk::RevealerTransitionType::SlideDown);
+                slide.set_transition_duration(180);
+                slide.set_parent(&*row);
             }
         }
         fn dispose(&self) {
@@ -37,37 +52,76 @@ mod imp {
             }
         }
     }
+    impl WorkspaceTitle {
+        fn groups(&self) -> [&gtk::Revealer; 2] {
+            [&self.counts_slide, &self.review_slide]
+        }
+
+        fn text_height(&self) -> i32 {
+            self.name.measure(gtk::Orientation::Vertical, -1).1
+                + if self.branch.is_visible() {
+                    2 + self.branch.measure(gtk::Orientation::Vertical, -1).1
+                } else {
+                    0
+                }
+        }
+    }
+
     impl WidgetImpl for WorkspaceTitle {
         fn measure(&self, orientation: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
             if orientation == gtk::Orientation::Horizontal {
                 return (36, self.name.measure(orientation, -1).1.max(36), -1, -1);
             }
-            let h = [
-                self.name.upcast_ref::<gtk::Widget>(),
-                self.review.upcast_ref(),
-                self.counts.upcast_ref(),
-            ]
-            .iter()
-            .map(|w| w.measure(orientation, -1).1)
-            .max()
-            .unwrap_or(16);
+            let badges = self
+                .groups()
+                .iter()
+                .map(|slide| slide.measure(orientation, -1).1)
+                .sum();
+            let h = self.text_height().max(badges);
             (h, h, -1, -1)
         }
-        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
-            let mut right = width;
-            for (group, space) in [(&self.counts, 5), (&self.review, 6)] {
-                let w = group.measure(gtk::Orientation::Horizontal, -1).1;
-                let fits = group.first_child().is_some() && right >= 36 + space + w;
-                group.set_child_visible(fits);
-                if fits {
-                    right -= w;
-                    let offset = gtk::gsk::Transform::new()
-                        .translate(&gtk::graphene::Point::new(right as f32, 0.));
-                    group.allocate(w, height, baseline, Some(offset));
-                    right -= space;
+
+        fn size_allocate(&self, width: i32, height: i32, _: i32) {
+            let at = |x: i32, y: i32| {
+                Some(
+                    gtk::gsk::Transform::new()
+                        .translate(&gtk::graphene::Point::new(x as f32, y as f32)),
+                )
+            };
+            // Both labels share the space left by the wider of the two badges.
+            let groups = self.groups().map(|slide| {
+                let w = slide.measure(gtk::Orientation::Horizontal, -1).1;
+                let fits = w > 0 && width >= 36 + 5 + w;
+                let h = if fits {
+                    slide.measure(gtk::Orientation::Vertical, -1).1
+                } else {
+                    0
+                };
+                slide.set_child_visible(fits);
+                (slide, w, h)
+            });
+            let mut y = (height - groups[0].2 - groups[1].2) / 2;
+            let mut text_width = width;
+            for (slide, w, h) in groups {
+                if slide.is_child_visible() {
+                    slide.allocate(w, h, -1, at(width - w, y));
+                }
+                if h > 0 {
+                    y += h;
+                    text_width = text_width.min(width - w - 5);
                 }
             }
-            self.name.allocate(right.max(0), height, baseline, None);
+            let top = (height - self.text_height()) / 2;
+            let name_h = self.name.measure(gtk::Orientation::Vertical, -1).1;
+            self.name.allocate(text_width, name_h, -1, at(0, top));
+            if self.branch.is_visible() {
+                self.branch.allocate(
+                    text_width,
+                    self.branch.measure(gtk::Orientation::Vertical, -1).1,
+                    -1,
+                    at(0, top + name_h + 2),
+                );
+            }
         }
     }
 }
@@ -76,51 +130,47 @@ glib::wrapper! {
         @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 impl WorkspaceTitle {
-    pub fn new(name: &str) -> Self {
+    pub fn new(name: &str, branch: Option<&str>) -> Self {
         let row: Self = glib::Object::new();
         row.imp().name.set_label(name);
+        row.imp().branch.set_visible(branch.is_some());
+        if let Some(branch) = branch {
+            row.imp().branch.set_label(branch);
+        }
         row
     }
     pub fn set_summary(&self, summary: Option<&GitSummary>) {
         let imp = self.imp();
-        for group in [&imp.counts, &imp.review] {
-            while let Some(w) = group.first_child() {
-                group.remove(&w);
-            }
+        let changes = summary.filter(|s| s.added > 0 || s.removed > 0);
+        if let Some(s) = changes {
+            imp.added.set_label(&format!("+{}", compact(s.added)));
+            imp.removed.set_label(&format!("−{}", compact(s.removed)));
         }
-        if let Some(s) = summary {
-            if s.added > 0 || s.removed > 0 {
-                for (value, sign, class) in [(s.added, "+", "success"), (s.removed, "−", "error")]
-                {
-                    let label = gtk::Label::new(Some(&format!("{sign}{}", compact(value))));
-                    label.add_css_class("jam-git-count");
-                    label.add_css_class(class);
-                    imp.counts.append(&label);
-                }
-            }
-            if let Some(r) = &s.review
-                && r.number > 0
+        let review = summary.and_then(|s| s.review.as_ref()).filter(|r| {
+            r.number > 0
                 && glib::Uri::parse(&r.url, glib::UriFlags::NONE).is_ok_and(|u| {
                     matches!(u.scheme().as_str(), "https" | "http") && u.host().is_some()
                 })
-            {
-                let (kind, sigil) = if r.provider == Provider::Github {
-                    ("Pull request", "#")
-                } else {
-                    ("Merge request", "!")
-                };
-                let name = format!("{sigil}{}", r.number);
-                let tip = format!(
-                    "{kind} {name}{} — {}",
-                    if r.draft { " (draft)" } else { "" },
-                    r.title
-                );
-                let link = gtk::LinkButton::with_label(&r.url, &name);
-                link.add_css_class("jam-review-link");
-                link.set_tooltip_text(Some(&tip));
-                imp.review.append(&link);
-            }
+        });
+        if let Some(r) = review {
+            let (kind, sigil) = if r.provider == Provider::Github {
+                ("Pull request", "#")
+            } else {
+                ("Merge request", "!")
+            };
+            let name = format!("{sigil}{}", r.number);
+            let tip = format!(
+                "{kind} {name}{} — {}",
+                if r.draft { " (draft)" } else { "" },
+                r.title
+            );
+            imp.review.set_uri(&r.url);
+            imp.review.set_label(&name);
+            imp.review.set_tooltip_text(Some(&tip));
         }
+        imp.counts_slide.set_reveal_child(changes.is_some());
+        imp.review_slide.set_reveal_child(review.is_some());
+        imp.review_slide.set_can_target(review.is_some());
         self.queue_resize();
     }
 }
@@ -142,7 +192,7 @@ fn compact(n: u64) -> String {
 #[gtk::test]
 fn git_summary_labels() {
     adw::init().unwrap();
-    let row = WorkspaceTitle::new("Fixture");
+    let row = WorkspaceTitle::new("Fixture", Some("main"));
     let cases: Vec<serde_json::Value> =
         serde_json::from_str(include_str!("../../../../e2e/git-summaries.json")).unwrap();
     for case in cases {
@@ -151,21 +201,24 @@ fn git_summary_labels() {
         row.allocate(280, 32, -1, None);
         let mut labels = Vec::new();
         let imp = row.imp();
-        if imp.counts.is_child_visible() {
-            for widget in imp.counts.observe_children().iter::<glib::Object>() {
-                let text = widget.unwrap().downcast::<gtk::Label>().unwrap();
-                labels.push(text.text().to_string());
-            }
+        if imp.counts_slide.is_child_visible() && imp.counts_slide.reveals_child() {
+            labels.push(imp.added.text().to_string());
+            labels.push(imp.removed.text().to_string());
         }
-        if imp.review.is_child_visible() {
-            let link = imp
-                .review
-                .first_child()
-                .unwrap()
-                .downcast::<gtk::LinkButton>()
-                .unwrap();
-            assert_eq!(link.uri(), summary.review.unwrap().url);
-            labels.push(link.label().unwrap().to_string());
+        if imp.review_slide.is_child_visible() && imp.review_slide.reveals_child() {
+            assert_eq!(imp.review.uri(), summary.review.unwrap().url);
+            labels.push(imp.review.label().unwrap().to_string());
+        }
+        let counts = imp.counts_slide.compute_bounds(&row).unwrap();
+        let review = imp.review_slide.compute_bounds(&row).unwrap();
+        if imp.counts_slide.reveals_child() {
+            if imp.review_slide.reveals_child() {
+                assert!(counts.y() + counts.height() <= review.y());
+                assert_eq!(counts.x() + counts.width(), review.x() + review.width());
+            } else {
+                assert!((counts.y() * 2. + counts.height() - row.height() as f32).abs() <= 1.);
+            }
+            assert!(imp.branch.width() as f32 <= counts.x() - 5.);
         }
         assert_eq!(serde_json::json!(labels), case["labels"]);
         println!("Passed {}", case["id"].as_str().unwrap());

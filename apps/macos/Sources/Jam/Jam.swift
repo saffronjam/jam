@@ -90,9 +90,17 @@ struct Workspace: Identifiable {
   var parent: String? = nil
   var context: RepositoryContext? = nil
   var activeRepository: String? { context?.repository ?? (context == nil ? repository : nil) }
+  private var sidebarContext: RepositoryContext? {
+    parent == nil || context?.repository == repository ? context : nil
+  }
   var sidebarBranch: String? {
-    if parent != nil { return context?.repository == repository ? context?.branch : branch }
-    return context?.branch ?? (context == nil ? branch : nil)
+    guard let sidebarContext else { return branch }
+    return sidebarContext.branch
+  }
+  var summaryPath: String? {
+    guard let sidebarContext else { return repository == nil ? nil : path }
+    guard sidebarContext.repository != nil else { return nil }
+    return sidebarContext.checkoutPath ?? sidebarContext.path
   }
 }
 struct RepositoryContext: Decodable {

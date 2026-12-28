@@ -43,7 +43,17 @@ struct WorkspaceCellTests {
               let added = cell.titleRow.subviews.compactMap { $0 as? NSTextField }.first {
                 $0.stringValue.hasPrefix("+")
               }
-              if let added, !added.isHidden { assert(button.frame.maxX <= added.frame.minX) }
+              if let added, !added.isHidden {
+                assert(button.frame.maxY <= added.frame.minY)
+                assert(button.frame.maxX == cell.titleRow.bounds.maxX)
+              } else {
+                assert(button.frame.midY == cell.titleRow.bounds.midY)
+              }
+            } else {
+              for field in cell.titleRow.subviews where field !== cell.nameField && !field.isHidden
+              {
+                assert(field.frame.midY == cell.titleRow.bounds.midY)
+              }
             }
           }
         }

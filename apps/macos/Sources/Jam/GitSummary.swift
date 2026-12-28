@@ -7,21 +7,18 @@ extension Store {
     else { return }
     gitSummaryLoading = true
     gitSummaryTime = Date()
-    let paths = Dictionary(
-      grouping: workspaces.filter {
-        ($0.parent == nil ? $0.activeRepository : $0.repository) != nil
-      },
-      by: {
-        WorkspaceSelection.endpoint(of: $0.id) + ":"
-          + ($0.parent == nil ? ($0.context?.path ?? $0.path) : $0.path)
-      })
     let observed = Dictionary(
-      uniqueKeysWithValues: workspaces.map { ($0.id, $0.context?.path ?? $0.path) })
+      uniqueKeysWithValues: workspaces.compactMap { workspace in
+        workspace.summaryPath.map { (workspace.id, $0) }
+      })
+    let paths = Dictionary(grouping: observed) { item in
+      WorkspaceSelection.endpoint(of: item.key) + ":" + item.value
+    }
     DispatchQueue.global(qos: .utility).async {
       var summaries: [String: GitSummary] = [:]
       for group in paths.values {
-        guard let workspace = group.first,
-          let values = rpc(["GitSummary": ["workspace": workspace.id]])["GitSummary"]
+        guard let id = group.first?.key,
+          let values = rpc(["GitSummary": ["workspace": id]])["GitSummary"]
             as? [String: Any],
           let added = values["added"] as? Int, let removed = values["removed"] as? Int
         else { continue }
@@ -29,8 +26,8 @@ extension Store {
           guard let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
           return try? JSONDecoder().decode(ReviewRequest.self, from: data)
         }
-        for workspace in group {
-          summaries[workspace.id] = GitSummary(added: added, removed: removed, review: review)
+        for (id, _) in group {
+          summaries[id] = GitSummary(added: added, removed: removed, review: review)
         }
       }
       let result = summaries
@@ -38,7 +35,7 @@ extension Store {
         self.gitSummaryLoading = false
         let valid = result.filter { id, _ in
           self.workspaces.first(where: { $0.id == id }).map {
-            ($0.context?.path ?? $0.path) == observed[id]
+            $0.summaryPath == observed[id]
           } ?? false
         }
         if self.gitSummaries != valid { self.gitSummaries = valid }

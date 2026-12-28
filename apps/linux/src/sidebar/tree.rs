@@ -39,11 +39,9 @@ pub(super) fn append_rows(
             id: &w.id,
             parent: w.parent.as_deref(),
             name: &w.name,
-            branch: match &w.context {
-                Some(ctx) if w.parent.is_none() || ctx.repository == w.repository => {
-                    ctx.branch.as_deref()
-                }
-                _ => w.branch.as_deref(),
+            branch: match w.sidebar_context() {
+                Some(ctx) => ctx.branch.as_deref(),
+                None => w.branch.as_deref(),
             },
             coordinator: crate::coordinator::pane(w),
             repository: w.repository.as_deref().unwrap_or(&w.path),

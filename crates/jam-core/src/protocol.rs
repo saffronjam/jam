@@ -166,6 +166,22 @@ pub struct Workspace {
     pub tint: Option<String>,
 }
 impl Workspace {
+    // Linked rows follow the active checkout within their repository, but
+    // retain their own identity when a shell visits an unrelated repository.
+    pub fn sidebar_context(&self) -> Option<&RepositoryContext> {
+        self.context
+            .as_ref()
+            .filter(|ctx| self.parent.is_none() || ctx.repository == self.repository)
+    }
+
+    pub fn summary_path(&self) -> Option<&str> {
+        if let Some(ctx) = self.sidebar_context() {
+            ctx.repository.as_ref()?;
+            return Some(ctx.checkout_path.as_deref().unwrap_or(&ctx.path));
+        }
+        self.repository.as_ref().map(|_| self.path.as_str())
+    }
+
     pub fn coordination_root(&self) -> &str {
         self.team_root
             .as_deref()

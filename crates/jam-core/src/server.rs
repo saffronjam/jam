@@ -3314,11 +3314,9 @@ pub fn serve() -> Result<()> {
                             .iter()
                             .find(|w| &w.id == workspace)
                             .context("Workspace missing")?;
-                        if w.parent.is_some() {
-                            w.path.clone()
-                        } else {
-                            crate::workspaces::active_path(&s.state, w)
-                        }
+                        w.summary_path()
+                            .context("No repository for this workspace")?
+                            .to_owned()
                     };
                     let path = std::path::Path::new(&path);
                     let mut summary = crate::worktree::diff_summary(path)?;

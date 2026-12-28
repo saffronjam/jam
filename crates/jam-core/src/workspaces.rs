@@ -270,6 +270,28 @@ impl RepositoryContexts {
 mod tests {
     use super::*;
     #[test]
+    fn git_summary_follows_the_branch_shown_for_a_linked_checkout() {
+        let mut row: Workspace = serde_json::from_value(serde_json::json!({
+            "id":"wt", "name":"project", "path":"/wt/release", "parent":"project",
+            "repository":"/project/.git", "branch":"release", "tabs":[],
+            "context": { "path":"/project/src", "checkout_path":"/project", "ready":true,
+                         "repository":"/project/.git", "branch":"main" }
+        }))
+        .unwrap();
+        assert_eq!(
+            row.sidebar_context().unwrap().branch.as_deref(),
+            Some("main")
+        );
+        assert_eq!(row.summary_path(), Some("/project"));
+        row.context.as_mut().unwrap().repository = Some("/other/.git".into());
+        assert!(row.sidebar_context().is_none());
+        assert_eq!(row.summary_path(), Some("/wt/release"));
+        row.parent = None;
+        row.context.as_mut().unwrap().repository = None;
+        assert_eq!(row.summary_path(), None);
+    }
+
+    #[test]
     fn regroup_preserves_an_active_coordinators_team_and_task_scope() {
         let mut state: State = serde_json::from_value(serde_json::json!({
             "revision": 0, "panes": [], "workspaces": [
