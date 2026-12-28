@@ -80,7 +80,7 @@ class Controls:
         self.x.XSetInputFocus(self.display, wid, 2, 0)
         self.x.XSync(self.display, 0)
 
-    def nodes(self):
+    def nodes(self, root=None):
         def walk(node):
             try:
                 yield node
@@ -89,18 +89,18 @@ class Controls:
                         yield from walk(child)
             except (RuntimeError, LookupError):
                 return
-        return walk(self.root)
+        return walk(self.root if root is None else root)
 
-    def find(self, name, role=None, sensitive=False):
-        for node in self.nodes():
+    def find(self, name, role=None, sensitive=False, root=None):
+        for node in self.nodes(root):
             if node.name == name and (not role or node.getRoleName() == role):
                 state = node.getState()
                 if state.contains(self.atspi.STATE_SHOWING) and (not sensitive or state.contains(self.atspi.STATE_SENSITIVE)):
                     return node
         return None
 
-    def element(self, name, role=None, sensitive=False):
-        return wait_for(lambda: self.find(name, role, sensitive), f"{role or 'control'} {name!r}")
+    def element(self, name, role=None, sensitive=False, root=None):
+        return wait_for(lambda: self.find(name, role, sensitive, root), f"{role or 'control'} {name!r}")
 
     def center(self, node):
         # GTK gives coordinates inside the client-side frame. Its X11 shadow inset is 10 logical pixels.
@@ -163,13 +163,14 @@ def operate(ui, case):
             wait_for(lambda: not ui.find(other, role="label"), "filtered dialogs")
             ui.element(arg, role="label")
         elif verb == "scroll-panel":
-            tab = ui.element("Dialogs" if "debug Dialogs" in case["actions"] else "Upgrades", role="page tab")
-            x, y = ui.center(tab)
-            ui.move(x, y + 100 * SCALE)
-            for _ in range(24):
-                ui.button(5, True)
-                ui.button(5, False)
-            ui.move(1, 1)
+            page = "Dialogs" if "debug Dialogs" in case["actions"] else "Upgrades"
+            panel = ui.element(page, role="panel")
+            # Set the GTK adjustment directly. Wheel events past the end animate an edge glow.
+            scroll = ui.element("", role="scroll bar", root=panel).queryValue()
+            scroll.currentValue = scroll.maximumValue
+            # GTK exposes the full content height as maximumValue and clamps at the last page.
+            height = panel.queryComponent().getSize()[1]
+            wait_for(lambda: 0 < scroll.maximumValue - height <= scroll.currentValue, "end of debug panel")
         elif verb == "collapse-panel":
             ui.click("Collapse controls", role="button")
             ui.element("Expand controls")
@@ -184,6 +185,7 @@ def operate(ui, case):
             ui.click(arg)
         elif verb == "rename-link":
             ui.click("Preview", button=3)
+            ui.move(1, 1)  # Keep the chip out of hover while its sheet opens.
             ui.click("Rename…")
             ui.element("Rename preview link")
         elif verb in ("rename-tab", "rename-workspace"):
