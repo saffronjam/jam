@@ -234,17 +234,25 @@ fn toggle(
     title: &str,
     initial: bool,
     change: impl Fn(bool) + 'static,
-) -> adw::SwitchRow {
-    let row = adw::SwitchRow::builder()
-        .title(title)
-        .active(initial)
-        .build();
-    row.add_css_class("jam-settings-toggle");
-    row.upcast_ref::<gtk::Widget>()
-        .update_property(&[gtk::accessible::Property::Label(title)]);
-    row.connect_active_notify(move |row| change(row.is_active()));
+) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(title).build();
+    add_switch(&row, initial, change);
     group.add(&row);
     row
+}
+
+fn add_switch(row: &adw::ActionRow, initial: bool, change: impl Fn(bool) + 'static) {
+    // Keep the label and padding inert. Only the switch should react to the pointer.
+    row.add_css_class("jam-settings-toggle");
+    row.set_activatable(false);
+    row.set_selectable(false);
+    let switch = gtk::Switch::builder()
+        .active(initial)
+        .valign(gtk::Align::Center)
+        .build();
+    switch.update_property(&[gtk::accessible::Property::Label(&row.title())]);
+    switch.connect_active_notify(move |switch| change(switch.is_active()));
+    row.add_suffix(&switch);
 }
 
 fn segment(
@@ -475,20 +483,6 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft, sample: Option<bool>) {
         let draft = draft.clone();
         let initial = draft.borrow().enabled_agents.iter().any(|p| p == id);
         let row = adw::ActionRow::builder().title(title).build();
-        row.add_css_class("jam-settings-toggle");
-        let switch = gtk::Switch::builder()
-            .active(initial)
-            .valign(gtk::Align::Center)
-            .build();
-        switch.update_property(&[gtk::accessible::Property::Label(title)]);
-        switch.connect_active_notify(move |switch| {
-            let on = switch.is_active();
-            let mut draft = draft.borrow_mut();
-            draft.enabled_agents.retain(|p| p != id);
-            if on {
-                draft.enabled_agents.push(id.into());
-            }
-        });
         if let Some(brand) = crate::activity::brand(id) {
             let icon = gtk::Image::from_gicon(&brand);
             icon.set_pixel_size(16);
@@ -509,8 +503,13 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft, sample: Option<bool>) {
         status.add_css_class("dim-label");
         status.add_css_class("caption");
         row.add_suffix(&status);
-        row.add_suffix(&switch);
-        row.set_activatable_widget(Some(&switch));
+        add_switch(&row, initial, move |on| {
+            let mut draft = draft.borrow_mut();
+            draft.enabled_agents.retain(|p| p != id);
+            if on {
+                draft.enabled_agents.push(id.into());
+            }
+        });
         group.add(&row);
     }
 }
@@ -1236,6 +1235,22 @@ pub fn open(
     let _ = check;
     dialog.present(Some(parent));
     Ok(())
+}
+
+#[gtk::test]
+fn settings_rows_do_not_activate_their_switches() {
+    adw::init().unwrap();
+    let group = adw::PreferencesGroup::new();
+    let enabled = Rc::new(Cell::new(true));
+    let setting = enabled.clone();
+    let row = toggle(&group, "Copy text on selection", true, move |on| {
+        setting.set(on)
+    });
+    assert!(!row.is_activatable());
+    assert!(!row.is_selectable());
+    assert!(row.activatable_widget().is_none());
+    adw::prelude::ActionRowExt::activate(&row);
+    assert!(enabled.get());
 }
 
 #[gtk::test]
