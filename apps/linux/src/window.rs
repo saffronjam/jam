@@ -277,7 +277,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         if let Err(error) =
             crate::updates::save_preference("workspaceSidebarWidth", &preferred.get().to_string())
         {
-            glib::g_warning!("Jam", "Could not save sidebar width: {error}");
+            jam_log::warn!("Could not save sidebar width: {error}");
         }
     });
     columns.add_controller(drag);
@@ -565,9 +565,12 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             match event {
                 Event::Error(error) => desktop.error(&error),
                 Event::StartFailed(error) => {
-                    desktop.error_with_retry(
+                    if desktop.notifications.showing_warning(&error) {
+                        continue;
+                    }
+                    desktop.notifications.warning(
                         &error,
-                        glib::clone!(
+                        Some(Box::new(glib::clone!(
                             #[weak]
                             desktop,
                             move || {
@@ -575,7 +578,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                                     desktop.error(&e.to_string());
                                 }
                             }
-                        ),
+                        ))),
                     );
                 }
                 Event::CreateFailed(error) => {
@@ -795,11 +798,11 @@ impl Desktop {
         self.session.config.borrow().allow_workspace_deletion
     }
     pub(super) fn error(&self, error: &str) {
-        eprintln!("Jam: {error}");
         if self.session.local_server_restarting() && error == jam_core::server::UPGRADE_IN_PROGRESS
         {
             return;
         }
+        jam_log::warn!("{error}");
         if error.starts_with("Could not load settings") {
             self.config_error.set_tooltip_text(Some(error));
             self.config_error.set_revealed(true);
@@ -809,7 +812,7 @@ impl Desktop {
     }
 
     pub(super) fn error_with_retry(&self, error: &str, retry: impl Fn() + 'static) {
-        eprintln!("Jam: {error}");
+        jam_log::warn!("{error}");
         self.notifications.warning(error, Some(Box::new(retry)));
     }
 

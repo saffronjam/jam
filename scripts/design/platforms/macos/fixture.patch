@@ -61,9 +61,7 @@
 +      ContentView().environmentObject(store).onAppear { DesignCapture.start(store) }
          .onReceive(
            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-@@ -1296,5 +1297,5 @@
-         .background(MainWindowPlacement())
-         .jamSheet(isPresented: $store.showSettings) {
+@@ -1298,3 +1299,3 @@
 -          AppSettingsView(store: store, close: { store.showSettings = false })
 +          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })
          }

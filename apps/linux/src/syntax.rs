@@ -76,7 +76,7 @@ fn worker() -> &'static mpsc::Sender<Job> {
         crate::markdown::initialize_on_main_thread();
         std::thread::spawn(move || {
             let engine = Engine::new()
-                .inspect_err(|error| eprintln!("Jam preview tokenizer: {error}"))
+                .inspect_err(|error| jam_log::warn!("Preview tokenizer: {error}"))
                 .ok();
             for (lang, source, reply) in rx {
                 if !reply.is_canceled() {

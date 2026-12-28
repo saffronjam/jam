@@ -14,6 +14,7 @@ required-features = ["desktop"]
 desktop = ["dep:adw", "dep:gtk", "dep:futures-channel", "dep:futures-util", "dep:libloading", "dep:tempfile", "dep:gst-base"]
 
 [dependencies]
+jam-log.workspace = true
 jam-client = { path = "../../crates/jam-client" }
 jam-core.workspace = true
 anyhow.workspace = true

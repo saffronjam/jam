@@ -163,7 +163,7 @@ pub fn recover() -> Result<()> {
         if process.alive()
             && let Err(e) = process.signal(libc::SIGKILL)
         {
-            eprintln!("Could not stop retired preview: {e}");
+            jam_log::warn!("Could not stop retired preview: {e}");
             continue;
         }
         std::fs::remove_file(file.path())?;

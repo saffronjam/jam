@@ -1,9 +1,7 @@
 import AppKit
 import CJam
 import SwiftUI
-import os
 
-private let remoteLog = Logger(subsystem: "dev.saffronjam.jam", category: "remote")
 private let endpointQueueLock = NSLock()
 private var endpointQueues: [String: DispatchQueue] = [:]
 func endpointQueue(_ endpoint: String) -> DispatchQueue {
@@ -35,9 +33,7 @@ extension Store {
       // One warning per failure episode even if SSH varies its error on each retry.
       if loggedRemoteFailures.insert(id).inserted {
         let stage = connecting ? "connect" : "read state"
-        remoteLog.warning(
-          "Remote \(id, privacy: .public) failed to \(stage, privacy: .public): \(error, privacy: .private)"
-        )
+        JamLog.warning("Remote \(id) failed to \(stage)", details: error, isRemote: true)
       }
     } else {
       loggedRemoteFailures.remove(id)

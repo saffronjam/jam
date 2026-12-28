@@ -9,6 +9,7 @@ use std::{
 
 pub(super) struct Notifications {
     warning: Rc<Slot>,
+    warning_message: RefCell<String>,
     update: Rc<Slot>,
     recovery: Rc<Slot>,
     quick: Rc<Slot>,
@@ -70,6 +71,7 @@ impl Notifications {
         overlay.add_overlay(&quick.view);
         Self {
             warning,
+            warning_message: RefCell::default(),
             update,
             recovery,
             quick,
@@ -236,7 +238,12 @@ impl Slot {
 }
 
 impl Notifications {
+    pub fn showing_warning(&self, message: &str) -> bool {
+        self.warning.view.reveals_child() && *self.warning_message.borrow() == message
+    }
+
     pub fn warning(&self, message: &str, retry: Option<Box<dyn Fn()>>) {
+        message.clone_into(&mut self.warning_message.borrow_mut());
         let slot = &self.warning;
         let plain = plain_diagnostic(message);
         let summary = warning_summary(plain.trim());
@@ -492,6 +499,8 @@ fn warning_icon_is_centered_and_dismissible() {
     window.set_content(Some(&overlay));
     let notices = Notifications::install(Some(&window), &overlay, &size);
     notices.warning("Could not load preview", None);
+    assert!(notices.showing_warning("Could not load preview"));
+    assert!(!notices.showing_warning("A different error"));
     let view = &notices.warning.view;
     assert!(view.reveals_child());
     let row = view.child().unwrap().first_child().unwrap();
@@ -500,5 +509,6 @@ fn warning_icon_is_centered_and_dismissible() {
     let close = row.last_child().unwrap().downcast::<gtk::Button>().unwrap();
     close.emit_clicked();
     assert!(!view.reveals_child());
+    assert!(!notices.showing_warning("Could not load preview"));
     window.close();
 }

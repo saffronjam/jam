@@ -579,6 +579,7 @@ final class Store: ObservableObject {
           as? [String: Any], let error = values["error"] as? String
         {
           self.starting = false
+          JamLog.warning("Could not open the local session", details: error)
           if values["request_timeout"] != nil { self.localTimeout = error }
           self.connectionError = error
           self.checkServer("")
@@ -2367,7 +2368,7 @@ final class TerminalNSView: NSView, NSTextInputClient, NSMenuItemValidation {
       + "visible=\(!isHiddenOrHasHiddenAncestor) owns=\(ownsGeometry) pending=\(geometryClaimPending) "
       + "bounds=\(bounds.size) "
       + "handle=\(handle != nil) frame=\(meta["cols"] as? Int ?? 0)x\(meta["rows"] as? Int ?? 0)"
-    NSLog("Jam terminal geometry: %@", state)
+    JamLog.info("Terminal geometry: \(state)")
   }
   func prepareForDisplay() {
     guard !retired, let window, bounds.width > 0, bounds.height > 0 else { return }

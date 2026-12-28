@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 [dependencies]
+jam-log.workspace = true
 jam-core.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true

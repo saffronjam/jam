@@ -310,9 +310,10 @@ pub fn deliver(board: &mut Board) -> Result<()> {
                 if a["run_id"] != agent["run_id"] || a["recovery"] != agent["recovery"] {
                     return;
                 }
-                eprintln!(
+                jam_log::warn!(
                     "Jam could not confirm recovery for agent {id} (pane {}, last state {}).",
-                    a["pane"], a["recovery"]["state"]
+                    a["pane"],
+                    a["recovery"]["state"]
                 );
                 a["recovery"]["state"] = json!("failed");
                 a["recovery"]["error"] =
@@ -355,8 +356,8 @@ pub fn deliver(board: &mut Board) -> Result<()> {
             match result {
                 Ok(()) => a["recovery"]["state"] = json!("accepted"),
                 Err(ref e) => {
-                    eprintln!(
-                        "WARN continuation failed agent={id} pane={} reason=delivery_failed",
+                    jam_log::warn!(
+                        "continuation failed agent={id} pane={} reason=delivery_failed",
                         a["pane"]
                     );
                     a["recovery"]["state"] = json!("failed");

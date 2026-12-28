@@ -101,7 +101,7 @@ impl RenderWorker {
                             match renderer.export_dmabuf(supported) {
                                 Ok(image) => return Ok(Some(Image::Dmabuf(image))),
                                 Err(error) => {
-                                    eprintln!("Jam: cannot export terminal texture: {error}");
+                                    jam_log::warn!("cannot export terminal texture: {error}");
                                     modifiers = None;
                                 }
                             }

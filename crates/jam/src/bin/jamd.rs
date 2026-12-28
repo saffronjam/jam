@@ -1,4 +1,8 @@
-fn main() -> anyhow::Result<()> {
+fn main() -> std::process::ExitCode {
+    jam_log::finish(module_path!(), run())
+}
+
+fn run() -> anyhow::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("--build-info") {
         println!(
             "{}",

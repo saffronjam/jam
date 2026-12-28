@@ -5,6 +5,7 @@
 #include <string.h>
 extern char *design_reply(const char *service, const char *request);
 void jam_free(char *p) { free(p); }
+char *jam_log_record(const char *message, bool warning) { return strdup(message); }
 #define SERVICE(name) char *jam_##name(const char *r) { return design_reply(#name, r); }
 SERVICE(config)
 SERVICE(request)

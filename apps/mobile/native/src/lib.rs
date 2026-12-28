@@ -1,6 +1,18 @@
 //! The phone owns a local mirror. No PTY writer or window-size callback is installed.
 use libghostty_vt::{Terminal, terminal::ScrollViewport};
-use std::{ffi::CString, os::raw::c_char, ptr, slice};
+use std::{
+    ffi::{CStr, CString},
+    os::raw::c_char,
+    ptr, slice,
+};
+
+// Flutter forwards the formatted line to the device log via debugPrint.
+#[unsafe(no_mangle)]
+unsafe extern "C" fn jam_mobile_log_warning(message: *const c_char) -> *mut c_char {
+    let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
+    let line = jam_log::record(jam_log::Level::Warn, "jam-mobile", message);
+    CString::new(line).unwrap().into_raw()
+}
 
 struct Mirror {
     term: Terminal<'static, 'static>,
@@ -67,8 +79,8 @@ extern "C" fn jam_mobile_frame(mirror: &mut Mirror) -> *mut c_char {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn jam_mobile_free_frame(frame: *mut c_char) {
-    drop(unsafe { CString::from_raw(frame) });
+unsafe extern "C" fn jam_mobile_free_string(text: *mut c_char) {
+    drop(unsafe { CString::from_raw(text) });
 }
 
 #[unsafe(no_mangle)]
@@ -101,7 +113,7 @@ mod tests {
             assert_eq!(frame["runs"][0][1]["fg"], serde_json::json!([1, 2, 3]));
             assert!(jam_mobile_geometry(&mut *handle, 32, 12));
             assert_eq!(source.cols().unwrap(), 27);
-            jam_mobile_free_frame(raw);
+            jam_mobile_free_string(raw);
             jam_mobile_free(handle);
         }
     }

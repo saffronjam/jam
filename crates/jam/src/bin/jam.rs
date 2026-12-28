@@ -532,7 +532,11 @@ fn preview_hook(input: &serde_json::Value, start: bool) -> Option<Message> {
     .ok()
 }
 
-fn main() -> Result<()> {
+fn main() -> std::process::ExitCode {
+    jam_log::finish(module_path!(), run())
+}
+
+fn run() -> Result<()> {
     let a = Args::parse();
     if a.remote.is_some()
         && matches!(

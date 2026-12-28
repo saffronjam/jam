@@ -1614,6 +1614,7 @@ dependencies = [
  "anyhow",
  "clap",
  "jam-core",
+ "jam-log",
  "rusqlite",
  "serde_json",
  "tempfile",
@@ -1625,6 +1626,7 @@ version = "0.0.17"
 dependencies = [
  "anyhow",
  "jam-core",
+ "jam-log",
  "jam-render",
  "libc",
  "serde_json",
@@ -1640,6 +1642,7 @@ dependencies = [
  "crossbeam-channel",
  "ed25519-dalek",
  "fs2",
+ "jam-log",
  "jam-vt",
  "libc",
  "libghostty-vt",
@@ -1673,6 +1676,7 @@ dependencies = [
  "gtk4",
  "jam-client",
  "jam-core",
+ "jam-log",
  "libadwaita",
  "libc",
  "libghostty-vt",
@@ -1682,9 +1686,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jam-log"
+version = "0.0.17"
+dependencies = [
+ "time",
+]
+
+[[package]]
 name = "jam-mobile-vt"
 version = "0.0.17"
 dependencies = [
+ "jam-log",
  "jam-vt",
  "libghostty-vt",
  "serde_json",
@@ -1697,6 +1709,7 @@ dependencies = [
  "anyhow",
  "jam-client",
  "jam-core",
+ "jam-log",
  "jam-render",
  "libghostty-vt",
  "serde_json",

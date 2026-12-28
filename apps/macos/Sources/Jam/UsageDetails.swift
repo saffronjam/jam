@@ -315,7 +315,7 @@ struct UsageDetails: View {
     default:
       feedback = .failed
       let reason = outcome ?? reply["error"] as? String ?? "Missing provider response"
-      NSLog("Jam usage reset failed: %@", reason)
+      JamLog.warning("Usage reset failed", details: reason)
     }
     if reply["UsageResetOutcome"] != nil { JamDefaults.shared.removeObject(forKey: attemptKey) }
     if outcome == "reset" || outcome == "alreadyRedeemed" {

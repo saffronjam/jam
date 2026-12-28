@@ -85,17 +85,13 @@ impl Session {
                         }
                         Err(error) => {
                             let warning = format!("Could not open the local session.\n{error:#}");
-                            events.unbounded_send(Event::StartFailed(warning.clone()))?;
-                            // Discard input addressed to the failed session. A deliberate action
-                            // can bring the Retry card back after its timeout.
-                            loop {
-                                match requests.recv() {
-                                    Ok(Action::RetryStart) => break,
-                                    Ok(Action::Request(Request::State)) => continue,
-                                    Ok(_) => events
-                                        .unbounded_send(Event::StartFailed(warning.clone()))?,
-                                    Err(_) => return Ok(()),
-                                }
+                            // Log the failed attempt once. Redisplaying Retry isn't a new attempt.
+                            jam_log::warn!("{warning}");
+                            if !wait_for_retry(&requests, || {
+                                events.unbounded_send(Event::StartFailed(warning.clone()))?;
+                                Ok(())
+                            })? {
+                                return Ok(());
                             }
                         }
                     }
@@ -309,6 +305,54 @@ impl Session {
     }
 }
 
+// Discard input addressed to the failed session. Only deliberate actions should
+// bring the Retry card back after dismissal, and only Retry can reconnect.
+fn wait_for_retry(
+    requests: &Receiver<Action>,
+    mut show: impl FnMut() -> Result<()>,
+) -> Result<bool> {
+    show()?;
+    for action in requests {
+        match action {
+            Action::RetryStart => return Ok(true),
+            Action::Request(
+                Request::State
+                | Request::FocusPane { .. }
+                | Request::Acknowledge { .. }
+                | Request::Mouse { .. }
+                | Request::Key { release: true, .. },
+            ) => continue,
+            _ => show()?,
+        }
+    }
+    Ok(false)
+}
+
+#[test]
+fn tint_after_startup_failure_redisplays_retry_without_reconnecting() {
+    let (tx, requests) = mpsc::channel();
+    for request in [
+        Request::State,
+        Request::FocusPane { pane: "p".into() },
+        Request::Acknowledge { pane: "p".into() },
+        Request::TintWorkspace {
+            workspace: "w".into(),
+            color: "#EAA45D".into(),
+        },
+    ] {
+        tx.send(Action::Request(request)).unwrap();
+    }
+    drop(tx);
+    let mut cards = 0;
+    let retry = wait_for_retry(&requests, || {
+        cards += 1;
+        Ok(())
+    })
+    .unwrap();
+    assert!(!retry);
+    assert_eq!(cards, 2, "only startup and tint should request the card");
+}
+
 fn state(reply: Message) -> Result<State> {
     match reply {
         Message::State(s) => Ok(s),
@@ -423,7 +467,7 @@ fn dispatch(request: Request) -> Result<Option<Event>> {
             // Selection can outlive the terminal. A background acknowledgement
             // has no user action to retry when the pane closes in transit.
             if let Err(error) = endpoint::call(&host, request) {
-                gtk::glib::g_debug!("Jam", "Could not acknowledge pane activity: {error}");
+                crate::debug(format_args!("Could not acknowledge pane activity: {error}"));
             }
             return Ok(None);
         }

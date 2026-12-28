@@ -2053,7 +2053,7 @@ pub fn start_delivery() -> Result<()> {
             .zip(&mut failing)
             {
                 if outcome.is_err() && !*previously_failed {
-                    eprintln!("WARN coordination stage={stage} reason=board_operation_failed");
+                    jam_log::warn!("coordination stage={stage} reason=board_operation_failed");
                 }
                 *previously_failed = outcome.is_err();
             }

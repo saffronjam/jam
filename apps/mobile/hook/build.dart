@@ -84,6 +84,8 @@ void main(List<String> args) => build(args, (input, output) async {
     'Cargo.lock',
     'Cargo.toml',
     'rust-toolchain.toml',
+    'crates/jam-log/Cargo.toml',
+    'crates/jam-log/src/lib.rs',
     'crates/jam-vt/Cargo.toml',
     'crates/jam-vt/src/lib.rs',
     'apps/mobile/native/Cargo.toml',

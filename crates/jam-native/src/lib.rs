@@ -70,6 +70,19 @@ unsafe fn string(p: *const c_char) -> String {
     }
 }
 /// # Safety
+/// The message must be a NUL-terminated UTF-8 string. Release the result with jam_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn jam_log_record(message: *const c_char, warning: bool) -> *mut c_char {
+    let level = if warning {
+        jam_log::Level::Warn
+    } else {
+        jam_log::Level::Info
+    };
+    let line = jam_log::record(level, "jam-macos", unsafe { string(message) });
+    CString::new(line).unwrap().into_raw()
+}
+
+/// # Safety
 /// p must be null or a string returned by Jam, freed exactly once.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn jam_free(p: *mut c_char) {
@@ -274,7 +287,7 @@ pub unsafe extern "C" fn jam_view_new(
     match result {
         Ok(v) => Box::into_raw(Box::new(v)).cast(),
         Err(e) => {
-            eprintln!("jam view: {e:#}");
+            jam_log::warn!("jam view: {e:#}");
             std::ptr::null_mut()
         }
     }
@@ -529,6 +542,15 @@ pub unsafe extern "C" fn jam_upgrade(request: *const c_char) -> *mut c_char {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn desktop_log_record_is_one_line_and_uses_the_native_string_contract() {
+        let line = unsafe { jam_log_record(c"Open failed.\nTry again.".as_ptr(), true) };
+        let text = unsafe { string(line) };
+        unsafe { jam_free(line) };
+        assert!(text.ends_with("Z WARN [jam-macos] Open failed. Try again."));
+        assert_eq!(text.lines().count(), 1);
+    }
+
     #[test]
     fn updater_launch_requires_explicit_confirmation_before_reading_plan() {
         let request =

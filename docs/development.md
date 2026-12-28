@@ -13,6 +13,12 @@ just dev
 
 On Linux, this reuses available server bundles. Use `just dev --build-remote-bundles` to build missing bundles when testing SSH setup.
 
+## Diagnostics
+
+Jam uses `crates/jam-log` for timestamped diagnostics. Each record includes UTC time to the millisecond, severity and source. Linux, the CLI and the server write to stderr. A desktop-launched server redirects stderr to `jamd.log` in the Jam state directory. macOS uses the system log and mobile uses the Flutter console.
+
+Use `jam_log::warn!` in Rust, `JamLog` in Swift and `logWarning` in Dart. Log a failure when the operation fails. Redisplaying the same warning should stay quiet. Keep secrets, terminal content, command responses and interactive prompts out of diagnostics.
+
 ## Preview UI states
 
 On Linux or macOS, go to **Settings → General → Developer**, enable **UI debug mode**, and choose **Save**.

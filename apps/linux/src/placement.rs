@@ -98,7 +98,7 @@ pub(super) fn restore(window: &adw::ApplicationWindow) {
             monitor: if missing { preferred.clone() } else { current },
         };
         if let Err(error) = save_preference(PREFERENCE, &saved.encode()) {
-            glib::g_warning!("Jam", "Could not save window placement: {error}");
+            jam_log::warn!("Could not save window placement: {error}");
         }
         glib::Propagation::Proceed
     });

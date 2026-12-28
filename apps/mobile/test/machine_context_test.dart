@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jam_mobile/connection/connection_issue.dart';
 import 'package:jam_mobile/connection/session.dart';
@@ -20,6 +21,36 @@ class _Connection extends Fake implements JamSession {
 }
 
 void main() {
+  testWidgets('a failed connection logs only the classified issue once', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final lines = <String>[];
+    final original = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message!);
+    addTearDown(() => debugPrint = original);
+    final machine = MachineContext(
+      Target('id', 'private', 'host', 22, 'user'),
+      TargetStore(await SharedPreferences.getInstance()),
+      verify: (_, _, _) async => true,
+      prompt: (_, _, _) async => null,
+      ended: () {},
+      open: (_, _, _, _, _) async => throw TimeoutException('private data'),
+    );
+    addTearDown(machine.dispose);
+    machine.setVisible(true);
+    await tester.pump();
+    expect(machine.error, ConnectionIssue.timeout);
+    expect(
+      lines.single,
+      matches(
+        RegExp(
+          r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z WARN \[jam-mobile\] Connection timed out$',
+        ),
+      ),
+    );
+  });
+
   testWidgets(
     'inactive hosts stay signed in, and a lost transport can reconnect on return',
     (tester) async {

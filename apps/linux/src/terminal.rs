@@ -190,13 +190,17 @@ impl TerminalPane {
                 Ok(texture) => {
                     static FIRST: std::sync::Once = std::sync::Once::new();
                     FIRST.call_once(|| {
-                        glib::g_debug!("Jam", "Presenting terminal frames using Vulkan DMA-BUF")
+                        crate::debug(format_args!(
+                            "Presenting terminal frames using Vulkan DMA-BUF"
+                        ))
                     });
                     imp.texture.replace(Some(texture));
                     self.queue_draw();
                 }
                 Err(error) => {
-                    glib::g_debug!("Jam", "GDK declined the shared terminal texture: {error}");
+                    crate::debug(format_args!(
+                        "GDK declined the shared terminal texture: {error}"
+                    ));
                     if let Some(terminal) = imp.terminal.borrow_mut().as_mut() {
                         terminal.use_memory_texture();
                     }
@@ -342,7 +346,7 @@ impl TerminalPane {
 
     pub(super) fn send(&self, request: Request) {
         if let Err(e) = self.imp().session.get().unwrap().send(request) {
-            eprintln!("Jam: {e}");
+            jam_log::warn!("{e}");
             self.set_tooltip_text(Some(&e.to_string()));
         }
     }

@@ -200,10 +200,12 @@ pub fn start_desktop(bundled: &Path) -> Result<()> {
     let state = state_dir();
     let _lock = action_lock(&state)?;
     let status = takeover::manage(&json!({"action":"status","daemon":bundled}), &path, &state)?;
-    anyhow::ensure!(
-        status["state"] != "client_update_required",
-        "Update Jam before connecting to this newer server"
-    );
+    if status["state"] == "client_update_required" {
+        crate::release_version::require_client_at_least(
+            status["minimum_version"].as_str(),
+            crate::RELEASE_VERSION,
+        )?;
+    }
     anyhow::ensure!(
         status["state"] != "recovery_required",
         "Recover the interrupted server operation before connecting"

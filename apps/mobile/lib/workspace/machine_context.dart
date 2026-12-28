@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../connection/connection_issue.dart';
 import '../connection/session.dart';
 import '../connection/target.dart';
+import '../log.dart';
 import 'inventory.dart';
 
 typedef OpenMachine = Future<JamSession> Function(
@@ -145,6 +146,8 @@ class MachineContext extends ChangeNotifier {
         }
         _closeTransport();
         error = issue;
+        // Only report the classified failure. SSH errors can contain private details.
+        logWarning(issue.title);
         notifyListeners();
         ended();
       }
@@ -225,6 +228,7 @@ class MachineContext extends ChangeNotifier {
       if (_retries++ < 2) {
         _timer = Timer(const Duration(seconds: 1), connect);
       } else {
+        logWarning(error!.title);
         ended();
       }
     }

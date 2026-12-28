@@ -20,8 +20,8 @@ external bool _geometry(Pointer<Void> term, int cols, int rows);
 external void _scroll(Pointer<Void> term, int lines);
 @Native<Pointer<Utf8> Function(Pointer<Void>)>(symbol: 'jam_mobile_frame')
 external Pointer<Utf8> _frame(Pointer<Void> term);
-@Native<Void Function(Pointer<Utf8>)>(symbol: 'jam_mobile_free_frame')
-external void _freeFrame(Pointer<Utf8> frame);
+@Native<Void Function(Pointer<Utf8>)>(symbol: 'jam_mobile_free_string')
+external void _freeString(Pointer<Utf8> text);
 @Native<Void Function(Pointer<Void>)>(symbol: 'jam_mobile_free')
 external void _free(Pointer<Void> term);
 
@@ -73,7 +73,7 @@ class TerminalMirror {
       ];
       return value;
     } finally {
-      _freeFrame(raw);
+      _freeString(raw);
     }
   }
 

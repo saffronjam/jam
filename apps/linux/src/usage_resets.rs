@@ -423,18 +423,18 @@ impl Controls {
                                     Ok(Ok(outcome)) => {
                                         let feedback = Feedback::from_outcome(outcome);
                                         if feedback == Feedback::Failed {
-                                            eprintln!("Jam usage reset failed: {outcome:?}");
+                                            jam_log::warn!("Usage reset failed: {outcome:?}");
                                         } else {
                                             refresh_usage();
                                         }
                                         feedback
                                     }
                                     Ok(Err(err)) => {
-                                        eprintln!("Jam usage reset failed: {err:#}");
+                                        jam_log::warn!("Usage reset failed: {err:#}");
                                         Feedback::Failed
                                     }
                                     Err(_) => {
-                                        eprintln!("Jam usage reset worker stopped");
+                                        jam_log::warn!("Usage reset worker stopped");
                                         Feedback::Failed
                                     }
                                 }

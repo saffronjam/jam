@@ -1015,7 +1015,7 @@ fn terminate_local_peer(path: &std::path::Path, stream: &UnixStream) -> Result<(
         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
         Err(e) => return Err(e.into()),
     }
-    eprintln!(
+    jam_log::warn!(
         "Local Jam server is unresponsive. Stopping its verified process. Saved layout is preserved."
     );
     for signal in [libc::SIGTERM, libc::SIGKILL] {

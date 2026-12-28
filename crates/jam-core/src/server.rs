@@ -314,13 +314,13 @@ fn restart_saved_agents(server: &mut Server, resume_panes: Option<&[String]>) ->
             None
         };
         if let Some(reason) = reason {
-            eprintln!(
-                "WARN restore skipped pane={pane} workspace={} reason={reason}",
+            jam_log::warn!(
+                "restore skipped pane={pane} workspace={} reason={reason}",
                 agent["workspace"]
             );
         } else if let Err(error) = request(server, Request::Restart { pane: pane.into() }) {
-            eprintln!(
-                "WARN restore failed pane={pane} workspace={} reason={error}",
+            jam_log::warn!(
+                "restore failed pane={pane} workspace={} reason={error}",
                 agent["workspace"]
             );
         }
@@ -544,7 +544,7 @@ fn spawn_command(mut pane: Pane, command: Option<crate::shell::Job>) -> Result<H
                         if let Err(error) =
                             crate::coordination::release_shell_binding(&agent, &pane, &session)
                         {
-                            eprintln!("Could not release finished shell session: {error:#}");
+                            jam_log::warn!("Could not release finished shell session: {error:#}");
                         }
                     });
                 }
@@ -2709,8 +2709,8 @@ pub fn serve() -> Result<()> {
             .iter()
             .any(|a| a["pane"] == pane && a["closed"] != true)
         {
-            eprintln!(
-                "WARN restore unavailable pane={pane} workspace={workspace} provider={} reason=no_registered_conversation",
+            jam_log::warn!(
+                "restore unavailable pane={pane} workspace={workspace} provider={} reason=no_registered_conversation",
                 provider.as_deref().unwrap_or("unknown")
             );
         }
@@ -2793,7 +2793,7 @@ pub fn serve() -> Result<()> {
             if let Err(error) = &result
                 && !reconcile_failed
             {
-                eprintln!("Could not reconcile terminal conversation: {error:#}");
+                jam_log::warn!("Could not reconcile terminal conversation: {error:#}");
             }
             reconcile_failed = result.is_err();
             let Ok(agents) = monitor_board.agents() else {

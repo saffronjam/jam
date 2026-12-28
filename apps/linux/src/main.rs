@@ -91,7 +91,21 @@ fn install_style(_: &adw::Application) {
     }
 }
 
-fn main() -> Result<()> {
+fn debug(message: std::fmt::Arguments<'_>) {
+    if std::env::var("G_MESSAGES_DEBUG").is_ok_and(|domains| {
+        domains
+            .split_ascii_whitespace()
+            .any(|d| matches!(d, "all" | "Jam"))
+    }) {
+        jam_log::write(jam_log::Level::Debug, module_path!(), message);
+    }
+}
+
+fn main() -> std::process::ExitCode {
+    jam_log::finish(module_path!(), run())
+}
+
+fn run() -> Result<()> {
     if std::env::args_os().nth(1).as_deref()
         == Some(std::ffi::OsStr::new("--check-preview-renderer"))
     {

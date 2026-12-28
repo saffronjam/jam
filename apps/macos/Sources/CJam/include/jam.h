@@ -12,6 +12,7 @@
  * block and belong on a worker queue. View calls belong on AppKit's main thread.
  * A view handle borrows its NSView until jam_view_drop; drop it exactly once. */
 void jam_free(char *p);
+char *jam_log_record(const char *message, bool warning);
 char *jam_config(const char *request);
 char *jam_start(const char *path);
 char *jam_configured_usage_reset(const char *provider, const char *request);

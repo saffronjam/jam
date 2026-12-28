@@ -13,7 +13,7 @@ enum PreviewCapture {
     else { return }
     started = true
     DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-      fputs("Documentation capture timed out\n", stderr)
+      JamLog.captureWarning("Documentation capture timed out")
       NSApp.terminate(nil)
     }
     let destination = URL(fileURLWithPath: args[index + 1])
@@ -97,7 +97,7 @@ enum PreviewCapture {
                 using: .png, properties: [:])
             else { throw NSError(domain: "PNG encoding failed", code: 1) }
             try png.write(to: destination, options: .atomic)
-          } catch { fputs("Screenshot failed: \(error)\n", stderr) }
+          } catch { JamLog.captureWarning("Screenshot failed: \(error)") }
           NSApp.terminate(nil)
         }
       }
@@ -170,7 +170,7 @@ extension PreviewCapture {
       ]
     } catch {
       store.error = "Could not load documentation state: \(error)"
-      fputs(store.error + "\n", stderr)
+      JamLog.captureWarning(store.error)
     }
     return true
   }

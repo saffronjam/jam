@@ -1287,7 +1287,7 @@ pub fn apply(path: &Path) -> Result<()> {
         // The detached apply process still owns install.lock. A maintenance
         // failure cannot turn a verified upgrade into a rollback.
         if let Err(error) = retention::sweep_after_apply(&upgrades, path, KEY) {
-            eprintln!("Could not retire obsolete upgrade stages: {error:#}");
+            jam_log::warn!("Could not retire obsolete upgrade stages: {error:#}");
         }
     }
     result

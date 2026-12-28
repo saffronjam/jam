@@ -6,6 +6,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+jam-log.workspace = true
 jam-core.workspace = true
 jam-render = { path = "../jam-render" }
 anyhow.workspace = true

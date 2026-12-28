@@ -7,6 +7,7 @@ repository.workspace = true
 [lib]
 crate-type = ["staticlib", "rlib"]
 [dependencies]
+jam-log.workspace = true
 jam-client = { path = "../jam-client" }
 jam-core.workspace = true
 jam-render = { path = "../jam-render" }

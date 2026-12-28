@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+jam-log.workspace = true
 jam-vt = { path = "../../../crates/jam-vt" }
 libghostty-vt.workspace = true
 serde_json.workspace = true

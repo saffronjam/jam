@@ -45,7 +45,7 @@ extension Store {
       + "build=\(state.status?.build ?? "none") available=\(state.status?.availableBuild ?? "none") "
       + "update=\(state.status?.updateAvailable ?? false) canUpdate=\(state.canUpdate) "
       + "terminals=\(state.status?.terminals ?? -1)"
-    NSLog("Jam server status: %@", observation)
+    JamLog.info("Server status: \(observation)")
   }
   func openMachineStatus(_ endpoint: String) {
     if (endpoint.isEmpty && localTimeout != nil)
@@ -159,6 +159,7 @@ extension Store {
         }
         // Even a slow SSH probe gets a full refresh interval before the next background check.
         self.serverCheckDates[endpoint] = Date()
+        let previous = self.serverStatuses[endpoint]
         self.serverStatuses[endpoint] =
           decoded
           ?? ServerStatus(
@@ -183,7 +184,9 @@ extension Store {
         {
           self.start()
         }
-        self.logServerStatus("checked", endpoint: endpoint, state: self.machineActions(endpoint))
+        if self.serverStatuses[endpoint] != previous {
+          self.logServerStatus("checked", endpoint: endpoint, state: self.machineActions(endpoint))
+        }
         guard self.scheduledServerUpdates.contains(endpoint), let status = decoded else { return }
         if status.running && status.compatible && !status.updateAvailable
           && status.availableBuild != nil

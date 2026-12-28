@@ -680,7 +680,7 @@ pub(super) fn recover(server: &Arc<Mutex<Server>>) -> bool {
         Ok(())
     })();
     if let Err(e) = result {
-        eprintln!("Could not reconcile task launches: {e:#}");
+        jam_log::warn!("Could not reconcile task launches: {e:#}");
         return false;
     }
     true
