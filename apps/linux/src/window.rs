@@ -1301,7 +1301,7 @@ impl Desktop {
             split.set_start_child(Some(frame));
             split.set_end_child(Some(&placeholder));
             split.set_shrink_end_child(true);
-            track_divider(&split, &tab_id, self);
+            track_divider(&split, &tab_id, self, 0.5);
             docking::open_split(&split, extent, false);
             self.split_preview.replace(Some(SplitPreview {
                 tab: tab_id,
@@ -2113,13 +2113,7 @@ impl Desktop {
                     _ => None,
                 });
             let mut expected = preview.original;
-            let original = preview
-                .path
-                .iter()
-                .try_fold(&mut expected, |node, &right| match node {
-                    Node::Split { a, b, .. } => Some(if right { b.as_mut() } else { a.as_mut() }),
-                    _ => None,
-                });
+            let original = split_at(&mut expected, &preview.path);
             if let Some(original) = original
                 && let Some(current @ Node::Split { a, b, vertical, .. }) = current
                 && matches!(&**a, Node::Leaf(id) if id == &preview.pane)
@@ -2411,20 +2405,7 @@ fn build(
             split.add_css_class("jam-split");
             split.set_start_child(Some(&build(a, tab, desktop, panes, inactive)?));
             split.set_end_child(Some(&build(b, tab, desktop, panes, inactive)?));
-            track_divider(&split, tab, desktop);
-            let ratio = ratio.clamp(0.05, 0.95);
-            split.add_tick_callback(move |w, _| {
-                let extent = if orientation == Orientation::Vertical {
-                    w.height()
-                } else {
-                    w.width()
-                };
-                if extent <= 1 {
-                    return glib::ControlFlow::Continue;
-                }
-                w.set_position((extent as f32 * ratio).round() as i32);
-                glib::ControlFlow::Break
-            });
+            track_divider(&split, tab, desktop, ratio.clamp(0.05, 0.95));
             split.upcast()
         }
     };
@@ -2477,7 +2458,15 @@ fn divider_path(split: &gtk::Paned) -> Vec<bool> {
     path
 }
 
-fn track_divider(split: &gtk::Paned, tab: &str, desktop: &Rc<Desktop>) {
+fn split_at<'a>(root: &'a mut Node, path: &[bool]) -> Option<&'a mut Node> {
+    path.iter().try_fold(root, |node, &right| match node {
+        Node::Split { a, b, .. } => Some(if right { b.as_mut() } else { a.as_mut() }),
+        _ => None,
+    })
+}
+
+fn track_divider(split: &gtk::Paned, tab: &str, desktop: &Rc<Desktop>, ratio: f32) {
+    let share = docking::terminal_position(split, ratio);
     let initial = Cell::new(None);
     let tab = tab.to_owned();
     let events = gtk::EventControllerLegacy::new();
@@ -2509,6 +2498,18 @@ fn track_divider(split: &gtk::Paned, tab: &str, desktop: &Rc<Desktop>) {
                         };
                         if extent > 1 {
                             let ratio = (split.position() as f32 / extent as f32).clamp(0.1, 0.9);
+                            share.set(ratio);
+                            // GTK has already moved this divider. Record what is on screen
+                            // so the matching daemon reply keeps the live terminals mounted.
+                            // A rejected or clamped resize still reconciles against the server.
+                            if (extent as f32 * ratio).round() as i32 == split.position()
+                                && let Some((id, root)) = desktop.rendered.borrow_mut().as_mut()
+                                && *id == tab
+                                && let Some(Node::Split { ratio: current, .. }) =
+                                    split_at(root, &path)
+                            {
+                                *current = ratio;
+                            }
                             desktop.commit_drag(
                                 drag,
                                 Request::Ratio {

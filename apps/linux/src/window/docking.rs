@@ -30,6 +30,32 @@ fn extent(split: &gtk::Paned) -> i32 {
     }
 }
 
+// GTK publishes the divider range during allocation, before it sizes either
+// child. A tick callback would paint the default split first and also resize
+// every nested terminal using that temporary geometry.
+pub(super) fn terminal_position(split: &gtk::Paned, ratio: f32) -> Rc<Cell<f32>> {
+    // Recompute from the saved ratio when a parent divider moves. Letting GTK
+    // rescale its last rounded pixel position accumulates error across a drag.
+    let share = Rc::new(Cell::new(ratio));
+    let current = share.clone();
+    split.connect_max_position_notify(move |split| {
+        let size = extent(split);
+        if size > 1 && !split.has_css_class("jam-resizing") {
+            split.set_position((size as f32 * current.get()).round() as i32);
+        }
+    });
+    share
+}
+
+fn restore_preview(split: &gtk::Paned, position: impl Fn(i32) -> i32 + 'static) {
+    split.connect_max_position_notify(move |split| {
+        let size = extent(split);
+        if !split.is_position_set() && size > 1 {
+            split.set_position(position(size));
+        }
+    });
+}
+
 // Mark the container so even a new terminal mounted partway through a
 // split waits for the destination allocation before asking the PTY to resize.
 pub(super) fn animate_split(
@@ -243,15 +269,7 @@ impl PreviewPane {
             let from = if before { 0 } else { size };
             slide(&split, from, position(size), |_| {});
         } else {
-            // On a tab switch the new tree has not been allocated yet.
-            split.add_tick_callback(move |split, _| {
-                let full = extent(split);
-                if full <= 1 {
-                    return glib::ControlFlow::Continue;
-                }
-                split.set_position(position(full));
-                glib::ControlFlow::Break
-            });
+            restore_preview(&split, position);
         }
     }
 
@@ -565,4 +583,74 @@ fn lifting_a_preview_expands_the_terminal_tree_and_cancel_restores_the_divider()
     assert_eq!(root.end_child().as_ref(), Some(terminals.upcast_ref()));
     assert_eq!(divider_path(&terminals), [true]);
     window.close();
+}
+
+#[gtk::test]
+fn restored_dividers_are_in_place_on_the_first_frame() {
+    adw::init().unwrap();
+    let window = gtk::Window::builder()
+        .default_width(960)
+        .default_height(600)
+        .build();
+    let preview = gtk::Paned::new(Orientation::Horizontal);
+    let rows = gtk::Paned::new(Orientation::Vertical);
+    let columns = gtk::Paned::new(Orientation::Horizontal);
+    let first = gtk::Label::new(Some("First"));
+    columns.set_start_child(Some(&first));
+    columns.set_end_child(Some(&gtk::Label::new(Some("Second"))));
+    rows.set_start_child(Some(&gtk::Label::new(Some("Top"))));
+    rows.set_end_child(Some(&columns));
+    preview.set_start_child(Some(&rows));
+    preview.set_end_child(Some(&gtk::Label::new(Some("Preview"))));
+    restore_preview(&preview, |size| size * 3 / 4);
+    terminal_position(&rows, 0.4);
+    let share = terminal_position(&columns, 1. / 6.);
+    window.set_child(Some(&preview));
+    window.present();
+    let clock = window.frame_clock().unwrap();
+    let frames = Rc::new(RefCell::new(Vec::new()));
+    let handler = clock.connect_after_paint(glib::clone!(
+        #[strong]
+        frames,
+        #[strong]
+        preview,
+        #[strong]
+        rows,
+        #[strong]
+        columns,
+        #[strong]
+        first,
+        move |_| {
+            frames.borrow_mut().push((
+                rows.width(),
+                rows.position(),
+                first.width(),
+                columns.position(),
+                preview.width(),
+                rows.height(),
+            ));
+        }
+    ));
+    window.add_tick_callback(move |_, _| glib::ControlFlow::Continue);
+    let context = glib::MainContext::default();
+    while frames.borrow().len() < 3 {
+        context.iteration(true);
+    }
+    clock.disconnect(handler);
+    for &(width, top, child, position, full, height) in frames.borrow().iter() {
+        assert_eq!(
+            (width, top, child, position),
+            (full * 3 / 4, height * 2 / 5, width / 6, width / 6)
+        );
+    }
+    columns.set_position(191);
+    share.set(191. / columns.width() as f32);
+    for width in [611, 647, 730, 736, 720] {
+        columns.allocate(width, columns.height(), -1, None);
+        assert_eq!(
+            columns.position(),
+            (width as f32 * share.get()).round() as i32
+        );
+    }
+    window.destroy();
 }
