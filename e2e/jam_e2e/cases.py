@@ -883,7 +883,8 @@ INTEGRATION = [
         "UPDATE-007",
         "update-bad-signature",
         [("settings", "General"), ("click", "Check for Updates…", "button"),
-         ("click", "Details", "disclosure"), ("visible", "signature")],
+         ("visible", "Check failed"), ("no_control", "Details", "disclosure"),
+         ("enabled", "Check for Updates…", "button"), ("no_control", "Upgrade…", "button")],
     ),
     ("UPDATE-008", "update-bad-checksum", [
         ("click", "Upgrade available"), ("visible", "Failed to upgrade"),

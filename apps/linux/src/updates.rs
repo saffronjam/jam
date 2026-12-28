@@ -76,9 +76,14 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
         .build();
     let current = gtk::Label::new(Some("Up to date"));
     current.add_css_class("dim-label");
+    current.set_xalign(1.);
+    let failed = gtk::Label::new(Some("Check failed"));
+    failed.add_css_class("error");
+    failed.set_xalign(1.);
     inline.add_named(&gtk::Box::new(Orientation::Horizontal, 0), Some("idle"));
     inline.add_named(&spinner, Some("checking"));
     inline.add_named(&current, Some("current"));
+    inline.add_named(&failed, Some("failed"));
     let controls = gtk::Box::new(Orientation::Horizontal, 6);
     controls.append(&inline);
     controls.append(&check);
@@ -144,7 +149,6 @@ struct Settings {
     row: VersionRow,
     status: gtk::Label,
     recover: gtk::Button,
-    error: gtk::Expander,
 }
 
 pub struct Updates {
@@ -158,7 +162,6 @@ pub struct Updates {
     required: RefCell<std::collections::BTreeMap<String, String>>,
     skipped: RefCell<String>,
     message: RefCell<String>,
-    error: RefCell<String>,
     recovery: RefCell<Option<crash_recovery::Pending>>,
     dialog: RefCell<Option<adw::Dialog>>,
     settings: RefCell<Option<Settings>>,
@@ -177,18 +180,6 @@ pub(super) fn save_preference(name: &str, value: &str) -> Result<()> {
     f.as_file().sync_all()?;
     f.persist(state.join(name))?;
     Ok(())
-}
-fn details() -> gtk::Expander {
-    let details = gtk::Expander::new(Some("Details"));
-    details.set_halign(gtk::Align::Start);
-    details.set_visible(false);
-    details
-}
-fn show_error(details: &gtk::Expander, error: &str) {
-    if !error.is_empty() {
-        details.set_child(Some(&text(error)));
-    }
-    details.set_visible(!error.is_empty());
 }
 
 pub(super) const FAILED_TITLE: &str = "Failed to upgrade";
@@ -313,7 +304,6 @@ impl Updates {
             required: Default::default(),
             skipped: RefCell::new(read_preference("skipped-upgrade-version")),
             message: Default::default(),
-            error: Default::default(),
             recovery: Default::default(),
             dialog: Default::default(),
             settings: Default::default(),
@@ -337,7 +327,6 @@ impl Updates {
                             this.skipped.replace(release.version.clone());
                         }
                         Err(e) => {
-                            this.error.replace(e.to_string());
                             if let Some(desktop) = this.desktop.borrow().upgrade() {
                                 desktop.error(&e.to_string());
                             }
@@ -422,17 +411,19 @@ impl Updates {
         if self.checking.replace(true) {
             return;
         }
-        self.error.take();
+        self.message.take();
         self.refresh();
         glib::spawn_future_local(glib::clone!(
             #[weak(rename_to=u)]
             self,
             async move {
-                let result = gio::spawn_blocking(upgrade::check).await;
+                let result = gio::spawn_blocking(upgrade::check)
+                    .await
+                    .unwrap_or_else(|_| Err(anyhow::anyhow!("Update check stopped.")));
                 u.checking.set(false);
                 let notify = manual && inline.is_none();
                 match result {
-                    Ok(Ok(found)) => {
+                    Ok(found) => {
                         let release = found.release.filter(|r| u.compatible(&r.version));
                         let message = if release.is_some() {
                             String::new()
@@ -468,16 +459,14 @@ impl Updates {
                         u.release.replace(release);
                         u.message.replace(message);
                     }
-                    Ok(Err(e)) => {
+                    Err(e) => {
                         u.release.take();
-                        u.error.replace(format!("{e:#}"));
-                        if notify && let Some(desktop) = u.desktop.borrow().upgrade() {
+                        if let Some(inline) = inline {
+                            inline.set_visible_child_name("failed");
+                            jam_log::warn!("Could not check for updates: {e:#}");
+                        } else if notify && let Some(desktop) = u.desktop.borrow().upgrade() {
                             desktop.error(&format!("Could not check for updates.\n{e:#}"));
                         }
-                        u.message.replace("Could not check for updates.".into());
-                    }
-                    Err(_) => {
-                        u.message.replace("Update check stopped.".into());
                     }
                 }
                 u.refresh();
@@ -510,16 +499,13 @@ impl Updates {
             rows.status.set_label(&message);
             rows.status.set_visible(!message.is_empty());
             rows.recover.set_visible(self.recovery.borrow().is_some());
-            show_error(&rows.error, &self.error.borrow());
         }
     }
     pub fn settings(self: &Rc<Self>, group: &adw::PreferencesGroup, dialog: &adw::Dialog) {
         let row = version_row(group);
         let status = text("");
         let recover = gtk::Button::with_label("Recover Interrupted Upgrade…");
-        let error = details();
         group.add(&status);
-        group.add(&error);
         group.add(&recover);
         row.check.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
@@ -559,7 +545,6 @@ impl Updates {
             row,
             status,
             recover,
-            error,
         }));
         self.refresh();
     }
@@ -802,8 +787,9 @@ impl Updates {
             .to_str()
             .context("Invalid journal path")
             .and_then(|p| save_preference("last-desktop-upgrade", p))
+            && let Some(desktop) = self.desktop.borrow().upgrade()
         {
-            self.error.replace(e.to_string());
+            desktop.error(&format!("Could not save upgrade progress.\n{e:#}"));
         }
         self.watch(path.to_owned(), restarting);
     }
@@ -934,8 +920,11 @@ mod tests {
             )
         };
         let initial = size();
-        for name in ["checking", "current", "checking", "idle"] {
+        for name in [
+            "checking", "failed", "checking", "current", "checking", "idle",
+        ] {
             status.set_visible_child_name(name);
+            assert_eq!(status.visible_child_name().as_deref(), Some(name));
             assert_eq!(size(), initial);
         }
         version.set_release(Some("0.0.5"));

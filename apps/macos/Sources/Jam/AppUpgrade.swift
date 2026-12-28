@@ -13,6 +13,11 @@ private func upgradeObject<T: Encodable>(_ value: T) throws -> Any {
 
 final class AppUpgradeController: ObservableObject {
   enum Phase { case idle, checking, staging, ready, launching, applying }
+  enum SettingsFeedback: Equatable {
+    case current
+    case failed
+    case requirement(String)
+  }
   @Published var phase: Phase = .idle
   @Published var available: AppRelease?
   @Published var showSheet = false
@@ -187,7 +192,8 @@ final class AppUpgradeController: ObservableObject {
     check(manual: manual, requirement: true)
   }
   func check(
-    manual: Bool = true, requirement: Bool = false, settingsFeedback: ((String?) -> Void)? = nil
+    manual: Bool = true, requirement: Bool = false,
+    settingsFeedback: ((SettingsFeedback) -> Void)? = nil
   ) {
     guard phase == .idle, schedule.journal == nil else { return }
     if manual {
@@ -207,8 +213,12 @@ final class AppUpgradeController: ObservableObject {
         self.phase = .idle
         let manualPresentation = manual || self.pendingManualRequirement
         self.pendingManualRequirement = false
-        func reportError(_ message: String) {
-          if let settingsFeedback { settingsFeedback(message) } else { self.error = message }
+        func reportRequirement(_ message: String) {
+          if let settingsFeedback {
+            settingsFeedback(.requirement(message))
+          } else {
+            self.error = message
+          }
         }
         switch reply {
         case .success(let value):
@@ -233,7 +243,7 @@ final class AppUpgradeController: ObservableObject {
             {
               if !self.managed && notify {
                 self.requirementError = true
-                reportError(
+                reportRequirement(
                   "This machine requires \(minimum). Install the release Jam.app before connecting. Development builds cannot self-upgrade."
                 )
               }
@@ -241,14 +251,14 @@ final class AppUpgradeController: ObservableObject {
               self.available = nil
               if notify {
                 self.requirementError = true
-                reportError(
+                reportRequirement(
                   "This machine requires \(minimum), but no matching published update is available. The remote server was left unchanged."
                 )
               }
             }
           } else if manualPresentation && !value.available {
             if let settingsFeedback {
-              settingsFeedback(nil)
+              settingsFeedback(.current)
             } else {
               self.showCurrentVersionNotice(value.current)
             }
@@ -262,10 +272,15 @@ final class AppUpgradeController: ObservableObject {
               } ?? false
             } ?? false
           if manualPresentation || (requirement && !skippedRequirement) {
-            let context = self.requiredMinimum.map { "This machine requires \($0). " } ?? ""
             self.requirementError = self.requiredMinimum != nil
-            reportError(
-              context + "Could not check for Jam updates.\n" + failure.localizedDescription)
+            if let settingsFeedback {
+              JamLog.warning("Could not check for updates", details: failure.localizedDescription)
+              settingsFeedback(.failed)
+            } else {
+              let context = self.requiredMinimum.map { "This machine requires \($0). " } ?? ""
+              self.error =
+                context + "Could not check for Jam updates.\n" + failure.localizedDescription
+            }
           }
         }
         self.persist()
@@ -796,8 +811,7 @@ struct AppUpdateSettings: View {
   @ObservedObject var controller: AppUpgradeController
   @Binding var automatic: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var success: UUID?
-  @State private var checkError: String?
+  @State private var feedback: AppUpgradeController.SettingsFeedback?
   @State private var sampleCheck = false
   var body: some View {
     let stage = store.uiDebug?.options.stage
@@ -818,7 +832,9 @@ struct AppUpdateSettings: View {
         } else {
           ZStack(alignment: .trailing) {
             Text("Up to date").foregroundStyle(.secondary)
-              .opacity(success == nil ? 0 : 1).accessibilityHidden(success == nil)
+              .opacity(feedback == .current ? 1 : 0).accessibilityHidden(feedback != .current)
+            Text("Check failed").foregroundStyle(.red)
+              .opacity(feedback == .failed ? 1 : 0).accessibilityHidden(feedback != .failed)
             if checking { ProgressView().controlSize(.small) }
           }
         }
@@ -830,15 +846,11 @@ struct AppUpdateSettings: View {
               controller.prepareFromSettings { store.showSettings = false }
             }
           } else {
-            success = nil
-            checkError = nil
+            feedback = nil
             if store.isUIPreview {
               sampleCheck = true
             } else {
-              controller.check { error in
-                checkError = error
-                if error == nil { success = UUID() }
-              }
+              controller.check { feedback = $0 }
             }
           }
         }.disabled(
@@ -847,25 +859,28 @@ struct AppUpdateSettings: View {
         )
       }
       .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: release)
-      .onAppear { if stage == "Up to date" { success = UUID() } }
+      .onAppear { if stage == "Up to date" { feedback = .current } }
+      .onChange(of: checking) { _, checking in
+        if checking { feedback = nil }
+      }
       .task(id: sampleCheck) {
         guard sampleCheck else { return }
         do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
         sampleCheck = false
-        success = UUID()
+        feedback = .current
       }
-      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: success)
-      .task(id: success) {
-        guard success != nil else { return }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: feedback)
+      .task(id: feedback) {
+        guard feedback == .current else { return }
         do { try await Task.sleep(for: .seconds(3)) } catch { return }
-        success = nil
+        feedback = nil
       }
       if store.isUIPreview {
         if stage == "Interrupted" {
           Button("Recover Interrupted Upgrade…") { store.uiDebug?.upgrade("Recovery") }
         }
       } else {
-        if let checkError { ErrorNotice(message: checkError) }
+        if case .requirement(let message)? = feedback { ErrorNotice(message: message) }
         if let interrupted = controller.pendingRecoveries.first {
           Button("Recover Interrupted Upgrade…") { controller.recovery = interrupted }
             .disabled(controller.phase == .launching || controller.phase == .applying)

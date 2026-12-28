@@ -2791,15 +2791,17 @@ struct WorktreeListFixture: View {
     let upToDate = AppUpgradeController { _ in
       try JSONEncoder().encode(AppUpgradeCheck(current: "0.0.15", available: false, release: nil))
     }
-    var receivedFeedback = false
-    upToDate.check { error in
-      assert(error == nil)
-      receivedFeedback = true
-    }
-    try wait("settings receives its own update result") { receivedFeedback }
+    var feedback: AppUpgradeController.SettingsFeedback?
+    upToDate.check { feedback = $0 }
+    try wait("settings receives its own update result") { feedback == .current }
     assert(upToDate.notice.isEmpty && upToDate.error.isEmpty)
     upToDate.check()
     try wait("menu check still reports its result") { !upToDate.notice.isEmpty }
+
+    let failed = AppUpgradeController { _ in throw URLError(.notConnectedToInternet) }
+    failed.check { feedback = $0 }
+    try wait("settings receives an inline failure") { feedback == .failed }
+    assert(failed.notice.isEmpty && failed.error.isEmpty)
 
     let release = AppRelease(
       schema: 1, version: "9.0.0", protocol: "jam/test", minMacOS: "14.0", assets: [])
