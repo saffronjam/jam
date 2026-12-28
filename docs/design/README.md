@@ -27,6 +27,8 @@ just design capture --platform macos --stale
 
 Use `--group settings` to select a group. With capture, `--stale` limits the selection further. An empty queue skips the build. Successful captures publish new images and clear the corresponding flags together. Each gallery card records the commit that supplied its image. A fresh capture still needs visual review.
 
+For new cases, run `mark-stale` on both platforms. Each gallery lists first captures as pending until that platform renders its own images. The `--stale` queue includes these cases. Use `--group debug` to review the UI Debug panel, including the collapsed view, each tab, filtered dialog lists and the ends of long lists.
+
 ## Capture and compare
 
 ```sh

@@ -112,6 +112,18 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(entries["workspaces.overview"]["revision"], "abc")
         self.assertEqual(before[Path("demo/menus/tint.png")], (tree / "menus/tint.png").read_bytes())
 
+    def test_first_captures_are_queued_until_published(self):
+        self.batch(keys=["menus.tab"])
+        tree = self.dest / "demo"
+        choices = design.selected(self.catalog, ["menus.tint", "workspaces.overview"], [])
+        design.mark_stale(tree, "demo", choices, "New views", self.platform.RELEASE)
+        self.assertEqual(design.saved_pending(tree), {c["id"]: "New views" for c in choices})
+        self.assertEqual(set(design.saved_entries(tree)), {"menus.tab"})
+        self.batch(groups=["menus"])
+        self.assertEqual(design.saved_pending(tree), {"workspaces.overview": "New views"})
+        self.batch()
+        self.assertFalse(design.saved_pending(tree))
+
     def test_stale_selection_is_platform_specific_and_empty_queue_does_not_build(self):
         self.batch()
         def cli(*args):
@@ -216,7 +228,11 @@ class GalleryTests(unittest.TestCase):
             reference_case = getattr(adapter, "reference_case", lambda case, revision: case)
             manifest = json.loads((root / "manifest.json").read_text())
             self.assertEqual(adapter.RELEASE, manifest["release"])
-            self.assertEqual(set(cases), {entry["id"] for entry in manifest["cases"]})
+            saved = {entry["id"] for entry in manifest["cases"]}
+            pending = design.saved_pending(root)
+            self.assertTrue(saved.isdisjoint(pending))
+            self.assertTrue(all(reason.strip() for reason in pending.values()))
+            self.assertEqual(set(cases), saved.union(pending))
             html = (root / "index.html").read_text()
             self.assertEqual({entry["image"] for entry in manifest["cases"]},
                              {p.relative_to(root).as_posix() for p in root.glob("*/*.png")})

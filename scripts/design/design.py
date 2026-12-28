@@ -137,8 +137,15 @@ def saved_entries(tree):
             for entry in saved["cases"]}
 
 
-def write_index(tree, entries, platform, release):
-    rows = []
+def saved_pending(tree):
+    manifest = tree / "manifest.json"
+    return json.loads(manifest.read_text()).get("pending", {}) if manifest.exists() else {}
+
+
+def write_index(tree, entries, platform, release, pending):
+    rows = [f'<article id="{escape(key)}"><h2>{escape(key)}</h2>'
+            f'<p><strong>First capture pending</strong> {escape(pending[key])}</p></article>'
+            for key in sorted(pending)]
     for c in sorted(entries.values(), key=lambda c: c["id"]):
         title, key, path = map(escape, [c["title"], c["id"], c["image"]])
         actions = " → ".join(c["actions"]) or "Open the preview workspace"
@@ -151,6 +158,8 @@ def write_index(tree, entries, platform, release):
                                     .replace("{{title}}", escape(f"Jam / {platform}"))
                                     .replace("{{cases}}", "\n".join(rows)))
     value = dict(platform=platform, release=release, scale=2, cases=[entries[k] for k in sorted(entries)])
+    if pending:
+        value["pending"] = {key: pending[key] for key in sorted(pending)}
     (tree / "manifest.json").write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
@@ -174,18 +183,20 @@ def publish(staged, destination):
 
 def mark_stale(tree, platform, choices, reason, release):
     entries = saved_entries(tree)
-    missing = [c["id"] for c in choices if c["id"] not in entries]
-    if missing:
-        raise ValueError("No previous capture for " + ", ".join(missing))
+    pending = saved_pending(tree)
     for c in choices:
-        entry = entries[c["id"]]
-        reasons = entry.get("stale", "").splitlines()
+        key = c["id"]
+        record, field = (entries[key], "stale") if key in entries else (pending, key)
+        reasons = record.get(field, "").splitlines()
         if reason not in reasons:
-            entry["stale"] = "\n".join([*reasons, reason])
+            record[field] = "\n".join([*reasons, reason])
     with tempfile.TemporaryDirectory(prefix=".design-", dir=tree.parent) as temp:
         staged = Path(temp) / "generation"
-        shutil.copytree(tree, staged)
-        write_index(staged, entries, platform, release)
+        if tree.exists():
+            shutil.copytree(tree, staged)
+        else:
+            staged.mkdir()
+        write_index(staged, entries, platform, release, pending)
         publish(staged, tree)
 
 
@@ -232,7 +243,9 @@ def batch(dest, platform, choices, scoped, check, adapter, revision=None, driver
         if drift:
             raise ValueError("Design drift in " + ", ".join(drift))
         if not check:
-            write_index(staged, entries, platform, adapter.RELEASE)
+            pending = saved_pending(tree) if scoped else {}
+            write_index(staged, entries, platform, adapter.RELEASE,
+                        {key: reason for key, reason in pending.items() if key not in entries})
             publish(staged, tree)
     print(f"{'Checked' if check else 'Captured'} {len(choices)} cases for {platform}.")
 
@@ -270,13 +283,17 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_SH if args.command == "list" else fcntl.LOCK_EX | fcntl.LOCK_NB)
         entries = saved_entries(tree)
+        pending = saved_pending(tree)
         if args.stale:
-            choices = [c for c in choices if entries.get(c["id"], {}).get("stale")]
+            choices = [c for c in choices if c["id"] in pending or entries.get(c["id"], {}).get("stale")]
             if not choices:
                 print(f"0 stale cases for {args.platform}.")
                 return
         if args.command == "list":
             for case in choices:
+                if case["id"] in pending:
+                    print(f"{case['id']:<35} {case['title']}  [first capture] {pending[case['id']]}")
+                    continue
                 stale = entries.get(case["id"], {}).get("stale")
                 print(f"{case['id']:<35} {case['title']}" + (f"  [stale] {stale}" if stale else ""))
             return
