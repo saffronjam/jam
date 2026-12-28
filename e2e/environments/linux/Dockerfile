@@ -64,6 +64,9 @@ RUN ruby -rfileutils -rlogger -rshellwords -rtmpdir -rnet/http -e 'puts RUBY_VER
     && command -v ibus-daemon \
     && command -v ibus \
     && /opt/atspi/bin/flask --version
+# Nested KWin reports a 1 by 1 mm screen. Without a font DPI, WebKit uses
+# those dimensions to zoom subsequent previews by 282x. GTK uses 1024ths of a DPI.
+RUN mkdir -p /etc/gtk-4.0 && printf '[Settings]\ngtk-xft-dpi=98304\n' > /etc/gtk-4.0/settings.ini
 USER tester
 WORKDIR /work
 ENTRYPOINT ["jam-e2e-wayland-run"]
