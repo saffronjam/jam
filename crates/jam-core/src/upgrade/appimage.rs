@@ -164,7 +164,7 @@ pub(super) fn prepare_payload(path: &Path, version: &str) -> Result<PathBuf> {
     Ok(daemon)
 }
 
-pub(super) fn stage(release: &Release) -> Result<Staged> {
+pub(super) fn stage(release: &Release, report: &dyn Fn(u8)) -> Result<Staged> {
     current().context("Start Jam from the AppImage to update it")?;
     let asset = release.assets.first().context("Missing AppImage")?;
     anyhow::ensure!(
@@ -173,10 +173,10 @@ pub(super) fn stage(release: &Release) -> Result<Staged> {
     );
     let directory = stage_directory(&root()?)?;
     let archive = directory.path().join(NAME);
-    download_asset(
+    download_assets(
         &format!("{ORIGIN}/v{}", semver::Version::parse(&release.version)?),
-        asset,
-        &archive,
+        &[(asset, archive.clone())],
+        report,
     )?;
     fs::set_permissions(&archive, fs::Permissions::from_mode(0o755))?;
     fs::File::open(&archive)?.sync_all()?;

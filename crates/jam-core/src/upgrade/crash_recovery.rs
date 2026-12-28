@@ -54,7 +54,7 @@ pub(super) fn transaction_at(path: &Path, expected: &Path) -> Result<()> {
     private_directory(parent)
 }
 /// Enumerate interrupted transactions without creating files, downloading
-/// releases, changing skipped versions, or attempting an installation.
+/// releases, or attempting an installation.
 pub fn pending() -> Result<Vec<Pending>> {
     pending_at(&crate::state_dir().join("upgrades"))
 }

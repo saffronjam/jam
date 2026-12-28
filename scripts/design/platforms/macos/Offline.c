@@ -13,6 +13,7 @@ SERVICE(remote)
 SERVICE(agent_integrations)
 SERVICE(server)
 SERVICE(upgrade)
+uint8_t jam_upgrade_download_percent(void) { return 42; }
 char *jam_request_endpoint(const char *e, const char *r) { return jam_request(r); }
 char *jam_configured_usage_reset(const char *p, const char *r) { return design_reply("reset", r); }
 char *jam_start(const char *p) { abort(); }

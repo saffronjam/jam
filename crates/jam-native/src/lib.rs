@@ -483,6 +483,12 @@ pub unsafe extern "C" fn jam_view_find(ptr: *mut c_void, request: *const c_char)
     })
 }
 
+/// Nonblocking snapshot of the app's active upgrade download.
+#[unsafe(no_mangle)]
+pub extern "C" fn jam_upgrade_download_percent() -> u8 {
+    jam_core::upgrade::download_percent()
+}
+
 /// Shared release updater API. All actions may block and must run off the UI thread.
 /// Staging is non-disruptive; launch requires an explicit confirmation flag.
 /// # Safety

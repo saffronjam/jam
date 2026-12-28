@@ -9,6 +9,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::atomic::{AtomicU8, Ordering},
     time::Duration,
 };
 pub mod appimage;
@@ -290,13 +291,55 @@ fn get(url: &str, limit: u64) -> Result<Vec<u8>> {
         .limit(limit)
         .read_to_vec()?)
 }
-fn download_asset(base: &str, asset: &Asset, path: &Path) -> Result<()> {
-    let body = response_body(&format!("{base}/{}", asset.name))?;
-    let mut reader = body.into_with_config().limit(asset.size).reader();
-    let mut file = fs::File::create_new(path)?;
-    std::io::copy(&mut reader, &mut file)?;
-    verify_file(path, asset)
+
+// The app serializes staging under DOWNLOAD. A sheet reopened while it is
+// running can sample the same transfer without waiting for that lock.
+static APP_DOWNLOAD_PERCENT: AtomicU8 = AtomicU8::new(0);
+
+/// Percentage of all required archive bytes received. At 100 the download
+/// is complete, but verification and the interruption plan can still fail.
+pub fn download_percent() -> u8 {
+    APP_DOWNLOAD_PERCENT.load(Ordering::Relaxed)
 }
+
+fn download_assets(base: &str, assets: &[(&Asset, PathBuf)], report: &dyn Fn(u8)) -> Result<()> {
+    let total = assets.iter().map(|(asset, _)| asset.size).sum::<u64>();
+    let mut received = 0;
+    for (asset, path) in assets {
+        let body = response_body(&format!("{base}/{}", asset.name))?;
+        let mut reader = body.into_with_config().limit(asset.size).reader();
+        let mut file = fs::File::create_new(path)?;
+        copy_download(&mut reader, &mut file, &mut received, total, report)?;
+        verify_file(path, asset)?;
+    }
+    Ok(())
+}
+
+fn copy_download(
+    mut reader: impl Read,
+    mut file: impl Write,
+    received: &mut u64,
+    total: u64,
+    report: &dyn Fn(u8),
+) -> std::io::Result<()> {
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let n = match reader.read(&mut buffer) {
+            Ok(0) => return Ok(()),
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        file.write_all(&buffer[..n])?;
+        let previous = *received * 100 / total;
+        *received += n as u64;
+        let percent = *received * 100 / total;
+        if percent != previous {
+            report(percent as u8);
+        }
+    }
+}
+
 pub fn check() -> Result<Check> {
     let current = crate::RELEASE_VERSION.to_owned();
     let bytes = match get(LATEST, 1024 * 1024) {
@@ -465,7 +508,14 @@ pub fn stage_for_app(release: &Release) -> Result<Staged> {
     let mut cached = DOWNLOAD
         .lock()
         .map_err(|_| anyhow::anyhow!("Upgrade download lock failed"))?;
-    reuse_or_stage(&mut cached, release, KEY, stage)
+    let report = |percent| APP_DOWNLOAD_PERCENT.store(percent, Ordering::Relaxed);
+    if cached.as_ref().is_some_and(|s| &s.release == release) {
+        report(100); // Rechecking the cached files.
+    }
+    reuse_or_stage(&mut cached, release, KEY, |release| {
+        report(0);
+        stage_with_progress(release, &report)
+    })
 }
 
 fn reuse_or_stage(
@@ -494,12 +544,16 @@ fn stage_directory(root: &Path) -> Result<tempfile::TempDir> {
 }
 
 pub fn stage(release: &Release) -> Result<Staged> {
+    stage_with_progress(release, &|_| {})
+}
+
+fn stage_with_progress(release: &Release, report: &dyn Fn(u8)) -> Result<Staged> {
     if semver::Version::parse(&release.version)? <= semver::Version::parse(crate::RELEASE_VERSION)?
     {
         bail!("Jam never installs an older or identical release");
     }
     if appimage::portable(release) {
-        return appimage::stage(release);
+        return appimage::stage(release, report);
     }
     if cfg!(target_os = "macos") {
         let output = Command::new("/usr/bin/sw_vers")
@@ -537,7 +591,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         .find(|a| a.platform == platform() && a.arch == std::env::consts::ARCH)
         .context("No release for this platform")?;
     let archive = directory.join(&asset.name);
-    download_asset(&base, asset, &archive)?;
+    let mut downloads = vec![(asset, archive.clone())];
     // Stage every platform artifact needed by connected remotes before the
     // interruption prompt. A later offline machine still needs fresh consent.
     for remote_asset in release
@@ -546,7 +600,7 @@ pub fn stage(release: &Release) -> Result<Staged> {
         .filter(|asset| asset.platform == "linux")
     {
         let remote_archive = directory.join(format!("remote-{}.tar.gz", remote_asset.arch));
-        download_asset(&base, remote_asset, &remote_archive)?;
+        downloads.push((remote_asset, remote_archive));
     }
     if platform() != "macos"
         && crate::remote::list()?
@@ -558,10 +612,9 @@ pub fn stage(release: &Release) -> Result<Staged> {
             .iter()
             .find(|a| a.platform == "macos" && a.arch == "aarch64")
             .context("Missing Mac release archive")?;
-        let path = directory.join(&mac.name);
-        fs::write(&path, get(&format!("{base}/{}", mac.name), mac.size)?)?;
-        verify_file(&path, mac)?;
+        downloads.push((mac, directory.join(&mac.name)));
     }
+    download_assets(&base, &downloads, report)?;
     let staged = Staged {
         _lease: Some(std::sync::Arc::new(lease)),
         directory,
@@ -2160,6 +2213,26 @@ mod tests {
         let bytes = serde_json::to_vec(&release).unwrap();
         assert!(authenticate(&bytes, &hex(&key.sign(&bytes).to_bytes()), &public).is_err());
     }
+    #[test]
+    fn download_progress_counts_bytes_across_archives_and_only_finishes_on_the_last_byte() {
+        let mut received = 0;
+        let mut bytes = vec![];
+        let samples = std::cell::RefCell::new(Vec::new());
+        let report = |percent| samples.borrow_mut().push(percent);
+        for size in [65_537, 34_462, 1] {
+            copy_download(
+                std::io::repeat(7).take(size),
+                &mut bytes,
+                &mut received,
+                100_000,
+                &report,
+            )
+            .unwrap();
+        }
+        assert_eq!(bytes, vec![7; 100_000]);
+        assert_eq!(samples.into_inner(), [65, 99, 100]);
+    }
+
     #[test]
     fn reopening_an_upgrade_reuses_only_matching_verified_downloads() {
         let directory = tempfile::tempdir().unwrap();

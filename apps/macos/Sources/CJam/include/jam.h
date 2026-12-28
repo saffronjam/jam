@@ -23,6 +23,8 @@ char *jam_agent_integrations(const char *request);
 char *jam_server(const char *request);
 /* Worker-queue only. launch requires confirmed=true after interruption consent. */
 char *jam_upgrade(const char *request);
+/* Nonblocking. 100 means all archive bytes have arrived, pending verification. */
+uint8_t jam_upgrade_download_percent(void);
 void *jam_view_new(void *view, const char *pane, uint32_t width, uint32_t height);
 void jam_view_invalidate(void *view);
 void jam_view_set_visible(void *view, bool visible);
