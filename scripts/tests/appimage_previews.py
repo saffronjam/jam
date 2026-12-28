@@ -40,7 +40,6 @@ def verify(profile, process, pane, *, sandbox_unavailable=False):
     profile.git("-c", "user.name=Preview", "-c", "user.email=preview@example.test",
                 "-c", "commit.gpgSign=false", "commit", "-m", "Original source", "--", "example.py")
     (profile.repo / "example.py").write_text(python)
-    shutil.copyfile(ROOT / "e2e/fixtures/media/progress.mp4", profile.repo / "clip.mp4")
     tool = shutil.which("xdotool")
     window = subprocess.check_output([tool, "search", "--onlyvisible", "--class", "jam"],
                                      env=profile.env, text=True).splitlines()[-1]
@@ -125,11 +124,13 @@ def verify(profile, process, pane, *, sandbox_unavailable=False):
     wait_for(process, "animated GIF frame", lambda: frame(True))
     click("Close preview")
 
-    open_file("clip.mp4")
-    wait_for(process, "decoded movie poster", lambda: frame(False))
-    click("Play")
-    wait_for(process, "second movie frame", lambda: frame(True))
-    click("Close preview")
+    for ext in ("mp4", "webm"):
+        shutil.copyfile(ROOT / f"e2e/fixtures/media/progress.{ext}", profile.repo / f"clip.{ext}")
+        open_file(f"clip.{ext}")
+        wait_for(process, f"decoded {ext} movie poster", lambda: frame(False))
+        click("Play")
+        wait_for(process, f"second {ext} movie frame", lambda: frame(True))
+        click("Close preview")
 
     open_file("README.md")
     if sandbox_unavailable:

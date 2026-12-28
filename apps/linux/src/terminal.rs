@@ -11,6 +11,7 @@ mod imp {
     pub struct TerminalPane {
         pub(super) terminal: RefCell<Option<Terminal>>,
         pub(super) background: Cell<Option<gdk::RGBA>>,
+        pub(super) held_grid: Cell<Option<(i32, i32)>>,
         pub(super) texture: RefCell<Option<gdk::Texture>>,
         pub(super) preedit: RefCell<String>,
         pub(super) filtering: Cell<Option<(gdk::Key, u32, gdk::ModifierType)>>,
@@ -50,7 +51,21 @@ mod imp {
                 &bounds,
             );
             if let Some(texture) = self.texture.borrow().as_ref() {
-                snapshot.append_texture(texture, &bounds);
+                // Clip the last complete frame at its original pixel size
+                // until the renderer supplies one for the settled viewport.
+                let scale = pane
+                    .native()
+                    .and_then(|n| n.surface())
+                    .map_or(1., |s| s.scale() as f32);
+                let image = graphene::Rect::new(
+                    0.,
+                    0.,
+                    texture.width() as f32 / scale,
+                    texture.height() as f32 / scale,
+                );
+                snapshot.push_clip(&bounds);
+                snapshot.append_texture(texture, &image);
+                snapshot.pop();
             }
             let preedit = self.preedit.borrow();
             if !preedit.is_empty() {
@@ -161,15 +176,36 @@ impl TerminalPane {
         self.imp().terminal.take();
     }
 
+    // A drag previews a new layout. Avoid reflowing the PTY until the drop.
+    pub(super) fn hold_grid(&self, hold: bool) {
+        self.imp()
+            .held_grid
+            .set(hold.then(|| (self.width(), self.height())));
+        self.queue_draw();
+    }
+
     fn refresh(&self) {
+        // The mirror continues receiving output. Leave both the displayed
+        // texture and PTY geometry untouched during divider animations.
+        let parent_split = |w: &gtk::Widget| w.parent()?.ancestor(gtk::Paned::static_type());
+        if std::iter::successors(parent_split(self.upcast_ref()), parent_split)
+            .any(|split| split.has_css_class("jam-resizing"))
+        {
+            return;
+        }
         let Some(native) = self.native() else { return };
         let Some(surface) = native.surface() else {
             return;
         };
         let scale = surface.scale() as f32;
+        let (width, height) = self
+            .imp()
+            .held_grid
+            .get()
+            .unwrap_or_else(|| (self.width(), self.height()));
         let (w, h) = (
-            (self.width() as f32 * scale).round() as u32,
-            (self.height() as f32 * scale).round() as u32,
+            (width as f32 * scale).round() as u32,
+            (height as f32 * scale).round() as u32,
         );
         if w == 0 || h == 0 {
             return;

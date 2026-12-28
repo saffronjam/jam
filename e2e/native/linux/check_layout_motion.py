@@ -474,7 +474,7 @@ def main(bindir, output):
         terminals(1)
         desktop.type_command("touch reselected")
         wait((project / "reselected").is_file, "input after selecting a stopped pane")
-        assert "Jam: pane is stopped or missing" not in (output / "client.log").read_text()
+        assert "pane is stopped or missing" not in (output / "client.log").read_text()
         # Regroup a running checkout from another repository. The public state
         # and a shell alias distinguish a move from creation of a replacement PTY.
         other = Path.home() / "orchard"

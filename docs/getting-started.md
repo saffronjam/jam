@@ -45,10 +45,18 @@ Right-click any selected row to see the actions shared by the whole selection. M
 
 Jam remembers the window size and whether it was maximized or full screen. On macOS it returns to the previous display when available. On Wayland the compositor places normal windows. Jam requests the saved display for full screen.
 
+## Arrange panes
+
+On Linux, drag a terminal or preview by its header. The remaining panes fill the space while you drag. Move to the edge of a terminal to see where the pane will land. Release to dock it or press Escape to cancel.
+
 ## File previews
 
-Control-click a file path in terminal output to preview it beside the terminal. The expand button opens a larger view. Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables, Mermaid diagrams, supported inline HTML, and images from the document’s directory. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
+Control-click a file path in terminal output to preview it beside the terminal. On Linux, the preview opens on the right. Drag the filename to a terminal edge to share its space, or to the outer edge of the tab to span the full height or width. Opening another file reuses that pane. The expand button opens a larger view.
+
+Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML. Markdown opens formatted with tables, Mermaid diagrams, supported inline HTML, and images from the document’s directory. Choose **Raw** to read the source. A link to a specific line opens in Raw view, as do Markdown files over 2 MiB.
 
 In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
 
-Images open fitted to the drawer. Choose **100%** to inspect individual pixels. Animated GIFs play while visible. MP4 and MOV files use native playback controls and keep their playback position when expanded. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.
+Images open fitted to the preview. Choose **100%** to inspect individual pixels and drag to pan. On Linux, **Fit** also enlarges small images. SVG files open in **Preview**. Choose **Raw** to read the SVG source. Line links and SVG files over 2 MiB open in Raw view.
+
+Animated GIFs play while visible. MP4 and MOV files use native playback controls and keep their playback position when expanded. Linux also supports WebM recordings. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.

@@ -7,7 +7,35 @@ use std::{path::Path, rc::Rc};
 
 #[derive(Clone, glib::Boxed)]
 #[boxed_type(name = "JamDraggedPane")]
-struct DraggedPane(String, crate::window::LayoutDrag);
+struct DraggedPane(Item, crate::window::LayoutDrag);
+
+#[derive(Clone, PartialEq, Eq)]
+pub(super) enum Item {
+    Terminal(String),
+    Preview(String), // tab ID, never a daemon pane
+}
+
+impl Item {
+    fn id(&self) -> &str {
+        match self {
+            Self::Terminal(id) | Self::Preview(id) => id,
+        }
+    }
+
+    fn accepts(&self, source: &Self, desktop: &Desktop) -> bool {
+        if !desktop.dragging_pane() {
+            return false;
+        }
+        match (self, source) {
+            (Self::Terminal(to), Self::Terminal(from)) => {
+                from != to && jam_client::endpoint::of(from) == jam_client::endpoint::of(to)
+            }
+            (Self::Terminal(pane), Self::Preview(tab)) => desktop.can_dock_preview(tab, pane),
+            (Self::Preview(tab), Self::Terminal(pane)) => desktop.can_dock_terminal(tab, pane),
+            _ => false,
+        }
+    }
+}
 
 fn fits_split(width: i32, height: i32, down: bool) -> bool {
     // Same leaf size and divider as the macOS SplitLayout.
@@ -80,6 +108,10 @@ mod imp {
             (0, 32, -1, -1)
         }
         fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            // A lifted card keeps its allocation while the sibling fills the split.
+            if !self.obj().can_target() {
+                return;
+            }
             if let Some(links) = self.links.get() {
                 links.resize(width);
             }
@@ -102,6 +134,25 @@ mod imp {
 glib::wrapper! {
     pub struct CardFrame(ObjectSubclass<imp::CardFrame>)
         @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl CardFrame {
+    pub(super) fn clear_target(&self) {
+        if self.imp().docking.take().is_some() {
+            self.queue_draw();
+        }
+    }
+
+    pub(super) fn new() -> Self {
+        let view: CardFrame = glib::Object::new();
+        view.set_overflow(gtk::Overflow::Hidden);
+        view.set_margin_top(1);
+        view.set_margin_bottom(1);
+        view.set_margin_start(1);
+        view.set_margin_end(1);
+        view.add_css_class("jam-pane");
+        view
+    }
 }
 
 pub struct PaneCard {
@@ -127,13 +178,7 @@ impl PaneCard {
             && fits_split(self.view.width(), self.view.height(), down)
     }
     pub fn new(desktop: Option<&Rc<Desktop>>, pane: &Pane, content: &gtk::Widget) -> Self {
-        let view: CardFrame = glib::Object::new();
-        view.set_overflow(gtk::Overflow::Hidden);
-        view.set_margin_top(1);
-        view.set_margin_bottom(1);
-        view.set_margin_start(1);
-        view.set_margin_end(1);
-        view.add_css_class("jam-pane");
+        let view = CardFrame::new();
         let column = gtk::Box::new(Orientation::Vertical, 0);
         let header = gtk::Box::new(Orientation::Horizontal, 4);
         header.add_css_class("jam-pane-header");
@@ -222,9 +267,10 @@ impl PaneCard {
                 ));
                 area.add_controller(click);
                 if pane.agent_role.as_deref() != Some("coordinator") {
-                    install_drag(area, &view, &pane.id, desktop);
+                    install_drag(area, &view, Item::Terminal(pane.id.clone()), desktop);
                 }
             }
+            install_target(&view, Item::Terminal(pane.id.clone()), desktop);
         }
         let card = Self {
             view,
@@ -360,82 +406,108 @@ fn placement(target: &CardFrame, x: f64, y: f64) -> PanePlacement {
     .1
 }
 
-fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<Desktop>) {
+pub(super) fn install_drag(
+    handle: &gtk::Box,
+    target: &CardFrame,
+    item: Item,
+    desktop: &Rc<Desktop>,
+) {
     let source = gtk::DragSource::builder()
         .actions(gdk::DragAction::MOVE)
         .build();
-    let source_id = id.to_owned();
     let pending = Rc::new(std::cell::RefCell::new(None));
     handle.set_cursor_from_name(Some("grab"));
     let hot = std::rc::Rc::new(std::cell::Cell::new(16.));
     source.connect_prepare(glib::clone!(
+        #[strong]
+        item,
         #[strong]
         hot,
         #[strong]
         pending,
         #[weak]
         desktop,
+        #[weak]
+        target,
+        #[weak]
+        handle,
         #[upgrade_or]
         None,
         move |_, x, _| {
+            if !target.is_mapped() || !handle.is_ancestor(&target) {
+                return None;
+            }
             hot.set(x);
-            let drag = desktop.begin_drag(&source_id)?;
+            let drag = desktop.begin_drag(item.id())?;
             pending.replace(Some(drag.clone()));
             Some(gdk::ContentProvider::for_value(
-                &DraggedPane(source_id.clone(), drag).to_value(),
+                &DraggedPane(item.clone(), drag).to_value(),
             ))
         }
     ));
+    let paintable = gtk::WidgetPaintable::new(Some(target));
     source.connect_drag_begin(glib::clone!(
-        #[weak]
-        target,
-        move |_, drag| {
-            let paintable = gtk::WidgetPaintable::new(Some(&target)).current_image();
-            let picture = gtk::Picture::for_paintable(&paintable);
-            picture.set_can_shrink(true);
-            let width = (target.width() * 7 / 10).clamp(180, 400);
-            let height = (target.height() * 7 / 10).clamp(110, 260);
-            picture.set_size_request(width, height);
-            gtk::DragIcon::for_drag(drag).set_child(Some(&picture));
-            drag.set_hotspot(
-                (hot.get() * f64::from(width) / f64::from(target.width().max(1))) as i32,
-                16,
-            );
-            target.set_opacity(0.65);
-        }
-    ));
-    source.connect_drag_end(glib::clone!(
         #[weak]
         target,
         #[weak]
         desktop,
-        move |_, drag, _| {
-            target.set_opacity(1.);
+        move |source, drag| {
+            // Use the last painted frame so the drag icon stays the same size
+            // when the live card collapses. Keep the drop target visible.
+            let image = paintable.current_image();
+            let (w, h) = (
+                image.intrinsic_width() as f32,
+                image.intrinsic_height() as f32,
+            );
+            if w > 0. && h > 0. {
+                let scale = (360. / w).min(240. / h).min(0.7);
+                let size = gtk::graphene::Size::new(w * scale, h * scale);
+                let snapshot = gtk::Snapshot::new();
+                image.snapshot(&snapshot, size.width().into(), size.height().into());
+                if let Some(icon) = snapshot.to_paintable(Some(&size)) {
+                    gtk::DragIcon::set_from_paintable(
+                        drag,
+                        &icon,
+                        (hot.get() as f32 * scale) as i32,
+                        10,
+                    );
+                }
+            }
+            desktop.lift_pane(&target, source, &item);
+        }
+    ));
+    source.connect_drag_end(glib::clone!(
+        #[weak]
+        desktop,
+        move |_, _, moved| {
+            desktop.finish_lift();
             if let Some(layout) = pending.take()
-                && drag.selected_action().is_empty()
+                && !moved
             {
                 desktop.cancel_drag(&layout);
             }
         }
     ));
     handle.add_controller(source);
+}
+
+pub(super) fn install_target(target: &CardFrame, item: Item, desktop: &Rc<Desktop>) {
     let drop = gtk::DropTarget::new(DraggedPane::static_type(), gdk::DragAction::MOVE);
     drop.set_preload(true);
-    let id = id.to_string();
     drop.connect_motion(glib::clone!(
         #[weak]
         target,
         #[strong]
-        id,
+        item,
+        #[weak]
+        desktop,
         #[upgrade_or]
         gdk::DragAction::empty(),
         move |drop, x, y| {
             if drop
                 .value()
                 .and_then(|v| v.get::<DraggedPane>().ok())
-                .is_some_and(|p| {
-                    p.0 != id && jam_client::endpoint::of(&p.0) == jam_client::endpoint::of(&id)
-                })
+                .is_some_and(|p| item.accepts(&p.0, &desktop))
             {
                 target.imp().docking.set(Some(placement(&target, x, y)));
                 target.queue_draw();
@@ -449,8 +521,7 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
         #[weak]
         target,
         move |_| {
-            target.imp().docking.set(None);
-            target.queue_draw();
+            target.clear_target();
         }
     ));
     drop.connect_drop(glib::clone!(
@@ -464,24 +535,97 @@ fn install_drag(handle: &gtk::Box, target: &CardFrame, id: &str, desktop: &Rc<De
             let Ok(DraggedPane(source, drag)) = value.get() else {
                 return false;
             };
-            target.imp().docking.set(None);
-            target.queue_draw();
-            if source == id || jam_client::endpoint::of(&source) != jam_client::endpoint::of(&id) {
+            target.clear_target();
+            if !item.accepts(&source, &desktop) {
                 return false;
             }
-            desktop.commit_drag(
-                drag,
-                Request::MovePane {
-                    pane: source,
-                    destination: PaneDestination::Pane {
-                        pane: id.clone(),
-                        placement: placement(&target, x, y),
-                    },
-                },
-            )
+            let side = placement(&target, x, y);
+            match (&item, source) {
+                (Item::Terminal(to), Item::Terminal(from)) => {
+                    desktop.move_terminal(drag, from, to, side, &target)
+                }
+                (Item::Terminal(to), Item::Preview(tab)) => {
+                    desktop.dock_preview(&tab, Some(to), side)
+                }
+                (Item::Preview(tab), Item::Terminal(from)) => {
+                    desktop.dock_terminal(tab, &from, side, drag)
+                }
+                _ => false,
+            }
         }
     ));
     target.add_controller(drop);
+}
+
+// The outside edges belong to the whole tab, even when a split reaches
+// the edge. Inside this band the usual per-card targets remain active.
+pub(super) fn preview_edges(dock: &gtk::Overlay, desktop: &Rc<Desktop>) -> Vec<gtk::Box> {
+    use PanePlacement::{Above, Below, Left, Right};
+    use gtk::Align::{End, Fill, Start};
+    let mut widgets = Vec::new();
+    for (side, x, y) in [
+        (Above, Fill, Start),
+        (Below, Fill, End),
+        (Left, Start, Fill),
+        (Right, End, Fill),
+    ] {
+        let vertical = x == Fill;
+        let size = if vertical {
+            dock.height()
+        } else {
+            dock.width()
+        };
+        let strip = |width| {
+            let view = gtk::Box::new(Orientation::Vertical, 0);
+            view.set_halign(x);
+            view.set_valign(y);
+            if vertical {
+                view.set_height_request(width);
+            } else {
+                view.set_width_request(width);
+            }
+            dock.add_overlay(&view);
+            view
+        };
+        let hint = strip(crate::window::sidebar_size(size - 10));
+        hint.add_css_class("jam-dock-target");
+        hint.add_css_class("jam-dock-edge");
+        hint.set_can_target(false);
+        hint.set_visible(false);
+        let edge = strip((size / 12).clamp(24, 56));
+        edge.add_css_class("jam-dock-receiver");
+        let drop = gtk::DropTarget::new(DraggedPane::static_type(), gdk::DragAction::MOVE);
+        drop.connect_enter(glib::clone!(
+            #[weak]
+            hint,
+            #[upgrade_or]
+            gdk::DragAction::empty(),
+            move |_, _, _| {
+                hint.set_visible(true);
+                gdk::DragAction::MOVE
+            }
+        ));
+        drop.connect_leave(glib::clone!(
+            #[weak]
+            hint,
+            move |_| hint.set_visible(false)
+        ));
+        drop.connect_drop(glib::clone!(
+            #[weak]
+            desktop,
+            #[upgrade_or]
+            false,
+            move |_, value, _, _| {
+                let Ok(DraggedPane(Item::Preview(tab), _)) = value.get() else {
+                    return false;
+                };
+                desktop.dragging_pane() && desktop.dock_preview(&tab, None, side)
+            }
+        ));
+        edge.add_controller(drop);
+        widgets.extend([hint, edge]);
+    }
+    widgets
 }
 
 pub fn dock_destination(
@@ -513,10 +657,10 @@ pub fn dock_destination(
         #[upgrade_or]
         gdk::DragAction::empty(),
         move |drop, _, _| {
-            if !drop
+            if !desktop.dragging_pane() || !drop
                 .value()
                 .and_then(|v| v.get::<DraggedPane>().ok())
-                .is_some_and(|p| jam_client::endpoint::of(&p.0) == jam_client::endpoint::of(&id))
+                .is_some_and(|p| matches!(p.0, Item::Terminal(ref pane) if jam_client::endpoint::of(pane) == jam_client::endpoint::of(&id)))
             {
                 return gdk::DragAction::empty();
             }
@@ -533,7 +677,9 @@ pub fn dock_destination(
                         selection,
                         move || {
                             timer.take();
-                            desktop.select(selection);
+                            if desktop.dragging_pane() {
+                                desktop.select(selection);
+                            }
                         }
                     ),
                 )));
@@ -559,10 +705,12 @@ pub fn dock_destination(
         #[upgrade_or]
         false,
         move |_, value, _, _| {
-            let Ok(DraggedPane(pane, drag)) = value.get() else {
+            let Ok(DraggedPane(Item::Terminal(pane), drag)) = value.get() else {
                 return false;
             };
-            if jam_client::endpoint::of(&pane) != jam_client::endpoint::of(&id) {
+            if !desktop.dragging_pane()
+                || jam_client::endpoint::of(&pane) != jam_client::endpoint::of(&id)
+            {
                 return false;
             }
             desktop.commit_drag(

@@ -19,7 +19,7 @@ use std::{
 
 pub(super) const PAGE: u64 = 64 * 1024;
 pub(super) const CHUNK: u64 = 512 * 1024;
-const MARKDOWN_LIMIT: u64 = 2 * 1024 * 1024;
+const DOCUMENT_LIMIT: u64 = 2 * 1024 * 1024;
 
 pub(super) fn read(pane: &str, path: &str, op: PreviewRead) -> Result<PreviewFile> {
     match endpoint::call(
@@ -54,12 +54,19 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 }
 
 #[derive(Clone)]
+enum Document {
+    Markdown,
+    Svg(Result<crate::preview_image::Image, String>),
+    TooLarge(&'static str),
+}
+
+#[derive(Clone)]
 enum Content {
     Unsupported,
     Text {
         source: Arc<str>,
         path: PathBuf,
-        markdown: bool,
+        document: Option<Document>,
         offset: u64,
         info: PreviewFile,
         target: Option<i32>,
@@ -84,7 +91,7 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_lowercase();
-    if matches!(ext.as_str(), "mov" | "mp4") {
+    if matches!(ext.as_str(), "mov" | "mp4" | "webm") {
         return Ok((f.path.clone(), Content::Movie(f)));
     }
     let sample = chunk(pane, &f, 0, f.size.min(8192))?;
@@ -100,8 +107,8 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             return Ok((f.path.clone(), Content::Unsupported));
         }
     }
-    let markdown = matches!(ext.as_str(), "md" | "markdown");
-    let complete = image || (markdown && f.size <= MARKDOWN_LIMIT);
+    let document = matches!(ext.as_str(), "md" | "markdown" | "svg");
+    let complete = image || (document && f.size <= DOCUMENT_LIMIT);
     let target = if !image && let Some(line) = location.line {
         read(
             pane,
@@ -176,16 +183,32 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             Some((start + advance) as i32)
         })
     };
-    if markdown && f.size <= MARKDOWN_LIMIT {
+    let document = if !document {
+        None
+    } else if !complete {
+        Some(Document::TooLarge(if ext == "svg" {
+            "SVG over 2 MiB opens in Raw view."
+        } else {
+            "Markdown over 2 MiB opens in Raw view."
+        }))
+    } else if ext == "svg" {
+        // Decode bytes from the owning machine as a static image. No web
+        // document, scripts or local base path are needed to view an SVG.
+        Some(Document::Svg(
+            crate::preview_image::Image::decode(bytes, "image/svg+xml".into())
+                .map_err(|e| e.to_string()),
+        ))
+    } else {
         // Warm the cache off the GTK thread before presenting the drawer.
         let _ = crate::preview_renderer::check(false);
-    }
+        Some(Document::Markdown)
+    };
     Ok((
         f.path.clone(),
         Content::Text {
             source: source.into(),
             path: f.path.clone(),
-            markdown,
+            document,
             offset,
             info: f,
             target: selection,
@@ -211,7 +234,7 @@ pub struct Drawer {
     edit: gtk::Button,
     resolved: RefCell<Option<String>>,
     expanded: RefCell<Option<adw::Dialog>>,
-    dialog_parent: RefCell<glib::WeakRef<gtk::Paned>>,
+    pub(super) handle: gtk::Box,
     content: RefCell<Option<Rc<Content>>>,
     source: RefCell<Option<Rc<crate::source::Window>>>,
     child: RefCell<Weak<Drawer>>,
@@ -229,17 +252,20 @@ impl Drawer {
     }
     fn surface(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
         let view = adw::BreakpointBin::new();
-        view.set_size_request(190, -1);
+        view.set_size_request(150, 96);
         view.add_css_class("jam-file-preview");
-        let content = gtk::Box::new(Orientation::Vertical, 4);
+        let content = gtk::Box::new(Orientation::Vertical, 0);
         view.set_child(Some(&content));
         let header = gtk::Grid::new();
         header.set_column_spacing(4);
-        header.add_css_class("jam-preview-header");
-        header.set_margin_start(8);
-        header.set_margin_end(6);
+        header.add_css_class("jam-pane-header");
+        let handle = gtk::Box::new(Orientation::Horizontal, 8);
+        handle.set_margin_start(12);
+        handle.set_height_request(32);
+        let file = gtk::Image::from_icon_name("text-x-generic-symbolic");
+        file.set_pixel_size(13);
+        handle.append(&file);
         let title = gtk::Label::builder()
-            .css_classes(["jam-preview-filename"])
             .label(
                 Path::new(&location.path)
                     .file_name()
@@ -255,7 +281,10 @@ impl Drawer {
         edit.set_sensitive(false);
         let expand = icon("view-fullscreen-symbolic", "Expand preview");
         let close = icon("window-close-symbolic", "Close preview");
+        close.add_css_class("jam-pane-close");
+        close.set_margin_end(6);
         for b in [&edit, &expand, &close] {
+            b.add_css_class("flat");
             b.set_valign(gtk::Align::Center);
         }
         let actions = gtk::Box::new(Orientation::Horizontal, 4);
@@ -264,25 +293,34 @@ impl Drawer {
         actions.append(&close);
         let modes = gtk::Box::new(Orientation::Horizontal, 0);
         modes.set_halign(gtk::Align::Center);
-        header.attach(&title, 0, 0, 1, 1);
+        handle.append(&title);
+        header.attach(&handle, 0, 0, 1, 1);
         header.attach(&modes, 1, 0, 1, 1);
         header.attach(&actions, 2, 0, 1, 1);
 
         // Keep the controls alive and move the mode selector below the
         // filename when it would push the actions outside the drawer.
-        let narrow =
-            adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 324sp").unwrap());
         let layout = header.layout_manager().unwrap();
         let selector = layout.layout_child(&modes);
-        narrow.add_setter(&selector, "row", Some(&1i32.to_value()));
-        narrow.add_setter(&selector, "column", Some(&0i32.to_value()));
-        narrow.add_setter(&selector, "column-span", Some(&3i32.to_value()));
-        narrow.add_setter(
-            &layout.layout_child(&title),
-            "column-span",
-            Some(&2i32.to_value()),
-        );
-        view.add_breakpoint(narrow);
+        for width in [324, 190] {
+            let narrow = adw::Breakpoint::new(
+                adw::BreakpointCondition::parse(&format!("max-width: {width}sp")).unwrap(),
+            );
+            narrow.add_setter(&selector, "row", Some(&1i32.to_value()));
+            narrow.add_setter(&selector, "column", Some(&0i32.to_value()));
+            narrow.add_setter(&selector, "column-span", Some(&3i32.to_value()));
+            narrow.add_setter(
+                &layout.layout_child(&handle),
+                "column-span",
+                Some(&2i32.to_value()),
+            );
+            if width == 190 {
+                narrow.add_setter(&file, "visible", Some(&false.to_value()));
+                narrow.add_setter(&handle, "margin-start", Some(&6i32.to_value()));
+                narrow.add_setter(&actions, "spacing", Some(&0i32.to_value()));
+            }
+            view.add_breakpoint(narrow);
+        }
         content.append(&header);
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
@@ -306,7 +344,7 @@ impl Drawer {
             edit: edit.clone(),
             resolved: Default::default(),
             expanded: Default::default(),
-            dialog_parent: Default::default(),
+            handle,
             content: Default::default(),
             source: Default::default(),
             child: Default::default(),
@@ -367,15 +405,6 @@ impl Drawer {
         ));
         drawer
     }
-    pub fn attach(&self, split: &gtk::Paned) {
-        self.dialog_parent.replace(split.downgrade());
-        if self.movie.borrow().is_none() || self.expanded.borrow().is_none() {
-            if let Some(parent) = self.view.parent().and_downcast::<gtk::Paned>() {
-                parent.set_end_child(None::<&gtk::Widget>);
-            }
-            split.set_end_child(Some(&self.view));
-        }
-    }
     pub fn is_expanded(&self) -> bool {
         self.expanded.borrow().is_some()
     }
@@ -409,13 +438,11 @@ impl Drawer {
         let Some(desktop) = self.desktop.upgrade() else {
             return;
         };
-        if self.movie.borrow().is_some()
-            && let Some(split) = self.dialog_parent.borrow().upgrade()
-        {
-            split.set_end_child(None::<&gtk::Widget>);
-        }
+        let parent = self.view.parent().map(|w| w.downgrade());
         let dialog = adw::Dialog::builder().title("File preview").build();
         let expanded = if self.movie.borrow().is_some() {
+            // Keep the live stream and its playback position in the expanded view.
+            self.view.unparent();
             self.expand.set_visible(false);
             None
         } else {
@@ -457,8 +484,10 @@ impl Drawer {
                     return;
                 }
                 d.expand.set_visible(true);
-                if let Some(p) = d.dialog_parent.borrow().upgrade() {
-                    p.set_end_child(Some(&d.view));
+                if let Some(frame) = parent.as_ref().and_then(|w| w.upgrade())
+                    && frame.first_child().is_none()
+                {
+                    d.view.set_parent(&frame);
                 }
             }
         ));
@@ -665,6 +694,14 @@ impl Drawer {
         ));
         retry
     }
+
+    fn image_view(&self, image: crate::preview_image::Image) -> (gtk::ScrolledWindow, gtk::Button) {
+        let (scroll, canvas, zoom) = image.canvas();
+        self.image.replace(Some(canvas));
+        self.actions.prepend(&zoom);
+        (scroll, zoom)
+    }
+
     fn show(
         self: &Rc<Self>,
         content: Content,
@@ -723,7 +760,13 @@ impl Drawer {
                             #[weak]
                             picture,
                             move || {
-                                if !picture.is_mapped() {
+                                // A collapsed drag source is temporarily unmapped
+                                // while its split remains in the active tab.
+                                let in_active_split = picture
+                                    .ancestor(crate::pane_card::CardFrame::static_type())
+                                    .and_then(|frame| frame.parent())
+                                    .is_some_and(|split| split.is_mapped());
+                                if !picture.is_mapped() && !in_active_split {
                                     stream.pause();
                                 }
                             }
@@ -784,14 +827,13 @@ impl Drawer {
             }
             Content::Image(image) => {
                 self.edit.set_visible(false);
-                let (scroll, canvas) = image.canvas(&self.actions);
-                self.image.replace(Some(canvas));
+                let (scroll, _) = self.image_view(image);
                 self.body.append(&scroll);
             }
             Content::Text {
                 source,
                 path,
-                markdown,
+                document,
                 offset,
                 info,
                 target,
@@ -830,24 +872,44 @@ impl Drawer {
                     info.git,
                     Some(jam_core::file_preview::Change::Modified { .. })
                 );
-                if markdown && info.size <= MARKDOWN_LIMIT {
-                    let unavailable = match crate::markdown::view(&source, &path, &self.pane, theme)
-                    {
-                        Ok(document) => {
-                            pages.add_named(&document.view, Some("formatted"));
-                            self.web.borrow_mut().push(document);
-                            None
-                        }
-                        Err(reason) => Some(reason.to_string()),
-                    };
+                let modes = match document {
+                    Some(Document::Markdown) => {
+                        let result = crate::markdown::view(&source, &path, &self.pane, theme)
+                            .map(|document| {
+                                pages.add_named(&document.view, Some("formatted"));
+                                self.web.borrow_mut().push(document);
+                            })
+                            .map_err(|reason| reason.to_string());
+                        Some(("Markdown view", "Formatted", result.err()))
+                    }
+                    Some(Document::Svg(image)) => {
+                        let result = image.map(|image| {
+                            let (scroll, zoom) = self.image_view(image);
+                            pages.add_named(&scroll, Some("formatted"));
+                            zoom.set_visible(false);
+                            pages.connect_visible_child_name_notify(move |stack| {
+                                zoom.set_visible(
+                                    stack.visible_child_name().as_deref() == Some("formatted"),
+                                );
+                            });
+                        });
+                        Some(("SVG view", "Preview", result.err()))
+                    }
+                    Some(Document::TooLarge(message)) => {
+                        self.body.append(&crate::usage::text(message));
+                        None
+                    }
+                    None => None,
+                };
+                if let Some((label, rendered, unavailable)) = modes {
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
                     picker.set_homogeneous(true);
                     picker.add_css_class("linked");
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
-                    picker.update_property(&[gtk::accessible::Property::Label("Markdown view")]);
+                    picker.update_property(&[gtk::accessible::Property::Label(label)]);
                     let mut group = None;
-                    for (name, key) in [("Raw", "raw"), ("Formatted", "formatted")] {
+                    for (name, key) in [("Raw", "raw"), (rendered, "formatted")] {
                         let button = gtk::ToggleButton::builder()
                             .label(name)
                             .accessible_role(gtk::AccessibleRole::Tab)
@@ -894,10 +956,6 @@ impl Drawer {
                         picker.append(&button);
                     }
                     self.modes.append(&picker);
-                } else if markdown {
-                    self.body.append(&crate::usage::text(
-                        "Markdown over 2 MiB opens in Raw view.",
-                    ));
                 }
                 self.body.append(&pages);
                 if info.git.is_some() {

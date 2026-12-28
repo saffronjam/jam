@@ -1,8 +1,10 @@
+mod docking;
 use crate::{
     session::{Event, Selection, Session},
     terminal::TerminalPane,
 };
 use adw::prelude::*;
+pub(super) use docking::sidebar_size;
 use futures_util::StreamExt;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Node, Request, State, Tab, Workspace};
@@ -64,7 +66,7 @@ pub(super) struct Desktop {
     closing_split: glib::WeakRef<gtk::Paned>,
     hidden_panes: RefCell<VecDeque<(String, TerminalPane)>>,
     trim_scheduled: Cell<bool>,
-    drawer_generation: Rc<Cell<u64>>,
+    lifted: RefCell<Option<docking::Lift>>,
     strip_workspace: RefCell<String>,
     pending_tab: RefCell<Option<gtk::Button>>,
     tab_buttons: RefCell<Vec<(String, String, gtk::Button)>>,
@@ -86,7 +88,7 @@ pub(super) struct Desktop {
     states: RefCell<std::collections::BTreeMap<String, State>>,
     pub(super) workspace: RefCell<String>,
     empty_machine: RefCell<Option<String>>,
-    drawers: RefCell<HashMap<String, Rc<crate::preview::Drawer>>>,
+    drawers: RefCell<HashMap<String, docking::PreviewPane>>,
     tab: RefCell<String>,
     focus: RefCell<HashMap<String, String>>,
     panes: RefCell<HashMap<String, TerminalPane>>,
@@ -101,47 +103,6 @@ fn discard_inactive_strips(stack: &gtk::Stack) {
             stack.remove(&widget);
         }
     }
-}
-
-fn drawer_divider(width: i32) -> i32 {
-    width
-        - ((f64::from(width) * 0.36).round() as i32)
-            .clamp(150, 560)
-            .min((width - 150).max(0))
-}
-
-fn animate_drawer(split: &gtk::Paned, opening: bool, generation: &Rc<Cell<u64>>) {
-    let generation = Rc::clone(generation);
-    let token = generation.get().wrapping_add(1);
-    generation.set(token);
-    let Some(child) = split.end_child() else {
-        return;
-    };
-    let width = split.width();
-    let from = if opening { width } else { split.position() };
-    let to = if opening {
-        drawer_divider(width)
-    } else {
-        width
-    };
-    let value = child.clone();
-    crate::motion::animate(
-        split,
-        200,
-        glib::clone!(
-            #[weak]
-            split,
-            move |p| {
-                if generation.get() != token || split.end_child().as_ref() != Some(&value) {
-                    return;
-                }
-                split.set_position(from + ((to - from) as f64 * p).round() as i32);
-                if p >= 1. && !opening {
-                    split.set_end_child(None::<&gtk::Widget>);
-                }
-            }
-        ),
-    );
 }
 
 pub(super) fn workspace_header(toggle: &gtk::ToggleButton) -> adw::HeaderBar {
@@ -328,7 +289,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         starting: Default::default(),
         hidden_panes: Default::default(),
         trim_scheduled: Default::default(),
-        drawer_generation: Default::default(),
+        lifted: Default::default(),
         strip_workspace: Default::default(),
         pending_tab: Default::default(),
         tab_buttons: Default::default(),
@@ -426,25 +387,14 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             else {
                 return;
             };
-            let tab = desktop.tab.borrow().clone();
-            if let Some(split) = desktop.view.content().and_downcast::<gtk::Paned>() {
-                let location = jam_client::links::Location {
+            desktop.open_preview(
+                pane,
+                jam_client::links::Location {
                     path,
                     line: (line > 0).then_some(line),
                     column: (column > 0).then_some(column),
-                };
-                let drawer = crate::preview::Drawer::new(&desktop, tab.clone(), pane, location);
-                if let Some(old) = desktop.drawer_for(&tab).filter(|d| d.is_expanded()) {
-                    old.dismiss_expanded();
-                    drawer.follow_expanded();
-                }
-                let opening = split.end_child().is_none();
-                drawer.attach(&split);
-                desktop.drawers.borrow_mut().insert(tab, drawer);
-                if opening {
-                    animate_drawer(&split, true, &desktop.drawer_generation);
-                }
-            }
+                },
+            );
         }
     ));
     window.add_action(&preview);
@@ -533,6 +483,17 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         #[upgrade_or]
         glib::Propagation::Proceed,
         move |_, key, _, state| {
+            if key == gtk::gdk::Key::Escape {
+                let source = desktop
+                    .lifted
+                    .borrow()
+                    .as_ref()
+                    .map(|lift| lift.source.clone());
+                if let Some(source) = source {
+                    source.drag_cancel();
+                    return glib::Propagation::Stop;
+                }
+            }
             let focus = gtk::prelude::RootExt::focus(&window);
             if crate::ui_debug::active(&desktop.pages)
                 || window.visible_dialog().is_some()
@@ -775,16 +736,7 @@ impl Desktop {
         self.session.config.borrow().clone().into()
     }
     pub(super) fn drawer_for(&self, tab: &str) -> Option<Rc<crate::preview::Drawer>> {
-        self.drawers.borrow().get(tab).cloned()
-    }
-    pub(super) fn close_preview(&self, tab: &str) {
-        self.drawers.borrow_mut().remove(tab);
-        if *self.tab.borrow() == tab
-            && let Some(split) = self.view.content().and_downcast::<gtk::Paned>()
-        {
-            animate_drawer(&split, false, &self.drawer_generation);
-            self.restore_focus();
-        }
+        self.drawers.borrow().get(tab).map(|p| p.drawer.clone())
     }
     pub(super) fn provider_enabled(&self, id: &str) -> bool {
         self.session
@@ -839,8 +791,8 @@ impl Desktop {
         };
         let theme = self.current_theme();
         theme.apply(&window, &self.theme_css);
-        for drawer in self.drawers.borrow().values() {
-            drawer.apply_theme(theme);
+        for preview in self.drawers.borrow().values() {
+            preview.drawer.apply_theme(theme);
         }
         for pane in self.panes.borrow().values() {
             pane.theme_colors(theme);
@@ -918,6 +870,15 @@ impl Desktop {
     }
 
     pub(super) fn commit_drag(self: &Rc<Self>, drag: LayoutDrag, request: Request) -> bool {
+        self.commit_drop(drag, request, |_| {})
+    }
+
+    fn commit_drop(
+        self: &Rc<Self>,
+        drag: LayoutDrag,
+        request: Request,
+        on_success: impl FnOnce(&Self) + 'static,
+    ) -> bool {
         if !self.current_drag(&drag) {
             self.cancel_drag(&drag);
             return false;
@@ -926,6 +887,12 @@ impl Desktop {
             Request::MovePane { pane, .. } => Selection::Pane(pane.clone()),
             Request::MoveTab { tab, .. } => Selection::Tab(tab.clone()),
             _ => Selection::Keep,
+        };
+        // Keep the gap closed until the authoritative tree has replaced the old one.
+        let lift = if matches!(request, Request::MovePane { .. }) {
+            self.lifted.take()
+        } else {
+            None
         };
         let request = match drag.revision {
             Some(revision) => Request::Guarded {
@@ -945,6 +912,7 @@ impl Desktop {
         let desktop = Rc::clone(self);
         let preview = self.selection();
         glib::spawn_future_local(async move {
+            let _lift = lift;
             let reply = reply.await;
             let unchanged = desktop.selection() == preview;
             if !desktop.current_drag(&drag) || reply.is_err() {
@@ -960,6 +928,7 @@ impl Desktop {
             if let Some(layout) = reply.layout {
                 desktop.merge(&drag.endpoint, layout);
             }
+            let accepted = reply.error.is_none();
             let selection = if let Some(error) = reply.error {
                 desktop.sidebar.record_visible_order();
                 desktop.error(&error);
@@ -972,6 +941,9 @@ impl Desktop {
             } else {
                 Selection::Keep
             });
+            if accepted && unchanged {
+                on_success(&desktop);
+            }
         });
         true
     }
@@ -1328,24 +1300,7 @@ impl Desktop {
             split.set_end_child(Some(&placeholder));
             split.set_shrink_end_child(true);
             track_divider(&split, &tab_id, self);
-            crate::motion::animate(
-                &split,
-                200,
-                glib::clone!(
-                    #[weak]
-                    split,
-                    move |progress| {
-                        let current = if vertical {
-                            split.height()
-                        } else {
-                            split.width()
-                        };
-                        let full = if current > 1 { current } else { extent };
-                        split
-                            .set_position((f64::from(full) * (1. - 0.5 * progress)).round() as i32);
-                    }
-                ),
-            );
+            docking::open_split(&split, extent, false);
             self.split_preview.replace(Some(SplitPreview {
                 tab: tab_id,
                 pane: id.into(),
@@ -2068,7 +2023,7 @@ impl Desktop {
         let Some(split) = frame
             .parent()
             .and_downcast::<gtk::Paned>()
-            .filter(|w| w.is_mapped())
+            .filter(|w| w.is_mapped() && !w.has_css_class("jam-preview-split"))
         else {
             return false;
         };
@@ -2088,16 +2043,13 @@ impl Desktop {
             self.focus_card(&focus);
         }
         self.closing_split.set(Some(&split));
-        crate::motion::animate(
+        docking::animate_split(
             &split,
-            200,
             glib::clone!(
-                #[weak]
-                split,
                 #[weak(rename_to = desktop)]
                 self,
-                move |progress| {
-                    if desktop.closing_split.upgrade().as_ref() != Some(&split) {
+                move |split, progress| {
+                    if desktop.closing_split.upgrade().as_ref() != Some(split) {
                         return;
                     }
                     let end = if close_start {
@@ -2122,7 +2074,7 @@ impl Desktop {
                             let restore = root
                                 .as_ref()
                                 .and_then(|r| r.focus())
-                                .is_some_and(|focus| focus.is_ancestor(&split));
+                                .is_some_and(|focus| focus.is_ancestor(split));
                             if restore && let Some(root) = &root {
                                 root.set_focus(None::<&gtk::Widget>);
                             }
@@ -2254,7 +2206,6 @@ impl Desktop {
         for (id, pane) in panes.iter() {
             pane.set_sensitive(self.sidebar.connected(jam_client::endpoint::of(id)));
         }
-        let split = gtk::Paned::new(Orientation::Horizontal);
         let canvas = gtk::Box::new(Orientation::Vertical, 0);
         canvas.add_css_class("jam-pane-canvas");
         let inset = if matches!(tab.root, Node::Leaf(_)) {
@@ -2268,14 +2219,12 @@ impl Desktop {
         widget.set_margin_end(inset);
         canvas.append(&widget);
         widget.set_vexpand(true);
-        split.set_start_child(Some(&canvas));
-        split.set_resize_start_child(true);
-        split.set_shrink_start_child(false);
-        if let Some(drawer) = self.drawers.borrow().get(&tab.id) {
-            drawer.attach(&split);
-            split.set_position(drawer_divider(self.view.width()));
+        if let Some(preview) = self.drawers.borrow().get(&tab.id) {
+            preview.restore(&widget);
         }
-        self.view.set_content(Some(&split));
+        let dock = gtk::Overlay::new();
+        dock.set_child(Some(&canvas));
+        self.view.set_content(Some(&dock));
         if let Some(id) = focus {
             if let Some(card) = self.cards.borrow().get(&id) {
                 card.view.add_css_class("selected");
@@ -2516,7 +2465,10 @@ fn divider_path(split: &gtk::Paned) -> Vec<bool> {
     let mut path = Vec::new();
     let mut child = split.clone();
     while let Some(parent) = child.parent().and_downcast::<gtk::Paned>() {
-        path.push(parent.end_child().as_ref() == Some(child.upcast_ref()));
+        // Preview dividers only exist in the desktop's copy of the layout.
+        if !parent.has_css_class("jam-preview-split") {
+            path.push(parent.end_child().as_ref() == Some(child.upcast_ref()));
+        }
         child = parent;
     }
     path.reverse();
@@ -2545,6 +2497,7 @@ fn track_divider(split: &gtk::Paned, tab: &str, desktop: &Rc<Desktop>) {
                 ),
                 EventType::ButtonRelease | EventType::TouchEnd => {
                     if let Some((start, path, drag)) = initial.take()
+                        && desktop.lifted.borrow().is_none()
                         && start != split.position()
                     {
                         let extent = if split.orientation() == Orientation::Vertical {

@@ -19,6 +19,12 @@ tooltip { opacity: 0; }
   background: radial-gradient(circle, alpha(currentColor, .22) 8px, transparent 9px);
 }
 .jam-pane-header button image { -gtk-icon-size: 12px; }
+.jam-file-preview .jam-pane-header button.jam-pane-close { min-width: 22px; min-height: 26px; }
+.jam-file-preview .jam-pane-header button.jam-pane-close image { -gtk-icon-size: 18px; }
+.jam-pane-header button.jam-preview-zoom {
+  min-width: 31px; min-height: 18px; padding: 1px 5px; border-radius: 4px;
+  font: 500 12px sans-serif; font-variant-numeric: tabular-nums;
+}
 .jam-split-down image { transform: rotate(90deg); }
 paned.jam-split > separator { background: transparent; box-shadow: none; }
 paned.jam-split.horizontal > separator { min-width: 4px; }
@@ -165,6 +171,9 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-status-dot.blocked { background-color: #e49730; }
 .jam-status-dot.error { background-color: @error_color; }
 .jam-working { color: #508ff2; -gtk-icon-size: 10px; min-width: 10px; min-height: 10px; }
+.jam-dock-edge { margin: 8px; border-radius: 8px; }
+/* The invisible receiver is narrower than the highlighted destination. */
+.jam-dock-receiver:drop(active) { outline: none; box-shadow: none; }
 .jam-dock-target { outline: 2px solid @jam_accent; outline-offset: -2px; background-color: alpha(@jam_accent, .18); }
 
 /* Keep the full hit target inside the revealer so a closed row takes zero space. */
@@ -304,8 +313,7 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop entry.jam-tab-rename:focus-within { outline: 1px solid @jam_accent; outline-offset: -1px; }
 .jam-desktop entry.jam-tab-rename selection { color: @window_fg_color; background: alpha(@jam_accent, .65); }
 .jam-desktop .jam-pane-header button.flat { color: alpha(@window_fg_color, .66); }
-.jam-desktop .jam-file-preview .jam-preview-header { border-bottom: 1px solid @jam_border; }
-.jam-preview-filename, .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
+.jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
 .jam-desktop .jam-video { background: black; }
 .jam-preview-modes button { min-width: 0; min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }

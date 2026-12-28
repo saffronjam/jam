@@ -42,8 +42,9 @@ def stage(prefix):
     # linuxdeploy excludes ALSA by default, but the bundled libav decoder links it.
     module(lib / "libasound.so.2", prefix / "lib/libasound.so.2")
     for name in ("app", "audioconvert", "audiofx", "audioparsers", "audioresample", "autodetect",
-                 "coreelements", "gio", "isomp4", "libav", "playback", "pulseaudio",
-                 "typefindfunctions", "videoconvertscale", "volume"):
+                 "coreelements", "gio", "isomp4", "libav", "matroska", "opus", "playback",
+                 "pulseaudio",
+                 "typefindfunctions", "videoconvertscale", "volume", "vorbis", "vpx"):
         plugin = Path("gstreamer-1.0") / f"libgst{name}.so"
         module(lib / plugin, prefix / "lib" / plugin)
     module(lib / "gstreamer1.0/gstreamer-1.0/gst-plugin-scanner", prefix / "libexec/gst-plugin-scanner")

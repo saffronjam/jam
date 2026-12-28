@@ -7,23 +7,65 @@ use std::{
     rc::Rc,
 };
 
-pub fn install(group: &adw::PreferencesGroup) {
-    let machines = jam_core::remote::list().unwrap_or_default();
-    let mut targets = vec![("Local".to_owned(), String::new())];
-    targets.extend(machines.into_iter().map(|r| (r.name, r.id)));
-    let pick = gtk::MenuButton::builder()
-        .label("Local")
-        .accessible_role(gtk::AccessibleRole::ComboBox)
-        .build();
-    pick.update_property(&[gtk::accessible::Property::Label("Local")]);
-    let header = adw::ActionRow::builder().title("Machine").build();
-    pick.set_valign(gtk::Align::Center);
-    header.add_suffix(&pick);
-    let again = gtk::Button::with_label("Check again");
-    again.set_valign(gtk::Align::Center);
-    header.add_suffix(&again);
+#[derive(Clone)]
+struct Status {
+    view: gtk::Stack,
+    reason: gtk::Label,
+    check: gtk::Image,
+}
+
+impl Status {
+    fn new() -> Self {
+        let view = gtk::Stack::builder()
+            .transition_type(gtk::StackTransitionType::Crossfade)
+            .transition_duration(140)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Center)
+            .build();
+        let reason = gtk::Label::builder()
+            .css_classes(["dim-label"])
+            .xalign(1.)
+            .build();
+        let check = gtk::Image::builder()
+            .icon_name("object-select-symbolic")
+            .css_classes(["success"])
+            .halign(gtk::Align::End)
+            .accessible_role(gtk::AccessibleRole::Img)
+            .build();
+        check.update_property(&[gtk::accessible::Property::Label("Available")]);
+        view.add_child(&reason);
+        view.add_child(&check);
+        Self {
+            view,
+            reason,
+            check,
+        }
+    }
+
+    fn show(&self, error: Option<&str>) {
+        if let Some(message) = error {
+            self.reason.set_label(message);
+            self.view.set_visible_child(&self.reason);
+        } else {
+            self.view.set_visible_child(&self.check);
+        }
+    }
+}
+
+fn rows(
+    group: &adw::PreferencesGroup,
+    pick: Option<&gtk::MenuButton>,
+    again: &gtk::Button,
+) -> Vec<Status> {
+    group.add_css_class("jam-integrations");
+    let header = adw::ActionRow::new();
+    if let Some(pick) = pick {
+        header.add_prefix(pick);
+        header.add_prefix(&gtk::Label::new(Some("Machine")));
+    }
+    header.add_suffix(again);
     group.add(&header);
-    let mut labels = Vec::new();
+    let mut statuses = Vec::new();
     for name in [
         "Text",
         "Images",
@@ -31,14 +73,48 @@ pub fn install(group: &adw::PreferencesGroup) {
         "Mermaid diagrams",
         "MP4 playback",
         "MOV playback",
+        "WebM playback",
     ] {
         let row = adw::ActionRow::builder().title(name).build();
-        let state = gtk::Label::new(None);
-        state.add_css_class("caption");
-        row.add_suffix(&state);
+        let status = Status::new();
+        row.add_suffix(&status.view);
         group.add(&row);
-        labels.push(state);
+        statuses.push(status);
     }
+    statuses
+}
+
+fn refresh_button() -> gtk::Button {
+    let again = gtk::Button::builder()
+        .icon_name("view-refresh-symbolic")
+        .tooltip_text("Check again")
+        .valign(gtk::Align::Center)
+        .build();
+    again.update_property(&[gtk::accessible::Property::Label("Check again")]);
+    again
+}
+
+pub fn sample(group: &adw::PreferencesGroup) {
+    let refresh = refresh_button();
+    refresh.set_sensitive(false);
+    for status in rows(group, None, &refresh) {
+        status.show(None);
+    }
+}
+
+pub fn install(group: &adw::PreferencesGroup) {
+    let machines = jam_core::remote::list().unwrap_or_default();
+    let mut targets = vec![("Local".to_owned(), String::new())];
+    targets.extend(machines.into_iter().map(|r| (r.name, r.id)));
+    let pick = gtk::MenuButton::builder()
+        .label("Local")
+        .valign(gtk::Align::Center)
+        .width_request(102)
+        .accessible_role(gtk::AccessibleRole::ComboBox)
+        .build();
+    pick.update_property(&[gtk::accessible::Property::Label("Local")]);
+    let again = refresh_button();
+    let statuses = rows(group, (targets.len() > 1).then_some(&pick), &again);
     let selected = Rc::new(RefCell::new(String::new()));
     let generation = Rc::new(Cell::new(0u64));
     let refresh = Rc::new(glib::clone!(
@@ -49,7 +125,7 @@ pub fn install(group: &adw::PreferencesGroup) {
             let current = generation.get().wrapping_add(1);
             generation.set(current);
             let generation = generation.clone();
-            let labels = labels.clone();
+            let statuses = statuses.clone();
             glib::spawn_future_local(async move {
                 let Ok((result, (md, mermaid))) = gio::spawn_blocking(move || {
                     (
@@ -74,14 +150,16 @@ pub fn install(group: &adw::PreferencesGroup) {
                 let image = gtk::gdk_pixbuf::Pixbuf::formats()
                     .iter()
                     .any(|f| f.name().as_deref() == Some("png"));
-                let media = crate::movie_stream::available();
+                let (media, webm) = crate::movie_stream::playback_support();
+                let webm = webm.then_some(()).ok_or("Unavailable");
                 let image = image.then_some(()).ok_or("Unavailable");
                 let media = media.then_some(()).ok_or("Unavailable");
-                for (label, status) in labels
-                    .iter()
-                    .zip([Ok(()), image, md, mermaid, media, media])
+                for (view, status) in
+                    statuses
+                        .iter()
+                        .zip([Ok(()), image, md, mermaid, media, media, webm])
                 {
-                    label.set_label(machine_error.or(status.err()).unwrap_or("Available"));
+                    view.show(machine_error.or(status.err()));
                 }
             });
         }

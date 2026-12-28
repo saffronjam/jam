@@ -241,6 +241,8 @@ def check_integrations(ui, expected):
                 "Formatted Markdown": RENDERER_UNAVAILABLE, "Mermaid diagrams": RENDERER_UNAVAILABLE,
                 "MP4 playback": expected, "MOV playback": expected,
             }
+            if ui.platform == "linux":
+                expected_rows["WebM playback"] = expected
             visible_rows = [
                 {node.get("name") for node in row.iter()
                  if "showing" in node.get("states", "").lower()}
@@ -256,9 +258,9 @@ def check_integrations(ui, expected):
                     and float(node.get("height", 0)) > 0]
         else:
             rows = [node for node in rows if "showing" in node.get("states", "").lower()]
-        return len(rows) == 6
+        return len(rows) == (7 if ui.platform == "linux" else 6)
 
-    wait(ready, f"all six preview integrations report {expected}")
+    wait(ready, f"all preview integrations report {expected}")
 
 def scroll_source_to(ui, marker, direction):
     source = ui.element("File source", "terminal")

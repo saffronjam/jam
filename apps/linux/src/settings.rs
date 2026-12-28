@@ -1356,9 +1356,7 @@ pub(super) fn preview(
             }
             "Integrations" => {
                 let group = island(&content, "File previews");
-                for name in ["Images", "Markdown", "Video"] {
-                    toggle(&group, name, true, |_| {});
-                }
+                crate::preview_integrations::sample(&group);
                 let agents = gtk::Button::with_label("Agent Integrations…");
                 agents.connect_clicked(glib::clone!(
                     #[strong]

@@ -27,28 +27,35 @@ impl Drop for Registration {
     }
 }
 
-pub fn available() -> bool {
+pub fn playback_support() -> (bool, bool) {
     if gst::init().is_err()
         || !gtk::MediaFile::new()
             .type_()
             .name()
             .contains("GstMediaFile")
     {
-        return false;
+        return (false, false);
     }
-    // Both supported containers use the QuickTime demuxer. Look for an
-    // installed video decoder for commonly used tracks, including hardware decoders.
-    let caps = gst::Caps::builder("video/mpeg")
-        .field("mpegversion", 4i32)
-        .build();
-    let h264 = gst::Caps::builder("video/x-h264").build();
-    gst::ElementFactory::find("qtdemux").is_some()
-        && gst::ElementFactory::factories_with_type(
-            gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO,
-            gst::Rank::MARGINAL,
-        )
-        .iter()
-        .any(|factory| factory.can_sink_any_caps(&caps) || factory.can_sink_any_caps(&h264))
+    // Check each demuxer with common video tracks, including hardware decoders.
+    let decoders = gst::ElementFactory::factories_with_type(
+        gst::ElementFactoryType::DECODER | gst::ElementFactoryType::MEDIA_VIDEO,
+        gst::Rank::MARGINAL,
+    );
+    let supports = |demuxer, caps: gst::Caps| {
+        gst::ElementFactory::find(demuxer).is_some()
+            && decoders
+                .iter()
+                .any(|decoder| decoder.can_sink_any_caps(&caps))
+    };
+    (
+        supports(
+            "qtdemux",
+            "video/mpeg, mpegversion=(int)4; video/x-h264"
+                .parse()
+                .unwrap(),
+        ),
+        supports("matroskademux", "video/x-vp8; video/x-vp9".parse().unwrap()),
+    )
 }
 
 pub fn open(

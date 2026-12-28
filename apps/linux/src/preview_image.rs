@@ -39,7 +39,7 @@ fn loader(mime: &str) -> Result<PixbufLoader> {
     )
 }
 
-fn dimensions(loader: &PixbufLoader, header_only: bool) -> Rc<Cell<(i32, i32)>> {
+fn dimensions(loader: &PixbufLoader, header_only: bool, svg: bool) -> Rc<Cell<(i32, i32)>> {
     let size = Rc::new(Cell::new((0, 0)));
     loader.connect_size_prepared(glib::clone!(
         #[strong]
@@ -48,6 +48,12 @@ fn dimensions(loader: &PixbufLoader, header_only: bool) -> Rc<Cell<(i32, i32)>> 
             size.set((w, h));
             if header_only || !allowed(w, h) {
                 loader.set_size(1, 1);
+            } else if svg && w.max(h) < 2048 {
+                // Rasterize small vector icons at preview resolution once. The
+                // original SVG dimensions still determine the 100% viewport.
+                let scale = 2048. / f64::from(w.max(h));
+                let scaled = |v| (f64::from(v) * scale).round().max(1.) as i32;
+                loader.set_size(scaled(w), scaled(h));
             }
         }
     ));
@@ -60,7 +66,7 @@ fn allowed(w: i32, h: i32) -> bool {
 
 pub fn header(bytes: &[u8], mime: &str) -> Result<Option<(i32, i32)>> {
     let loader = loader(mime)?;
-    let size = dimensions(&loader, true);
+    let size = dimensions(&loader, true, false);
     loader.write(bytes)?;
     let _ = loader.close(); // A partial header need not contain a complete frame.
     let (w, h) = size.get();
@@ -84,6 +90,7 @@ type Request = futures_channel::oneshot::Sender<Frame>;
 #[derive(Clone)]
 pub struct Image {
     first: gdk::Texture,
+    size: (i32, i32),
     next: Option<mpsc::Sender<Request>>,
 }
 
@@ -94,7 +101,8 @@ impl Image {
         std::thread::spawn(move || {
             let decode = || -> Result<_> {
                 let loader = loader(&mime)?;
-                let size = dimensions(&loader, false);
+                let svg = mime == "image/svg+xml";
+                let size = dimensions(&loader, false, svg);
                 loader.write(&bytes)?;
                 loader.close()?;
                 let (w, h) = size.get();
@@ -105,9 +113,14 @@ impl Image {
                 let animation = loader.animation().context("Missing image frame")?;
                 let pix = animation.static_image().context("Cannot decode image")?;
                 let frame = pix.apply_embedded_orientation().unwrap_or(pix);
-                Ok((gdk::Texture::for_pixbuf(&frame), animation))
+                let size = if svg {
+                    (w, h)
+                } else {
+                    (frame.width(), frame.height())
+                };
+                Ok((gdk::Texture::for_pixbuf(&frame), size, animation))
             };
-            let (first, animation) = match decode() {
+            let (first, size, animation) = match decode() {
                 Ok(data) => data,
                 Err(e) => {
                     let _ = ready.send(Err(e));
@@ -119,6 +132,7 @@ impl Image {
             if ready
                 .send(Ok(Self {
                     first,
+                    size,
                     next: animated.then_some(next),
                 }))
                 .is_err()
@@ -139,8 +153,9 @@ impl Image {
         result.recv().context("Image decoder stopped")?
     }
 
-    pub fn canvas(&self, actions: &gtk::Box) -> (gtk::ScrolledWindow, Canvas) {
+    pub fn canvas(&self) -> (gtk::ScrolledWindow, Canvas, gtk::Button) {
         let picture: Canvas = glib::Object::new();
+        picture.imp().size.set(self.size);
         picture.imp().frame.replace(Some(self.first.clone()));
         picture.imp().frames.replace(self.next.clone());
         let scroll = gtk::ScrolledWindow::builder()
@@ -148,8 +163,12 @@ impl Image {
             .vexpand(true)
             .hexpand(true)
             .build();
-        let pixels = gtk::Button::with_label("100%");
-        actions.prepend(&pixels);
+        let pixels = gtk::Button::builder()
+            .label("100%")
+            .tooltip_text("View actual pixels")
+            .valign(gtk::Align::Center)
+            .css_classes(["jam-preview-zoom"])
+            .build();
         pixels.connect_clicked(glib::clone!(
             #[weak]
             picture,
@@ -157,6 +176,11 @@ impl Image {
                 let actual = !picture.imp().actual.get();
                 picture.imp().actual.set(actual);
                 button.set_label(if actual { "Fit" } else { "100%" });
+                button.set_tooltip_text(Some(if actual {
+                    "Fit image"
+                } else {
+                    "View actual pixels"
+                }));
                 picture.queue_resize();
                 picture.queue_draw();
             }
@@ -184,7 +208,7 @@ impl Image {
             }
         ));
         picture.add_controller(drag);
-        (scroll, picture)
+        (scroll, picture, pixels)
     }
 }
 
@@ -195,6 +219,7 @@ mod imp {
     #[derive(Default)]
     pub struct Canvas {
         pub(super) frame: RefCell<Option<gdk::Texture>>,
+        pub(super) size: Cell<(i32, i32)>,
         pub(super) frames: RefCell<Option<mpsc::Sender<Request>>>,
         pub(super) actual: Cell<bool>,
         pub(super) covered: Cell<bool>,
@@ -212,16 +237,16 @@ mod imp {
     impl ObjectImpl for Canvas {}
     impl WidgetImpl for Canvas {
         fn measure(&self, orientation: gtk::Orientation, _: i32) -> (i32, i32, i32, i32) {
-            let frame = self.frame.borrow();
-            let size = frame.as_ref().filter(|_| self.actual.get()).map_or(0, |f| {
-                let pixels = if orientation == gtk::Orientation::Horizontal {
-                    f.width()
-                } else {
-                    f.height()
-                };
-                let scale = self.obj().scale_factor().max(1);
-                (pixels + scale - 1) / scale
-            });
+            if !self.actual.get() {
+                return (0, 0, -1, -1);
+            }
+            let (w, h) = self.size.get();
+            let pixels = if orientation == gtk::Orientation::Horizontal {
+                w
+            } else {
+                h
+            };
+            let size = (pixels as f32 / self.obj().pixel_scale()).ceil() as i32;
             (size, size, -1, -1)
         }
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
@@ -231,14 +256,19 @@ mod imp {
                 return;
             };
             let (w, h) = (view.width() as f32, view.height() as f32);
-            let scale = (1. / view.scale_factor().max(1) as f32)
-                .min(w / frame.width() as f32)
-                .min(h / frame.height() as f32);
-            let (fw, fh) = (frame.width() as f32 * scale, frame.height() as f32 * scale);
+            let (iw, ih) = self.size.get();
+            let pixels = view.pixel_scale();
+            let scale = if self.actual.get() {
+                1. / pixels
+            } else {
+                (w / iw as f32).min(h / ih as f32)
+            };
+            let (fw, fh) = (iw as f32 * scale, ih as f32 * scale);
+            let center = |extra: f32| (extra * 0.5 * pixels).round() / pixels;
             snapshot.append_scaled_texture(
                 frame,
                 gtk::gsk::ScalingFilter::Trilinear,
-                &gtk::graphene::Rect::new((w - fw) / 2., (h - fh) / 2., fw, fh),
+                &gtk::graphene::Rect::new(center(w - fw), center(h - fh), fw, fh),
             );
         }
         fn map(&self) {
@@ -256,6 +286,12 @@ glib::wrapper! {
         @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
 }
 impl Canvas {
+    fn pixel_scale(&self) -> f32 {
+        self.native()
+            .and_then(|n| n.surface())
+            .map_or_else(|| self.scale_factor().max(1) as f32, |s| s.scale() as f32)
+    }
+
     pub fn set_covered(&self, covered: bool) {
         self.imp().covered.set(covered);
         self.update_animation();
@@ -292,4 +328,28 @@ impl Canvas {
             }
         })));
     }
+}
+
+#[gtk::test]
+fn svg_fit_and_actual_pixels_use_different_bounds() {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90"/></svg>"#;
+    let image = Image::decode(svg.to_vec(), "image/svg+xml".into()).unwrap();
+    assert_eq!(image.size, (160, 90));
+    let (_scroll, canvas, zoom) = image.canvas();
+    canvas.allocate(400, 300, -1, None);
+    let bounds = || {
+        let snapshot = gtk::Snapshot::new();
+        canvas.imp().snapshot(&snapshot);
+        snapshot.to_node().unwrap().bounds()
+    };
+    let fit = bounds();
+    assert_eq!((fit.width(), fit.height()), (400., 225.));
+    zoom.emit_clicked();
+    assert_eq!(zoom.label().as_deref(), Some("Fit"));
+    let actual = bounds();
+    assert_eq!(actual.width() * canvas.pixel_scale(), 160.);
+    assert_eq!(actual.height() * canvas.pixel_scale(), 90.);
+    zoom.emit_clicked();
+    assert_eq!(bounds(), fit);
+    assert!(Image::decode(b"<svg>".to_vec(), "image/svg+xml".into()).is_err());
 }
