@@ -283,7 +283,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels.\nCheck task progress and its hover treatment"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -321,7 +321,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels.\nCheck task progress and its hover treatment"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -355,7 +355,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck compact dialog and popover actions, including the safe default in workspace confirmations.\nSwitch pane focus and check the tab and worktree icons crossfade without shifting the labels.\nRender the full dialog, including ascenders on the recovery message"
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -2022,7 +2022,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered, compact Raw and Formatted switch"
     },
     {
       "revision": "7189c99109742b9747381fdae9a4a7c329ac35cb",
@@ -2057,7 +2057,7 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the higher workspace list, the sidebar toggle beside the tabs and all three window controls.\nCheck the shared terminal card, movable filename header and aligned preview controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered, compact Raw and Formatted switch"
     },
     {
       "revision": "bdb0978f0742c4c8fe5eb9104f489624e4d02a62",
@@ -3802,6 +3802,7 @@
     }
   ],
   "pending": {
+    "agents.progress-hover": "Check the task progress track under the pointer",
     "debug.collapsed": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs-agents": "Show every UI Debug tab, dialog section and the collapsed panel",

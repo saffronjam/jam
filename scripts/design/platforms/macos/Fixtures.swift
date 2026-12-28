@@ -37,7 +37,7 @@ private enum OfflineReplies {
     let first = "preview-a"
     let remote = s.remotes.first?.id ?? ""
     switch parts.first {
-    case "popover", "reset-confirm", "warning-details": break  // Initial state of the tagged view.
+    case "popover", "reset-confirm", "warning-details", "hover": break  // Initial state of the tagged view.
     case "creation":
       var item = WorkspaceCreation(
         endpoint: "", previous: s.selected, action: .new, name: "Atlas", path: "~/Projects/atlas")

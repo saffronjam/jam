@@ -115,6 +115,13 @@
 +  @State private var showsSteps = DesignCapture.scene.actions.contains("popover progress")
 
    static let minimumPaneWidth: CGFloat = 404
+@@ -44,5 +44,5 @@
+           if let preview { preview.toggle(.progress) } else { showsSteps = true }
+         } label: {
+-          ProgressTrack(percent: average, hovered: hovered).frame(width: 128, height: 22)
++          ProgressTrack(percent: average, hovered: hovered || DesignCapture.value("hover") == "progress").frame(width: 128, height: 22)
+             .padding(.horizontal, 5)
+             .contentShape(Rectangle())
 --- a/SSHAuthentication.swift
 +++ b/SSHAuthentication.swift
 @@ -74,6 +74,7 @@

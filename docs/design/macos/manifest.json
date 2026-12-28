@@ -3136,6 +3136,7 @@
     }
   ],
   "pending": {
+    "agents.progress-hover": "Check the task progress track under the pointer",
     "debug.collapsed": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs-agents": "Show every UI Debug tab, dialog section and the collapsed panel",

@@ -193,6 +193,8 @@ def operate(ui, case):
             ui.click("Rename")
         elif verb == "popover":
             ui.click("More preview links" if arg == "links" else "Task progress")
+        elif verb == "hover" and arg == "progress":
+            ui.move(*ui.center(ui.element("Task progress", role="button")))
         elif verb == "settings":
             witness = {"General": "Automatically check for updates", "Agents": "Enabled integrations",
                        "Appearance": "Midnight", "Keyboard": "Record", "Coordination": "Maximum workers",
@@ -305,7 +307,9 @@ def main():
     os.environ.update(HOME=str(HOME_DIR), XDG_CONFIG_HOME=str(HOME_DIR / ".config"), XDG_RUNTIME_DIR="/tmp/runtime",
                       JAM_STATE_DIR=str(STATE), JAM_SOCKET="/tmp/runtime/jam.sock", JAM_DAEMON="/opt/jam/bin/jamd",
                       SHELL="/driver/terminal.sh", DISPLAY=":77", GDK_BACKEND="x11", GDK_SCALE=str(SCALE),
-                      LANG="C.UTF-8", TZ="UTC", GSK_RENDERER="cairo", GTK_A11Y="atspi", NO_AT_BRIDGE="0",
+                      # Partial Cairo repaints can clip the tops of glyphs on a sheet.
+                      LANG="C.UTF-8", TZ="UTC", GSK_RENDERER="cairo", GSK_DEBUG="full-redraw",
+                      GTK_A11Y="atspi", NO_AT_BRIDGE="0",
                       LP_NUM_THREADS="2", VK_DRIVER_FILES="/usr/share/vulkan/icd.d/lvp_icd.x86_64.json", GSETTINGS_BACKEND="memory", WEBKIT_DISABLE_COMPOSITING_MODE="1",
                       WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS="1")
     Path("/tmp/runtime").mkdir(mode=0o700)

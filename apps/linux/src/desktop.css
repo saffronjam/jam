@@ -256,16 +256,18 @@ button.jam-preview-chip:hover {
   background: transparent;
   box-shadow: none;
 }
-.jam-progress-summary .jam-progress-track trough,
-.jam-progress-summary .jam-progress-track progress {
-  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+.jam-progress-summary .jam-progress-track trough {
+  transition: background-color 140ms ease-out;
+}
+.jam-progress-summary .jam-progress-track {
+  transition: filter 140ms ease-out;
 }
 .jam-progress-summary:hover .jam-progress-track trough {
-  background: alpha(currentColor, .36);
-  box-shadow: 0 0 5px alpha(currentColor, .16);
+  background: alpha(currentColor, .30);
 }
-.jam-progress-summary:hover .jam-progress-track progress {
-  box-shadow: 0 0 6px alpha(currentColor, .58);
+/* Blur the painted track once. GTK box shadows can leave a seam at the rounded ends. */
+.jam-progress-summary:hover .jam-progress-track {
+  filter: drop-shadow(0 0 2px alpha(@window_fg_color, .10));
 }
 .jam-progress-track trough { min-width: 0; }
 .jam-progress-track trough { background: alpha(currentColor,.20); }
@@ -406,7 +408,12 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop .jam-pane-header button.flat { color: alpha(@window_fg_color, .66); }
 .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
 .jam-desktop .jam-video { background: black; }
-.jam-preview-modes button { min-width: 0; min-height: 24px; padding: 2px 6px; font-size: 11px; }
+.jam-preview-modes { background: alpha(@window_fg_color, .08); border-radius: 5px; }
+.jam-preview-modes button {
+  min-width: 62px; min-height: 20px; padding: 0 6px; border-radius: 5px;
+  font: 500 11px sans-serif; background: transparent; box-shadow: none;
+}
+.jam-preview-modes button:hover { background: alpha(@window_fg_color, .06); }
 .jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }
 
 .jam-desktop button.jam-upgrade-chip {

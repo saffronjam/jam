@@ -1,0 +1,5 @@
+title = "Task progress on hover"
+actions = ["layout single", "agents working", "progress", "hover progress"]
+theme = "warm"
+motion = "Active agent indicators rotate in the sidebar, tab and pane headers."
+note = "Check that the track has a subtle glow and clean rounded ends."

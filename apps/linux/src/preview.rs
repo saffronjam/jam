@@ -907,7 +907,7 @@ impl Drawer {
                 if let Some((label, rendered, unavailable)) = modes {
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
                     picker.set_homogeneous(true);
-                    picker.add_css_class("linked");
+                    picker.set_valign(gtk::Align::Center);
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
                     picker.update_property(&[gtk::accessible::Property::Label(label)]);
