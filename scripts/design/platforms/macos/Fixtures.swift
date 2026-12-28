@@ -97,9 +97,10 @@ private enum OfflineReplies {
       s.workspaces[0].coordinator = nil
       s.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
       s.availableAgents[""] = ["claude", "codex"]
-    case "settings":
+    case "settings", "debug":
       s.config = referenceConfig
       s.showSettings = true
+    case "filter-dialogs", "collapse-panel", "scroll-panel": break  // Initial debug panel state.
     case "integrations": s.showAgentIntegrations = true
     case "palette":
       s.config = referenceConfig
@@ -195,6 +196,12 @@ private enum OfflineReplies {
         throw DesignError("Missing worktree")
       }
       s.regrouping = WorktreeMove(w, workspaces: s.workspaces)
+    case "confirm" where arg == "batch":
+      guard let project = s.workspaces.first,
+        let batch = s.workspaceBatch(["worktree", project.id, remote + "|docs"])
+      else { throw DesignError("Missing workspace selection") }
+      s.removalConfirmation = WorkspaceRemovalConfirmation(
+        workspace: project, target: .workspace(.close(group: false)), batch: batch)
     case "confirm":
       let target: WorkspaceRemovalConfirmation.Target
       switch arg {

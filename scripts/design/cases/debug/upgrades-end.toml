@@ -1,0 +1,3 @@
+title = "UI debug mode / Upgrade recovery states"
+actions = ["debug Upgrades", "scroll-panel"]
+motion = "The sample agent activity indicators rotate in the workspace."

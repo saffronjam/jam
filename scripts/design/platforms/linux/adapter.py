@@ -108,6 +108,10 @@ class Adapter:
 def reference_case(case, revision=None):
     """Describe native GTK surfaces and the Linux source of a shared catalog case."""
     legacy = revision == RELEASE["commit"]
+    # The original release and the last saved GTK reference opened a sign-in popover.
+    if case["id"] == "usage.keychain" and not legacy and revision != "bdb0978f0742c4c8fe5eb9104f489624e4d02a62":
+        return dict(case, title="Usage / login required", popover=False,
+                    note="Show the login warning beside the account and keep cached meters visible. The row opens no popover.")
     notes = {
         "menus.empty-sidebar": ("On Linux the workspace group heading offers the New Workspace context menu." if legacy else "Create or open a workspace from the group context menu."),
     }

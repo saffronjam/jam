@@ -32,6 +32,13 @@
 +    installed = ["claude", "codex"]
    }
    func stopWatching() {
+@@ -144,5 +144,5 @@
+   @StateObject private var draft: SettingsDraft
+   @State private var debugMode = false
+-  @State private var previewOpen = false
++  @State private var previewOpen = DesignCapture.value("debug") != nil
+   @State private var section = "General"
+   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 --- a/Commands.swift
 +++ b/Commands.swift
 @@ -348,7 +348,7 @@
@@ -149,3 +156,24 @@
    private var lastLaunch = Date.distantPast
    var onServerActionRequired: ((String) -> Void)?
    private let engine: ([String: Any]) throws -> Data
+--- a/UIDebugPreview.swift
++++ b/UIDebugPreview.swift
+@@ -613,7 +613,7 @@
+   let confirm: () -> Void
+   let reset: () -> Void
+-  @State private var section = "Worktrees"
+-  @State private var query = ""
+-  @State private var manuallyCollapsed = false
++  @State private var section = DesignCapture.value("debug") ?? "Worktrees"
++  @State private var query = DesignCapture.value("filter-dialogs") ?? ""
++  @State private var manuallyCollapsed = DesignCapture.scene.actions.contains("collapse-panel")
+   @State private var expandedInTightSpace = false
+   @State private var placement: PanelPlacement?
+@@ -686,5 +686,6 @@
+             .padding(.horizontal, 4)
+             .frame(maxWidth: .infinity)
+-        }.toggleStyle(.switch).controlSize(.small).transition(.opacity)
++        }.defaultScrollAnchor(DesignCapture.scene.actions.contains("scroll-panel") ? .bottom : .top)
++          .toggleStyle(.switch).controlSize(.small).transition(.opacity)
+       }
+     }

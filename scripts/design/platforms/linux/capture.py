@@ -150,7 +150,30 @@ class Controls:
 def operate(ui, case):
     for action in case["actions"]:
         verb, _, arg = action.partition(" ")
-        if verb == "menu":
+        if verb == "debug":
+            ui.element("UI debug mode")
+            ui.click_at(*ui.center(ui.element(arg, role="page tab")))
+            witness = {"Worktrees": "Lines added", "Panes": "Split pane", "Window": "Sidebar width",
+                       "Dialogs": "Dismiss dialog", "Upgrades": "Download %"}[arg]
+            ui.element(witness)
+            ui.move(1, 1)
+        elif verb == "filter-dialogs":
+            ui.element("", role="entry").queryEditableText().setTextContents(arg)
+            other = "Machines" if arg == "Usage" else "Usage"
+            wait_for(lambda: not ui.find(other, role="label"), "filtered dialogs")
+            ui.element(arg, role="label")
+        elif verb == "scroll-panel":
+            tab = ui.element("Dialogs" if "debug Dialogs" in case["actions"] else "Upgrades", role="page tab")
+            x, y = ui.center(tab)
+            ui.move(x, y + 100 * SCALE)
+            for _ in range(24):
+                ui.button(5, True)
+                ui.button(5, False)
+            ui.move(1, 1)
+        elif verb == "collapse-panel":
+            ui.click("Collapse controls", role="button")
+            ui.element("Expand controls")
+        elif verb == "menu":
             names = dict(jam="jam", link="Preview", tab="Development", worktree="terminal-search",
                          coordinator="Coordinator", machine="Local", background="Local")
             name = names[arg]
@@ -182,6 +205,10 @@ def operate(ui, case):
             ui.type(arg)
         elif verb == "warning-details":
             ui.click("Details")
+        elif verb == "usage" and arg == "keychain":
+            ui.element("Login required")
+            if ui.find("Show Claude usage details"):
+                raise RuntimeError("Signed-out usage should be a static row")
         elif verb == "usage":
             ui.click("Show " + ("Codex" if arg == "codex" else "Claude") + " usage details")
             ui.element("Done")
@@ -192,6 +219,9 @@ def operate(ui, case):
             ui.element("Upgrade and Restart", sensitive=True)
             ui.click("Upgrade and Restart")
             ui.element("Installing the update and restarting Jam…")
+        elif verb == "upgrade" and arg == "staging":
+            bar = ui.element("Update download", role="progress bar")
+            wait_for(lambda: abs(bar.queryValue().currentValue - .42) < .001, "42% download")
         elif verb == "preview" and arg in ("expanded", "diff", "actual-size", "raw"):
             name = {"expanded": "Expand preview", "diff": "Show Git changes", "actual-size": "100%", "raw": "Raw"}[arg]
             ui.element(name, sensitive=True)

@@ -1,0 +1,4 @@
+title = "Close multiple workspaces"
+actions = ["confirm batch"]
+sheet = true
+note = "Check that the machine names line up with the workspace names and each path stays with its workspace."

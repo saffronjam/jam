@@ -85,6 +85,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
             .split_once(' ')
             .unwrap_or((action.as_str().unwrap(), ""));
         match op {
+                "debug" => crate::ui_debug::open(&d.pages, || {}),
                 "remote" if matches!(arg, "offline" | "connecting") => d.select_machine("build"),
                 "remote" if arg == "add" => d.command("add_remote"),
                 "remote" if arg == "edit" => crate::machines::editor(d, Some(&d.sidebar.remotes.borrow()["build"])),
@@ -103,6 +104,12 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 "confirm" => match arg {
                     "coordinator" => d.confirm_coordinator_close(owner.as_ref().unwrap(), scene["coord"].as_str().unwrap()),
                     "close" => d.command("close_workspace"),
+                    "batch" => {
+                        let targets = d.layout.borrow().workspaces.iter()
+                            .filter(|w| w.id == ws || w.id == "worktree" || w.id == "build|docs")
+                            .cloned().collect();
+                        crate::removal::confirm_batch(d, crate::sidebar::Batch { targets }, false);
+                    }
                     "delete" | "force" => crate::removal::delete(d, "worktree", arg == "force"),
                     _ => panic!("Unknown confirmation {arg}"),
                 },
@@ -139,6 +146,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 // The driver operates these controls after layout, or supplies their data before launch.
                 "layout" | "tabs" | "agents" | "stopped" | "progress" | "links" | "usage" | "tint"
                 | "menu" | "submenu" | "popover" | "rename-link" | "rename-tab" | "rename-workspace"
+                | "filter-dialogs" | "scroll-panel" | "collapse-panel"
                 | "tab-drag" | "pane-drag" | "warning-details" | "reset-confirm" | "coordinator-available" | "ssh" => {}
                 _ => panic!("Unhandled design action {op} {arg}"),
             }
