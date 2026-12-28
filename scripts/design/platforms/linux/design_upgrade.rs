@@ -49,7 +49,7 @@ impl Updates {
         }));
         self.refresh();
         if mode != "available" {
-            self.prepare(desktop.view.upcast_ref());
+            self.prepare();
         }
     }
 }

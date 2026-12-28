@@ -145,15 +145,7 @@ struct UIDebugPreview: View {
           }
           Spacer(minLength: 0)
           if options.stage == "Available" {
-            Button {
-              debug.upgrade("Downloading")
-            } label: {
-              ViewThatFits(in: .horizontal) {
-                Text("Upgrade available").fixedSize()
-                Image(systemName: "arrow.down.circle")
-              }
-            }.accessibilityLabel("Upgrade available")
-              .padding(5).overlay(Capsule().stroke(.orange.opacity(0.7)))
+            UpgradeButton { debug.upgrade("Downloading") }
           }
           Button("Exit UI Debug", action: close).fixedSize()
           Button {

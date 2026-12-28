@@ -93,7 +93,7 @@ struct AppUpgradeStateTests {
       "Automatic retries must not repeat notifications")
     assert(
       requirements.observe(endpoint: "build", minimum: "0.0.3", manual: true),
-      "Explicit reconnect can expose a skipped update")
+      "Explicit reconnect repeats the requirement check")
     assert(requirements.observe(endpoint: "other", minimum: "0.0.10", manual: false))
     assert(requirements.minimum == "0.0.10")
     assert(requirements.observe(endpoint: "build", minimum: "0.0.4", manual: false))
@@ -112,31 +112,25 @@ struct AppUpgradeStateTests {
     state.succeeded(AppUpgradeCheck(current: "0.0.2", available: true, release: release), at: 100)
     assert(!state.isDue(at: 86_499, automatic: true))
     assert(state.isDue(at: 86_500, automatic: true))
-    assert(state.visibleRelease(manual: false) == release)
-    assert(state.visibleRelease(manual: true, current: "0.0.3") == nil)
-    assert(state.visibleRelease(manual: false, current: "0.0.4") == nil)
-    assert(state.visibleRelease(manual: false, current: "0.0.2") == release)
-    state.skip("0.0.3")
-    assert(state.visibleRelease(manual: false) == nil)
-    assert(state.visibleRelease(manual: true) == release, "Manual checks expose skipped releases")
+    assert(state.visibleRelease() == release)
+    assert(state.visibleRelease(current: "0.0.3") == nil)
+    assert(state.visibleRelease(current: "0.0.4") == nil)
+    assert(state.visibleRelease(current: "0.0.2") == release)
+    let data = try JSONEncoder().encode(state)
+    var legacy = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    legacy["skippedVersion"] = release.version
     let persisted = try JSONDecoder().decode(
-      AppUpgradeSchedule.self, from: JSONEncoder().encode(state))
-    assert(persisted.skippedVersion == "0.0.3" && persisted.visibleRelease(manual: false) == nil)
-    let older = AppRelease(
-      schema: 1, version: "0.0.2", protocol: "jam/test", minMacOS: "14.0", assets: [])
-    state.succeeded(AppUpgradeCheck(current: "0.0.1", available: true, release: older), at: 150)
-    assert(
-      state.visibleRelease(manual: false) == nil,
-      "An older latest-release response must not bypass a newer skip")
-    assert(state.visibleRelease(manual: true) == older)
+      AppUpgradeSchedule.self, from: JSONSerialization.data(withJSONObject: legacy))
+    assert(persisted.visibleRelease() == release, "Old skip preferences must not hide an update")
+    assert(persisted.nextCheck == state.nextCheck)
     let newer = AppRelease(
       schema: 1, version: "0.0.4", protocol: "jam/test", minMacOS: "14.0", assets: [])
     state.succeeded(AppUpgradeCheck(current: "0.0.2", available: true, release: newer), at: 200)
-    assert(state.visibleRelease(manual: false) == newer)
+    assert(state.visibleRelease() == newer)
     state.failed(at: 300)
     assert(!state.isDue(at: 1_199, automatic: true) && state.isDue(at: 1_200, automatic: true))
     assert(
-      state.visibleRelease(manual: false) == newer,
+      state.visibleRelease() == newer,
       "Failure retains the last authenticated candidate")
     state.failed(at: 400)
     assert(state.nextCheck == 2_200)
@@ -145,7 +139,7 @@ struct AppUpgradeStateTests {
     state.succeeded(AppUpgradeCheck(current: "0.0.4", available: false, release: nil), at: 600)
     assert(state.failures == 0 && state.release == nil && state.lastSuccess == 600)
     print(
-      "App upgrade scheduling passed: daily checks, bounded retries, cached candidates, exact-version skips, manual override, and persisted state."
+      "App upgrade scheduling passed: daily checks, bounded retries, cached candidates and legacy state."
     )
   }
 }

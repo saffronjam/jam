@@ -83,24 +83,38 @@ struct WorkspaceRemovalSheet: View {
   @ObservedObject var store: Store
   let request: WorkspaceRemovalConfirmation
   let respond: (Bool) -> Void
+
+  private func workspaceDetails(_ workspaces: [Workspace]) -> some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text(
+        request.deleting
+          ? "Running terminals will stop and checkout files will be deleted. Branches are preserved."
+          : "Running terminals will stop. Files and branches will be preserved."
+      ).fixedSize(horizontal: false, vertical: true)
+      ScrollView {
+        Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 10) {
+          ForEach(workspaces) { workspace in
+            let endpoint = WorkspaceSelection.endpoint(of: workspace.id)
+            let machine = store.remotes.first(where: { $0.id == endpoint })?.name ?? "Local"
+            GridRow {
+              Text(machine).foregroundStyle(.secondary)
+              VStack(alignment: .leading, spacing: 2) {
+                Text(workspace.name).fontWeight(.semibold)
+                Text(workspace.path).font(.caption).foregroundStyle(.secondary)
+              }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
+        }.textSelection(.enabled)
+      }.frame(maxHeight: 280).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text(request.title).font(.headline)
+      Text(request.title).font(.title3.weight(.semibold))
+        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
       if let batch = request.batch {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 6) {
-            ForEach(batch.members) { member in
-              let endpoint = WorkspaceSelection.endpoint(of: member.id)
-              let machine = store.remotes.first(where: { $0.id == endpoint })?.name ?? "Local"
-              Text("\(machine) · \(member.name)").fontWeight(.medium)
-              Text(member.path).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-          }.frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(height: min(CGFloat(batch.members.count * 50), 230))
-        Text(
-          request.deleting
-            ? "Running terminals will stop and checkout files will be deleted. Branches are preserved."
-            : "Running terminals will stop. Checkout files and branches will be preserved.")
+        workspaceDetails(batch.members)
       } else {
         switch request.target {
         case .coordinator:
@@ -109,12 +123,7 @@ struct WorkspaceRemovalSheet: View {
           let affected =
             [request.workspace]
             + (group ? store.workspaces.filter { $0.parent == request.workspace.id } : [])
-          ScrollView {
-            VStack(alignment: .leading, spacing: 4) {
-              ForEach(affected) { Text($0.name).textSelection(.enabled) }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-          }.frame(height: min(CGFloat(affected.count * 22), 176))
-          Text("Running terminals will stop. Checkout files and branches will be preserved.")
+          workspaceDetails(affected)
         case .workspace(.delete(let force)):
           Text(request.workspace.path).textSelection(.enabled)
           Text("This stops its terminals and deletes checkout files. Branches are preserved.")
@@ -130,7 +139,7 @@ struct WorkspaceRemovalSheet: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .padding(24).frame(width: 440)
+    .padding(20).frame(width: 484)
     .onExitCommand { respond(false) }
   }
 }

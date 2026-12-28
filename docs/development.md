@@ -43,7 +43,7 @@ Use the chevron to collapse it or **Reset** to restore the sample values.
 
 - **Worktrees** lets you select a project, worktree, coordinator or remote checkout. Click any online workspace in the sidebar. If the active machine goes offline, its status replaces the panes until it reconnects.
 - **Panes** controls agent activity, progress, preview links and splits. Choose a running state to show progress and links.
-- **Window** adjusts sidebar width, server status and agent usage. Click a usage card or remote machine for details. Right-click a machine for server actions.
+- **Window** adjusts sidebar width, server status and agent usage. Click a signed-in usage card or remote machine for details. Right-click a machine for server actions.
 - **Dialogs** lets you filter and open samples. Choose a settings state to jump to the relevant page, or click the gear to edit a disposable draft. The reset examples show success, an already-used credit and failure in the confirmation button.
 - **Upgrades** shows the update check, download, verification, restart confirmation and recovery states. **Applying** combines installation and restart. **Complete** shows the new version in a toast.
 

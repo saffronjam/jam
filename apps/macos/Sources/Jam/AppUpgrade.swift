@@ -81,8 +81,9 @@ final class AppUpgradeController: ObservableObject {
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
   }
   var settingsRelease: AppRelease? {
-    guard let release = available ?? schedule.visibleRelease(manual: true, current: currentVersion)
-    else { return nil }
+    guard let release = available ?? schedule.visibleRelease(current: currentVersion) else {
+      return nil
+    }
     guard let minimum = requiredMinimum else { return release }
     return AppUpgradeRequirement.satisfies(release.version, minimum: minimum) ? release : nil
   }
@@ -131,8 +132,7 @@ final class AppUpgradeController: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
           guard let self else { return }
           if self.automatic && self.requiredMinimum == nil {
-            self.available = self.schedule.visibleRelease(
-              manual: false, current: self.currentVersion)
+            self.available = self.schedule.visibleRelease(current: self.currentVersion)
           }
           self.tick()
         }
@@ -172,7 +172,7 @@ final class AppUpgradeController: ObservableObject {
       requirementError = false
     }
     guard managed else { return }
-    let candidate = schedule.visibleRelease(manual: false, current: currentVersion)
+    let candidate = schedule.visibleRelease(current: currentVersion)
     available = candidate.flatMap { release in
       guard let minimum = requiredMinimum else { return release }
       return AppUpgradeRequirement.satisfies(release.version, minimum: minimum) ? release : nil
@@ -227,17 +227,12 @@ final class AppUpgradeController: ObservableObject {
             self.requirementError = false
           }
           self.schedule.succeeded(value, at: Date().timeIntervalSince1970)
-          self.available = self.schedule.visibleRelease(
-            manual: manualPresentation, current: self.currentVersion)
+          self.available = self.schedule.visibleRelease(current: self.currentVersion)
           if !self.managed {
             self.available = nil
           }
           if let minimum = self.requiredMinimum {
-            let skippedSatisfiesRequirement =
-              self.schedule.skippedVersion.map {
-                AppUpgradeRequirement.satisfies($0, minimum: minimum)
-              } ?? false
-            let notify = manualPresentation || (requirement && !skippedSatisfiesRequirement)
+            let notify = manualPresentation || requirement
             if let release = value.release, value.available,
               AppUpgradeRequirement.satisfies(release.version, minimum: minimum)
             {
@@ -265,13 +260,7 @@ final class AppUpgradeController: ObservableObject {
           }
         case .failure(let failure):
           self.schedule.failed(at: Date().timeIntervalSince1970)
-          let skippedRequirement =
-            self.requiredMinimum.map { minimum in
-              self.schedule.skippedVersion.map {
-                AppUpgradeRequirement.satisfies($0, minimum: minimum)
-              } ?? false
-            } ?? false
-          if manualPresentation || (requirement && !skippedRequirement) {
+          if manualPresentation || requirement {
             self.requirementError = self.requiredMinimum != nil
             if let settingsFeedback {
               JamLog.warning("Could not check for updates", details: failure.localizedDescription)
@@ -286,12 +275,6 @@ final class AppUpgradeController: ObservableObject {
         self.persist()
       }
     }
-  }
-  func skip() {
-    guard let available else { return }
-    schedule.skip(available.version)
-    persist()
-    self.available = nil
   }
   func prepare() {
     if let interrupted = pendingRecoveries.first {
@@ -558,43 +541,42 @@ struct UpgradeNoticeToast: View {
   }
 }
 
-struct UpgradeAvailableChip: View {
-  @ObservedObject var controller: AppUpgradeController
+struct UpgradeButton: View {
+  let action: () -> Void
 
   var body: some View {
-    if controller.managed, let release = controller.available, !controller.showSheet {
-      HStack(spacing: 0) {
-        Button(action: controller.prepare) {
-          Text("Upgrade available")
-            .font(.caption.weight(.medium))
-            .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
-            .foregroundStyle(.primary)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Install \(release.version)")
-        .accessibilityHint("Install \(release.version)")
-        Menu {
-          Button("Skip This Version", action: controller.skip)
-        } label: {
-          Image(systemName: "chevron.down").font(.caption2).padding(.trailing, 6)
-        }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden)
-        .accessibilityLabel("Upgrade options")
+    Button(action: action) {
+      ViewThatFits(in: .horizontal) {
+        Text("Upgrade available").fixedSize()
+        Image(systemName: "arrow.down.circle")
       }
-      .fixedSize()
-      .background(Color.yellow.opacity(0.08), in: Capsule())
-      .overlay(Capsule().strokeBorder(Color.yellow.opacity(0.8), lineWidth: 1))
-      .disabled(controller.busy)
-      .jamContextMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        let skip = SidebarMenuItem(title: "Skip This Version", action: controller.skip)
-        skip.isEnabled = !controller.busy
-        menu.addItem(skip)
-        return menu
+      .font(.caption.weight(.semibold))
+      .foregroundStyle(.white)
+      .padding(.horizontal, 10).padding(.vertical, 4)
+      .background(Color(red: 0.11, green: 0.44, blue: 0.85), in: Capsule())
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Upgrade available")
+  }
+}
+
+struct UpgradeAvailableChip: View {
+  @ObservedObject var controller: AppUpgradeController
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let visible = controller.managed && controller.available != nil && !controller.showSheet
+    HStack(spacing: 0) {
+      if visible, let release = controller.available {
+        UpgradeButton(action: controller.prepare)
+          .fixedSize()
+          .help("Install \(release.version)")
+          .accessibilityHint("Install \(release.version)")
+          .disabled(controller.busy)
       }
     }
+    .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: visible)
   }
 }
 
@@ -651,6 +633,35 @@ struct AppUpgradeOverlay: View {
       }
   }
 }
+struct UpgradeDownloadBar: View {
+  let percent: Int
+
+  var body: some View {
+    VStack(spacing: 8) {
+      Text("Downloading and verifying the update…").font(.callout)
+      ProgressView(value: Double(percent), total: 100)
+        .progressViewStyle(.linear).tint(.primary)
+        .accessibilityLabel("Update download")
+      Text(percent == 100 ? "Verifying the update…" : "\(percent)%")
+        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+    }.padding(.vertical, 8)
+  }
+}
+
+private struct UpgradeDownload: View {
+  @State private var percent = 0
+
+  var body: some View {
+    UpgradeDownloadBar(percent: percent)
+      .task {
+        while !Task.isCancelled {
+          do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+          percent = Int(jam_upgrade_download_percent())
+        }
+      }
+  }
+}
+
 struct UpgradeProgress: View {
   let message: String
   var body: some View {
@@ -759,7 +770,7 @@ struct AppUpgradeSheet: View {
       if failed {
         UpgradeFailure(error: controller.error)
       } else if controller.phase == .staging {
-        UpgradeProgress(message: "Downloading and verifying the update…")
+        UpgradeDownload()
       } else if applying {
         UpgradeProgress(message: "Installing the update and restarting Jam…")
         if !controller.error.isEmpty { ErrorNotice(message: controller.error) }

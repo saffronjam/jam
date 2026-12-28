@@ -134,6 +134,26 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
     }
 }
 
+pub(super) fn download_bar(percent: u8) -> gtk::ProgressBar {
+    let bar = gtk::ProgressBar::builder()
+        .show_text(true)
+        .css_classes(["jam-upgrade-download"])
+        .valign(gtk::Align::Center)
+        .vexpand(true)
+        .build();
+    bar.update_property(&[gtk::accessible::Property::Label("Update download")]);
+    set_download_percent(&bar, percent);
+    bar
+}
+
+fn set_download_percent(bar: &gtk::ProgressBar, percent: u8) {
+    let fraction = f64::from(percent) / 100.;
+    if bar.fraction() != fraction {
+        bar.set_fraction(fraction);
+        bar.set_text((percent == 100).then_some("Verifying the update…"));
+    }
+}
+
 pub(super) fn upgrade_spinner() -> gtk::Spinner {
     gtk::Spinner::builder()
         .spinning(true)
@@ -152,15 +172,13 @@ struct Settings {
 }
 
 pub struct Updates {
-    pub view: gtk::Box,
+    pub view: gtk::Revealer,
     chip: gtk::Button,
-    options: gtk::MenuButton,
     managed: bool,
     automatic: Cell<bool>,
     checking: Cell<bool>,
     release: RefCell<Option<Release>>,
     required: RefCell<std::collections::BTreeMap<String, String>>,
-    skipped: RefCell<String>,
     message: RefCell<String>,
     recovery: RefCell<Option<crash_recovery::Pending>>,
     dialog: RefCell<Option<adw::Dialog>>,
@@ -217,13 +235,7 @@ pub(super) fn failure_body(error: &str) -> gtk::Label {
 
 fn failed(dialog: &adw::Dialog, body: &gtk::Box, button: &gtk::Button, error: &str) {
     dialog.set_title(FAILED_TITLE);
-    let scroll = gtk::ScrolledWindow::builder()
-        .hscrollbar_policy(gtk::PolicyType::Never)
-        .propagate_natural_height(true)
-        .max_content_height(260)
-        .child(&failure_body(error))
-        .build();
-    body.append(&scroll);
+    body.append(&failure_body(error));
     button.set_label("Retry");
     button.set_sensitive(true);
 }
@@ -273,36 +285,32 @@ pub(super) fn consent<'a>(
     }
 }
 
+pub(super) fn upgrade_chip() -> gtk::Button {
+    gtk::Button::builder()
+        .label("Upgrade available")
+        .css_classes(["jam-upgrade-chip"])
+        .valign(gtk::Align::Center)
+        .focus_on_click(false)
+        .build()
+}
+
 impl Updates {
     pub fn new() -> Rc<Self> {
-        let view = gtk::Box::new(Orientation::Horizontal, 0);
-        view.add_css_class("jam-upgrade-chip");
-        let chip = gtk::Button::with_label("Upgrade available");
-        let options = gtk::MenuButton::builder()
-            .icon_name("pan-down-symbolic")
-            .tooltip_text("Upgrade options")
+        let chip = upgrade_chip();
+        let view = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideLeft)
+            .transition_duration(200)
+            .child(&chip)
             .build();
-        options.update_property(&[gtk::accessible::Property::Label("Upgrade options")]);
-        let popover = gtk::Popover::builder()
-            .accessible_role(gtk::AccessibleRole::Menu)
-            .build();
-        let skip = crate::menu::option_button("Skip This Version");
-        popover.set_child(Some(&skip));
-        options.set_popover(Some(&popover));
-        view.append(&chip);
-        view.append(&options);
-        view.set_visible(false);
         let this = Rc::new(Self {
             view,
             chip,
-            options,
             managed: upgrade::appimage::current().is_some()
                 || upgrade::managed_installation().is_ok(),
             automatic: Cell::new(true),
             checking: Default::default(),
             release: Default::default(),
             required: Default::default(),
-            skipped: RefCell::new(read_preference("skipped-upgrade-version")),
             message: Default::default(),
             recovery: Default::default(),
             dialog: Default::default(),
@@ -313,28 +321,6 @@ impl Updates {
             #[weak]
             this,
             move |_| this.prepare()
-        ));
-        skip.connect_clicked(glib::clone!(
-            #[weak]
-            this,
-            #[weak]
-            popover,
-            move |_| {
-                popover.popdown();
-                if let Some(release) = this.release.borrow().as_ref() {
-                    match save_preference("skipped-upgrade-version", &release.version) {
-                        Ok(()) => {
-                            this.skipped.replace(release.version.clone());
-                        }
-                        Err(e) => {
-                            if let Some(desktop) = this.desktop.borrow().upgrade() {
-                                desktop.error(&e.to_string());
-                            }
-                        }
-                    }
-                }
-                this.refresh();
-            }
         ));
         this
     }
@@ -475,14 +461,8 @@ impl Updates {
     }
     fn refresh(&self) {
         let release = self.release.borrow();
-        let show = self.managed
-            && self.dialog.borrow().is_none()
-            && release.as_ref().is_some_and(|r| {
-                self.skipped.borrow().as_str() != r.version || !self.required.borrow().is_empty()
-            });
-        self.chip.set_visible(show);
-        self.options.set_visible(show);
-        self.view.set_visible(show);
+        let show = self.managed && self.dialog.borrow().is_none() && release.is_some();
+        self.view.set_reveal_child(show);
         if let Some(rows) = self.settings.borrow().as_ref() {
             let row = &rows.row;
             if self.checking.get() {
@@ -558,28 +538,16 @@ impl Updates {
             d.present(Some(parent));
             return None;
         }
+        let (content, heading, body, buttons) = crate::removal::sheet_layout();
         let d = adw::Dialog::builder()
             .title(title)
-            .content_width(500)
+            .content_width(crate::removal::SHEET_WIDTH)
+            .css_classes(["jam-confirmation"])
+            .child(&content)
             .build();
-        let view = adw::ToolbarView::new();
-        let header = adw::HeaderBar::new();
-        header.set_show_end_title_buttons(false);
-        header.set_show_start_title_buttons(false);
-        view.add_top_bar(&header);
-        let box_ = gtk::Box::new(Orientation::Vertical, 12);
-        for setter in [
-            gtk::Box::set_margin_start,
-            gtk::Box::set_margin_end,
-            gtk::Box::set_margin_top,
-            gtk::Box::set_margin_bottom,
-        ] {
-            setter(&box_, 18);
-        }
-        let body = gtk::Box::new(Orientation::Vertical, 6);
-        box_.append(&body);
-        let buttons = gtk::Box::new(Orientation::Horizontal, 8);
-        buttons.set_halign(gtk::Align::End);
+        d.bind_property("title", &heading, "label")
+            .sync_create()
+            .build();
         let cancel = gtk::Button::with_label("Cancel");
         d.bind_property("can-close", &cancel, "sensitive")
             .sync_create()
@@ -588,9 +556,6 @@ impl Updates {
         confirm.add_css_class("suggested-action");
         buttons.append(&cancel);
         buttons.append(&confirm);
-        box_.append(&buttons);
-        view.set_content(Some(&box_));
-        d.set_child(Some(&view));
         cancel.connect_clicked(glib::clone!(
             #[weak]
             d,
@@ -644,18 +609,26 @@ impl Updates {
                 while let Some(child) = body.first_child() {
                     body.remove(&child);
                 }
-                let spinner = upgrade_spinner();
-                body.append(&spinner);
+                let bar = download_bar(0);
+                body.append(&bar);
                 glib::spawn_future_local(glib::clone!(
                     #[strong]
                     prepared,
                     async move {
+                        let progress = glib::timeout_add_local(Duration::from_millis(100), {
+                            let bar = bar.clone();
+                            move || {
+                                set_download_percent(&bar, upgrade::download_percent());
+                                glib::ControlFlow::Continue
+                            }
+                        });
                         let result =
                             gio::spawn_blocking(move || Prepared::download(&release)).await;
+                        progress.remove();
                         if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
                             return;
                         }
-                        body.remove(&spinner);
+                        body.remove(&bar);
                         match result {
                             Ok(Ok(update)) => {
                                 dialog.set_title(READY_TITLE);
@@ -898,6 +871,24 @@ mod tests {
                 .contains("signed release")
         );
         assert_eq!(completed("0.0.19"), "Upgraded to 0.0.19");
+    }
+
+    #[gtk::test]
+    fn upgrade_offer_has_one_action_and_reports_transfer_then_verification() {
+        adw::init().unwrap();
+        let chip = upgrade_chip();
+        assert_eq!(chip.label().as_deref(), Some("Upgrade available"));
+        assert!(!chip.gets_focus_on_click());
+        assert!(chip.is_focusable());
+
+        let bar = download_bar(42);
+        assert_eq!(bar.fraction(), 0.42);
+        assert!(bar.shows_text());
+        set_download_percent(&bar, 100);
+        assert_eq!(bar.text().as_deref(), Some("Verifying the update…"));
+        set_download_percent(&bar, 0);
+        assert_eq!(bar.fraction(), 0.);
+        assert!(bar.text().is_none());
     }
 
     #[gtk::test]

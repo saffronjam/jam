@@ -65,22 +65,24 @@ impl Sidebar {
         let view = adw::ToolbarView::new();
         let toggle = gtk::ToggleButton::builder()
             .icon_name("sidebar-show-symbolic")
+            .css_classes(["jam-toolbar-icon"])
+            .focus_on_click(false)
             .tooltip_text("Hide Sidebar")
             .build();
 
+        let add_button = |name, action| {
+            let button = crate::window::toolbar_button("list-add-symbolic", name, action);
+            button.add_css_class("jam-sidebar-action");
+            button.add_css_class("jam-sidebar-add");
+            button
+        };
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         heading.set_margin_start(12);
         heading.set_margin_end(6);
         let workspaces = section_label("WORKSPACES");
         workspaces.set_hexpand(true);
         heading.append(&workspaces);
-        let add = gtk::Button::builder()
-            .icon_name("list-add-symbolic")
-            .css_classes(["flat", "jam-sidebar-action", "jam-sidebar-add"])
-            .action_name("win.new_workspace")
-            .build();
-        add.update_property(&[gtk::accessible::Property::Label("New Workspace")]);
-        heading.append(&add);
+        heading.append(&add_button("New Workspace", "win.new_workspace"));
         heading.set_margin_top(6);
         let body = gtk::Box::new(Orientation::Vertical, 4);
         body.append(&heading);
@@ -90,13 +92,7 @@ impl Sidebar {
         let label = section_label("MACHINES");
         label.set_hexpand(true);
         heading.append(&label);
-        let add = gtk::Button::builder()
-            .icon_name("list-add-symbolic")
-            .css_classes(["flat", "jam-sidebar-action", "jam-sidebar-add"])
-            .action_name("win.add_remote")
-            .build();
-        add.update_property(&[gtk::accessible::Property::Label("Add Machine")]);
-        heading.append(&add);
+        heading.append(&add_button("Add Machine", "win.add_remote"));
         heading.set_margin_start(12);
         heading.set_margin_end(6);
         footer.append(&heading);
@@ -806,33 +802,27 @@ impl Sidebar {
                 if let Some(previous) = indicator.parent().and_downcast::<gtk::Overlay>() {
                     previous.remove_overlay(&indicator);
                 }
+                let fallback = if item.coordinator {
+                    "jam-coordinator-symbolic"
+                } else if depth > 0 && !repository {
+                    "jam-branch-symbolic"
+                } else {
+                    "jam-folder-symbolic"
+                };
                 let icon = self
                     .workspace_icons
                     .borrow_mut()
                     .entry(item.id.clone())
                     .or_insert_with(|| {
                         let stack = crate::activity::icon_stack(16);
-                        stack.add_named(
-                            &gtk::Image::builder().pixel_size(14).build(),
-                            Some("symbol"),
-                        );
+                        let symbol = crate::activity::symbol(14, fallback);
+                        symbol.add_css_class("jam-workspace-symbol");
+                        stack.add_named(&symbol, Some("symbol"));
                         let spinner = gtk::Spinner::builder().css_classes(["dim-label"]).build();
                         stack.add_named(&spinner, Some("operation"));
                         stack
                     })
                     .clone();
-                let symbol = icon
-                    .child_by_name("symbol")
-                    .and_downcast::<gtk::Image>()
-                    .unwrap();
-                symbol.add_css_class("jam-workspace-symbol");
-                symbol.set_icon_name(Some(if item.coordinator {
-                    "jam-coordinator-symbolic"
-                } else if depth > 0 && !repository {
-                    "jam-branch-symbolic"
-                } else {
-                    "jam-folder-symbolic"
-                }));
                 if let Some(previous) = icon.parent().and_downcast::<gtk::Box>() {
                     previous.remove(&icon);
                 }
@@ -924,9 +914,9 @@ impl Sidebar {
             .borrow()
             .get(id)
             .and_then(|stack| stack.child_by_name("symbol"))
-            .and_downcast::<gtk::Image>()
+            .and_downcast::<gtk::Stack>()
         {
-            crate::activity::set_symbol(&symbol, provider, "jam-branch-symbolic", false);
+            crate::activity::set_symbol(&symbol, provider, false);
         }
     }
 

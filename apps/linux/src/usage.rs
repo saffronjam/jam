@@ -28,12 +28,12 @@ pub struct Usage {
 }
 
 struct OpenDetails {
+    provider: Provider,
     endpoint: String,
     profile_key: String,
     account: Option<String>,
     account_label: Option<String>,
     offline: bool,
-    login_required: bool,
     popover: glib::WeakRef<gtk::Popover>,
     meters: Meters,
     notes: gtk::Box,
@@ -45,47 +45,41 @@ struct Card {
     meters: Meters,
     error: gtk::Label,
     login: gtk::Box,
+    interactive: bool,
 }
 
 impl Card {
-    fn matches(&self, src: &Source) -> bool {
+    fn matches(&self, src: &Source, interactive: bool) -> bool {
         let previous = self.source.borrow();
         previous.endpoint == src.endpoint
             && previous.report.profile_key == src.report.profile_key
             && previous.report.account_key == src.report.account_key
             && previous.report.account_label == src.report.account_label
-            && (previous.report.display_error() == Some(LOGIN_REQUIRED))
-                == (src.report.display_error() == Some(LOGIN_REQUIRED))
-            && has_details(&previous.report) == has_details(&src.report)
+            && self.interactive == interactive
     }
 
     fn update(&self, src: &Source, endpoint: &str) {
         self.meters.update(&src.report);
-        let message = src.report.display_error().filter(|s| *s != RATE_LIMITED);
-        let login = message == Some(LOGIN_REQUIRED);
-        self.meters
-            .view
-            .set_visible(!login || !src.report.windows.is_empty());
-        let needs_login = src.login_required_on.contains(endpoint);
-        self.login.set_visible(needs_login);
-        if login && needs_login && src.endpoint == endpoint {
-            self.error.set_label(&format!(
-                "Sign in to {} on {} to refresh usage.",
-                provider_name(src.report.provider),
-                src.machine
-            ));
-            self.error.set_visible(true);
-        } else {
-            self.error.set_label(message.unwrap_or_default());
-            self.error.set_visible(message.is_some() && !login);
-        }
+        self.login
+            .set_visible(src.login_required_on.contains(endpoint));
+        let message = src
+            .report
+            .display_error()
+            .filter(|s| !matches!(*s, LOGIN_REQUIRED | RATE_LIMITED));
+        self.error.set_label(message.unwrap_or_default());
+        self.error.set_visible(message.is_some());
         self.source.replace(src.clone());
     }
 }
 
-fn has_details(report: &Report) -> bool {
+fn has_details(source: &Source, endpoint: &str) -> bool {
+    // A shared account can get its meters from a different, signed-in machine.
+    if source.login_required_on.contains(endpoint) {
+        return false;
+    }
+    let report = &source.report;
     match report.display_error() {
-        Some(LOGIN_REQUIRED) => true,
+        Some(LOGIN_REQUIRED) => false,
         Some(RATE_LIMITED) => {
             report.account_key.is_some() || !report.windows.is_empty() || report.extra.is_some()
         }
@@ -143,37 +137,12 @@ impl Usage {
             return;
         }
         host.offline = offline;
-        if let Some(open) = self.open_details.borrow().as_ref()
-            && open.endpoint == endpoint
-            && let Some(popover) = open.popover.upgrade()
-        {
-            if let Some(report) = host
-                .reports
-                .iter()
-                .find(|r| r.profile_key == open.profile_key)
-                && has_details(report)
-                && report.account_key == open.account
-                && report.account_label == open.account_label
-                && (report.display_error() == Some(LOGIN_REQUIRED)) == open.login_required
-                && offline == open.offline
-            {
-                open.update(report, name);
-            } else {
-                popover.popdown();
-            }
-        }
         drop(hosts);
         self.rebuild();
     }
     pub fn remove(self: &Rc<Self>, endpoint: &str) {
         self.pollers.borrow_mut().remove(endpoint);
         self.hosts.borrow_mut().remove(endpoint);
-        if let Some(open) = self.open_details.borrow().as_ref()
-            && open.endpoint == endpoint
-            && let Some(popover) = open.popover.upgrade()
-        {
-            popover.popdown();
-        }
         self.rebuild();
     }
     pub fn poll_wakeup(&self, endpoint: &str) -> mpsc::Receiver<()> {
@@ -230,9 +199,31 @@ impl Usage {
             self.render();
         }
     }
+    fn sync_details(&self, providers: &[Source]) {
+        let open = self.open_details.borrow();
+        let Some(open) = open.as_ref() else { return };
+        let Some(popover) = open.popover.upgrade() else {
+            return;
+        };
+        if let Some(src) = providers.iter().find(|src| {
+            src.report.provider == open.provider
+                && src.endpoint == open.endpoint
+                && src.report.profile_key == open.profile_key
+                && src.report.account_key == open.account
+                && src.report.account_label == open.account_label
+                && src.offline == open.offline
+                && has_details(src, &self.endpoint.borrow())
+        }) {
+            open.update(&src.report, &src.machine);
+        } else {
+            popover.popdown();
+        }
+    }
+
     fn render(self: &Rc<Self>) {
         let pages = self.pages.borrow();
         if pages.is_empty() {
+            self.sync_details(&[]);
             transition::show(&self.view, false);
             return;
         }
@@ -254,6 +245,7 @@ impl Usage {
             .unwrap_or(0);
         let page = &pages[index];
         self.last_shown.replace(Some(page.id.clone()));
+        self.sync_details(&page.providers);
         let heading = gtk::Box::new(Orientation::Horizontal, 4);
         heading.append(&section_label("USAGE"));
         if pages.len() > 1 {
@@ -300,7 +292,12 @@ impl Usage {
                 transition::show(slide, false);
                 continue;
             };
-            if let Some(card) = card.borrow().as_ref().filter(|card| card.matches(src)) {
+            let interactive = has_details(src, &self.endpoint.borrow());
+            if let Some(card) = card
+                .borrow()
+                .as_ref()
+                .filter(|card| card.matches(src, interactive))
+            {
                 card.update(src, &self.endpoint.borrow());
                 transition::show(slide, true);
                 continue;
@@ -325,7 +322,7 @@ impl Usage {
             error.add_css_class("caption");
             content.append(&error);
             let source = Rc::new(RefCell::new(src.clone()));
-            let widget: gtk::Widget = if has_details(&src.report) {
+            let widget: gtk::Widget = if interactive {
                 let button = named(&format!("Show {provider} usage details"));
                 button.add_css_class("jam-usage-card");
                 button.set_child(Some(&content));
@@ -355,6 +352,7 @@ impl Usage {
                 meters,
                 error,
                 login,
+                interactive,
             };
             next_card.update(src, &self.endpoint.borrow());
             widget.set_margin_top(6);
@@ -495,24 +493,7 @@ fn details_panel(
     });
     body.append(&reset_section);
     resets.append(&gtk::Separator::new(Orientation::Horizontal));
-    if r.display_error() == Some(LOGIN_REQUIRED) {
-        let retry = gtk::Button::with_label("Check again");
-        retry.set_halign(gtk::Align::Start);
-        retry.set_sensitive(!source.offline);
-        let endpoint = source.endpoint.clone();
-        retry.connect_clicked(glib::clone!(
-            #[weak]
-            usage,
-            move |_| {
-                if sample.is_some() {
-                    let _ = usage.view.activate_action("debug.retry_usage", None);
-                } else if let Some(sender) = usage.pollers.borrow_mut().get_mut(&endpoint) {
-                    let _ = sender.try_send(());
-                }
-            }
-        ));
-        resets.append(&retry);
-    } else if r.account_key.is_none() {
+    if r.account_key.is_none() {
         resets.append(&text(
             "Account identity unavailable. Refresh usage after signing in.",
         ));
@@ -552,12 +533,12 @@ fn details_panel(
     panel.append(&gtk::Separator::new(Orientation::Horizontal));
     panel.append(&footer);
     let open = OpenDetails {
+        provider: r.provider,
         endpoint: source.endpoint.clone(),
         profile_key: r.profile_key.clone(),
         account: r.account_key.clone(),
         account_label: r.account_label.clone(),
         offline: source.offline,
-        login_required: r.display_error() == Some(LOGIN_REQUIRED),
         popover: Default::default(),
         meters,
         notes,
@@ -577,7 +558,13 @@ impl Usage {
             .providers
             .iter()
             .find(|(kind, slide, _)| *kind == provider && slide.reveals_child())?;
-        let source = card.borrow().as_ref()?.source.borrow().clone();
+        let card = card.borrow();
+        let source = card
+            .as_ref()
+            .filter(|c| c.interactive)?
+            .source
+            .borrow()
+            .clone();
         let (panel, _, done) = details_panel(self, &source, Some(sample));
         done.set_action_name(Some("debug.dismiss"));
         Some((slide.child()?, panel))
@@ -606,15 +593,6 @@ impl OpenDetails {
         }
         match report.display_error() {
             Some(RATE_LIMITED) => {}
-            Some(LOGIN_REQUIRED) => {
-                lines.push(format!(
-                    "Sign in to {} on {machine}, then check again.",
-                    provider_name(report.provider)
-                ));
-                if !report.windows.is_empty() {
-                    lines.push(format!("Showing last known usage from {machine}."));
-                }
-            }
             Some(error) => lines.push(error.to_owned()),
             None if self.meters.is_empty() => lines.push(
                 if report.checking {
@@ -666,15 +644,17 @@ fn login_warning_switches_with_machine_even_when_meters_do_not_change() {
     report.error = Some(LOGIN_REQUIRED.into());
     report.windows.clear();
     usage.update("", "Local", Some(vec![report.clone()]));
-    let (_, _, card) = usage
+    let (_, slide, card) = usage
         .providers
         .iter()
         .find(|p| p.0 == Provider::Claude)
         .unwrap();
-    let check = |warning| {
+    let check = |warning: bool| {
         let binding = card.borrow();
         let card = binding.as_ref().unwrap();
         assert_eq!(card.login.is_visible(), warning);
+        assert_eq!(slide.child().unwrap().is::<gtk::Button>(), !warning);
+        assert!(!card.error.is_visible());
         assert_eq!(card.source.borrow().endpoint, "studio");
         assert!(!card.meters.is_empty());
     };
@@ -691,7 +671,48 @@ fn login_warning_switches_with_machine_even_when_meters_do_not_change() {
 }
 
 #[gtk::test]
-fn late_remote_login_error_shows_guidance_for_the_selected_machine() {
+fn losing_login_dismisses_open_details_even_with_cached_meters() {
+    adw::init().unwrap();
+    let usage = Usage::new(vec!["codex".into()]);
+    let mut report: Report = serde_json::from_value(serde_json::json!({
+        "provider":"codex", "profile_key":"profile", "active_sessions":1, "checking":false,
+        "account_label":"local@example.invalid",
+        "windows":[{"key":"weekly","label":"7d","percent":25.0}]
+    }))
+    .unwrap();
+    usage.update("", "Local", Some(vec![report.clone()]));
+    let window = gtk::Window::builder().child(&usage.view).build();
+    window.present();
+    glib::MainContext::default()
+        .block_on(glib::timeout_future(std::time::Duration::from_millis(60)));
+    let (_, slide, card) = &usage.providers[0];
+    slide
+        .child()
+        .and_downcast::<gtk::Button>()
+        .unwrap()
+        .emit_clicked();
+    let popover = usage
+        .open_details
+        .borrow()
+        .as_ref()
+        .unwrap()
+        .popover
+        .upgrade()
+        .unwrap();
+    assert!(popover.is_visible());
+    report.error = Some(LOGIN_REQUIRED.into());
+    usage.update("", "Local", Some(vec![report.clone()]));
+    assert!(!popover.is_visible());
+    assert!(!slide.child().unwrap().is::<gtk::Button>());
+    assert!(!card.borrow().as_ref().unwrap().meters.is_empty());
+    report.error = None;
+    usage.update("", "Local", Some(vec![report]));
+    assert!(slide.child().unwrap().is::<gtk::Button>());
+    window.destroy();
+}
+
+#[gtk::test]
+fn late_remote_login_error_shows_only_a_static_warning() {
     adw::init().unwrap();
     let usage = Usage::new(vec!["codex".into()]);
     let mut report: Report = serde_json::from_value(serde_json::json!({
@@ -707,7 +728,7 @@ fn late_remote_login_error_shows_guidance_for_the_selected_machine() {
     report.account_label = Some("remote@example.invalid".into());
     report.windows.clear();
     usage.update("studio", "Studio", Some(vec![report]));
-    let (_, _, card) = usage
+    let (_, slide, card) = usage
         .providers
         .iter()
         .find(|p| p.0 == Provider::Codex)
@@ -716,10 +737,14 @@ fn late_remote_login_error_shows_guidance_for_the_selected_machine() {
         let binding = card.borrow();
         let card = binding.as_ref().unwrap();
         assert_eq!(card.source.borrow().endpoint, "studio");
-        assert!(card.login.is_visible() && card.error.is_visible());
-        assert_eq!(
-            card.error.label(),
-            "Sign in to Codex on Studio to refresh usage."
+        assert!(card.login.is_visible());
+        assert!(!card.error.is_visible());
+        assert!(!card.meters.view.is_visible());
+        assert!(!slide.child().unwrap().is::<gtk::Button>());
+        assert!(
+            usage
+                .preview_details(Provider::Codex, crate::usage_resets::Sample::Offer)
+                .is_none()
         );
     }
     usage.select("");
@@ -727,5 +752,6 @@ fn late_remote_login_error_shows_guidance_for_the_selected_machine() {
     let card = binding.as_ref().unwrap();
     assert_eq!(card.source.borrow().endpoint, "");
     assert!(!card.login.is_visible() && !card.error.is_visible());
+    assert!(slide.child().unwrap().is::<gtk::Button>());
     assert!(!card.meters.is_empty());
 }

@@ -1,10 +1,14 @@
-use crate::{session::Selection, window::Desktop};
+use crate::{session::Selection, sidebar::Sidebar, window::Desktop};
 use adw::prelude::*;
 use anyhow::{Result, bail};
 use futures_util::future::{Either, select};
 use gtk::{gio, glib};
-use jam_core::{Message, Request, State};
+use jam_core::{Message, Request, State, Workspace};
 use std::{rc::Rc, time::Duration};
+
+pub(super) const CLOSE_DETAIL: &str =
+    "Running terminals will stop. Files and branches will be preserved.";
+pub(super) const SHEET_WIDTH: i32 = 484;
 
 #[derive(Clone, Copy)]
 enum Removal {
@@ -23,11 +27,6 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
         .iter()
         .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
         .collect::<Vec<_>>();
-    let names = affected
-        .iter()
-        .map(|w| w.name.as_str())
-        .collect::<Vec<_>>()
-        .join("\n");
     let live = affected.iter().any(|w| {
         let mut ids = Vec::new();
         for tab in &w.tabs {
@@ -39,9 +38,10 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
         ids.iter()
             .any(|id| !state.panes.iter().any(|p| &p.id == id && p.exited))
     });
+    let list = live.then(|| target_list(&desktop.sidebar, affected));
     drop(state);
     let action = Removal::Close { group };
-    if live {
+    if let Some(list) = list {
         let title = if group {
             "Close project and its open worktrees?"
         } else {
@@ -52,10 +52,9 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
             id,
             action,
             title,
-            &format!(
-                "{names}\n\nRunning terminals will stop. Checkout files and branches will be preserved."
-            ),
+            CLOSE_DETAIL,
             "Close",
+            Some(&list),
         );
     } else {
         start(desktop, id, action);
@@ -84,7 +83,15 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
     } else {
         ("Delete checkout?", "Delete")
     };
-    confirm(desktop, id, Removal::Delete { force }, title, &body, button);
+    confirm(
+        desktop,
+        id,
+        Removal::Delete { force },
+        title,
+        &body,
+        button,
+        None,
+    );
 }
 
 fn confirm(
@@ -94,13 +101,14 @@ fn confirm(
     title: &str,
     body: &str,
     button: &str,
+    targets: Option<&gtk::Grid>,
 ) {
     let id = id.to_owned();
     confirmation(
         title,
         body,
         button,
-        None,
+        targets,
         glib::clone!(
             #[weak]
             desktop,
@@ -114,28 +122,69 @@ fn confirm(
     .present(Some(&desktop.view));
 }
 
+pub(super) fn target_list<'a>(
+    sidebar: &Sidebar,
+    targets: impl IntoIterator<Item = &'a Workspace>,
+) -> gtk::Grid {
+    let grid = gtk::Grid::builder()
+        .column_spacing(24)
+        .row_spacing(10)
+        .margin_top(6)
+        .build();
+    let label = |value: &str| {
+        gtk::Label::builder()
+            .label(value)
+            .xalign(0.)
+            .valign(gtk::Align::Start)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .build()
+    };
+    for (row, w) in targets.into_iter().enumerate() {
+        let host = sidebar
+            .remote_name(jam_client::endpoint::of(&w.id))
+            .unwrap_or_else(|| "Local".into());
+        let machine = label(&host);
+        machine.set_max_width_chars(18);
+        machine.add_css_class("dim-label");
+        let workspace = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        workspace.set_hexpand(true);
+        let name = label(&w.name);
+        name.add_css_class("heading");
+        workspace.append(&name);
+        let path = label(&w.path);
+        path.set_css_classes(&["caption", "dim-label"]);
+        path.set_selectable(true);
+        workspace.append(&path);
+        grid.attach(&machine, 0, row as i32, 1, 1);
+        grid.attach(&workspace, 1, row as i32, 1, 1);
+    }
+    grid
+}
+
 /// Keep UI Debug and the live sheet on the same confirmation layout.
-pub(super) fn confirmation_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
+pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(14)
-        .margin_top(24)
-        .margin_bottom(24)
-        .margin_start(24)
-        .margin_end(24)
+        .margin_top(20)
+        .margin_bottom(18)
+        .margin_start(20)
+        .margin_end(20)
         .build();
     let heading = gtk::Label::builder()
-        .css_classes(["heading"])
-        .xalign(0.)
+        .css_classes(["title-4"])
+        .justify(gtk::Justification::Center)
         .wrap(true)
         .build();
     content.append(&heading);
-    let details = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    let details = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.append(
         &gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
-            .max_content_height(300)
+            .vexpand(true)
+            .max_content_height(330)
             .child(&details)
             .build(),
     );
@@ -149,10 +198,10 @@ pub(super) fn confirmation(
     title: &str,
     body: &str,
     button: &str,
-    targets: Option<&gtk::Box>,
+    targets: Option<&gtk::Grid>,
     respond: impl Fn(bool) + 'static,
 ) -> adw::Dialog {
-    let (content, heading, details, actions) = confirmation_layout();
+    let (content, heading, details, actions) = sheet_layout();
     heading.set_label(title);
     for paragraph in body.split("\n\n") {
         details.append(
@@ -168,7 +217,6 @@ pub(super) fn confirmation(
         details.append(targets);
     }
     let cancel = gtk::Button::with_label("Cancel");
-    cancel.add_css_class("suggested-action");
     let accept = gtk::Button::with_label(button);
     accept.add_css_class("destructive-action");
     actions.append(&cancel);
@@ -176,7 +224,7 @@ pub(super) fn confirmation(
     let dialog = adw::Dialog::builder()
         .title(title)
         .accessible_role(gtk::AccessibleRole::AlertDialog)
-        .content_width(440)
+        .content_width(SHEET_WIDTH)
         .css_classes(["jam-confirmation"])
         .child(&content)
         .default_widget(&cancel)
@@ -220,26 +268,11 @@ pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, de
         (
             format!("Close {count} workspaces?"),
             "Close",
-            "Running terminals will stop. Checkout files and branches will be preserved.",
+            CLOSE_DETAIL,
             Removal::Close { group: false },
         )
     };
-    let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    for w in &batch.targets {
-        let host = desktop
-            .sidebar
-            .remote_name(jam_client::endpoint::of(&w.id))
-            .unwrap_or_else(|| "Local".into());
-        list.append(
-            &gtk::Label::builder()
-                .label(format!("{host} · {}\n{}", w.name, w.path))
-                .wrap_mode(gtk::pango::WrapMode::WordChar)
-                .xalign(0.)
-                .wrap(true)
-                .selectable(true)
-                .build(),
-        );
-    }
+    let list = target_list(&desktop.sidebar, &batch.targets);
     let dialog = confirmation(
         &heading,
         detail,

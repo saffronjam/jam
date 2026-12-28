@@ -366,10 +366,7 @@ struct UIDebugSheet: View {
     case "Required":
       Text("Build server requires a newer Jam client. Upgrade to reconnect.")
       Button("Upgrade…") { debug.upgrade("Downloading") }
-    case "Downloading":
-      ProgressView("Downloading the update…", value: Double(options.download), total: 100)
-      Text("\(options.download)%").monospacedDigit()
-    case "Staging": UpgradeProgress(message: "Downloading and verifying the update…")
+    case "Downloading", "Staging": UpgradeDownloadBar(percent: options.download)
     case "Verifying": UpgradeProgress(message: "Verifying the update…")
     case "Ready":
       UpgradeConsent(

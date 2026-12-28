@@ -38,22 +38,21 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-tab.raised { background: @jam_selection; color: white; }
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
-.jam-desktop button.jam-sidebar-add image {
-  color: @window_fg_color; opacity: .68;
-  transition: opacity 140ms ease-out, -gtk-icon-shadow 140ms ease-out;
+.jam-desktop button.jam-sidebar-add image { color: alpha(@window_fg_color, .68); }
+.jam-desktop button.jam-toolbar-icon,
+.jam-desktop button.jam-toolbar-icon:hover,
+.jam-desktop button.jam-toolbar-icon:active {
+  background: transparent;
+  box-shadow: none;
 }
-.jam-desktop button.jam-sidebar-add:hover image,
-.jam-desktop button.jam-sidebar-add:focus-visible image {
-  opacity: 1;
-  -gtk-icon-shadow: 0 0 5px alpha(currentColor, .58);
-}
+.jam-desktop button.jam-toolbar-icon image { transition: opacity 100ms ease-out; }
+.jam-desktop button.jam-toolbar-icon:active image { opacity: .6; transition-duration: 40ms; }
 .jam-sidebar-caption { font-size: 10px; font-weight: normal; }
 .jam-usage-provider { font-size: 10px; font-weight: 500; }
 .jam-usage-account { font-size: 9px; }
 .jam-workspace-symbol { color: alpha(@window_fg_color, .60); }
 .jam-desktop .jam-usage-card { padding: 5px 10px; }
 .jam-desktop button.jam-sidebar-action:hover,
-.jam-desktop button.jam-settings-action:hover,
 .jam-desktop button.jam-usage-card:hover {
   background: transparent;
   box-shadow: none;
@@ -104,7 +103,12 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   outline: none;
   background-color: @jam_bg;
 }
-.jam-desktop dialog.jam-confirmation floating-sheet > sheet { border-radius: 16px; }
+.jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 16px; }
+.jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 16px 16px 0 0; }
+.jam-desktop dialog.jam-confirmation floating-sheet > sheet {
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px @jam_border, 0 10px 32px alpha(black, .42);
+}
 
 /* Text actions in sheets and popovers share the same compact footprint. */
 .jam-desktop dialog button.text-button:not(.toggle):not(.flat),
@@ -138,10 +142,10 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   color: white;
   background-color: @jam_selection;
 }
-.jam-desktop button:focus-visible, .jam-desktop switch:focus-visible { outline-color: @jam_accent; }
-.jam-desktop entry:focus-within { outline-color: @jam_accent; }
+/* Keep keyboard traversal and text carets without GTK's focus rectangles. */
+.jam-desktop :focus-visible, .jam-desktop :focus-within { outline: none; }
 .jam-worktree-modes { background: @jam_surface; border: 1px solid @jam_border; border-radius: 8px; }
-.jam-worktree-modes > button { border-radius: 0; background: transparent; outline-offset: -2px; }
+.jam-worktree-modes > button { border-radius: 0; background: transparent; }
 .jam-worktree-modes > button + button { border-left: 1px solid @jam_border; }
 .jam-worktree-modes > button:hover { background-color: alpha(@jam_accent, .12); }
 .jam-worktree-modes > button:checked { background-color: @jam_selection; color: white; }
@@ -153,10 +157,6 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-desktop .jam-template-input textview, .jam-desktop .jam-template-input text {
   background-color: transparent;
-}
-.jam-desktop .jam-template-input:focus-within {
-  outline: 2px solid @jam_accent;
-  outline-offset: -2px;
 }
 
 .jam-desktop button.jam-settings-category label { font-weight: 500; }
@@ -241,11 +241,14 @@ button.jam-preview-chip { min-width: 0; min-height: 18px; padding: 0 6px; border
   box-shadow: inset 0 0 0 1px transparent;
   transition: box-shadow 140ms ease-out, background-color 140ms ease-out;
 }
-button.jam-preview-chip:hover, button.jam-preview-chip:focus-visible {
+button.jam-preview-chip:hover {
   background-color: alpha(@jam_accent, .20);
   box-shadow: inset 0 0 0 1px alpha(@jam_accent, .65);
 }
 
+.jam-upgrade-download trough, .jam-upgrade-download progress { min-height: 8px; border-radius: 6px; border: 0; }
+.jam-upgrade-download trough { background: alpha(@window_fg_color, .16); }
+.jam-upgrade-download progress { background: @window_fg_color; }
 .jam-progress-track trough, .jam-progress-track progress { min-height: 6.5px; border-radius: 6px; }
 .jam-pane-header button.flat.jam-progress-summary {
   padding: 0 5px;
@@ -257,13 +260,11 @@ button.jam-preview-chip:hover, button.jam-preview-chip:focus-visible {
 .jam-progress-summary .jam-progress-track progress {
   transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
 }
-.jam-progress-summary:hover .jam-progress-track trough,
-.jam-progress-summary:focus-visible .jam-progress-track trough {
+.jam-progress-summary:hover .jam-progress-track trough {
   background: alpha(currentColor, .36);
   box-shadow: 0 0 5px alpha(currentColor, .16);
 }
-.jam-progress-summary:hover .jam-progress-track progress,
-.jam-progress-summary:focus-visible .jam-progress-track progress {
+.jam-progress-summary:hover .jam-progress-track progress {
   box-shadow: 0 0 6px alpha(currentColor, .58);
 }
 .jam-progress-track trough { min-width: 0; }
@@ -401,7 +402,6 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-settings .jam-shortcut button.jam-record { min-width: 80px; }
 .jam-settings entry { border: 1px solid @jam_border; border-radius: 5px; }
 
-.jam-desktop entry.jam-tab-rename:focus-within { outline: 1px solid @jam_accent; outline-offset: -1px; }
 .jam-desktop entry.jam-tab-rename selection { color: @window_fg_color; background: alpha(@jam_accent, .65); }
 .jam-desktop .jam-pane-header button.flat { color: alpha(@window_fg_color, .66); }
 .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
@@ -409,8 +409,12 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-preview-modes button { min-width: 0; min-height: 24px; padding: 2px 6px; font-size: 11px; }
 .jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }
 
-.jam-upgrade-chip { border: 1px solid alpha(#cb9540, .7); border-radius: 16px; }
-.jam-upgrade-chip button { min-height: 23px; padding: 0 6px; background: transparent; }
+.jam-desktop button.jam-upgrade-chip {
+  min-height: 26px; padding: 0 12px; border: none; border-radius: 999px;
+  background: #1c71d8; color: white; box-shadow: none;
+  font-size: 13px; font-weight: 600; transition: opacity 100ms ease-out;
+}
+.jam-desktop button.jam-upgrade-chip:active { opacity: .72; transition-duration: 40ms; }
 
 .jam-desktop popover.menu > contents {
   /* The menu's inner box already supplies the 6px gutter. */

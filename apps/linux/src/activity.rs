@@ -89,6 +89,25 @@ pub fn indicator() -> gtk::Stack {
     view
 }
 
+// A shell has no status dot. Slide its space and the following gap together
+// so the provider mark doesn't jump when an agent starts or exits.
+pub fn inline_indicator(gap: i32) -> gtk::Revealer {
+    let dot = indicator();
+    dot.set_margin_end(gap);
+    gtk::Revealer::builder()
+        .transition_type(gtk::RevealerTransitionType::SlideRight)
+        .transition_duration(200)
+        .child(&dot)
+        .build()
+}
+
+pub fn update_inline(slot: &gtk::Revealer, status: Option<Status>) {
+    let dot = slot.child().and_downcast::<gtk::Stack>().unwrap();
+    // Keep the dot allocated for the slide even when its activity ends.
+    update_live(&dot, status, status.is_some());
+    slot.set_reveal_child(status.is_some());
+}
+
 pub fn update(view: &gtk::Stack, status: Option<Status>) {
     update_live(view, status, true);
 }
@@ -137,24 +156,45 @@ pub fn tab_provider<'a>(tab: &Tab, state: &'a State, focus: Option<&str>) -> Opt
         .as_deref()
 }
 
-pub fn set_symbol(image: &gtk::Image, provider: Option<&str>, fallback: &str, selected: bool) {
-    if let Some(icon) = provider.and_then(|provider| brand_icon(provider, selected)) {
-        if image
-            .gicon()
-            .is_some_and(|existing| existing.equal(Some(&icon)))
-        {
-            return;
+// Keep each mark on its own page so GTK can crossfade the old and new
+// images without changing the icon slot or restarting on every state update.
+pub fn symbol(size: i32, fallback: &str) -> gtk::Stack {
+    let view = icon_stack(size);
+    let image = gtk::Image::from_icon_name(fallback);
+    image.set_pixel_size(size);
+    view.add_named(&image, Some("fallback"));
+    view
+}
+
+pub fn set_symbol(view: &gtk::Stack, provider: Option<&str>, selected: bool) -> bool {
+    let name = provider.unwrap_or_default();
+    let Some(icon) = brand_icon(name, selected) else {
+        if view.visible_child_name().as_deref() != Some("fallback") {
+            view.set_visible_child_name("fallback");
+            view.set_tooltip_text(None);
         }
+        return false;
+    };
+    let image = view
+        .child_by_name(name)
+        .and_downcast::<gtk::Image>()
+        .unwrap_or_else(|| {
+            let image = gtk::Image::new();
+            image.set_pixel_size(view.width_request());
+            view.add_named(&image, Some(name));
+            image
+        });
+    if !image
+        .gicon()
+        .is_some_and(|existing| existing.equal(Some(&icon)))
+    {
         image.set_from_gicon(&icon);
-        image.set_tooltip_text(Some(if provider == Some("claude") {
-            "Claude"
-        } else {
-            "Codex"
-        }));
-    } else if image.icon_name().as_deref() != Some(fallback) {
-        image.set_icon_name(Some(fallback));
-        image.set_tooltip_text(None);
     }
+    if view.visible_child().as_ref() != Some(image.upcast_ref()) {
+        view.set_visible_child(&image);
+        view.set_tooltip_text(Some(if name == "claude" { "Claude" } else { "Codex" }));
+    }
+    true
 }
 
 pub fn brand(provider: &str) -> Option<gio::BytesIcon> {
@@ -185,6 +225,32 @@ fn brand_icon(provider: &str, selected: bool) -> Option<gio::BytesIcon> {
             })
             .clone()
     }))
+}
+
+#[gtk::test]
+fn provider_changes_crossfade_in_the_same_slot() {
+    adw::init().unwrap();
+    let view = symbol(14, "jam-branch-symbolic");
+    let branch = view.visible_child().unwrap();
+    let window = gtk::Window::builder().child(&view).build();
+    window.present();
+    let context = glib::MainContext::default();
+    let settle = || context.block_on(glib::timeout_future(std::time::Duration::from_millis(220)));
+    settle();
+    let size = (view.width(), view.height());
+    for provider in [Some("codex"), Some("claude"), None] {
+        set_symbol(&view, provider, false);
+        assert_eq!(
+            view.is_transition_running(),
+            view.settings().is_gtk_enable_animations()
+        );
+        settle();
+        assert_eq!((view.width(), view.height()), size);
+        set_symbol(&view, provider, false);
+        assert!(!view.is_transition_running());
+    }
+    assert_eq!(view.visible_child(), Some(branch));
+    window.destroy();
 }
 
 #[gtk::test]

@@ -103,19 +103,12 @@ impl Scene {
         sidebar.footer.prepend(&usage.view);
         sidebar.local.preview_actions();
         let header = crate::window::workspace_header(&sidebar.toggle);
-        let settings = gtk::Button::builder()
-            .icon_name("jam-settings-symbolic")
-            .css_classes(["flat", "jam-settings-action"])
-            .tooltip_text("Settings")
-            .action_name("debug.settings")
-            .build();
+        let settings =
+            crate::window::toolbar_button("jam-settings-symbolic", "Settings", "debug.settings");
         let exit = gtk::Button::with_label("Exit UI Debug");
         exit.connect_clicked(move |_| exit_preview());
-        let chip = gtk::Button::builder()
-            .label("Upgrade available")
-            .css_classes(["jam-upgrade-chip"])
-            .action_name("debug.upgrade")
-            .build();
+        let chip = crate::updates::upgrade_chip();
+        chip.set_action_name(Some("debug.upgrade"));
         header.pack_end(&settings);
         header.pack_end(&exit);
         header.pack_end(&chip);
@@ -316,7 +309,6 @@ impl Scene {
             "split_down",
             "close_pane",
             "resume",
-            "retry_usage",
             "reconnect",
             "upgrade",
         ] {
@@ -326,7 +318,6 @@ impl Scene {
                 self,
                 move |_, _| {
                     match name {
-                        "retry_usage" => scene.change(|o| o.usage = "Meters"),
                         "resume" => scene.change(|o| o.status = "Working"),
                         "reconnect" => scene.change(|o| o.remote = "Connected"),
                         "upgrade" => scene.upgrade("Downloading"),
@@ -746,13 +737,20 @@ mod tests {
         let symbol = scene
             .tabs
             .indicator()
+            .parent()
+            .unwrap()
             .next_sibling()
-            .and_downcast::<gtk::Image>()
+            .and_downcast::<gtk::Stack>()
             .unwrap();
         assert_eq!(symbol.tooltip_text().as_deref(), Some("Claude"));
         scene.change(|o| o.second_focused = true);
         assert_eq!(
-            symbol.icon_name().as_deref(),
+            symbol
+                .visible_child()
+                .and_downcast::<gtk::Image>()
+                .unwrap()
+                .icon_name()
+                .as_deref(),
             Some("utilities-terminal-symbolic")
         );
         assert_eq!(

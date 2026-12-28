@@ -439,7 +439,10 @@ impl Drawer {
             return;
         };
         let parent = self.view.parent().map(|w| w.downgrade());
-        let dialog = adw::Dialog::builder().title("File preview").build();
+        let dialog = adw::Dialog::builder()
+            .title("File preview")
+            .css_classes(["jam-expanded-preview"])
+            .build();
         let expanded = if self.movie.borrow().is_some() {
             // Keep the live stream and its playback position in the expanded view.
             self.view.unparent();

@@ -170,7 +170,7 @@
         "Upgrade replaces Check for Updates and closes Settings before downloading. Cancelling recovery keeps Settings open.",
         "Unmanaged installations show the checked release in Settings with upgrade disabled and no updater notice in the main window",
         "Missing the minimum client release leaves the remote server and shells intact without enabling an app upgrade",
-        "A skipped release can still be staged explicitly in Settings"
+        "Settings can reopen an upgrade after cancellation from the toolbar"
       ],
       "supporting_tests": [
         "apps/macos/Tests/JamUITests/TerminalSwitchTests.swift::checkUpdateSettingsControls",
@@ -398,7 +398,7 @@
       ],
       "assertions": [
         "The available upgrade stays in the toolbar and returns after cancelling confirmation",
-        "Skipping from the toolbar menu hides that release across relaunch and Settings can still prepare it on request",
+        "A single upgrade button remains available across relaunch without a skip menu",
         "An interrupted upgrade notice expires and the pending recovery remains actionable in Settings"
       ],
       "supporting_tests": [

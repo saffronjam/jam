@@ -159,8 +159,8 @@ pub struct PaneCard {
     pub view: CardFrame,
     title: gtk::Label,
     directory: gtk::Label,
-    activity: gtk::Stack,
-    brand: gtk::Image,
+    activity: gtk::Revealer,
+    brand: gtk::Stack,
     pub(super) progress: Progress,
     recovery: gtk::Box,
     split_right: gtk::Button,
@@ -182,13 +182,12 @@ impl PaneCard {
         let column = gtk::Box::new(Orientation::Vertical, 0);
         let header = gtk::Box::new(Orientation::Horizontal, 4);
         header.add_css_class("jam-pane-header");
-        let handle = gtk::Box::new(Orientation::Horizontal, 8);
+        let handle = gtk::Box::new(Orientation::Horizontal, 0);
 
         handle.set_margin_start(12);
-        let activity = crate::activity::indicator();
+        let activity = crate::activity::inline_indicator(8);
         handle.append(&activity);
-        let brand = gtk::Image::new();
-        brand.set_pixel_size(13);
+        let brand = crate::activity::symbol(13, "utilities-terminal-symbolic");
         handle.append(&brand);
         let title = gtk::Label::builder()
             .xalign(0.)
@@ -199,6 +198,8 @@ impl PaneCard {
             .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
         directory.add_css_class("dim-label");
+        title.set_margin_start(8);
+        directory.set_margin_start(8);
         handle.append(&title);
         handle.append(&directory);
         header.append(&handle);
@@ -291,11 +292,11 @@ impl PaneCard {
     pub fn update(&self, desktop: Option<&Rc<Desktop>>, pane: &Pane) {
         let coordinator = pane.agent_role.as_deref() == Some("coordinator");
         let provider = pane.agent_provider.as_deref();
-        let icon = provider.and_then(crate::activity::brand);
+        let branded = crate::activity::set_symbol(&self.brand, provider, false);
         let name = match (provider, pane.agent_role.as_deref()) {
             (_, Some("coordinator")) => "Coordinator",
             (_, Some("reviewer")) => "Reviewer",
-            (Some(_), _) if icon.is_some() => "",
+            (Some(_), _) if branded => "",
             (Some(other), _) => other,
             (None, _) => &pane.title,
         };
@@ -308,7 +309,7 @@ impl PaneCard {
                 .unwrap_or(&pane.cwd),
         );
         self.directory.set_tooltip_text(Some(&pane.cwd));
-        crate::activity::update(&self.activity, crate::activity::Status::pane(pane));
+        crate::activity::update_inline(&self.activity, crate::activity::Status::pane(pane));
         let brand_name = match provider {
             Some("claude") => "Claude",
             Some("codex") => "Codex",
@@ -318,12 +319,6 @@ impl PaneCard {
         self.brand.set_tooltip_text(Some(brand_name));
         self.brand
             .update_property(&[gtk::accessible::Property::Label(brand_name)]);
-        if let Some(icon) = icon {
-            self.brand.set_from_gicon(&icon);
-        } else {
-            self.brand
-                .set_icon_name(Some("utilities-terminal-symbolic"));
-        }
         self.split_right.set_visible(!coordinator);
         self.split_down.set_visible(!coordinator);
         let failed = pane.status == "recovery_failed";

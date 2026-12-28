@@ -109,6 +109,14 @@ mod imp {
         }
     }
     impl WidgetImpl for UsagePopover {
+        fn size_allocate(&self, width: i32, height: i32, baseline: i32) {
+            self.parent_size_allocate(width, height, baseline);
+            // GTK 4.14 marks the full CSS panel opaque on every allocation.
+            // Wayland must composite the window behind our scaled, fading node.
+            if let Some(surface) = self.obj().surface() {
+                surface.set_opaque_region(None);
+            }
+        }
         fn map(&self) {
             self.parent_map();
             let pop = self.obj();

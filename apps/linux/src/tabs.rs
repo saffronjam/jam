@@ -28,12 +28,7 @@ impl Strip {
             .propagate_natural_width(true)
             .child(&viewport)
             .build();
-        let add = gtk::Button::builder()
-            .icon_name("list-add-symbolic")
-            .has_frame(false)
-            .action_name("win.new_tab")
-            .build();
-        add.update_property(&[gtk::accessible::Property::Label("New Tab")]);
+        let add = crate::window::toolbar_button("list-add-symbolic", "New Tab", "win.new_tab");
         // Each page retains its natural width while the stack crossfades.
         // The add button follows its workspace's chips through the fade.
         let page = gtk::Box::new(gtk::Orientation::Horizontal, 3);
@@ -69,13 +64,12 @@ pub fn reveal(button: &gtk::Button, tabs: &gtk::Box) {
 pub fn mount(strip: &gtk::Box, title: &str, animate: bool) -> gtk::Button {
     let host = gtk::Overlay::new();
     let button = gtk::Button::builder().focus_on_click(false).build();
-    let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    content.append(&crate::activity::indicator());
-    let icon = gtk::Image::from_icon_name("utilities-terminal-symbolic");
-    icon.set_pixel_size(12);
-    content.append(&icon);
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    content.append(&crate::activity::inline_indicator(4));
+    content.append(&crate::activity::symbol(12, "utilities-terminal-symbolic"));
     let label = gtk::Label::builder()
         .label(title)
+        .margin_start(4)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .max_width_chars(25)
         .build();
@@ -231,9 +225,9 @@ pub(super) fn set_symbol(button: &gtk::Button, provider: Option<&str>, selected:
         .child()
         .and_then(|c| c.first_child())
         .and_then(|indicator| indicator.next_sibling())
-        .and_downcast::<gtk::Image>()
+        .and_downcast::<gtk::Stack>()
         .unwrap();
-    crate::activity::set_symbol(&icon, provider, "utilities-terminal-symbolic", selected);
+    crate::activity::set_symbol(&icon, provider, selected);
 }
 
 pub(super) fn update(
@@ -258,8 +252,11 @@ pub(super) fn update(
         name.clone_from(&tab.name);
     }
     let content = button.child().unwrap();
-    let indicator = content.first_child().and_downcast::<gtk::Stack>().unwrap();
-    crate::activity::update(&indicator, crate::activity::Status::tab(tab, state));
+    let indicator = content
+        .first_child()
+        .and_downcast::<gtk::Revealer>()
+        .unwrap();
+    crate::activity::update_inline(&indicator, crate::activity::Status::tab(tab, state));
     set_symbol(
         button,
         crate::activity::tab_provider(tab, state, focus),

@@ -302,22 +302,11 @@ done
     elif op == "usage_login":
         provider, machine = args
         details = f"Show {provider} usage details"
-        if ui.platform == "linux":
-            ui.expect(f"Sign in to {provider} on {machine} to refresh usage.")
-            ui.click(details, "button")
-            ui.expect(f"{provider} usage")
-            ui.expect(f"Sign in to {provider} on {machine}, then check again.")
-            ui.click("Check again", "button")
-            assert not ui.has("Allow Keychain Access")
-            assert not ui.has("Use reset…")
-            ui.click("Done", "button")
-            wait(lambda: not ui.has_exact_label(f"{provider} usage"), "usage popover closes")
-        else:
-            ui.expect("Login required")
-            wait(lambda: ui._find_element(details, "button", None) is None,
-                 "A signed-out account has no usage details")
-            ui.click("Login required")
-            execute(jam, ("absent", f"{provider} usage"), memory)
+        ui.expect("Login required")
+        execute(jam, ("no_control", details, "button"), memory)
+        assert not ui.has(f"Sign in to {provider} on {machine}")
+        ui.click("Login required")
+        execute(jam, ("absent", f"{provider} usage"), memory)
     elif op == "required_client_version":
         product = "Jam " if ui.platform == "linux" else ""
         ui.expect(f"This machine requires {product}{args[0]}")

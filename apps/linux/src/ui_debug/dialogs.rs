@@ -599,46 +599,8 @@ impl Scene {
         target: Option<&jam_core::Workspace>,
     ) -> gtk::Box {
         use Dialog::*;
-        let confirmation = matches!(
-            dialog,
-            CloseWorkspace | CloseGroup | CloseCoordinator | Delete | Force
-        );
-        let (frame, title, body, actions) = if confirmation {
-            let layout = crate::removal::confirmation_layout();
-            layout.0.set_width_request(392);
-            layout
-        } else {
-            let frame = gtk::Box::builder()
-                .orientation(Orientation::Vertical)
-                .spacing(14)
-                .margin_start(20)
-                .margin_end(20)
-                .margin_top(20)
-                .margin_bottom(18)
-                .width_request(444)
-                .build();
-            let title = gtk::Label::builder()
-                .css_classes(["title-4"])
-                .wrap(true)
-                .build();
-            frame.append(&title);
-            let body = gtk::Box::new(Orientation::Vertical, 10);
-            frame.append(
-                &gtk::ScrolledWindow::builder()
-                    .hscrollbar_policy(gtk::PolicyType::Never)
-                    .propagate_natural_height(true)
-                    .vexpand(true)
-                    .max_content_height(330)
-                    .child(&body)
-                    .build(),
-            );
-            let actions = gtk::Box::builder()
-                .spacing(8)
-                .halign(gtk::Align::End)
-                .build();
-            frame.append(&actions);
-            (frame, title, body, actions)
-        };
+        let (frame, title, body, actions) = crate::removal::sheet_layout();
+        frame.set_width_request(444);
         let line = |message: &str| body.append(&text(message));
         let field = |hint: &str, value: &str| {
             let input = gtk::Entry::builder()
@@ -816,12 +778,11 @@ impl Scene {
                     },
                     |w| w.id.as_str(),
                 );
-                for w in state.workspaces.iter().filter(|w| {
+                let targets = state.workspaces.iter().filter(|w| {
                     w.id == id || (dialog == CloseGroup && w.parent.as_deref() == Some(id))
-                }) {
-                    line(&w.name);
-                }
-                line("Running terminals will stop. Checkout files and branches will be preserved.");
+                });
+                line(crate::removal::CLOSE_DETAIL);
+                body.append(&crate::removal::target_list(&self.sidebar, targets));
                 (
                     if dialog == CloseGroup {
                         "Close project and its open worktrees?"
@@ -877,18 +838,14 @@ impl Scene {
                     line("Build server requires a newer Jam client. Upgrade to reconnect.");
                     ("Upgrade required", "Upgrade…")
                 }
-                "Downloading" => {
-                    body.append(
-                        &gtk::ProgressBar::builder()
-                            .fraction(f64::from(o.download) / 100.)
-                            .show_text(true)
-                            .build(),
-                    );
-                    ("Downloading the update…", "Upgrade and Restart")
-                }
-                "Verifying" => {
-                    spinner();
-                    ("Verifying the update…", "Upgrade and Restart")
+                "Downloading" | "Staging" | "Verifying" => {
+                    let percent = if o.stage == "Verifying" {
+                        100
+                    } else {
+                        o.download as u8
+                    };
+                    body.append(&crate::updates::download_bar(percent));
+                    (crate::updates::STAGING_TITLE, "Upgrade and Restart")
                 }
                 "Ready" => {
                     let mut targets = vec![("Local", 1)];
@@ -901,14 +858,9 @@ impl Scene {
                     crate::updates::consent(&body, targets, &offline);
                     (crate::updates::READY_TITLE, "Upgrade and Restart")
                 }
-                "Staging" | "Applying" => {
+                "Applying" => {
                     spinner();
-                    let title = if o.stage == "Staging" {
-                        crate::updates::STAGING_TITLE
-                    } else {
-                        crate::updates::APPLYING_TITLE
-                    };
-                    (title, "Upgrade and Restart")
+                    (crate::updates::APPLYING_TITLE, "Upgrade and Restart")
                 }
                 "Recovery" => {
                     line(
@@ -940,9 +892,6 @@ impl Scene {
             });
             cancel
                 .set_sensitive(dialog != Upgrade || !matches!(o.stage, "Applying" | "Recovering"));
-            if confirmation {
-                cancel.add_css_class("suggested-action");
-            }
             actions.append(&cancel);
         }
         if !primary.is_empty() {

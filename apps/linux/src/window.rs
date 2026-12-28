@@ -105,6 +105,17 @@ fn discard_inactive_strips(stack: &gtk::Stack) {
     }
 }
 
+pub(super) fn toolbar_button(icon: &str, name: &str, action: &str) -> gtk::Button {
+    let button = gtk::Button::builder()
+        .icon_name(icon)
+        .css_classes(["flat", "jam-toolbar-icon"])
+        .focus_on_click(false)
+        .action_name(action)
+        .build();
+    button.update_property(&[gtk::accessible::Property::Label(name)]);
+    button
+}
+
 pub(super) fn workspace_header(toggle: &gtk::ToggleButton) -> adw::HeaderBar {
     let header = adw::HeaderBar::new();
     header.set_decoration_layout(Some(":minimize,maximize,close"));
@@ -327,15 +338,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         desktop.session.config.borrow().automatic_check_updates,
     );
     desktop.sidebar.connect(&desktop);
-    let settings = gtk::Button::builder()
-        .icon_name("jam-settings-symbolic")
-        .css_classes(["flat", "jam-settings-action"])
-        .action_name("win.settings")
-        .build();
-    settings.update_property(&[
-        gtk::accessible::Property::Label("Settings"),
-        gtk::accessible::Property::Description("settings.open"),
-    ]);
+    let settings = toolbar_button("jam-settings-symbolic", "Settings", "win.settings");
+    settings.update_property(&[gtk::accessible::Property::Description("settings.open")]);
     header.pack_end(&settings);
     let focus = gio::SimpleAction::new("focus-pane", Some(glib::VariantTy::STRING));
     focus.connect_activate(glib::clone!(

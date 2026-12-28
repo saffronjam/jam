@@ -296,10 +296,10 @@ def test_mac_menu_references_repeated_in_the_tree_resolve_to_one_native_control(
     ui.session = Mock()
     item, other = Mock(), Mock()
     ui.session.lookup.return_value.find_elements.side_effect = [[], [item, item], []]
-    assert ui._find_element("Skip This Version", "menu", None) is item
+    assert ui._find_element("New Worktree…", "menu", None) is item
     ui.session.lookup.return_value.find_elements.side_effect = [[], [item, other], []]
     with pytest.raises(AssertionError, match="Ambiguous"):
-        ui._find_element("Skip This Version", "menu", None)
+        ui._find_element("New Worktree…", "menu", None)
 
 
 def test_macos_waits_for_the_filtered_enabled_palette_row_before_return():

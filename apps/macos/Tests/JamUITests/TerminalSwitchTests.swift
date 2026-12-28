@@ -2921,11 +2921,7 @@ struct WorktreeListFixture: View {
         assert(!controller.showSheet, "Development builds must not start an upgrade")
         continue
       }
-      controller.skip()
-      assert(controller.available == nil && controller.canPrepareUpdate)
-      assert(
-        controller.settingsRelease == release,
-        "Settings must allow explicitly upgrading a skipped release")
+      assert(controller.available == release && controller.settingsRelease == release)
       let parent = NSWindow(
         contentRect: NSRect(x: -3000, y: -3000, width: 800, height: 600),
         styleMask: [.titled], backing: .buffered, defer: false)
@@ -4049,11 +4045,6 @@ struct WorktreeListFixture: View {
     assert(controller.requiredMinimum == nil && controller.error.isEmpty)
     assert(
       controller.available == release, "Removed remote must not hide an eligible cached update")
-    controller.skip()
-    controller.requireClientUpgrade(endpoint: "newer", minimum: "0.0.10", manual: true)
-    try wait("second newer remote check") { controller.phase == .idle && !controller.error.isEmpty }
-    controller.forgetRequirement(endpoint: "newer")
-    assert(controller.available == nil, "Removing a requirement must preserve exact-version Skip")
 
     let heldScan = DispatchSemaphore(value: 0)
     let raceStage = controller.staged!

@@ -111,24 +111,18 @@ struct AppUpgradeStage: Codable {
   let plan: Plan
 }
 
-/// Persist successful checks, retry deadlines and exact-version skips independently of UI views.
+/// Persist successful checks and retry deadlines independently of UI views.
 struct AppUpgradeSchedule: Codable {
   var nextCheck: TimeInterval = 0
   var lastSuccess: TimeInterval?
   var failures = 0
-  var skippedVersion: String?
   var release: AppRelease?
   var journal: String?
 
   func isDue(at now: TimeInterval, automatic: Bool) -> Bool { automatic && now >= nextCheck }
-  func visibleRelease(manual: Bool, current: String = "") -> AppRelease? {
+  func visibleRelease(current: String = "") -> AppRelease? {
     guard let release else { return nil }
     if !current.isEmpty, AppUpgradeRequirement.satisfies(current, minimum: release.version) {
-      return nil
-    }
-    if !manual, let skippedVersion,
-      AppUpgradeRequirement.satisfies(skippedVersion, minimum: release.version)
-    {
       return nil
     }
     return release
@@ -143,7 +137,6 @@ struct AppUpgradeSchedule: Codable {
     failures = min(5, failures + 1)
     nextCheck = now + min(6 * 60 * 60, 15 * 60 * pow(2, Double(failures - 1)))
   }
-  mutating func skip(_ version: String) { skippedVersion = version }
 }
 
 /// Candidates come from authenticated stable manifests. A stable release also

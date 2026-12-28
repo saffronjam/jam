@@ -95,6 +95,9 @@ impl Tabs {
             .child()
             .unwrap()
             .first_child()
+            .and_downcast::<gtk::Revealer>()
+            .unwrap()
+            .child()
             .and_downcast()
             .unwrap()
     }

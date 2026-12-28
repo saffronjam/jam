@@ -118,6 +118,13 @@ struct UsagePanel: View {
     pages.first { $0.id == selectedAccount }
       ?? AgentUsagePage.preferred(in: pages, for: store.currentEndpoint, previous: previousAccount)
   }
+  private var shouldDismissDetails: Bool {
+    guard let selection = store.usageSelection else { return false }
+    guard let page, let report = page.reports.first(where: { $0.id == selection.report.id }),
+      report.hasDetails
+    else { return true }
+    return page.loginRequiredOn[report.id]?.contains(store.currentEndpoint) == true
+  }
 
   private func open(_ report: AgentUsageReport, on page: AgentUsagePage) {
     if let preview = store.uiDebug {
@@ -170,7 +177,7 @@ struct UsagePanel: View {
                 loginRequired: page.loginRequiredOn[report.id]?.contains(store.currentEndpoint)
                   == true,
                 stale: page.sources[report.id].map(store.usageUnavailable) ?? true
-              ).debugAnchor(store.isUIPreview ? report.name : nil).transition(.opacity)
+              ).transition(.opacity)
             }
           }.fixedSize(horizontal: false, vertical: true)
         }.padding(.horizontal, 14).padding(.vertical, 8)
@@ -184,6 +191,9 @@ struct UsagePanel: View {
           selectedAccount
           ?? AgentUsagePage.preferred(in: pages, for: previous, previous: previousAccount)?.id
         selectedAccount = nil
+      }
+      .onChange(of: shouldDismissDetails) {
+        if shouldDismissDetails { store.usageSelection = nil }
       }
       .popover(item: $store.usageSelection, arrowEdge: .trailing) { selection in
         UsageDetails(selection: selection, cache: store.usageResetCache)
@@ -217,11 +227,12 @@ private struct UsageCard: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      if report.hasDetails || store.isUIPreview {
+      if report.hasDetails && !loginRequired {
         Button(action: showDetails) { content }
           .buttonStyle(.plain).help("Usage details")
           .accessibilityLabel("Show \(report.name) usage details")
           .accessibilityValue(summary)
+          .debugAnchor(store.isUIPreview ? report.name : nil)
       } else {
         content
       }
