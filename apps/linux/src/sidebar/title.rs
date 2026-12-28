@@ -100,7 +100,8 @@ mod imp {
                 slide.set_child_visible(fits);
                 (slide, w, h)
             });
-            let mut y = (height - groups[0].2 - groups[1].2) / 2;
+            let badges_height = groups[0].2 + groups[1].2;
+            let mut y = (height - badges_height) / 2;
             let mut text_width = width;
             for (slide, w, h) in groups {
                 if slide.is_child_visible() {
@@ -111,7 +112,8 @@ mod imp {
                     text_width = text_width.min(width - w - 5);
                 }
             }
-            let top = (height - self.text_height()) / 2;
+            // Preserve the label baseline unless stacked badges need a taller row.
+            let top = (badges_height - self.text_height()).max(0) / 2;
             let name_h = self.name.measure(gtk::Orientation::Vertical, -1).1;
             self.name.allocate(text_width, name_h, -1, at(0, top));
             if self.branch.is_visible() {
