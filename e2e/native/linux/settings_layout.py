@@ -49,6 +49,19 @@ def check_template_history(desktop, showing, origin):
     expect(original)
 
 
+def check_worker_stepper(desktop, showing, origin):
+    spin = wait(lambda: showing(Atspi.Role.SPIN_BUTTON, "Maximum workers"), "worker limit")[0]
+    box = spin.get_extents(Atspi.CoordType.WINDOW)
+    original = Atspi.Value.get_current_value(spin)
+    # Both arrows share one column. Check the actual pointer targets, including
+    # the lower half, which could be covered by the upper button.
+    for fraction, expected in ((.25, original + 1), (.75, original)):
+        desktop.move_to(origin[0] + box.x + box.width - 11,
+                        origin[1] + box.y + box.height * fraction)
+        desktop.click()
+        wait(lambda: Atspi.Value.get_current_value(spin) == expected, f"worker limit {expected}")
+
+
 def check_settings(desktop, showing, origin, output):
     dx, dy = origin
 
@@ -140,6 +153,7 @@ def check_settings(desktop, showing, origin, output):
     click(agent)
     wait(lambda: agent.get_state_set().contains(Atspi.StateType.CHECKED) != original, "agent toggle")
     click(button("Coordination"))
+    check_worker_stepper(desktop, showing, origin)
     names = ("Coordinator model", "Worker model", "Reviewer model", "Complex work model")
     entries = [rect(wait(lambda: showing(Atspi.Role.TEXT, name), name)[0]) for name in names]
     assert len({(r.x, r.width) for r in entries}) == 1, [(r.x, r.width) for r in entries]

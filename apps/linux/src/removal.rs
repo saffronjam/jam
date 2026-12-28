@@ -95,30 +95,113 @@ fn confirm(
     body: &str,
     button: &str,
 ) {
-    let dialog = confirmation(title, body, button);
     let id = id.to_owned();
-    dialog.connect_response(
-        Some("confirm"),
+    confirmation(
+        title,
+        body,
+        button,
+        None,
         glib::clone!(
             #[weak]
             desktop,
-            move |_, _| start(&desktop, &id, action)
+            move |confirmed| {
+                if confirmed {
+                    start(&desktop, &id, action);
+                }
+            }
         ),
-    );
-    dialog.present(Some(&desktop.view));
+    )
+    .present(Some(&desktop.view));
 }
 
-pub(super) fn confirmation(title: &str, body: &str, button: &str) -> adw::AlertDialog {
-    let dialog = adw::AlertDialog::builder()
-        .heading(title)
-        .body(body)
+/// Keep UI Debug and the live sheet on the same confirmation layout.
+pub(super) fn confirmation_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(14)
+        .margin_top(24)
+        .margin_bottom(24)
+        .margin_start(24)
+        .margin_end(24)
         .build();
-    dialog.add_response("cancel", "Cancel");
-    dialog.add_response("confirm", button);
-    dialog.set_default_response(Some("cancel"));
-    dialog.set_response_appearance("cancel", adw::ResponseAppearance::Suggested);
-    dialog.set_close_response("cancel");
-    dialog.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+    let heading = gtk::Label::builder()
+        .css_classes(["heading"])
+        .xalign(0.)
+        .wrap(true)
+        .build();
+    content.append(&heading);
+    let details = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    content.append(
+        &gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(300)
+            .child(&details)
+            .build(),
+    );
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.set_halign(gtk::Align::End);
+    content.append(&actions);
+    (content, heading, details, actions)
+}
+
+pub(super) fn confirmation(
+    title: &str,
+    body: &str,
+    button: &str,
+    targets: Option<&gtk::Box>,
+    respond: impl Fn(bool) + 'static,
+) -> adw::Dialog {
+    let (content, heading, details, actions) = confirmation_layout();
+    heading.set_label(title);
+    for paragraph in body.split("\n\n") {
+        details.append(
+            &gtk::Label::builder()
+                .label(paragraph)
+                .xalign(0.)
+                .wrap(true)
+                .wrap_mode(gtk::pango::WrapMode::WordChar)
+                .build(),
+        );
+    }
+    if let Some(targets) = targets {
+        details.append(targets);
+    }
+    let cancel = gtk::Button::with_label("Cancel");
+    cancel.add_css_class("suggested-action");
+    let accept = gtk::Button::with_label(button);
+    accept.add_css_class("destructive-action");
+    actions.append(&cancel);
+    actions.append(&accept);
+    let dialog = adw::Dialog::builder()
+        .title(title)
+        .accessible_role(gtk::AccessibleRole::AlertDialog)
+        .content_width(440)
+        .css_classes(["jam-confirmation"])
+        .child(&content)
+        .default_widget(&cancel)
+        .focus_widget(&cancel)
+        .build();
+    // Escape, outside clicks and programmatic dismissal all cancel.
+    let confirmed = Rc::new(std::cell::Cell::new(false));
+    cancel.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        move |_| {
+            dialog.close();
+        }
+    ));
+    accept.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        #[strong]
+        confirmed,
+        move |_| {
+            confirmed.set(true);
+            dialog.close();
+        }
+    ));
+    dialog.connect_closed(move |_| respond(confirmed.get()));
     dialog
 }
 
@@ -141,7 +224,6 @@ pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, de
             Removal::Close { group: false },
         )
     };
-    let dialog = confirmation(&heading, detail, label);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
     for w in &batch.targets {
         let host = desktop
@@ -151,30 +233,34 @@ pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, de
         list.append(
             &gtk::Label::builder()
                 .label(format!("{host} · {}\n{}", w.name, w.path))
+                .wrap_mode(gtk::pango::WrapMode::WordChar)
                 .xalign(0.)
                 .wrap(true)
                 .selectable(true)
                 .build(),
         );
     }
-    dialog.set_extra_child(Some(
-        &gtk::ScrolledWindow::builder()
-            .child(&list)
-            .propagate_natural_height(true)
-            .max_content_height(230)
-            .build(),
-    ));
-    dialog.connect_response(Some("confirm"), glib::clone!(
-        #[weak] desktop,
-        move |_, _| {
-            if !batch.valid(&desktop) || !batch.can_remove(&desktop, deleting) {
-                desktop.error("The selected workspaces changed or became unavailable. Review the selection and try again.");
-                return;
+    let dialog = confirmation(
+        &heading,
+        detail,
+        label,
+        Some(&list),
+        glib::clone!(
+            #[weak]
+            desktop,
+            move |confirmed| {
+                if !confirmed {
+                    return;
+                }
+                if !batch.valid(&desktop) || !batch.can_remove(&desktop, deleting) {
+                    desktop.error("The selected workspaces changed or became unavailable. Review the selection and try again.");
+                    return;
+                }
+                let ids: Vec<_> = batch.targets.iter().map(|w| w.id.clone()).collect();
+                start_targets(&desktop, ids.clone(), ids, action);
             }
-            let ids: Vec<_> = batch.targets.iter().map(|w| w.id.clone()).collect();
-            start_targets(&desktop, ids.clone(), ids, action);
-        }
-    ));
+        ),
+    );
     dialog.present(Some(&desktop.view));
 }
 

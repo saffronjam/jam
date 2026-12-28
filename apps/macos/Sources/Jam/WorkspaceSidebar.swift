@@ -1308,7 +1308,9 @@ final class WorkspaceRow: NSTableRowView {
     let right = min(bounds.maxX, visible.maxX) - 4
     guard right > left else { return }
     // AppKit clips each exposed band during scrolling. Keep the corners at the row's ends.
-    let rect = NSRect(x: left, y: bounds.minY, width: right - left, height: bounds.height)
+    // Keep adjacent highlights distinct without changing the row's hit area.
+    let rect = NSRect(
+      x: left, y: bounds.minY, width: right - left, height: max(0, bounds.height - 1))
     if grabbed {
       let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
       color.withAlphaComponent(0.23).setFill()

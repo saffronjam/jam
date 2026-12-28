@@ -257,6 +257,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let notifications =
         crate::notifications::Notifications::install(Some(&window), &detail, &detail_size);
     window.set_content(Some(&overlay));
+    crate::motion::install_dialog_motion(&window, &overlay);
     let (session, mut events) = Session::open(directory.clone(), daemon.clone());
     let usage = crate::usage::Usage::new(session.config.borrow().enabled_agents.clone());
     sidebar.footer.prepend(&usage.view);
@@ -1157,38 +1158,35 @@ impl Desktop {
             return;
         }
         let pane = pane.to_owned();
-        let dialog = crate::removal::confirmation(
-            "Close coordinator?",
-            &format!("This closes the coordinator session in “{}”.", owner.name),
-            "Close",
-        );
+        let body = format!("This closes the coordinator session in “{}”.", owner.name);
         let owner = owner.id.clone();
-        dialog.connect_response(
-            None,
-            glib::clone!(
-                #[weak(rename_to=desktop)]
-                self,
-                move |_, response| {
-                    if response == "confirm"
-                        && desktop
-                            .layout
-                            .borrow()
-                            .workspaces
-                            .iter()
-                            .any(|w| w.id == owner && crate::coordinator::pane(w) == Some(&pane))
-                        && !desktop.removing.borrow().contains_key(&owner)
-                    {
-                        if desktop.tab.borrow().as_str() == pane {
-                            desktop.select(Selection::Workspace(owner.clone()));
+        let dialog =
+            crate::removal::confirmation(
+                "Close coordinator?",
+                &body,
+                "Close",
+                None,
+                glib::clone!(
+                    #[weak(rename_to=desktop)]
+                    self,
+                    move |confirmed| {
+                        if confirmed
+                            && desktop.layout.borrow().workspaces.iter().any(|w| {
+                                w.id == owner && crate::coordinator::pane(w) == Some(&pane)
+                            })
+                            && !desktop.removing.borrow().contains_key(&owner)
+                        {
+                            if desktop.tab.borrow().as_str() == pane {
+                                desktop.select(Selection::Workspace(owner.clone()));
+                            }
+                            desktop.restore_focus();
+                            desktop.request(Request::Close { pane: pane.clone() });
+                        } else {
+                            desktop.restore_focus();
                         }
-                        desktop.restore_focus();
-                        desktop.request(Request::Close { pane: pane.clone() });
-                    } else {
-                        desktop.restore_focus();
                     }
-                }
-            ),
-        );
+                ),
+            );
         dialog.present(Some(&self.view));
     }
 

@@ -409,18 +409,22 @@ impl Scene {
             self.machine_menu(endpoint, Option::None);
             return;
         }
-        let previous = s.current.replace(dialog);
-        if dialog == Settings
-            && previous != Settings
-            && s.card.settings().is_gtk_enable_animations()
-        {
-            s.card.add_css_class("jam-settings-enter");
-        } else if dialog != Settings {
-            s.card.remove_css_class("jam-settings-enter");
-        }
+        s.current.set(dialog);
         s.tip.set_visible(dialog.popover());
         s.tip.queue_draw();
         let modal = dialog != None && !dialog.popover();
+        if modal {
+            s.card.add_css_class("modal");
+            s.card.add_css_class("open");
+            s.reveal
+                .set_transition_duration(crate::motion::SHEET_MS as u32);
+        } else {
+            s.card.remove_css_class("open");
+            if dialog != None {
+                s.card.remove_css_class("modal");
+                s.reveal.set_transition_duration(180);
+            }
+        }
         s.shade.set_can_target(modal);
         s.shade.set_reveal_child(modal);
         if dialog == None {
@@ -595,35 +599,46 @@ impl Scene {
         target: Option<&jam_core::Workspace>,
     ) -> gtk::Box {
         use Dialog::*;
-        let frame = gtk::Box::builder()
-            .orientation(Orientation::Vertical)
-            .spacing(14)
-            .margin_start(20)
-            .margin_end(20)
-            .margin_top(20)
-            .margin_bottom(18)
-            .width_request(444)
-            .build();
-        let title = gtk::Label::builder()
-            .css_classes(["title-4"])
-            .wrap(true)
-            .build();
-        frame.append(&title);
-        let body = gtk::Box::new(Orientation::Vertical, 10);
-        frame.append(
-            &gtk::ScrolledWindow::builder()
-                .hscrollbar_policy(gtk::PolicyType::Never)
-                .propagate_natural_height(true)
-                .vexpand(true)
-                .max_content_height(330)
-                .child(&body)
-                .build(),
+        let confirmation = matches!(
+            dialog,
+            CloseWorkspace | CloseGroup | CloseCoordinator | Delete | Force
         );
-        let actions = gtk::Box::builder()
-            .spacing(8)
-            .halign(gtk::Align::End)
-            .build();
-        frame.append(&actions);
+        let (frame, title, body, actions) = if confirmation {
+            let layout = crate::removal::confirmation_layout();
+            layout.0.set_width_request(392);
+            layout
+        } else {
+            let frame = gtk::Box::builder()
+                .orientation(Orientation::Vertical)
+                .spacing(14)
+                .margin_start(20)
+                .margin_end(20)
+                .margin_top(20)
+                .margin_bottom(18)
+                .width_request(444)
+                .build();
+            let title = gtk::Label::builder()
+                .css_classes(["title-4"])
+                .wrap(true)
+                .build();
+            frame.append(&title);
+            let body = gtk::Box::new(Orientation::Vertical, 10);
+            frame.append(
+                &gtk::ScrolledWindow::builder()
+                    .hscrollbar_policy(gtk::PolicyType::Never)
+                    .propagate_natural_height(true)
+                    .vexpand(true)
+                    .max_content_height(330)
+                    .child(&body)
+                    .build(),
+            );
+            let actions = gtk::Box::builder()
+                .spacing(8)
+                .halign(gtk::Align::End)
+                .build();
+            frame.append(&actions);
+            (frame, title, body, actions)
+        };
         let line = |message: &str| body.append(&text(message));
         let field = |hint: &str, value: &str| {
             let input = gtk::Entry::builder()
@@ -925,6 +940,9 @@ impl Scene {
             });
             cancel
                 .set_sensitive(dialog != Upgrade || !matches!(o.stage, "Applying" | "Recovering"));
+            if confirmation {
+                cancel.add_css_class("suggested-action");
+            }
             actions.append(&cancel);
         }
         if !primary.is_empty() {

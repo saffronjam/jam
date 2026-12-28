@@ -436,17 +436,8 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
         move |_| dialog.popdown()
     ));
     dialog.set_child(Some(&panel));
-    dialog.connect_map(move |popover| {
+    dialog.connect_map(move |_| {
         done.grab_focus();
-        crate::motion::animate(
-            popover,
-            200,
-            glib::clone!(
-                #[weak]
-                popover,
-                move |progress| popover.set_opacity(progress)
-            ),
-        );
     });
     dialog.connect_closed(|p| p.unparent());
     dialog.popup();

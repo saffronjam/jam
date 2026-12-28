@@ -72,6 +72,7 @@ pub fn handle() -> Result<Option<bool>> {
                 body.append(&password);
             }
             let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            actions.add_css_class("jam-dialog-actions");
             actions.set_halign(gtk::Align::End);
             let cancel = gtk::Button::with_label("Cancel");
             let accept = gtk::Button::with_label(if confirm { "Trust Host" } else { "Continue" });

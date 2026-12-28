@@ -201,7 +201,7 @@ fn page(container: &gtk::Stack, name: &str) -> gtk::Box {
         .xalign(0.)
         .margin_start(22)
         .margin_top(24)
-        .margin_bottom(10)
+        .margin_bottom(12)
         .css_classes(["title-4"])
         .build();
     outer.append(&heading);
@@ -247,37 +247,26 @@ fn toggle(
     row
 }
 
-fn field(
-    group: &adw::PreferencesGroup,
-    title: &str,
-    initial: &str,
-    change: impl Fn(&str) + 'static,
-) -> gtk::Entry {
-    let row = adw::ActionRow::builder().title(title).build();
-    let entry = gtk::Entry::builder()
-        .text(initial)
-        .valign(gtk::Align::Center)
-        .hexpand(true)
-        .width_chars(18)
-        .build();
-    entry.update_property(&[gtk::accessible::Property::Label(title)]);
-    entry.connect_changed(move |e| change(&e.text()));
-    row.add_suffix(&entry);
-    row.set_activatable_widget(Some(&entry));
-    group.add(&row);
-    entry
-}
-
 fn segment(
     group: &adw::PreferencesGroup,
     label: &str,
     names: &[&'static str],
     initial: &str,
     change: impl Fn(&str) + 'static,
-) -> adw::ActionRow {
+) {
     let row = adw::ActionRow::new();
-    let buttons = gtk::Box::new(Orientation::Horizontal, 0);
     row.add_css_class("jam-settings-picker");
+    row.add_prefix(&segments(label, names, initial, change));
+    group.add(&row);
+}
+
+fn segments(
+    label: &str,
+    names: &[&'static str],
+    initial: &str,
+    change: impl Fn(&str) + 'static,
+) -> gtk::Box {
+    let buttons = gtk::Box::new(Orientation::Horizontal, 0);
     buttons.add_css_class("jam-segments");
     buttons.set_homogeneous(true);
     buttons.update_property(&[gtk::accessible::Property::Label(label)]);
@@ -299,9 +288,7 @@ fn segment(
         });
         buttons.append(&button);
     }
-    row.add_prefix(&buttons);
-    group.add(&row);
-    row
+    buttons
 }
 
 fn general(
@@ -312,6 +299,7 @@ fn general(
     conflict: &Rc<Cell<bool>>,
 ) {
     let updates = island(body, "Updates");
+    updates.add_css_class("jam-settings-updates");
     let automatic = draft.borrow().automatic_check_updates;
     toggle(
         &updates,
@@ -487,6 +475,7 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft, sample: Option<bool>) {
         let draft = draft.clone();
         let initial = draft.borrow().enabled_agents.iter().any(|p| p == id);
         let row = adw::ActionRow::builder().title(title).build();
+        row.add_css_class("jam-settings-toggle");
         let switch = gtk::Switch::builder()
             .active(initial)
             .valign(gtk::Align::Center)
@@ -518,6 +507,7 @@ fn agents(group: &adw::PreferencesGroup, draft: &Draft, sample: Option<bool>) {
         status.set_wrap(true);
         status.set_xalign(1.);
         status.add_css_class("dim-label");
+        status.add_css_class("caption");
         row.add_suffix(&status);
         row.add_suffix(&switch);
         row.set_activatable_widget(Some(&switch));
@@ -587,16 +577,33 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
     if let Some(popover) = button.popover() {
         popover.connect_map(|p| crate::menu::configure_menu_items(p.upcast_ref()));
     }
-    button.set_sensitive(menu.n_items() > 1);
+    button.set_visible(menu.n_items() > 1);
     (button, selected)
 }
 
 fn team(body: &gtk::Box, draft: &Draft) {
-    let team = island(body, "Team");
-    team.set_description(Some("Shared by this workspace and its worktrees. Lowering the limit leaves existing workers running."));
-    let group = &team;
+    let group = &island(body, "Team");
     let row = adw::ActionRow::builder().title("Maximum workers").build();
+    row.add_css_class("jam-settings-toggle");
     let spin = gtk::SpinButton::with_range(1., 64., 1.);
+    spin.add_css_class("jam-limit");
+    spin.set_alignment(1.);
+    // Keep GtkSpinButton's editing, auto-repeat, keyboard and accessibility behavior.
+    for child in std::iter::successors(spin.first_child(), |c| c.next_sibling()) {
+        if let Ok(button) = child.downcast::<gtk::Button>() {
+            let up = button.has_css_class("up");
+            button.set_valign(if up {
+                gtk::Align::Start
+            } else {
+                gtk::Align::End
+            });
+            button.set_icon_name(if up {
+                "go-up-symbolic"
+            } else {
+                "go-down-symbolic"
+            });
+        }
+    }
     spin.update_property(&[gtk::accessible::Property::Label("Maximum workers")]);
     spin.set_value(draft.borrow().max_agents_per_coordinator as f64);
     spin.set_valign(gtk::Align::Center);
@@ -621,14 +628,94 @@ fn team(body: &gtk::Box, draft: &Draft) {
             move |on| draft.borrow_mut().resume_interrupted_work = on
         ),
     );
+    let note = gtk::Label::builder()
+        .label("Shared by a workspace and its worktree coordinators. Lowering the limit leaves existing workers running.")
+        .css_classes(["dim-label", "caption"])
+        .wrap(true)
+        .xalign(0.)
+        .margin_bottom(15)
+        .build();
+    body.append(&note);
 }
-fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
-    team(body, draft);
-    let model_group = island(body, "Models");
-    let group = &model_group;
-    let models = gtk::Stack::new();
-    let tools = segment(
-        group,
+
+fn model_fields(
+    draft: &Draft,
+    provider: &'static str,
+) -> (adw::PreferencesGroup, Vec<(gtk::Entry, gtk::MenuButton)>) {
+    let fields = adw::PreferencesGroup::builder().title("Models").build();
+    type ModelField = fn(&mut config::AgentModels) -> &mut String;
+    let choices: &[(&str, ModelField)] = &[
+        ("Coordinator", |m| &mut m.coordinator),
+        ("Worker", |m| &mut m.worker),
+        ("Reviewer", |m| &mut m.reviewer),
+        ("Complex work", |m| &mut m.complex_work),
+    ];
+    let mut initial = draft
+        .borrow()
+        .agent_models
+        .get(provider)
+        .cloned()
+        .unwrap_or_default();
+    let mut pickers = Vec::new();
+    let titles = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+    for &(label, member) in choices {
+        let line = gtk::Box::new(Orientation::Horizontal, 12);
+        line.add_css_class("jam-model-row");
+        let title = gtk::Label::builder()
+            .label(label)
+            .xalign(0.)
+            .width_request(105)
+            .build();
+        titles.add_widget(&title);
+        line.append(&title);
+        let entry = gtk::Entry::builder()
+            .text(member(&mut initial).as_str())
+            .placeholder_text("Provider default")
+            .valign(gtk::Align::Center)
+            .hexpand(true)
+            .width_chars(10)
+            .build();
+        entry.update_property(&[gtk::accessible::Property::Label(&format!("{label} model"))]);
+        let draft = draft.clone();
+        entry.connect_changed(move |entry| {
+            let mut d = draft.borrow_mut();
+            let model = d.agent_models.entry(provider.into()).or_default();
+            *member(model) = entry.text().trim().to_owned();
+            if model == &config::AgentModels::default() {
+                d.agent_models.remove(provider);
+            }
+        });
+        line.append(&entry);
+        let pick = gtk::MenuButton::builder()
+            .icon_name("pan-down-symbolic")
+            .valign(gtk::Align::Center)
+            .tooltip_text("Choose a discovered model")
+            .build();
+        pick.update_property(&[gtk::accessible::Property::Label(&format!(
+            "Choose {label} model"
+        ))]);
+        line.append(&pick);
+        fields.add(
+            &adw::PreferencesRow::builder()
+                .activatable(false)
+                .selectable(false)
+                .child(&line)
+                .build(),
+        );
+        pickers.push((entry, pick));
+    }
+    (fields, pickers)
+}
+
+fn model_tools(
+    body: &gtk::Box,
+    models: &gtk::Stack,
+    host: Option<&gtk::MenuButton>,
+) -> gtk::Button {
+    let tools = gtk::Box::new(Orientation::Horizontal, 8);
+    tools.add_css_class("jam-model-tools");
+
+    tools.append(&segments(
         "Models",
         &["Claude", "Codex"],
         "Claude",
@@ -637,60 +724,35 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
             models,
             move |name| models.set_visible_child_name(name)
         ),
-    );
-    let (machine_button, machine) = model_hosts(desktop);
-    tools.add_suffix(&gtk::Label::new(Some("Models on")));
-    tools.add_suffix(&machine_button);
+    ));
+    let spacer = gtk::Box::new(Orientation::Horizontal, 0);
+    spacer.set_hexpand(true);
+    tools.append(&spacer);
+    if let Some(host) = host {
+        if host.is_visible() {
+            tools.append(&gtk::Label::new(Some("Models on")));
+        }
+        tools.append(host);
+    }
     let refresh = gtk::Button::builder()
         .icon_name("view-refresh-symbolic")
         .tooltip_text("Refresh available models")
+        .css_classes(["flat"])
         .valign(gtk::Align::Center)
         .build();
-    tools.add_suffix(&refresh);
+    tools.append(&refresh);
+    body.append(&tools);
+    body.append(models);
+    refresh
+}
+
+fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop) {
+    team(body, draft);
+    let models = gtk::Stack::new();
+    let (machine_button, machine) = model_hosts(desktop);
+    let refresh = model_tools(body, &models, Some(&machine_button));
     for (provider, title) in [("claude", "Claude"), ("codex", "Codex")] {
-        let fields = adw::PreferencesGroup::new();
-        type ModelField = fn(&mut config::AgentModels) -> &mut String;
-        let choices: &[(&str, ModelField)] = &[
-            ("Coordinator model", |m| &mut m.coordinator),
-            ("Worker model", |m| &mut m.worker),
-            ("Reviewer model", |m| &mut m.reviewer),
-            ("Complex work model", |m| &mut m.complex_work),
-        ];
-        let mut initial = draft
-            .borrow()
-            .agent_models
-            .get(provider)
-            .cloned()
-            .unwrap_or_default();
-        let mut pickers = Vec::new();
-        let entry_sizes = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
-        for &(label, member) in choices {
-            let draft = draft.clone();
-            let entry = field(&fields, label, member(&mut initial), move |s| {
-                let mut d = draft.borrow_mut();
-                let model = d.agent_models.entry(provider.into()).or_default();
-                *member(model) = s.trim().to_owned();
-                if model == &config::AgentModels::default() {
-                    d.agent_models.remove(provider);
-                }
-            });
-            entry.set_hexpand(false);
-            entry.set_placeholder_text(Some("Provider default"));
-            entry.set_width_chars(23);
-            entry_sizes.add_widget(&entry);
-            let pick = gtk::MenuButton::builder()
-                .icon_name("pan-down-symbolic")
-                .valign(gtk::Align::Center)
-                .tooltip_text("Choose a discovered model")
-                .build();
-            pick.update_property(&[gtk::accessible::Property::Label(&format!("Choose {label}"))]);
-            let row = entry
-                .ancestor(adw::ActionRow::static_type())
-                .and_downcast::<adw::ActionRow>()
-                .unwrap();
-            row.add_suffix(&pick);
-            pickers.push((entry, pick));
-        }
+        let (fields, pickers) = model_fields(draft, provider);
         let generation = Rc::new(Cell::new(0_u64));
         let load = Rc::new(glib::clone!(
             #[weak]
@@ -790,7 +852,6 @@ fn coordination(body: &gtk::Box, draft: &Draft, desktop: &crate::window::Desktop
         refresh.connect_clicked(move |_| load(true));
         models.add_named(&fields, Some(title));
     }
-    group.add(&models);
 }
 
 fn nav_button(name: &str, icon: &str) -> gtk::Button {
@@ -1173,9 +1234,6 @@ pub fn open(
     );
     // Closing destroys the dialog and releases the timer's weak widget references.
     let _ = check;
-    if parent.settings().is_gtk_enable_animations() {
-        dialog.add_css_class("jam-settings-enter");
-    }
     dialog.present(Some(parent));
     Ok(())
 }
@@ -1336,22 +1394,18 @@ pub(super) fn preview(
             ),
             "Coordination" => {
                 team(&content, &draft);
-                let group = island(&content, "Models");
-                segment(&group, "Models", &["Claude", "Codex"], "Claude", |_| {});
-                match state {
-                    "Models loading" => group.set_description(Some("Loading models…")),
-                    "Models failed" => {
-                        group.set_description(Some("Could not load models on Build server."))
+                let models = gtk::Stack::new();
+                model_tools(&content, &models, None).set_sensitive(false);
+                for (provider, title) in [("claude", "Claude"), ("codex", "Codex")] {
+                    let (group, _) = model_fields(&draft, provider);
+                    match state {
+                        "Models loading" => group.set_description(Some("Loading models…")),
+                        "Models failed" => {
+                            group.set_description(Some("Could not load models on Build server."))
+                        }
+                        _ => {}
                     }
-                    _ => {}
-                }
-                for label in [
-                    "Coordinator model",
-                    "Worker model",
-                    "Reviewer model",
-                    "Complex work model",
-                ] {
-                    field(&group, label, "Provider default", |_| {});
+                    models.add_named(&group, Some(title));
                 }
             }
             "Integrations" => {
