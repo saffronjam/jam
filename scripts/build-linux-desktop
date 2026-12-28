@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-    --test) command=(dbus-run-session -- xvfb-run -a cargo test --locked
+    --test) command=(bash scripts/linux-test-session xvfb-run -a cargo test --locked
                      -p jam-linux --features desktop --bin Jam -- --nocapture) ;;
     "") command=(python3 scripts/package-linux.py --prefix build/linux) ;;
     *) echo "usage: scripts/build-linux-desktop [--test]" >&2; exit 2 ;;

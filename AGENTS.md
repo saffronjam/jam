@@ -11,3 +11,7 @@ Use the same motion for all floating dialogs and alerts. Start 48 logical pixels
 On Linux, present an `adw::Dialog` or `adw::AlertDialog` in the main window. `apps/linux/src/window.rs` installs `install_dialog_motion` from `apps/linux/src/motion.rs` once for the window. It places the live sheet at its measured size during frame-clock layout to override libadwaita’s spring scale. A non-interactive snapshot finishes the reverse animation after native dismissal without delaying focus or input. Reuse this handler for new dialogs. Keep the simulated sheets in `apps/linux/src/ui_debug/dialogs.rs` and `apps/linux/src/desktop.css` in sync.
 
 Pointed usage popovers grow and fade in from the arrow tip and reverse on dismissal. Scale the entire panel uniformly around the tip, keeping its shape and all content intact. See `apps/linux/src/usage/popover.rs`. Ordinary menus and system pickers keep their native behavior.
+
+## Linux host probes
+
+Use `just test native` or `bash scripts/linux-test-session xvfb-run -a <command>` for ad hoc GTK checks. Set a fresh private `XDG_RUNTIME_DIR` **before** starting any private D-Bus session. Reusing the login directory can unmount the desktop document portal and prevent Flatpak apps from starting. See `docs/development.md`.

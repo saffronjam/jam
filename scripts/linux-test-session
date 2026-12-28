@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Services activated by the bus inherit its runtime, including the document portal.
+set -euo pipefail
+runtime=$(mktemp -d /tmp/jam-test.XXXXXXXX)
+cleanup() {
+    # FUSE services may take a moment to unmount after the bus exits.
+    for _ in {1..50}; do
+        if ! mountpoint -q "$runtime/doc" && ! mountpoint -q "$runtime/gvfs"; then
+            break
+        fi
+        sleep .02
+    done
+    rm -rf --one-file-system -- "$runtime"
+}
+trap cleanup EXIT
+export XDG_RUNTIME_DIR="$runtime"
+dbus-run-session -- "$@"

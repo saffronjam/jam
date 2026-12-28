@@ -13,6 +13,19 @@ just dev
 
 On Linux, this reuses available server bundles. Use `just dev --build-remote-bundles` to build missing bundles when testing SSH setup.
 
+## Private Linux test sessions
+
+Use `just test native` for GTK tests. Run ad hoc GTK probes with the same wrapper.
+
+```sh
+bash scripts/linux-test-session xvfb-run -a python3 path/to/probe.py
+```
+
+The wrapper creates a private `XDG_RUNTIME_DIR` before starting D-Bus and removes it on exit.
+Never start a private session bus with your login runtime directory. A service started by the bus
+can [replace the desktop document portal mount](https://github.com/flatpak/xdg-desktop-portal/issues/2140)
+and leave Flatpak apps unable to launch. Setting the directory inside the probe is too late.
+
 ## Diagnostics
 
 Jam uses `crates/jam-log` for timestamped diagnostics. Each record includes UTC time to the millisecond, severity and source. Linux, the CLI and the server write to stderr. A desktop-launched server redirects stderr to `jamd.log` in the Jam state directory. macOS uses the system log and mobile uses the Flutter console.

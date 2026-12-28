@@ -111,7 +111,7 @@ jobs:
           # Exercise formatted previews with Ubuntu's packaged profile for Bubblewrap.
           sudo apt-get install -y --no-install-recommends apparmor-profiles
           sudo apparmor_parser -r -I /etc/apparmor.d /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
-          dbus-run-session -- xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage
+          bash scripts/linux-test-session xvfb-run -a python3 scripts/tests/installed_appimage.py build/release/Jam-x86_64.AppImage
       - name: Open previews offline without host WebKit or GStreamer
         run: |
           docker build -t jam-preview-test - <<'DOCKERFILE'
