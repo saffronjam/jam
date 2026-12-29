@@ -1,11 +1,11 @@
 import SwiftUI
 import WebKit
 
-/// Host the same live document in the drawer and sheet. Changing the host
-/// must not reopen a remote file or lose the page, selection and zoom.
+/// Share the live document and reading position, with a zoom for each host.
 struct PreviewPDFView: NSViewRepresentable {
   let model: FilePreview
   let file: PreviewInfo
+  let expanded: Bool
   @Environment(\.colorScheme) private var scheme
   @Environment(\.jamTheme) private var theme
 
@@ -38,7 +38,13 @@ struct PreviewPDFView: NSViewRepresentable {
   }
 
   func updateNSView(_ host: NSView, context: Context) {
-    guard let web = model.pdfView, let reader = web.navigationDelegate as? Reader else { return }
+    guard let web = model.pdfView, web.superview === host,
+      let reader = web.navigationDelegate as? Reader
+    else { return }
+    if reader.expanded != expanded {
+      reader.expanded = expanded
+      if reader.ready { web.evaluateJavaScript("setPdfExpanded(\(expanded))") }
+    }
     let dark = scheme == .dark
     guard reader.dark != dark || reader.theme != theme else { return }
     reader.dark = dark
@@ -53,6 +59,7 @@ struct PreviewPDFView: NSViewRepresentable {
       .appendingPathComponent("pdf.html")
     let queue = OperationQueue()
     var ready = false
+    var expanded = false
     var dark = false
     var theme: JamTheme = .midnight
 
@@ -105,7 +112,7 @@ struct PreviewPDFView: NSViewRepresentable {
       ready = true
       applyColors(webView)
       webView.callAsyncJavaScript(
-        "await renderPdf(size, chunkSize); return true",
+        "setPdfExpanded(\(expanded)); await renderPdf(size, chunkSize); return true",
         arguments: ["size": file.size, "chunkSize": PreviewReader.chunkSize], in: nil, in: .page
       ) { [weak self] result in
         if case .failure = result { self?.fail("Couldn’t open this PDF.") }

@@ -446,7 +446,7 @@ private struct FilePreviewPage: View {
           .id(ObjectIdentifier(image))
         case .pdf(let file):
           if expanded || store.expandedPreview !== model {
-            PreviewPDFView(model: model, file: file).id(file.version)
+            PreviewPDFView(model: model, file: file, expanded: expanded).id(file.version)
           } else {
             Color.clear
           }

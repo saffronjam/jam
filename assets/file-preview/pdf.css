@@ -5,10 +5,12 @@ main { flex: 1; overflow: auto; overflow-anchor: none; outline: none; }
 #pages { box-sizing: border-box; padding: 12px; margin: auto; }
 section {
   position: relative; overflow: hidden; background: white; color: #333;
+  contain: layout paint;
   box-shadow: 0 1px 5px #0003; display: grid; place-items: center;
 }
 section + section { margin-top: 12px; }
-canvas { position: absolute; width: 100%; height: 100%; inset: 0; }
+/* Let WebKit move a painted page without repainting it on each scroll. */
+canvas { position: absolute; width: 100%; height: 100%; inset: 0; transform: translateZ(0); }
 nav {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
   gap: 2px 14px; padding: 5px 2px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
@@ -41,6 +43,7 @@ button svg { width: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; s
   transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
 }
 .textLayer .markedContent { display: contents; }
+main.scrolling .textLayer { display: none; }
 .textLayer ::selection { background: #368bff55; }
 .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
 .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }

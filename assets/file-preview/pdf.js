@@ -8,8 +8,20 @@ const reads = new Map();
 const queued = [];
 let inFlight = 0;
 let worker, pdf, resources;
-let current = 1, zoom = null, pageWidth = 0, normalWidth;
+let current = 1, pageWidth = 0, normalWidth;
 const nearby = new Set();
+const recent = new Map();
+const drawer = {zoom: null}, expanded = {zoom: null};
+let view = drawer;
+
+// Both hosts reuse one document and reading position. A null zoom tracks
+// the width of that host, even if it was resized while the other was open.
+function setPdfExpanded(isExpanded) {
+  const next = isExpanded ? expanded : drawer;
+  if (next === view) return;
+  view = next;
+  if (!controls.hidden) requestAnimationFrame(() => layout(true));
+}
 
 function fail(message) {
   if (!alertBox.hidden) return;
@@ -133,19 +145,42 @@ async function renderPdf(size, chunkSize) {
     await draw($("pages").children[current - 1], initial);
     const observer = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
-        if (isIntersecting) nearby.add(target);
-        else {
-          nearby.delete(target);
-          discard(target);
+        if (isIntersecting) {
+          recent.delete(target);
+          nearby.add(target);
+          renderText(target);
+        } else if (nearby.delete(target)) {
+          retire(target);
         }
       }
       trackPage();
       schedule();
-    }, {root: main, rootMargin: "200px 0px"});
+    }, {root: main, rootMargin: "75% 0px"});
     for (const sheet of $("pages").children) observer.observe(sheet);
-    new ResizeObserver(layout).observe(main);
+    new ResizeObserver(() => layout()).observe(main);
   } catch (error) {
     fail(error.name === "PasswordException" ? "This PDF requires a password." : "This PDF couldn’t be opened.");
+  }
+}
+
+// Keep a few finished pages for reverse scrolling. Bound the extra canvases
+// separately from the visible pages, including on high-DPI displays.
+function retire(sheet) {
+  const canvas = sheet.querySelector("canvas");
+  if (sheet.drawn !== pageWidth || !canvas) return discard(sheet);
+  sheet.text?.cancel();
+  sheet.text = null;
+  sheet.querySelector(".textLayer")?.remove();
+  sheet.page.cleanup();
+  recent.set(sheet, canvas.width * canvas.height);
+  let pixels = 0, count = 0;
+  for (const [item, size] of [...recent].reverse()) {
+    pixels += size;
+    count++;
+    if (pixels > 8_000_000 || count > 4) {
+      recent.delete(item);
+      discard(item);
+    }
   }
 }
 
@@ -154,7 +189,7 @@ function discard(sheet) {
   sheet.text?.cancel();
   sheet.replaceChildren();
   sheet.page?.cleanup();
-  sheet.page = sheet.text = sheet.render = null;
+  sheet.page = sheet.text = sheet.render = sheet.viewport = null;
   sheet.drawn = 0;
 }
 
@@ -172,6 +207,8 @@ async function schedule() {
         if (nearby.has(sheet)) await draw(sheet, page);
       } catch (error) {
         if (error.name === "RenderingCancelledException") continue;
+        if (!nearby.has(sheet)) continue;
+        discard(sheet);
         sheet.textContent = "Couldn’t display page " + sheet.number;
         sheet.drawn = pageWidth;
       }
@@ -200,32 +237,44 @@ async function draw(sheet, page) {
   await job.promise;
   if (sheet.render !== job || pageWidth !== width) return;
   sheet.drawn = width;
+  sheet.viewport = viewport;
   sheet.render = null;
+  sheet.text?.cancel();
+  sheet.text = null;
+  sheet.replaceChildren(canvas);
+  renderText(sheet);
+}
+
+function renderText(sheet) {
+  if (scrolling || !sheet.viewport || sheet.text || sheet.drawn !== pageWidth) return;
+  const {page, viewport} = sheet;
   const container = document.createElement("div");
   container.className = "textLayer";
   container.style.setProperty("--total-scale-factor", viewport.scale * page.userUnit);
-  sheet.text?.cancel();
-  sheet.replaceChildren(canvas, container);
+  sheet.append(container);
   sheet.text = new pdfjsLib.TextLayer({container, viewport, textContentSource: page.streamTextContent()});
   // A missing or malformed text layer must not hide a rendered page.
   sheet.text.render().catch(() => container.remove());
 }
 
-function layout() {
+function layout(changedView = false) {
   if (!main.clientWidth) return;
+  const {zoom} = view;
   const width = Math.max(1, Math.min(16384, Math.round(zoom ? normalWidth * zoom : main.clientWidth - 24)));
-  if (width === pageWidth && $("pages").style.width) return;
+  $("fit").setAttribute("aria-pressed", String(!zoom));
+  if (!changedView && width === pageWidth && $("pages").style.width) return;
   const sheet = $("pages").children[current - 1];
   const fraction = Math.max(0, (main.scrollTop + 12 - sheet.offsetTop) / sheet.offsetHeight);
-  const center = (main.scrollLeft + main.clientWidth / 2) / pageWidth;
+  const center = changedView ? 0.5 : (main.scrollLeft + main.clientWidth / 2) / pageWidth;
   pageWidth = width;
   $("pages").style.width = (width + 24) + "px";
   position(sheet.offsetTop + fraction * sheet.offsetHeight - 12);
   main.scrollLeft = center * width - main.clientWidth / 2;
   $("scale").textContent = Math.round(100 * width / normalWidth) + "%";
-  $("fit").setAttribute("aria-pressed", String(!zoom));
   $("in").disabled = width >= normalWidth * 4;
   $("out").disabled = width <= normalWidth * 0.1;
+  for (const item of recent.keys()) discard(item);
+  recent.clear();
   for (const item of nearby) item.render?.cancel();
   schedule();
 }
@@ -257,7 +306,24 @@ function trackPage() {
   const item = [...nearby].find(s => y >= s.offsetTop - 12 && y < s.offsetTop + s.offsetHeight);
   if (item && item.number !== current) updatePage(item.number);
 }
-main.onscroll = trackPage;
+// WebKit otherwise paints thousands of transparent, individually transformed
+// glyphs per frame. Keep the canvas scrolling natively and avoid disturbing a
+// live selection. Restore hit testing immediately if the user starts a drag.
+let scrolling;
+function restoreText() {
+  clearTimeout(scrolling);
+  scrolling = undefined;
+  main.classList.remove("scrolling");
+  for (const sheet of nearby) renderText(sheet);
+}
+main.addEventListener("scroll", () => {
+  trackPage();
+  if (!window.getSelection()?.isCollapsed) return;
+  if (!scrolling) main.classList.add("scrolling");
+  clearTimeout(scrolling);
+  scrolling = setTimeout(restoreText, 120);
+}, {passive: true});
+main.addEventListener("pointerdown", restoreText);
 $("prev").onclick = () => goToPage(current - 1);
 $("next").onclick = () => goToPage(current + 1);
 $("page").onfocus = event => event.target.select();
@@ -267,7 +333,7 @@ $("page").onkeydown = event => {
   if (event.key === "Escape") { event.target.value = current; event.target.blur(); }
 };
 function magnify(factor) {
-  zoom = factor && Math.min(4, Math.max(0.1, factor));
+  view.zoom = factor && Math.min(4, Math.max(0.1, factor));
   layout();
 }
 $("out").onclick = () => magnify(pageWidth / normalWidth / 1.25);

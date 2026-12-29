@@ -467,6 +467,12 @@ pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<
     page(&path, pane, "pdf.html", script, theme, Some(info))
 }
 
+// The same WebView is mapped again when it moves between the drawer and dialog.
+fn set_pdf_host(kit: &WebKit, web: &gtk::Widget) {
+    let expanded = web.ancestor(adw::Dialog::static_type()).is_some();
+    evaluate(kit, web, &format!("setPdfExpanded({expanded})"));
+}
+
 // Only an offset crosses the bridge. The pane, resolved path and version
 // stay bound to the file the user opened, even when it lives on another host.
 fn pdf_reader(
@@ -612,6 +618,7 @@ fn page(
     let theme = Rc::new(Cell::new(theme));
     let closed = Arc::new(AtomicBool::new(false));
     let diff = resource == "diff.html";
+    let is_pdf = pdf.is_some();
     let widget = web_view(kit, pdf.is_none().then_some(path), pane, closed.clone())?;
     if let Some(info) = pdf {
         pdf_reader(kit, &widget, pane.to_owned(), info, closed.clone())?;
@@ -676,6 +683,9 @@ fn page(
             if finished && !flag.replace(true) {
                 let web = args[0].get::<gtk::Widget>().unwrap();
                 evaluate(kit, &web, &appearance(&web, colors.get(), diff));
+                if is_pdf {
+                    set_pdf_host(kit, &web);
+                }
                 render(kit, &web, &script, rendered.clone());
             }
             None
@@ -727,10 +737,13 @@ fn page(
     // mapping registers that parent without moving focus out of the terminal.
     widget.set_focusable(false);
     let started = Cell::new(false);
+    let mapped_ready = ready.clone();
     widget.connect_map(move |web| {
         if !started.replace(true) {
             web.set_focusable(true);
             unsafe { (kit.load)(web.as_ptr().cast(), url.as_ptr()) };
+        } else if is_pdf && mapped_ready.get() {
+            set_pdf_host(kit, web);
         }
     });
     Ok(Document {

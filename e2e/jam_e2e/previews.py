@@ -266,21 +266,58 @@ def check_pdf(jam):
         ui.expect(RENDERER_UNAVAILABLE)
         return
 
+    def expect_fit(expected):
+        from xml.etree import ElementTree
+
+        def matches():
+            if ui.platform == "macos":
+                return ui.element("Fit width").get_attribute("value") == str(int(expected))
+            root = ElementTree.fromstring(ui.tree())
+            button = root.find(".//toggle_button[@name='Fit width']")
+            return button is not None and ("pressed" in button.get("states", "")) == expected
+
+        wait(matches, f"PDF fit width selected = {expected}")
+
     preview_pixels(jam, "magenta")
+    expect_fit(True)
     ui.click("Next page", "button")
     preview_pixels(jam, "cyan")
     ui.element("Previous page", "button", enabled=True)
+    ui.click("Zoom in", "button")
+    expect_fit(False)
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     preview_pixels(jam, "cyan")
+    expect_fit(True)
     ui.click("Zoom in", "button")
+    expect_fit(False)
     ui.click("Fit width")
+    expect_fit(True)
     ui.click("Previous page", "button")
     ui.element("Next page", "button", enabled=True)
     preview_pixels(jam, "magenta")
     ui.click("Close preview", "button")
     ui.element("Expand preview", "button", enabled=True)
     preview_pixels(jam, "magenta")
+    expect_fit(False)
+
+    # A zoom chosen in the sheet must survive reopening without replacing
+    # the drawer's fit setting.
+    ui.click("Fit width")
+    expect_fit(True)
+    ui.click("Expand preview", "button")
+    ui.expect_single_sheet("Close preview")
+    expect_fit(True)
+    ui.click("Zoom in", "button")
+    expect_fit(False)
+    ui.click("Close preview", "button")
+    ui.element("Expand preview", "button", enabled=True)
+    expect_fit(True)
+    ui.click("Expand preview", "button")
+    ui.expect_single_sheet("Close preview")
+    expect_fit(False)
+    ui.click("Close preview", "button")
+    ui.element("Expand preview", "button", enabled=True)
 
 
 def check_remote_markdown(jam):
