@@ -52,7 +52,7 @@ pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
     launch_directory: Option<PathBuf>,
     theme_css: gtk::CssProvider,
-    pub(super) theme_layers: RefCell<Vec<crate::motion::ThemeLayer>>,
+    pub(super) theme_layers: RefCell<Vec<crate::motion::SnapshotFade>>,
     applied_theme: Cell<Option<(crate::theme::Theme, bool)>>,
     pub(super) tints: crate::tint::Tints,
     preview: RefCell<Option<(crate::theme::Theme, String)>>,

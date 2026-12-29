@@ -1115,7 +1115,7 @@ pub fn open(
             .and_downcast::<gtk::Overlay>()
             .iter()
             .chain([&overlay])
-            .map(crate::motion::ThemeLayer::new)
+            .map(crate::motion::SnapshotFade::new)
             .collect(),
     );
     let file = nav_button("Settings File", "text-x-generic-symbolic");

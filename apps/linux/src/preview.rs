@@ -316,7 +316,11 @@ impl Navigation {
         if let Some(dialog) = current.owner_dialog.upgrade() {
             next.owner_dialog.set(Some(&dialog));
             next.expand.set_visible(false);
-        } else if let Some(frame) = self.view.parent().and_downcast::<CardFrame>() {
+        } else if let Some(frame) = self
+            .view
+            .ancestor(CardFrame::static_type())
+            .and_downcast::<CardFrame>()
+        {
             pane_card::install_drag(
                 &next.handle,
                 &frame,
@@ -352,6 +356,7 @@ pub struct Drawer {
     expanded: RefCell<Option<adw::Dialog>>,
     pub(super) handle: gtk::Box,
     content: RefCell<Option<Rc<Content>>>,
+    loading: Cell<bool>,
     child: RefCell<Weak<Navigation>>,
     refresh_after_edit: Cell<bool>,
     expand_on_load: Cell<bool>,
@@ -495,6 +500,7 @@ impl Drawer {
             expanded: Default::default(),
             handle,
             content: Default::default(),
+            loading: Cell::new(false),
             child: Default::default(),
             refresh_after_edit: Default::default(),
             expand_on_load: Default::default(),
@@ -554,6 +560,9 @@ impl Drawer {
     }
     pub fn is_expanded(&self) -> bool {
         self.expanded.borrow().is_some()
+    }
+    pub fn is_loading(&self) -> bool {
+        self.loading.get()
     }
     pub(super) fn resize_expanded(&self, width: i32, height: i32) {
         if let Some(dialog) = self.expanded.borrow().as_ref() {
@@ -804,6 +813,7 @@ impl Drawer {
         let pane = self.pane.clone();
         let location = self.location.clone();
         if !if_changed {
+            self.loading.set(true);
             self.clear();
             self.body.append(&loading_spinner());
         }
@@ -834,6 +844,7 @@ impl Drawer {
             let Some(d) = weak.upgrade() else {
                 return;
             };
+            d.loading.set(false);
             d.clear();
             if let Some(picker) = d.modes.first_child() {
                 d.modes.remove(&picker);
