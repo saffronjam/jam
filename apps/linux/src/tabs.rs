@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 pub(super) struct Strip {
     pub page: gtk::Box,
+    stack: gtk::Stack,
     pub row: gtk::Box,
     pub add: gtk::Button,
     pub scroll: gtk::ScrolledWindow,
@@ -12,6 +13,37 @@ pub(super) struct Strip {
 
 impl Strip {
     pub fn new() -> Self {
+        let (row, scroll) = Self::new_row();
+        // Only the tabs crossfade. Interpolate the row width so one New Tab
+        // button follows its trailing edge throughout a workspace switch.
+        let stack = gtk::Stack::builder()
+            .hhomogeneous(false)
+            .vhomogeneous(false)
+            .interpolate_size(true)
+            .transition_type(gtk::StackTransitionType::Crossfade)
+            .transition_duration(120)
+            .build();
+        stack.add_child(&scroll);
+        stack.connect_transition_running_notify(|stack| {
+            if !stack.is_transition_running() {
+                discard_inactive_strips(stack);
+            }
+        });
+        let add = crate::window::toolbar_button("list-add-symbolic", "New Tab", "win.new_tab");
+        let page = gtk::Box::new(gtk::Orientation::Horizontal, 3);
+        page.set_halign(gtk::Align::Start);
+        page.append(&stack);
+        page.append(&add);
+        Self {
+            page,
+            stack,
+            row,
+            add,
+            scroll,
+        }
+    }
+
+    fn new_row() -> (gtk::Box, gtk::ScrolledWindow) {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         row.set_margin_start(6);
         row.set_margin_end(6);
@@ -28,18 +60,29 @@ impl Strip {
             .propagate_natural_width(true)
             .child(&viewport)
             .build();
-        let add = crate::window::toolbar_button("list-add-symbolic", "New Tab", "win.new_tab");
-        // Each page retains its natural width while the stack crossfades.
-        // The add button follows its workspace's chips through the fade.
-        let page = gtk::Box::new(gtk::Orientation::Horizontal, 3);
-        page.set_halign(gtk::Align::Start);
-        page.append(&scroll);
-        page.append(&add);
-        Self {
-            page,
-            row,
-            add,
-            scroll,
+        (row, scroll)
+    }
+
+    pub fn prepare_workspace(&mut self) {
+        (self.row, self.scroll) = Self::new_row();
+    }
+
+    pub fn show_workspace(&self) {
+        self.stack.add_child(&self.scroll);
+        self.stack.set_visible_child(&self.scroll);
+        if !self.stack.is_transition_running() {
+            discard_inactive_strips(&self.stack);
+        }
+    }
+}
+
+fn discard_inactive_strips(stack: &gtk::Stack) {
+    let current = stack.visible_child();
+    let mut child = stack.first_child();
+    while let Some(widget) = child {
+        child = widget.next_sibling();
+        if Some(&widget) != current.as_ref() {
+            stack.remove(&widget);
         }
     }
 }
@@ -270,6 +313,70 @@ pub(super) fn update(
         button.remove_css_class("raised");
         button.add_css_class("flat");
     }
+}
+
+#[gtk::test]
+fn workspace_fade_keeps_the_first_agent_tab_in_place() {
+    adw::init().unwrap();
+    crate::install_style(&adw::Application::default());
+    let mut strip = Strip::new();
+    let agent_tab = |row: &gtk::Box| {
+        let button = mount(row, "Tab 1", false);
+        let content = button.child().unwrap();
+        let indicator = content
+            .first_child()
+            .and_downcast::<gtk::Revealer>()
+            .unwrap();
+        crate::activity::update_inline(&indicator, Some(crate::activity::Status::Working));
+        set_symbol(&button, Some("codex"), true);
+        button.add_css_class("raised");
+        content.last_child().unwrap()
+    };
+    let original = agent_tab(&strip.row);
+    let window = gtk::Window::builder()
+        .default_width(480)
+        .child(&strip.page)
+        .build();
+    window.present();
+    let context = glib::MainContext::default();
+    let clock = window.frame_clock().unwrap();
+    let start = clock.frame_counter();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    let advance = || {
+        assert!(clock.frame_counter() - start < 120);
+        context.iteration(true);
+    };
+    while original.width() == 0 {
+        advance();
+    }
+    let position = |widget: &gtk::Widget| widget.compute_bounds(&window).unwrap().x();
+    let label_x = position(&original);
+    let add_x = position(strip.add.upcast_ref());
+    for extra in [true, false] {
+        strip.prepare_workspace();
+        let label = agent_tab(&strip.row);
+        if extra {
+            mount(&strip.row, "Tab 2", false);
+        }
+        strip.show_workspace();
+        let mut previous = position(strip.add.upcast_ref());
+        loop {
+            advance();
+            if label.width() == 0 {
+                continue;
+            }
+            assert_eq!(position(&label), label_x);
+            let x = position(strip.add.upcast_ref());
+            assert!(if extra { x >= previous } else { x <= previous });
+            previous = x;
+            if !strip.stack.is_transition_running() {
+                break;
+            }
+        }
+        assert_eq!(strip.stack.first_child(), strip.stack.last_child());
+        assert_eq!(previous > add_x, extra);
+    }
+    window.destroy();
 }
 
 #[gtk::test]
