@@ -896,7 +896,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck Add Machine and Edit Machine without the SSH guidance."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -953,7 +953,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the read-only SSH destination is legible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the read-only SSH destination is legible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck Add Machine and Edit Machine without the SSH guidance."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -1952,7 +1952,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that editable fields display their effective Mac bindings.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that editable fields display their effective Mac bindings.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2629,7 +2629,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build.\nNavigate to a match in another pane and verify that the previous highlight clears.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build.\nNavigate to a match in another pane and verify that the previous highlight clears.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2657,7 +2657,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the compact floating search, empty count and exposed pane actions.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the compact floating search, empty count and exposed pane actions.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2685,7 +2685,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the unmatched query, 0/0 count and subdued navigation.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the unmatched query, 0/0 count and subdued navigation.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -2741,7 +2741,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered diff and stacked review link"
+      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered diff and stacked review link\nCheck pane-local Find, the table delimiter menu and the workspace changes browser."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3138,11 +3138,11 @@
   "pending": {
     "agents.progress-hover": "Check the task progress track under the pointer\nCheck the active agent icon on the top-level workspace.",
     "debug.collapsed": "Show every UI Debug tab, dialog section and the collapsed panel",
-    "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel",
+    "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
     "debug.dialogs-agents": "Show every UI Debug tab, dialog section and the collapsed panel",
-    "debug.dialogs-machines": "Show every UI Debug tab, dialog section and the collapsed panel",
-    "debug.dialogs-machines-end": "Show every UI Debug tab, dialog section and the collapsed panel",
-    "debug.dialogs-tools": "Show every UI Debug tab, dialog section and the collapsed panel",
+    "debug.dialogs-machines": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck Add Machine and Edit Machine without the SSH guidance.",
+    "debug.dialogs-machines-end": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck Add Machine and Edit Machine without the SSH guidance.",
+    "debug.dialogs-tools": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
     "debug.dialogs-usage": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs-workspaces": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs-workspaces-end": "Show every UI Debug tab, dialog section and the collapsed panel",
@@ -3151,10 +3151,12 @@
     "debug.upgrades-end": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.window": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.worktrees": "Show every UI Debug tab, dialog section and the collapsed panel",
-    "previews.csv": "Verify the CSV table, row numbers, delimiter and paging controls.",
-    "previews.find": "Verify the sorted station column, search field and row 14 highlight.",
+    "previews.csv": "Verify the CSV table, row numbers, delimiter and paging controls.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
+    "previews.delimiter": "Check pane-local Find, the table delimiter menu and the workspace changes browser.",
+    "previews.find": "Verify the sorted station column, search field and row 14 highlight.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
     "previews.html": "Check the formatted HTML document and raw source switch",
     "previews.pdf": "Verify multipage PDF rendering, the table and chart, and the page and zoom controls.",
+    "workspaces.changes": "Check pane-local Find, the table delimiter menu and the workspace changes browser.",
     "workspaces.close-batch": "Show the aligned multi-machine workspace confirmation"
   }
 }
