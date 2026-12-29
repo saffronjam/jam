@@ -105,6 +105,10 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop popover.jam-usage-popover > arrow { background: transparent; border-color: transparent; }
 .jam-desktop dialog bottom-sheet > sheet { border-radius: 24px 24px 0 0; }
 
+/* Use the menu's finished edge color even over a dimmed workspace. */
+@define-color jam_menu_bg mix(@jam_bg, @window_fg_color, .075);
+@define-color jam_popup_edge mix(@jam_menu_bg, @window_fg_color, .24);
+
 .jam-dialog-background { transition: filter 340ms ease-in-out; }
 .jam-dialog-background.obscured { filter: blur(2px); }
 .jam-desktop dialog dimming, .jam-debug-shade { background: alpha(black, .46); }
@@ -112,7 +116,9 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop dialog bottom-sheet > sheet,
 .jam-debug-sheet.modal {
   background-color: @jam_bg;
-  box-shadow: 0 0 0 1px alpha(@window_fg_color, .20), 0 12px 32px alpha(black, .42);
+  outline: 1px solid @jam_popup_edge;
+  outline-offset: 0;
+  box-shadow: 0 12px 32px alpha(black, .42);
 }
 .jam-desktop.dark dialog sheet,
 .jam-desktop.dark dialog toolbarview,
@@ -120,7 +126,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop.dark .jam-debug-sheet.modal {
   background-color: mix(@jam_bg, black, .15);
 }
-.jam-desktop dialog floating-sheet > sheet { border-radius: 18px; outline: none; }
+.jam-desktop dialog floating-sheet > sheet { border-radius: 18px; }
 .jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 14px; }
 .jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 14px 14px 0 0; }
 
@@ -157,7 +163,8 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   background-color: @jam_selection;
 }
 /* Keep keyboard traversal and text carets without GTK's focus rectangles. */
-.jam-desktop :focus-visible, .jam-desktop :focus-within { outline: none; }
+.jam-desktop :focus-visible:not(sheet):not(.jam-debug-sheet),
+.jam-desktop :focus-within:not(sheet):not(.jam-debug-sheet) { outline: none; }
 .jam-worktree-modes { background: @jam_surface; border: 1px solid @jam_border; border-radius: 8px; }
 .jam-worktree-modes > button { border-radius: 0; background: transparent; }
 .jam-worktree-modes > button + button { border-left: 1px solid @jam_border; }
@@ -443,8 +450,8 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   /* The menu's inner box already supplies the 6px gutter. */
   padding: 0;
   border-radius: 9px;
-  background-color: mix(@jam_bg, @window_fg_color, .075);
-  border: 1px solid alpha(@window_fg_color, .24);
+  background-color: @jam_menu_bg;
+  border: 1px solid @jam_popup_edge;
   box-shadow: 0 6px 20px alpha(black, .32);
 }
 .jam-desktop popover.menu modelbutton { min-height: 28px; padding: 3px 18px; border-radius: 5px; }
