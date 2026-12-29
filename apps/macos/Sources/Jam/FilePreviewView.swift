@@ -259,6 +259,46 @@ struct FilePreviewView: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
   var expanded = false
+  @State private var expandedLinks: [FilePreview] = []
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    // The drawer travels with its tab. The sheet gets a fresh history on
+    // each presentation, even when both start with the same document.
+    let links = expanded ? $expandedLinks : $model.drawerLinks
+    let current = links.wrappedValue.last ?? model
+    ZStack {
+      ForEach([model] + links.wrappedValue) { page in
+        FilePreviewPage(
+          model: page, store: store, expanded: expanded, canGoBack: page !== model,
+          back: {
+            guard links.wrappedValue.last === page else { return }
+            links.wrappedValue.removeLast().cancel()
+          },
+          open: { path in
+            guard (links.wrappedValue.last ?? model) === page else { return }
+            let next = FilePreview(reader: page.reader, location: PreviewLocation(path: path))
+            links.wrappedValue.append(next)
+            next.load()
+          }
+        )
+        // Keep the underlying WKWebView, including its scroll and search state.
+        .opacity(page === current ? 1 : 0)
+        .allowsHitTesting(page === current)
+        .accessibilityHidden(page !== current)
+      }
+    }
+    .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: current.id)
+  }
+}
+
+private struct FilePreviewPage: View {
+  @ObservedObject var model: FilePreview
+  @ObservedObject var store: Store
+  let expanded: Bool
+  let canGoBack: Bool
+  let back: () -> Void
+  let open: (String) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var overlayActualSize = false
   @State private var expandedMode: DocumentMode?
@@ -283,9 +323,15 @@ struct FilePreviewView: View {
   var body: some View {
     VStack(spacing: 0) {
       PreviewHeader {
-        Text(((model.info?.path ?? model.location.path) as NSString).lastPathComponent)
-          .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-          .help(model.info?.path ?? model.location.path)
+        HStack(spacing: 8) {
+          if canGoBack {
+            Button(action: back) { Image(systemName: "chevron.backward") }
+              .accessibilityLabel("Back").help("Back")
+          }
+          Text(((model.info?.path ?? model.location.path) as NSString).lastPathComponent)
+            .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+            .help(model.info?.path ?? model.location.path)
+        }
         if case .text = model.content, let file = model.info, file.canFormatDocument,
           let name = file.documentName
         {
@@ -367,12 +413,7 @@ struct FilePreviewView: View {
               Text(documentError).foregroundStyle(.secondary).padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let file = model.info {
-              PreviewMarkdown(page: page, file: file, reader: model.reader) { path in
-                store.preview(PreviewLocation(path: path), from: model.reader.pane)
-                if expanded, let key = store.previewSurface {
-                  store.expandedPreview = store.filePreviews[key]
-                }
-              } onError: {
+              PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
                 documentError = $0
               }
             } else {

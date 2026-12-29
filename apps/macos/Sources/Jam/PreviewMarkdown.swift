@@ -121,6 +121,7 @@ struct PreviewMarkdown: NSViewRepresentable {
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
     coordinator.onError = nil
+    coordinator.openFile = nil
     view.navigationDelegate = nil
     view.stopLoading()
   }

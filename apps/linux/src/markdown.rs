@@ -585,7 +585,6 @@ fn page(
             None
         }
     });
-    let pane = pane.to_owned();
     let initial = url.clone();
     let ready = loaded.clone();
     widget.connect_local("decide-policy", false, move |args| {
@@ -618,10 +617,8 @@ fn page(
                         if parsed.host().as_deref() == Some("preview")
                             && parsed.path().starts_with('/') =>
                     {
-                        let _ = widget.activate_action(
-                            "win.preview-file",
-                            Some(&(pane.as_str(), parsed.path().as_str(), 0u64, 0u64).to_variant()),
-                        );
+                        let _ = widget
+                            .activate_action("preview.open", Some(&parsed.path().to_variant()));
                     }
                     _ => {}
                 }

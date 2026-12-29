@@ -149,7 +149,7 @@ done
     elif op == "html_modes":
         from .previews import check_html_modes
 
-        check_html_modes(ui)
+        check_html_modes(jam)
     elif op == "remote_markdown":
         from .previews import check_remote_markdown
 

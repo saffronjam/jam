@@ -252,7 +252,12 @@ final class Store: ObservableObject {
       for key in Array(filePreviews.keys) where !live.contains(key) {
         let removed = filePreviews.removeValue(forKey: key)
         removed?.cancel()
-        if let removed, expandedPreview === removed { expandedPreview = nil }
+        if let removed, let expandedPreview,
+          expandedPreview === removed
+            || removed.drawerLinks.contains(where: { $0 === expandedPreview })
+        {
+          self.expandedPreview = nil
+        }
       }
     }
   }

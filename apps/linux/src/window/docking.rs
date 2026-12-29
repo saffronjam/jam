@@ -4,7 +4,7 @@ use super::{Desktop, LayoutDrag, divider_path, replace_pane_widget};
 use crate::{
     motion,
     pane_card::{self, CardFrame, Item},
-    preview::Drawer,
+    preview::{Drawer, Navigation},
     terminal::TerminalPane,
 };
 use adw::prelude::*;
@@ -184,7 +184,7 @@ impl Drop for Lift {
 }
 
 pub(super) struct PreviewPane {
-    pub(super) drawer: Rc<Drawer>,
+    pub(super) navigation: Rc<Navigation>,
     frame: CardFrame,
     // The path to the neighbouring subtree. An empty path spans the tab.
     path: Rc<RefCell<Vec<bool>>>,
@@ -334,25 +334,27 @@ impl Desktop {
         self.clear_content_focus();
         let tab = self.tab.borrow().clone();
         let drawer = Drawer::new(self, tab.clone(), pane, location);
+        let navigation = Navigation::new(drawer.clone());
         let item = Item::Preview(tab.clone());
         let mut drawers = self.drawers.borrow_mut();
         let preview = drawers
             .entry(tab)
             .and_modify(|p| {
-                if p.drawer.is_expanded() {
-                    p.drawer.dismiss_expanded();
+                let previous = p.navigation.current();
+                if previous.is_expanded() {
+                    previous.dismiss_expanded();
                     drawer.follow_expanded();
                 }
-                if p.drawer.view.parent().as_ref() == Some(p.frame.upcast_ref()) {
-                    p.drawer.view.unparent();
+                if p.navigation.view.parent().as_ref() == Some(p.frame.upcast_ref()) {
+                    p.navigation.view.unparent();
                 }
-                p.drawer = drawer.clone();
+                p.navigation = navigation.clone();
             })
             .or_insert_with(|| {
                 let frame = CardFrame::new();
                 pane_card::install_target(&frame, item.clone(), self);
                 let preview = PreviewPane {
-                    drawer: drawer.clone(),
+                    navigation: navigation.clone(),
                     frame,
                     path: Default::default(),
                     side: PanePlacement::Right,
@@ -362,7 +364,7 @@ impl Desktop {
                 preview
             });
         pane_card::install_drag(&drawer.handle, &preview.frame, item, self);
-        drawer.view.set_parent(&preview.frame);
+        navigation.view.set_parent(&preview.frame);
         drop(drawers);
         self.restore_focus();
     }

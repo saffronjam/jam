@@ -202,6 +202,7 @@ final class FilePreview: ObservableObject, Identifiable {
   var drawerScroll: NSPoint?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
+  @Published var drawerLinks: [FilePreview] = []
   @Published var documentMode: DocumentMode
   @Published var gitChange: PreviewGitChange?
   var openShowingChanges = false

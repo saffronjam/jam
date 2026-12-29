@@ -45,8 +45,10 @@ def open_file(jam, recipe, remote=False):
     elif recipe in {"text", "quoted"}:
         (profile.repo / filename.strip('"')).write_text("Private drawer content\n")
     elif recipe == "html":
+        Image.new("RGB", (1600, 1000), "#fb00fb").save(profile.repo / "example.png")
         (profile.repo / filename).write_text(
             "<h1>Gallery heading</h1>\n<script>document.body.remove()</script>\n"
+            '<a href="example.png"><img alt="Example" width="160" src="example.png"></a>\n'
         )
     elif recipe in {"markdown", "line"}:
         (profile.repo / "notes.md").write_text(
@@ -94,7 +96,7 @@ def open_file(jam, recipe, remote=False):
         actions.perform()
 
 
-def preview_pixels(jam, color, reveal_controls=False):
+def preview_pixels(jam, color, reveal_controls=False, click=False):
     red, green = {"magenta": (255, 0), "cyan": (0, 255)}[color]
     ui = jam.ui
 
@@ -124,7 +126,7 @@ def preview_pixels(jam, color, reveal_controls=False):
         return x * 4, y * 4, image.size
 
     x, y, size = wait(frame, f"{color} preview frame", timeout=25)
-    if reveal_controls:
+    if reveal_controls or click:
         if ui.platform == "macos":
             displays = ui.session.displays()
             (display,) = displays.values()
@@ -133,7 +135,15 @@ def preview_pixels(jam, color, reveal_controls=False):
             y = bounds["y"] + y * bounds["height"] / size[1]
         else:
             x, y = x / ui.capture_scale, y / ui.capture_scale
-        ui.hover(x, y)
+        if click:
+            if ui.platform == "macos":
+                ui.session.click(x, y)
+            else:
+                actions = ui._actions()
+                actions.pointer_action.move_to_location(round(x), round(y)).click()
+                actions.perform()
+        else:
+            ui.hover(x, y)
 
 
 def set_playback(ui, playing):
@@ -214,7 +224,8 @@ def check_markdown_modes(ui):
         "Close preview must fit inside the window", close, window)
 
 
-def check_html_modes(ui):
+def check_html_modes(jam):
+    ui = jam.ui
     supported = supports_web_sandbox(ui.platform)
     source = "<h1>Gallery heading</h1>"
     if supported:
@@ -228,6 +239,20 @@ def check_html_modes(ui):
         ui.click("Formatted", "preview_mode")
         ui.expect("Gallery heading")
         wait(lambda: not ui.has(source), "formatted HTML replaces its source")
+        # Click the visible thumbnail. WebKitGTK reports its coordinates
+        # relative to the document rather than the window.
+        preview_pixels(jam, "magenta", click=True)
+        ui.element("100%", "button")
+        ui.click("Back", "button")
+        ui.expect("Gallery heading")
+        ui.click("Expand preview", "button")
+        ui.expect_single_sheet("Close preview")
+        preview_pixels(jam, "magenta", click=True)
+        ui.expect_single_sheet("Back")
+        ui.element("100%", "button")
+        ui.click("Close preview", "button")
+        ui.element("Expand preview", "button", enabled=True)
+        ui.expect("Gallery heading")
 
 
 def check_remote_markdown(jam):

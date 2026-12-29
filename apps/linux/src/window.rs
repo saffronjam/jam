@@ -739,7 +739,10 @@ impl Desktop {
         self.session.config.borrow().clone().into()
     }
     pub(super) fn drawer_for(&self, tab: &str) -> Option<Rc<crate::preview::Drawer>> {
-        self.drawers.borrow().get(tab).map(|p| p.drawer.clone())
+        self.drawers
+            .borrow()
+            .get(tab)
+            .map(|p| p.navigation.current())
     }
     pub(super) fn provider_enabled(&self, id: &str) -> bool {
         self.session
@@ -795,7 +798,7 @@ impl Desktop {
         let theme = self.current_theme();
         theme.apply(&window, &self.theme_css);
         for preview in self.drawers.borrow().values() {
-            preview.drawer.apply_theme(theme);
+            preview.navigation.apply_theme(theme);
         }
         for pane in self.panes.borrow().values() {
             pane.theme_colors(theme);

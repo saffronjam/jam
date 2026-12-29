@@ -1,4 +1,7 @@
-use crate::window::Desktop;
+use crate::{
+    pane_card::{self, CardFrame, Item},
+    window::Desktop,
+};
 use adw::prelude::*;
 use anyhow::{Context, Result, bail, ensure};
 use gtk::{Orientation, gio, glib};
@@ -219,8 +222,94 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
     ))
 }
 
+// A drawer and its expanded dialog each own a separate navigation stack.
+// Keep the document widget alive while covered so Back restores its scroll
+// position, filter and any other state held by WebKit.
+pub(super) struct Navigation {
+    pub view: adw::NavigationView,
+    pages: RefCell<Vec<Rc<Drawer>>>,
+}
+
+impl Navigation {
+    pub fn new(root: Rc<Drawer>) -> Rc<Self> {
+        let view = adw::NavigationView::builder().pop_on_escape(false).build();
+        view.add(&root.page());
+        let navigation = Rc::new(Self {
+            view,
+            pages: RefCell::new(vec![root]),
+        });
+        let actions = gio::SimpleActionGroup::new();
+        let open = gio::SimpleAction::new("open", Some(glib::VariantTy::STRING));
+        open.connect_activate(glib::clone!(
+            #[weak]
+            navigation,
+            move |_, param| {
+                if let Some(path) = param.and_then(|v| v.str()) {
+                    navigation.open(path);
+                }
+            }
+        ));
+        actions.add_action(&open);
+        navigation
+            .view
+            .insert_action_group("preview", Some(&actions));
+        navigation.view.connect_popped(glib::clone!(
+            #[weak]
+            navigation,
+            move |_, _| {
+                navigation.pages.borrow_mut().pop();
+            }
+        ));
+        navigation
+    }
+
+    pub fn current(&self) -> Rc<Drawer> {
+        self.pages.borrow().last().unwrap().clone()
+    }
+
+    pub fn apply_theme(&self, theme: crate::theme::Theme) {
+        for page in self.pages.borrow().iter() {
+            page.apply_theme(theme);
+        }
+    }
+
+    fn open(&self, path: &str) {
+        let current = self.current();
+        let Some(desktop) = current.desktop.upgrade() else {
+            return;
+        };
+        let location = Location {
+            path: path.into(),
+            line: None,
+            column: None,
+        };
+        let next = Drawer::surface(
+            &desktop,
+            current.tab.clone(),
+            current.pane.clone(),
+            location,
+            true,
+        );
+        if let Some(dialog) = current.owner_dialog.upgrade() {
+            next.owner_dialog.set(Some(&dialog));
+            next.expand.set_visible(false);
+        } else if let Some(frame) = self.view.parent().and_downcast::<CardFrame>() {
+            pane_card::install_drag(
+                &next.handle,
+                &frame,
+                Item::Preview(next.tab.clone()),
+                &desktop,
+            );
+        }
+        next.load(false);
+        self.pages.borrow_mut().push(next.clone());
+        self.view.push(&next.page());
+    }
+}
+
 pub struct Drawer {
-    pub view: adw::BreakpointBin,
+    view: adw::BreakpointBin,
+    back: gtk::Button,
     desktop: Weak<Desktop>,
     tab: String,
     pub(super) pane: String,
@@ -240,7 +329,7 @@ pub struct Drawer {
     pub(super) handle: gtk::Box,
     content: RefCell<Option<Rc<Content>>>,
     source: RefCell<Option<Rc<crate::source::Window>>>,
-    child: RefCell<Weak<Drawer>>,
+    child: RefCell<Weak<Navigation>>,
     web: RefCell<Vec<crate::markdown::Document>>,
     refresh_after_edit: Cell<bool>,
     expand_on_load: Cell<bool>,
@@ -249,11 +338,20 @@ pub struct Drawer {
 
 impl Drawer {
     pub fn new(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
-        let drawer = Self::surface(desktop, tab, pane, location);
+        let drawer = Self::surface(desktop, tab, pane, location, false);
         drawer.load(false);
         drawer
     }
-    fn surface(desktop: &Rc<Desktop>, tab: String, pane: String, location: Location) -> Rc<Self> {
+    fn page(&self) -> adw::NavigationPage {
+        adw::NavigationPage::new(&self.view, &self.location.path)
+    }
+    fn surface(
+        desktop: &Rc<Desktop>,
+        tab: String,
+        pane: String,
+        location: Location,
+        linked: bool,
+    ) -> Rc<Self> {
         let view = adw::BreakpointBin::new();
         view.set_size_request(150, 96);
         view.add_css_class("jam-file-preview");
@@ -267,7 +365,18 @@ impl Drawer {
         handle.set_height_request(32);
         let file = gtk::Image::from_icon_name("text-x-generic-symbolic");
         file.set_pixel_size(13);
-        handle.append(&file);
+        let back = icon("go-previous-symbolic", "Back");
+        back.add_css_class("flat");
+        back.set_valign(gtk::Align::Center);
+        back.set_action_name(Some("navigation.pop"));
+        back.set_visible(linked);
+        if linked {
+            header.attach(&back, -1, 0, 1, 1);
+            back.set_margin_start(6);
+            handle.set_margin_start(0);
+        } else {
+            handle.append(&file);
+        }
         let title = gtk::Label::builder()
             .label(
                 Path::new(&location.path)
@@ -331,6 +440,7 @@ impl Drawer {
         expand.set_sensitive(false);
         let drawer = Rc::new(Self {
             view,
+            back,
             desktop: Rc::downgrade(desktop),
             tab,
             pane,
@@ -441,14 +551,16 @@ impl Drawer {
         let Some(desktop) = self.desktop.upgrade() else {
             return;
         };
-        let parent = self.view.parent().map(|w| w.downgrade());
+        let parent = self.view.parent().and_downcast::<adw::NavigationPage>();
         let dialog = adw::Dialog::builder()
             .title("File preview")
             .css_classes(["jam-expanded-preview"])
             .build();
         let expanded = if self.movie.borrow().is_some() {
             // Keep the live stream and its playback position in the expanded view.
-            self.view.unparent();
+            let Some(page) = &parent else { return };
+            page.set_child(None::<&gtk::Widget>);
+            self.back.set_visible(false);
             self.expand.set_visible(false);
             None
         } else {
@@ -457,6 +569,7 @@ impl Drawer {
                 self.tab.clone(),
                 self.pane.clone(),
                 self.location.clone(),
+                false,
             );
             child.owner_dialog.set(Some(&dialog));
             child.expand.set_visible(false);
@@ -471,12 +584,16 @@ impl Drawer {
             if let Err(e) = child.show((*content).clone(), snapshot) {
                 child.body.append(&error_page(&e.to_string()));
             }
-            self.child.replace(Rc::downgrade(&child));
-            Some(child)
+            let navigation = Navigation::new(child);
+            self.child.replace(Rc::downgrade(&navigation));
+            Some(navigation)
         };
-        dialog.set_child(Some(
-            expanded.as_ref().map_or(&self.view, |child| &child.view),
-        ));
+        if let Some(navigation) = &expanded {
+            dialog.set_child(Some(&navigation.view));
+        } else {
+            dialog.set_child(Some(&self.view));
+        }
+        let parent = parent.map(|page| page.downgrade());
         dialog.connect_closed(glib::clone!(
             #[weak(rename_to=d)]
             self,
@@ -490,10 +607,9 @@ impl Drawer {
                     return;
                 }
                 d.expand.set_visible(true);
-                if let Some(frame) = parent.as_ref().and_then(|w| w.upgrade())
-                    && frame.first_child().is_none()
-                {
-                    d.view.set_parent(&frame);
+                if let Some(page) = parent.as_ref().and_then(|w| w.upgrade()) {
+                    page.set_child(Some(&d.view));
+                    d.back.set_visible(d.back.parent().is_some());
                 }
             }
         ));
