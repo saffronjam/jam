@@ -43,13 +43,18 @@ button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padd
 .jam-desktop button.jam-sidebar-action { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-desktop button.jam-sidebar-action image { -gtk-icon-size: 12px; }
 .jam-desktop button.jam-sidebar-add image { color: alpha(@window_fg_color, .68); }
+.jam-desktop button.jam-changes,
+.jam-desktop button.jam-changes:hover,
+.jam-desktop button.jam-changes:active,
 .jam-desktop button.jam-toolbar-icon,
 .jam-desktop button.jam-toolbar-icon:hover,
 .jam-desktop button.jam-toolbar-icon:active {
   background: transparent;
   box-shadow: none;
 }
+.jam-desktop button.jam-changes > box,
 .jam-desktop button.jam-toolbar-icon image { transition: opacity 100ms ease-out; }
+.jam-desktop button.jam-changes:active > box,
 .jam-desktop button.jam-toolbar-icon:active image { opacity: .6; transition-duration: 40ms; }
 .jam-sidebar-caption { font-size: 10px; font-weight: normal; }
 .jam-usage-provider { font-size: 10px; font-weight: 500; }
