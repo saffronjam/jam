@@ -158,8 +158,9 @@ impl Image {
         picture.imp().size.set(self.size);
         picture.imp().frame.replace(Some(self.first.clone()));
         picture.imp().frames.replace(self.next.clone());
+        let viewport = gtk::Viewport::builder().child(&picture).build();
         let scroll = gtk::ScrolledWindow::builder()
-            .child(&picture)
+            .child(&viewport)
             .vexpand(true)
             .hexpand(true)
             .build();
@@ -207,7 +208,9 @@ impl Image {
                 scroll.vadjustment().set_value(y - dy);
             }
         ));
-        picture.add_controller(drag);
+        // Drag offsets are widget-local. Measure from the fixed viewport so
+        // scrolling the image doesn't feed back into the next pointer movement.
+        viewport.add_controller(drag);
         (scroll, picture, pixels)
     }
 }
@@ -327,6 +330,45 @@ impl Canvas {
                 glib::timeout_future(delay).await;
             }
         })));
+    }
+}
+
+#[gtk::test]
+fn panning_keeps_the_grabbed_pixel_under_the_pointer() {
+    let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"/>"#;
+    let image = Image::decode(svg.to_vec(), "image/svg+xml".into()).unwrap();
+    let (scroll, canvas, zoom) = image.canvas();
+    zoom.emit_clicked();
+    scroll.allocate(400, 300, -1, None);
+
+    let viewport = canvas.parent().unwrap();
+    let drag = [canvas.upcast_ref::<gtk::Widget>(), &viewport]
+        .into_iter()
+        .flat_map(|widget| widget.observe_controllers().snapshot())
+        .find_map(|controller| controller.downcast::<gtk::GestureDrag>().ok())
+        .unwrap();
+    // GTK delivers offsets in the gesture owner's coordinates after each layout.
+    let owner = drag.widget().unwrap();
+    let local = |x, y| {
+        scroll
+            .compute_point(&owner, &gtk::graphene::Point::new(x, y))
+            .unwrap()
+    };
+    let start = local(270., 200.);
+    drag.emit_by_name::<()>(
+        "drag-begin",
+        &[&f64::from(start.x()), &f64::from(start.y())],
+    );
+    for (x, y) in [(240., 182.), (210., 164.), (240., 182.), (270., 200.)] {
+        let point = local(x, y);
+        let dx = f64::from(point.x() - start.x());
+        let dy = f64::from(point.y() - start.y());
+        drag.emit_by_name::<()>("drag-update", &[&dx, &dy]);
+        scroll.allocate(400, 300, -1, None);
+        let grabbed = canvas
+            .compute_point(&scroll, &gtk::graphene::Point::new(270., 200.))
+            .unwrap();
+        assert_eq!((grabbed.x(), grabbed.y()), (x, y));
     }
 }
 
