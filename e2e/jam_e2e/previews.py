@@ -252,9 +252,16 @@ def check_markdown_modes(ui):
     # A clipped button can still report visible in both native trees.
     window = ui.window_rect()
     close = ui.element("Close preview", "button").rect
-    screenshot(ui, "preview-frame-markdown", window)
+    frame, _ = screenshot(ui, "preview-frame-markdown", window)
     assert window["x"] <= close["x"] and close["x"] + close["width"] <= window["x"] + window["width"], (
         "Close preview must fit inside the window", close, window)
+    if ui.platform == "linux":
+        # GTK can expose the button but paint a blank symbolic icon.
+        x = round((close["x"] + close["width"] / 2 - window["x"]) * ui.capture_scale)
+        y = round((close["y"] + close["height"] / 2 - window["y"]) * ui.capture_scale)
+        r = round(8 * ui.capture_scale)
+        low, high = frame.crop((x - r, y - r, x + r, y + r)).convert("L").getextrema()
+        assert high - low > 40, "Close preview must show a visible X"
 
 
 def check_html_modes(jam):
