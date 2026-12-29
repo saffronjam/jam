@@ -394,6 +394,10 @@ pub enum Request {
     Directory {
         path: String,
     },
+    GitChanges {
+        workspace: String,
+        path: Option<String>,
+    },
     GitSummary {
         workspace: String,
     },
@@ -584,6 +588,11 @@ pub enum Message {
         directories: Vec<String>,
     },
     GitSummary(crate::worktree::GitSummary),
+    GitChanges(Vec<String>),
+    GitComparison {
+        original: String,
+        working: String,
+    },
     Coordination(serde_json::Value),
     AgentUsage(Vec<crate::usage::Report>),
     UsageResetCredits(crate::usage::ResetCredits),

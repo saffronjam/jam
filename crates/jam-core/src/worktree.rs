@@ -1,4 +1,5 @@
 //! Git is the authority for checkout identity; Jam only owns terminal sessions.
+pub(crate) mod changes;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use std::{

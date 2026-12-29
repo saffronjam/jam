@@ -11,6 +11,10 @@ pub enum Change {
 }
 
 fn command(path: &Path) -> Result<Command> {
+    Ok(git_in(path.parent().context("Missing file directory")?))
+}
+
+fn git_in(directory: &Path) -> Command {
     let mut git = Command::new("git");
     git.args([
         "--no-optional-locks",
@@ -19,9 +23,9 @@ fn command(path: &Path) -> Result<Command> {
         "core.fsmonitor=false",
         "-C",
     ])
-    .arg(path.parent().context("Missing file directory")?)
+    .arg(directory)
     .env("GIT_TERMINAL_PROMPT", "0");
-    Ok(git)
+    git
 }
 
 // A status pathspec can hide the source of a staged rename and report only an addition.
@@ -133,14 +137,21 @@ pub(super) fn original(path: &Path, expected: &str) -> Result<Vec<u8>> {
         matches!(status(path)?, Some(Change::Modified { blob }) if blob == expected),
         "The Git revision changed. Reopen the preview."
     );
-    let size = command(path)?.args(["cat-file", "-s", expected]).output()?;
+    blob(path.parent().context("Missing file directory")?, expected)
+}
+
+pub(crate) const MAX_SIDE: usize = 16 * 1024 * 1024;
+pub(crate) fn blob(directory: &Path, expected: &str) -> Result<Vec<u8>> {
+    let size = git_in(directory)
+        .args(["cat-file", "-s", expected])
+        .output()?;
     ensure!(size.status.success(), "Cannot read the committed file.");
     let size: usize = std::str::from_utf8(&size.stdout)?.trim().parse()?;
     ensure!(
-        size <= 16 * 1024 * 1024,
+        size <= MAX_SIDE,
         "Split comparisons support files up to 16 MiB per side."
     );
-    let data = command(path)?
+    let data = git_in(directory)
         .args(["cat-file", "blob", expected])
         .output()?;
     ensure!(

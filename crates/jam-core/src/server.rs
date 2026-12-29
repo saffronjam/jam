@@ -1564,6 +1564,7 @@ fn request(s: &mut Server, r: Request) -> Result<Message> {
                 "workspace_order".into(),
                 "move_pane".into(),
                 "git_summary".into(),
+                "git_changes".into(),
                 "agent_usage".into(),
                 "usage_reset_credits".into(),
                 "claude_usage_resets".into(),
@@ -3305,7 +3306,9 @@ pub fn serve() -> Result<()> {
                     write_frame(&mut stream, &reply)?;
                     return Ok(());
                 }
-                if let Request::GitSummary { ref workspace } = r {
+                if let Request::GitSummary { ref workspace }
+                | Request::GitChanges { ref workspace, .. } = r
+                {
                     let path = {
                         let s = server.lock().unwrap();
                         let w = s
@@ -3319,9 +3322,22 @@ pub fn serve() -> Result<()> {
                             .to_owned()
                     };
                     let path = std::path::Path::new(&path);
-                    let mut summary = crate::worktree::diff_summary(path)?;
-                    summary.review = crate::reviews::lookup(path);
-                    write_frame(&mut stream, &Message::GitSummary(summary))?;
+                    let reply = match &r {
+                        Request::GitChanges {
+                            path: Some(name), ..
+                        } => crate::worktree::changes::comparison(path, name),
+                        Request::GitChanges { path: None, .. } => {
+                            crate::worktree::changes::list(path).map(Message::GitChanges)
+                        }
+                        _ => crate::worktree::diff_summary(path).map(|mut summary| {
+                            summary.review = crate::reviews::lookup(path);
+                            Message::GitSummary(summary)
+                        }),
+                    };
+                    write_frame(
+                        &mut stream,
+                        &reply.unwrap_or_else(|e| Message::Error(e.to_string())),
+                    )?;
                     return Ok(());
                 }
                 if let Request::Worktrees { ref workspace }
