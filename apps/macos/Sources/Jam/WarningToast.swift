@@ -236,19 +236,26 @@ struct QuickToast: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    if let current = message {
-      Label(current.text, systemImage: "checkmark.circle.fill")
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.primary.opacity(0.10)))
-        .fixedSize()
-        .transition(.opacity)
-        .task(id: current.id) {
-          do { try await Task.sleep(for: .seconds(1.25)) } catch { return }
-          guard message?.id == current.id else { return }
-          withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { message = nil }
-        }
+    ZStack(alignment: .bottom) {
+      if let current = message {
+        Label(current.text, systemImage: "checkmark.circle.fill")
+          .font(.caption.weight(.medium))
+          .padding(.horizontal, 10).padding(.vertical, 6)
+          .background(.regularMaterial, in: Capsule())
+          .overlay(Capsule().strokeBorder(.primary.opacity(0.10)))
+          .fixedSize()
+          .transition(.offset(x: 0, y: 48).combined(with: .opacity))
+          .task(id: current.id) {
+            do { try await Task.sleep(for: .seconds(1.25)) } catch { return }
+            guard message?.id == current.id else { return }
+            message = nil
+          }
+      }
     }
+    // Match the dialog sine curve. A second copy only restarts the dismissal timer.
+    .animation(
+      reduceMotion ? nil : .timingCurve(0.3642, 0, 0.6358, 1, duration: 0.34),
+      value: message != nil
+    )
   }
 }

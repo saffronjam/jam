@@ -5,7 +5,7 @@ use std::{cell::Cell, rc::Rc};
 
 pub(super) const SHEET_MS: i64 = 340;
 const THEME_MS: i64 = 200;
-const TRAVEL: f64 = 48.;
+pub(super) const SHEET_TRAVEL: f64 = 48.;
 
 /// Keep the last painted frame available even when a click invalidates layout.
 /// The workspace and Settings fade separately so the sheet is free to move.
@@ -63,7 +63,7 @@ impl ThemeLayer {
     }
 }
 
-fn sheet_progress(t: f64) -> f64 {
+pub(super) fn sheet_progress(t: f64) -> f64 {
     adw::Easing::EaseInOutSine.ease(t)
 }
 
@@ -162,7 +162,7 @@ impl SheetMotion {
                 }
                 let origin = graphene::Point::new(
                     ((parent.width() - w) as f32 / 2.).round(),
-                    ((parent.height() - h) as f32 / 2.).round() - (TRAVEL * (1. - p)) as f32,
+                    ((parent.height() - h) as f32 / 2.).round() - (SHEET_TRAVEL * (1. - p)) as f32,
                 );
                 sheet.allocate(w, h, -1, Some(gsk::Transform::new().translate(&origin)));
             }
@@ -255,7 +255,7 @@ impl SheetMotion {
                         dim.set_opacity(p / from);
                     }
                     image.set_opacity(p / from);
-                    layer.move_(&image, 0., TRAVEL * (p - from));
+                    layer.move_(&image, 0., SHEET_TRAVEL * (p - from));
                     if t == 1. {
                         overlay.remove_overlay(&layer);
                     }

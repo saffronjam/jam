@@ -1,4 +1,5 @@
 //! Window overlays for short copy feedback and actionable status messages.
+use crate::motion;
 use adw::prelude::*;
 use gtk::{Align, Orientation, gio, glib};
 use std::{
@@ -12,7 +13,7 @@ pub(super) struct Notifications {
     warning_message: RefCell<String>,
     update: Rc<Slot>,
     recovery: Rc<Slot>,
-    quick: Rc<Slot>,
+    quick: Rc<CopyToast>,
 }
 
 impl Notifications {
@@ -59,47 +60,138 @@ impl Notifications {
         }
         overlay.add_overlay(&status);
 
-        let quick = Slot::new(
-            Duration::from_millis(1250),
-            gtk::RevealerTransitionType::Crossfade,
-            None,
-        );
-        quick.view.set_can_target(false);
-        quick.view.set_halign(Align::Center);
-        quick.view.set_valign(Align::End);
-        quick.view.set_margin_bottom(14);
-        overlay.add_overlay(&quick.view);
         Self {
             warning,
             warning_message: RefCell::default(),
             update,
             recovery,
-            quick,
+            quick: CopyToast::install(overlay),
         }
     }
 
     pub fn dismiss_all(&self) {
-        for slot in [&self.warning, &self.update, &self.recovery, &self.quick] {
+        self.quick.dismiss();
+        for slot in [&self.warning, &self.update, &self.recovery] {
             slot.dismiss();
         }
     }
 
     pub fn copied(&self, message: &str) {
+        self.quick.show(message);
+    }
+}
+
+struct CopyToast {
+    pill: gtk::Box,
+    label: gtk::Label,
+    progress: Cell<f64>,
+    tick: Cell<Option<gtk::TickCallbackId>>,
+    timeout: Cell<Option<glib::SourceId>>,
+}
+
+impl CopyToast {
+    fn install(overlay: &gtk::Overlay) -> Rc<Self> {
         let pill = gtk::Box::builder()
+            .can_target(false)
+            .visible(false)
             .orientation(Orientation::Horizontal)
             .spacing(6)
             .accessible_role(gtk::AccessibleRole::Status)
             .css_classes(["jam-copy-toast"])
             .build();
         pill.append(&gtk::Image::from_icon_name("object-select-symbolic"));
-        pill.append(&gtk::Label::new(Some(message)));
-        self.quick.show(&pill);
+        let label = gtk::Label::new(None);
+        pill.append(&label);
+        overlay.add_overlay(&pill);
+        // Only move the overlay. Keep the pill at its natural size throughout.
+        overlay.connect_get_child_position(glib::clone!(
+            #[weak]
+            pill,
+            #[upgrade_or]
+            None,
+            move |overlay, child| {
+                if child != pill.upcast_ref::<gtk::Widget>() {
+                    return None;
+                }
+                let size = pill.preferred_size().1;
+                let offset = (motion::SHEET_TRAVEL * (1. - pill.opacity())).round() as i32;
+                Some(gtk::gdk::Rectangle::new(
+                    (overlay.width() - size.width()) / 2,
+                    overlay.height() - size.height() - 14 + offset,
+                    size.width(),
+                    size.height(),
+                ))
+            }
+        ));
+        Rc::new(Self {
+            pill,
+            label,
+            progress: Cell::new(0.),
+            tick: Cell::new(None),
+            timeout: Cell::new(None),
+        })
+    }
+
+    fn show(self: &Rc<Self>, message: &str) {
+        self.label.set_label(message);
+        if let Some(id) = self.timeout.take() {
+            id.remove();
+        } else {
+            self.pill.set_visible(true);
+            self.slide(true);
+        }
+        self.timeout.set(Some(glib::timeout_add_local_once(
+            Duration::from_millis(1250),
+            glib::clone!(
+                #[weak(rename_to=toast)]
+                self,
+                move || {
+                    toast.timeout.take();
+                    toast.slide(false);
+                }
+            ),
+        )));
+    }
+
+    fn dismiss(self: &Rc<Self>) {
+        if let Some(id) = self.timeout.take() {
+            id.remove();
+            self.slide(false);
+        }
+    }
+
+    fn slide(self: &Rc<Self>, show: bool) {
+        if let Some(tick) = self.tick.take() {
+            tick.remove();
+        }
+        let from = self.progress.get();
+        let to = if show { 1. } else { 0. };
+        let duration = (motion::SHEET_MS as f64 * (to - from).abs()).round() as i64;
+        self.tick.set(motion::interpolate(
+            &self.pill,
+            duration,
+            glib::clone!(
+                #[weak(rename_to=toast)]
+                self,
+                move |t| {
+                    let p = from + (to - from) * t;
+                    toast.progress.set(p);
+                    toast.pill.set_opacity(motion::sheet_progress(p));
+                    if let Some(parent) = toast.pill.parent() {
+                        parent.queue_allocate();
+                    }
+                    if t == 1. {
+                        toast.tick.take();
+                        toast.pill.set_visible(show);
+                    }
+                }
+            ),
+        ));
     }
 }
 
 struct Slot {
     view: gtk::Revealer,
-    duration: Duration,
     timeout: RefCell<Option<glib::SourceId>>,
     hover: gtk::EventControllerMotion,
     focus: gtk::EventControllerFocus,
@@ -109,37 +201,19 @@ struct Slot {
 
 impl Slot {
     fn status(parent: &gtk::Box, reader: Option<&gio::Settings>) -> Rc<Self> {
-        let slot = Self::new(
-            Duration::from_secs(8),
-            gtk::RevealerTransitionType::SlideUp,
-            reader,
-        );
-        slot.view.add_css_class("jam-status-transition");
-        parent.append(&slot.view);
-        slot
-    }
-
-    fn new(
-        duration: Duration,
-        transition: gtk::RevealerTransitionType,
-        reader: Option<&gio::Settings>,
-    ) -> Rc<Self> {
         let slot = Rc::new(Self {
             view: gtk::Revealer::builder()
-                .transition_type(transition)
-                .transition_duration(if transition == gtk::RevealerTransitionType::Crossfade {
-                    120
-                } else {
-                    200
-                })
+                .transition_type(gtk::RevealerTransitionType::SlideUp)
+                .transition_duration(200)
+                .css_classes(["jam-status-transition"])
                 .build(),
-            duration,
             timeout: Default::default(),
             expanded: Cell::new(false),
             hover: gtk::EventControllerMotion::new(),
             focus: gtk::EventControllerFocus::new(),
             reader: reader.cloned(),
         });
+        parent.append(&slot.view);
         slot.view.add_controller(slot.hover.clone());
         slot.view.add_controller(slot.focus.clone());
         slot.hover.connect_contains_pointer_notify(glib::clone!(
@@ -194,7 +268,7 @@ impl Slot {
                 .is_some_and(|s| s.boolean("screen-reader-enabled"))
         {
             self.timeout.replace(Some(glib::timeout_add_local_once(
-                self.duration,
+                Duration::from_secs(8),
                 glib::clone!(
                     #[weak(rename_to=slot)]
                     self,
@@ -511,4 +585,72 @@ fn warning_icon_is_centered_and_dismissible() {
     assert!(!view.reveals_child());
     assert!(!notices.showing_warning("Could not load preview"));
     window.close();
+}
+
+#[gtk::test]
+fn copy_confirmation_rises_and_reverses_without_restarting() {
+    let overlay = gtk::Overlay::new();
+    let size = gtk::DrawingArea::new();
+    overlay.set_child(Some(&size));
+    let notices = Notifications::install(None, &overlay, &size);
+    let pill = &notices.quick.pill;
+    let window = gtk::Window::builder()
+        .child(&overlay)
+        .default_width(640)
+        .default_height(360)
+        .build();
+    window.present();
+    let clock = window.frame_clock().unwrap();
+    let context = glib::MainContext::default();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    let until = |ready: &dyn Fn() -> bool| {
+        let start = clock.frame_counter();
+        while !ready() {
+            assert!(clock.frame_counter() - start < 120);
+            context.iteration(true);
+        }
+    };
+    until(&|| overlay.height() > 0);
+    let bounds = || pill.compute_bounds(&overlay).unwrap();
+    let settings = window.settings();
+    let animations = settings.is_gtk_enable_animations();
+    settings.set_gtk_enable_animations(true);
+    notices.copied("Copied to clipboard");
+    assert!(!pill.can_target());
+    assert_eq!(pill.opacity(), 0.);
+    until(&|| pill.opacity() >= 0.4);
+    let entering = bounds();
+    let opacity = pill.opacity();
+    assert!(opacity < 1.);
+    notices.copied("Copied to clipboard");
+    assert_eq!(pill.opacity(), opacity);
+    until(&|| notices.quick.progress.get() == 1.);
+    let resting = bounds();
+    assert_eq!(entering.width(), resting.width());
+    assert_eq!(entering.height(), resting.height());
+    assert_eq!(entering.x(), resting.x());
+    assert!(entering.y() > resting.y());
+    assert_eq!(
+        resting.y() + resting.height(),
+        overlay.height() as f32 - 14.
+    );
+    notices.dismiss_all();
+    until(&|| pill.opacity() < 0.75);
+    let leaving = pill.opacity();
+    assert!(leaving > 0.);
+    assert!(bounds().y() > resting.y());
+    notices.copied("URL copied");
+    assert_eq!(pill.opacity(), leaving);
+    assert_eq!(notices.quick.label.label(), "URL copied");
+    until(&|| notices.quick.progress.get() == 1.);
+    notices.dismiss_all();
+    until(&|| !pill.is_visible());
+
+    settings.set_gtk_enable_animations(false);
+    notices.copied("Copied");
+    assert_eq!(pill.opacity(), 1.);
+    notices.dismiss_all();
+    assert!(!pill.is_visible());
+    settings.set_gtk_enable_animations(animations);
+    window.destroy();
 }
