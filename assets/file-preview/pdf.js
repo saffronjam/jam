@@ -187,7 +187,7 @@ async function draw(sheet, page) {
   const above = sheet.number < current;
   const oldHeight = sheet.offsetHeight;
   sheet.style.aspectRatio = width + " / " + height;
-  if (above) main.scrollTop += sheet.offsetHeight - oldHeight;
+  if (above) position(main.scrollTop + sheet.offsetHeight - oldHeight);
   // Bound both the pixel area and individual dimensions on Retina and at high zoom.
   const scale = Math.min(devicePixelRatio, Math.sqrt(6000000 / (width * height)), 8192 / Math.max(width, height));
   const canvas = document.createElement("canvas");
@@ -220,7 +220,7 @@ function layout() {
   const center = (main.scrollLeft + main.clientWidth / 2) / pageWidth;
   pageWidth = width;
   $("pages").style.width = (width + 24) + "px";
-  main.scrollTop = sheet.offsetTop + fraction * sheet.offsetHeight - 12;
+  position(sheet.offsetTop + fraction * sheet.offsetHeight - 12);
   main.scrollLeft = center * width - main.clientWidth / 2;
   $("scale").textContent = Math.round(100 * width / normalWidth) + "%";
   $("fit").setAttribute("aria-pressed", String(!zoom));
@@ -239,10 +239,20 @@ function updatePage(n) {
 function goToPage(number) {
   const n = Math.min(Math.max(1, Math.round(number) || current), pdf.numPages);
   updatePage(n);
-  main.scrollTop = $("pages").children[n - 1].offsetTop - 12;
+  position($("pages").children[n - 1].offsetTop - 12);
+}
+// Several short pages can share the same clamped scroll position. Keep an
+// explicit page choice until the user actually scrolls away from it.
+let positioned;
+function position(top) {
+  main.scrollTop = top;
+  positioned = main.scrollTop;
 }
 function trackPage() {
-  if (!pdf) return;
+  if (!pdf || main.scrollTop === positioned) return;
+  positioned = undefined;
+  if (main.scrollTop <= 0) return updatePage(1);
+  if (main.scrollTop + main.clientHeight >= main.scrollHeight - 1) return updatePage(pdf.numPages);
   const y = main.scrollTop + Math.min(main.clientHeight / 2, 120);
   const item = [...nearby].find(s => y >= s.offsetTop - 12 && y < s.offsetTop + s.offsetHeight);
   if (item && item.number !== current) updatePage(item.number);

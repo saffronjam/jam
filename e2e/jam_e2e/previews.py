@@ -65,7 +65,9 @@ def open_file(jam, recipe, remote=False):
                             "-c", "commit.gpgSign=false", "commit", "-m", "Preview base", "--", filename], check=True)
         path.write_text("// working preview marker\n")
     elif recipe == "pdf":
-        first, second = [Image.new("RGB", (380, 1140), color) for color in ("#fb00fb", "#00fbfb")]
+        first = Image.new("RGB", (380, 1140), "#fb00fb")
+        # The final page is too short to scroll all the way to the top.
+        second = Image.new("RGB", (380, 220), "#00fbfb")
         first.save(profile.repo / filename, "PDF", save_all=True, append_images=[second])
     elif recipe == "large":
         (profile.repo / filename).write_bytes(b"First page\n" + (b"x" * 100 + b"\n") * 3200 + b"Later source marker\n" + b"other line\n" * 200_000)
@@ -267,12 +269,14 @@ def check_pdf(jam):
     preview_pixels(jam, "magenta")
     ui.click("Next page", "button")
     preview_pixels(jam, "cyan")
+    ui.element("Previous page", "button", enabled=True)
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     preview_pixels(jam, "cyan")
     ui.click("Zoom in", "button")
     ui.click("Fit width")
     ui.click("Previous page", "button")
+    ui.element("Next page", "button", enabled=True)
     preview_pixels(jam, "magenta")
     ui.click("Close preview", "button")
     ui.element("Expand preview", "button", enabled=True)
