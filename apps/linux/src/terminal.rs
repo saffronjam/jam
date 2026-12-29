@@ -5,6 +5,41 @@ use jam_core::Request;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 
+fn file_target(token: &str, local_pane: bool) -> Option<jam_client::links::Location> {
+    let Some((scheme, rest)) = token.split_once("://") else {
+        return jam_client::links::file(token);
+    };
+    if !scheme.eq_ignore_ascii_case("file") {
+        return None;
+    }
+    // OSC 8 links from Codex include the originating hostname. Never route
+    // a foreign authority to a local path or use it to pick a different pane.
+    let (host, encoded) = rest.split_once('/')?;
+    if !host.is_empty()
+        && !host.eq_ignore_ascii_case("localhost")
+        && !(local_pane && host.eq_ignore_ascii_case(&glib::host_name()))
+    {
+        return None;
+    }
+    let (path, _) = glib::filename_from_uri(&format!("file:///{encoded}")).ok()?;
+    jam_client::links::file(path.to_str()?)
+}
+
+#[test]
+fn terminal_file_links_accept_the_local_host_and_decode_the_path_once() {
+    let host = glib::host_name();
+    for authority in ["", "localhost", host.as_str()] {
+        let uri = format!("file://{authority}/tmp/first%20image%2520.png");
+        assert_eq!(
+            file_target(&uri, true).unwrap().path,
+            "/tmp/first image%20.png"
+        );
+    }
+    assert!(file_target("file://unrelated.invalid/tmp/test.png", true).is_none());
+    assert!(file_target("file://unrelated.invalid/tmp/test.png", false).is_none());
+    assert_eq!(file_target("src/main.rs:22", true).unwrap().line, Some(22));
+}
+
 mod imp {
     use super::*;
     #[derive(Default)]
@@ -331,19 +366,15 @@ impl TerminalPane {
                 return false;
             }
         }
-        let file = token
-            .strip_prefix("file://")
-            .and_then(|_| glib::filename_from_uri(token).ok())
-            .and_then(|(p, host)| host.is_none().then_some(p))
-            .and_then(|p| p.into_os_string().into_string().ok());
-        let Some(location) = links::file(file.as_deref().unwrap_or(token)) else {
+        let pane = self.id();
+        let Some(location) = file_target(token, jam_client::endpoint::of(&pane).is_empty()) else {
             return false;
         };
         self.activate_action(
             "win.preview-file",
             Some(
                 &(
-                    self.id(),
+                    pane,
                     location.path,
                     location.line.unwrap_or(0),
                     location.column.unwrap_or(0),
