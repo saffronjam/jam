@@ -238,9 +238,10 @@ def check_markdown_modes(ui):
         wait(lambda: not ui.has("Find in pane history"), "toggle terminal search")
         ui.click("Formatted", "preview_mode")
         find_preview(ui, "pear", "1/1", toggle=True)
-        ui.click("Raw", "preview_mode")
     else:
         check_raw_only(ui)
+    # Focus the preview even when it opened in Raw mode without a renderer.
+    ui.click("Raw", "preview_mode")
     ui.expect("| Fruit | Pear |")
     ui.expect("North --> South")
     find_preview(ui, "absent-87943", "No match")

@@ -112,16 +112,36 @@ def test_workspace_metadata_and_pane_card_layout(jam, pytestconfig):
         tracked.write("additional line\n" * 7)
     name = jam.profile.layout()["workspaces"][0]["name"]
     row = f"//list_item[@name={literal(name)}]"
-    labels = {}
-    for text in (name, "main", "+7", "−0"):
-        def find_label():
+
+    def row_layout():
+        labels = {}
+        for text in (name, "main", "+7", "−0"):
             query = f"{row}//label[@name={literal(text)}]"
-            return next((label for label in ui.session.find_elements(By.XPATH, query)
-                         if label.is_displayed()), None)
-        labels[text] = wait(find_label, f"{text} in workspace row").rect
+            label = next((label for label in ui.session.find_elements(By.XPATH, query)
+                          if label.is_displayed()), None)
+            if label is None:
+                return None
+            labels[text] = label.rect
+        return labels
+
+    # The counts slide into place and the window can move during startup.
+    previous = None
+
+    def settled_layout():
+        nonlocal previous
+        current = row_layout()
+        settled = current == previous
+        previous = current
+        return current if settled else None
+
+    labels = wait(settled_layout, "workspace row with both Git counts in place")
+
     def center_y(rect):
         return rect["y"] + rect["height"] / 2
-    assert abs(center_y(labels["+7"]) - center_y(labels[name])) <= 3
+
+    # Without a pull or merge request, the counts center across both lines.
+    row_center = (labels[name]["y"] + labels["main"]["y"] + labels["main"]["height"]) / 2
+    assert abs(center_y(labels["+7"]) - row_center) <= 3
     assert abs(center_y(labels["−0"]) - center_y(labels["+7"])) <= 1
     assert labels["−0"]["x"] > labels["+7"]["x"] > labels[name]["x"]
     assert labels["main"]["x"] == labels[name]["x"]
