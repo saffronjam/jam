@@ -2765,8 +2765,6 @@
       }
     },
     {
-      "revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
-      "driver_revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2784,7 +2782,7 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "4429fbeaf0d103bd8767f30945c9bc25a0a6ff4e327cc3fe51903323c2d7f639",
+      "sha256": "0bf5329b802be1848840d67ab5612c6f1ca878d880805daceedaf12481f8a3b1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2796,7 +2794,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "7e4491b763d2b280eb356f480f3554993a81d02f",
+      "driver_revision": "7e4491b763d2b280eb356f480f3554993a81d02f"
     },
     {
       "source": "fixture",

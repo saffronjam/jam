@@ -2298,7 +2298,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Video previews now offer 0.25×, 0.5×, 1× and 2× playback. Check the speed control in the drawer and expanded player."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
