@@ -3,9 +3,11 @@
 const markdown = window.markdownit({ html: true });
 const escapeHtml = markdown.utils.escapeHtml;
 const safeTags = new Set("p div span h1 h2 h3 h4 h5 h6 sub sup br hr strong em b i s kbd details summary".split(" "));
+let htmlDocument = false;
 
 function renderDocument(source, dark, path) {
-  if (!/\.html?$/i.test(path)) return renderMarkdown(source, dark, path);
+  htmlDocument = /\.html?$/i.test(path);
+  if (!htmlDocument) return renderMarkdown(source, dark, path);
   renderHTML(source, dark, path);
 }
 
@@ -133,26 +135,52 @@ function sizeImage(img, width, height) {
 
 // The native reader sends dimensions as soon as the first chunk identifies the raster.
 function previewImageSize(url, width, height) {
+  if (htmlDocument) return;
   for (const img of document.querySelectorAll(".image-slot img")) {
     if (img.src === url) sizeImage(img, width, height);
   }
 }
 
-// WebKitGTK supplies filtered versions of still rasters. Let the browser
-// choose one for the image's layout width and the current display density.
-function previewImageSources(url, width) {
-  const variants = [];
+const rasterWidths = [96, 160, 240, 320, 400, 512, 640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096];
+
+function imageCandidate(url, pixels) {
   const source = new URL(url);
-  for (const pixels of [96, 160, 240, 320, 400, 512, 640, 800, 1024, 1280, 1600, 2048, 2560, 3200, 4096]) {
-    if (pixels >= width) break;
-    source.pathname = "/scaled/" + pixels;
-    variants.push(source.href + " " + pixels + "w");
+  source.pathname = "/scaled/" + pixels;
+  return source.href + " " + pixels + "w";
+}
+
+// Keep the intrinsic width independent of the selected bitmap. Using the
+// measured width for "sizes" would stop a max-width image growing back when
+// the drawer widens. Only switch sources when we cross a resolution step.
+const imageWidths = new ResizeObserver(entries => {
+  for (const { target: img, contentRect } of entries) {
+    const required = contentRect.width * window.devicePixelRatio;
+    if (!required) continue;
+    const width = parseInt(img.sizes, 10);
+    const pixels = rasterWidths.find(w => w >= required && w < width);
+    const candidate = pixels ? imageCandidate(img.src, pixels) : img.src + " " + width + "w";
+    if (candidate !== img.srcset) img.srcset = candidate;
   }
-  if (!variants.length) return;
-  variants.push(url + " " + width + "w");
-  for (const img of document.querySelectorAll(".image-slot img")) {
+});
+
+// WebKitGTK supplies filtered versions of still rasters. HTML owns its layout,
+// while Markdown provides a sized slot and a predictable column width.
+function previewImageSources(url, width) {
+  if (width <= rasterWidths[0]) return;
+  for (const img of document.images) {
     if (img.src !== url || img.srcset) continue;
+    if (htmlDocument) {
+      img.sizes = width + "px";
+      const observe = () => imageWidths.observe(img, {
+        box: "devicePixelContentBoxSize" in ResizeObserverEntry.prototype ? "device-pixel-content-box" : "content-box"
+      });
+      if (img.complete) observe();
+      else img.addEventListener("load", observe, { once: true });
+      continue;
+    }
     const apply = () => {
+      const variants = rasterWidths.filter(w => w < width).map(w => imageCandidate(url, w));
+      variants.push(url + " " + width + "w");
       img.sizes = "auto, (max-width: 80ch) 92vw, 80ch";
       img.srcset = variants.join(", ");
     };
