@@ -2069,7 +2069,7 @@ struct PaneCard: View {
       }
     }.overlay(alignment: .topTrailing) {
       if store.showFind && store.focus == id {
-        WorkspaceFindBar(finder: store.finder).padding(.top, headerHeight + dividerHeight)
+        WorkspaceFindBar(finder: store.finder)
       }
     }.overlay(alignment: .bottomLeading) {
       if pane?.exited != true, let e = store.paneErrors[id] {

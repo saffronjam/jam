@@ -117,12 +117,13 @@ final class WorkspaceFinder: ObservableObject {
 }
 
 extension View {
-  func paneFindStyle() -> some View {
-    buttonStyle(.plain).padding(10).frame(maxWidth: 360)
+  func paneFindStyle(compact: Bool = false) -> some View {
+    buttonStyle(.plain).padding(.horizontal, 10).padding(.vertical, compact ? 6 : 10)
+      .frame(maxWidth: 360)
       .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
       .overlay(RoundedRectangle(cornerRadius: 10).stroke(.primary.opacity(0.12)))
       .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
-      .padding(8)
+      .padding(.horizontal, 8).padding(.vertical, compact ? 2 : 8)
       .transition(.move(edge: .top).combined(with: .opacity))
   }
 }
@@ -159,7 +160,7 @@ struct WorkspaceFindBar: View {
         Image(systemName: "xmark")
       }.help("Close find (Escape)")
     }
-    .paneFindStyle()
+    .paneFindStyle(compact: true)
     .help(
       finder.message.isEmpty ? "Searches this pane’s history" : finder.message
     )

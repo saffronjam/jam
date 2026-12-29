@@ -270,10 +270,10 @@ impl PaneCard {
         content.set_margin_top(2);
         content.set_margin_bottom(2);
         body.append(content);
-        let surface = gtk::Overlay::new();
-        surface.set_child(Some(&body));
-        column.append(&surface);
-        column.set_parent(&view);
+        column.append(&body);
+        // Anchor Find over the header, leaving the grid and its first match visible.
+        let surface = gtk::Overlay::builder().child(&column).build();
+        surface.set_parent(&view);
         if let Some(desktop) = desktop {
             for area in [&handle, &space] {
                 let click = gtk::GestureClick::new();

@@ -28,11 +28,9 @@ impl FindBar {
             .spacing(6)
             .halign(gtk::Align::End)
             .valign(gtk::Align::Start)
-            .css_classes(["jam-find-bar"])
+            .css_classes(["jam-find-bar", "jam-terminal-find"])
             .margin_start(8)
-            .margin_end(8)
-            .margin_top(4)
-            .margin_bottom(4)
+            .margin_end(2)
             .visible(false)
             .build();
         bar.append(&gtk::Image::from_icon_name("system-search-symbolic"));
