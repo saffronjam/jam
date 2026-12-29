@@ -73,6 +73,7 @@ impl FindBar {
                 .tooltip_text(label)
                 .build();
             btn.add_css_class("flat");
+            btn.add_css_class("jam-toolbar-icon");
             btn.connect_clicked(glib::clone!(
                 #[weak]
                 find,

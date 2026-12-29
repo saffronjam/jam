@@ -406,8 +406,6 @@ impl Drawer {
         let file = gtk::Image::from_icon_name("text-x-generic-symbolic");
         file.set_pixel_size(13);
         let back = icon("go-previous-symbolic", "Back");
-        back.add_css_class("flat");
-        back.set_valign(gtk::Align::Center);
         back.set_action_name(Some("navigation.pop"));
         back.set_visible(linked);
         if linked {
@@ -432,13 +430,7 @@ impl Drawer {
         let edit = icon("document-edit-symbolic", "Edit in terminal");
         edit.set_sensitive(false);
         let expand = icon("view-fullscreen-symbolic", "Expand preview");
-        let close = icon("window-close-symbolic", "Close preview");
-        close.add_css_class("jam-pane-close");
-        close.set_margin_end(6);
-        for b in [&edit, &expand, &close] {
-            b.add_css_class("flat");
-            b.set_valign(gtk::Align::Center);
-        }
+        let close = preview_close("Close preview");
         let actions = gtk::Box::new(Orientation::Horizontal, 4);
         actions.append(&edit);
         actions.append(&expand);
@@ -1260,10 +1252,19 @@ impl Drop for Drawer {
     }
 }
 
+fn preview_close(label: &str) -> gtk::Button {
+    let close = icon("jam-close-symbolic", label);
+    close.add_css_class("jam-preview-close");
+    close.set_margin_end(6);
+    close
+}
+
 fn icon(name: &str, label: &str) -> gtk::Button {
     let b = gtk::Button::builder()
         .icon_name(name)
         .tooltip_text(label)
+        .css_classes(["flat", "jam-toolbar-icon"])
+        .valign(gtk::Align::Center)
         .has_frame(false)
         .build();
     b.update_property(&[gtk::accessible::Property::Label(label)]);

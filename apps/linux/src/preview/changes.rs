@@ -3,30 +3,40 @@ use super::*;
 
 pub(crate) fn open(desktop: &Rc<Desktop>, workspace: &str, name: &str) {
     let title = format!("Changes in {name}");
-    let layout = gtk::Box::new(Orientation::Vertical, 0);
-    let header = gtk::Box::new(Orientation::Horizontal, 8);
-    header.add_css_class("jam-pane-header");
-    let heading = gtk::Label::builder()
-        .label(&title)
-        .margin_start(12)
-        .xalign(0.)
+    let split = gtk::Paned::new(Orientation::Horizontal);
+    let sidebar = gtk::Box::new(Orientation::Vertical, 0);
+    let header = || {
+        let row = gtk::Box::new(Orientation::Horizontal, 6);
+        row.add_css_class("jam-pane-header");
+        row.add_css_class("jam-changes-header");
+        row
+    };
+    let heading = header();
+    let prefix = gtk::Label::new(Some("Changes in"));
+    prefix.add_css_class("dim-label");
+    heading.append(&prefix);
+    let workspace_name = gtk::Label::builder()
+        .label(name)
+        .tooltip_text(name)
         .ellipsize(gtk::pango::EllipsizeMode::End)
+        .css_classes(["jam-changes-workspace"])
         .build();
+    heading.append(&workspace_name);
+    sidebar.append(&heading);
+
+    let detail = gtk::Box::new(Orientation::Vertical, 0);
+    let toolbar = header();
     let path = gtk::Label::builder()
         .hexpand(true)
         .xalign(0.)
+        .single_line_mode(true)
         .ellipsize(gtk::pango::EllipsizeMode::Middle)
-        .css_classes(["dim-label"])
+        .css_classes(["jam-changes-path", "dim-label"])
         .build();
-    let close = icon("window-close-symbolic", "Close changes");
-    close.set_margin_end(6);
-    header.append(&heading);
-    header.append(&path);
-    header.append(&close);
-    layout.append(&header);
-
-    let split = gtk::Paned::new(Orientation::Horizontal);
-    let sidebar = gtk::Box::new(Orientation::Vertical, 0);
+    let close = preview_close("Close changes");
+    toolbar.append(&path);
+    toolbar.append(&close);
+    detail.append(&toolbar);
     let query = gtk::SearchEntry::builder()
         .placeholder_text("Filter files…")
         .margin_top(8)
@@ -68,14 +78,14 @@ pub(crate) fn open(desktop: &Rc<Desktop>, workspace: &str, name: &str) {
         .build();
     panel.set_child(Some(&loading_spinner()));
     let surface = find::Surface::new(&panel, &panel);
-    split.set_end_child(Some(&panel));
-    layout.append(&split);
+    detail.append(&panel);
+    split.set_end_child(Some(&detail));
     let dialog = adw::Dialog::builder()
         .title(&title)
         .css_classes(["jam-expanded-preview"])
         .content_width((desktop.view.width() * 9 / 10).max(400))
         .content_height((desktop.view.height() * 9 / 10).max(220))
-        .child(&layout)
+        .child(&split)
         .focus_widget(&query)
         .build();
     close.connect_clicked(glib::clone!(

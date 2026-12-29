@@ -6,7 +6,7 @@ Animate visible layout changes at the container that positions the affected view
 
 ## Button feedback
 
-For compact actions such as the Settings gear and workspace Git counts, keep the button background transparent on hover and press. Preserve the surrounding row’s hover and selection styling. Dim only the icon or text while pressed, then restore it on release. On Linux, follow the Settings gear in `apps/linux/src/desktop.css` with 60% opacity over 40 ms on press and full opacity over 100 ms on release.
+For compact actions such as the Settings gear, workspace Git counts, pane split controls and preview or modal close buttons, keep the button background transparent on hover and press. Preserve the surrounding row’s hover and selection styling. Dim only the icon or text while pressed, then restore it on release. On Linux, use `jam-toolbar-icon` for plain icon buttons. Follow the Settings gear in `apps/linux/src/desktop.css` with 60% opacity over 40 ms on press and full opacity over 100 ms on release.
 
 ## Dialog motion
 

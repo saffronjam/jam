@@ -12,15 +12,9 @@ tooltip { opacity: 0; }
 .jam-pane-header { min-height: 32px; background-color: mix(@jam_bg, @jam_accent, .09); border-bottom: 1px solid alpha(currentColor, .07); font: 11px monospace; }
 .jam-desktop.warm .jam-pane-header { background-color: mix(@jam_bg, @window_fg_color, .035); }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
-.jam-pane-header button.jam-pane-close:hover {
-  background: radial-gradient(circle, alpha(currentColor, .12) 8px, transparent 9px);
-}
-.jam-pane-header button.jam-pane-close:active {
-  background: radial-gradient(circle, alpha(currentColor, .22) 8px, transparent 9px);
-}
 .jam-pane-header button image { -gtk-icon-size: 12px; }
-.jam-file-preview .jam-pane-header button.jam-pane-close { min-width: 22px; min-height: 26px; }
-.jam-file-preview .jam-pane-header button.jam-pane-close image { -gtk-icon-size: 18px; }
+.jam-pane-header button.jam-preview-close { min-width: 22px; min-height: 26px; }
+.jam-pane-header button.jam-preview-close image { -gtk-icon-size: 16px; }
 .jam-pane-header button.jam-preview-zoom {
   min-width: 31px; min-height: 18px; padding: 1px 5px; border-radius: 4px;
   font: 500 12px sans-serif; font-variant-numeric: tabular-nums;
@@ -31,6 +25,9 @@ paned.jam-split.horizontal > separator { min-width: 4px; }
 paned.jam-split.vertical > separator { min-height: 4px; }
 .jam-review-link, .jam-git-count { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 button.jam-changes { min-height: 16px; min-width: 32px; padding: 0 3px; border-radius: 4px; }
+.jam-pane-header.jam-changes-header { min-height: 40px; padding-left: 12px; font: 13px sans-serif; }
+.jam-changes-header .jam-changes-workspace { font-weight: 600; font-size: 14px; }
+.jam-changes-header .jam-changes-path { font: 12px monospace; }
 .jam-changed-files { background: transparent; padding: 4px 8px; }
 .jam-changed-files row { border-radius: 7px; padding: 6px 8px; margin: 1px 0; }
 .jam-changed-files row:selected { background: alpha(@jam_accent, .30); color: @window_fg_color; }
@@ -123,8 +120,8 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   background-color: mix(@jam_bg, black, .15);
 }
 .jam-desktop dialog floating-sheet > sheet { border-radius: 18px; outline: none; }
-.jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 16px; }
-.jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 16px 16px 0 0; }
+.jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 14px; }
+.jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 14px 14px 0 0; }
 
 /* Text actions in sheets and popovers share the same compact footprint. */
 .jam-desktop dialog button.text-button:not(.toggle):not(.flat),

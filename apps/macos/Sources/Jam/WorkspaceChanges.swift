@@ -44,34 +44,40 @@ struct WorkspaceChangesView: View {
     let matches = (files ?? []).filter {
       filter.isEmpty || $0.localizedCaseInsensitiveContains(filter)
     }
-    VStack(spacing: 0) {
-      HStack(spacing: 12) {
-        Text("Changes in \(changes.name)").fontWeight(.medium)
-        Text(selected ?? "").font(.callout.monospaced()).foregroundStyle(.secondary)
-          .truncationMode(.middle)
-        Spacer()
-        Button {
-          store.workspaceChanges = nil
-        } label: {
-          Image(systemName: "xmark")
+    HSplitView {
+      VStack(spacing: 0) {
+        HStack(spacing: 5) {
+          Text("Changes in").foregroundStyle(.secondary).fixedSize()
+          Text(changes.name).font(.system(size: 14, weight: .semibold)).help(changes.name)
         }
-        .buttonStyle(.plain).accessibilityLabel("Close changes")
-      }.lineLimit(1).padding(10)
-      Divider()
-      HSplitView {
-        VStack(spacing: 0) {
-          TextField("Filter files…", text: $filter)
-            .accessibilityLabel("Filter files").focused($filtering).padding(8)
-          List(matches, id: \.self, selection: $selected) { path in
-            let file = path as NSString
-            VStack(alignment: .leading, spacing: 2) {
-              Text(file.lastPathComponent)
-              if !file.deletingLastPathComponent.isEmpty {
-                Text(file.deletingLastPathComponent).font(.caption).foregroundStyle(.secondary)
-              }
-            }.lineLimit(1).truncationMode(.middle).help(path)
-          }.listStyle(.sidebar).scrollContentBackground(.hidden)
-        }.frame(minWidth: 150, idealWidth: 240, maxWidth: 340)
+        .lineLimit(1).padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        Divider()
+        TextField("Filter files…", text: $filter)
+          .accessibilityLabel("Filter files").focused($filtering).padding(8)
+        List(matches, id: \.self, selection: $selected) { path in
+          let file = path as NSString
+          VStack(alignment: .leading, spacing: 2) {
+            Text(file.lastPathComponent)
+            if !file.deletingLastPathComponent.isEmpty {
+              Text(file.deletingLastPathComponent).font(.caption).foregroundStyle(.secondary)
+            }
+          }.lineLimit(1).truncationMode(.middle).help(path)
+        }.listStyle(.sidebar).scrollContentBackground(.hidden)
+      }.frame(minWidth: 150, idealWidth: 240, maxWidth: 340)
+      VStack(spacing: 0) {
+        HStack(spacing: 12) {
+          Text(selected ?? "").font(.callout.monospaced()).foregroundStyle(.secondary)
+            .lineLimit(1).truncationMode(.middle)
+          Spacer()
+          Button {
+            store.workspaceChanges = nil
+          } label: {
+            Image(systemName: "xmark")
+          }
+          .buttonStyle(.plain).accessibilityLabel("Close changes")
+        }.padding(.horizontal, 12).frame(height: 40)
+        Divider()
         Group {
           if let error = listingError ?? comparisonError {
             Text(error).foregroundStyle(.secondary).padding()

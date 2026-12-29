@@ -111,7 +111,6 @@ impl Bar {
             ("window-close-symbolic", "Close preview find", 0),
         ] {
             let button = icon(name, label);
-            button.add_css_class("flat");
             self.buttons.append(&button);
             button.connect_clicked(glib::clone!(
                 #[weak]

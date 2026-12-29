@@ -239,7 +239,6 @@ impl PaneCard {
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
         let close = header_button(&header, "Close terminal", "window-close-symbolic");
-        close.add_css_class("jam-pane-close");
         close.set_margin_end(12);
         for (button, action) in [
             (&split_right, "split_right"),
@@ -402,6 +401,7 @@ fn header_button(header: &gtk::Box, label: &str, icon: &str) -> gtk::Button {
         .focus_on_click(false)
         .build();
     b.add_css_class("flat");
+    b.add_css_class("jam-toolbar-icon");
     header.append(&b);
     b
 }
