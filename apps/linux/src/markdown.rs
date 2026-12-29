@@ -422,7 +422,7 @@ fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, diff: bool) -> Stri
         .unwrap_or_else(|| format!("#{:06x}", palette.surface));
     if !diff {
         format!(
-            "document.body.style.color='#{:06x}';document.body.style.backgroundColor='{background}';document.body.style.setProperty('--jam-link','#{:06x}');document.documentElement.style.colorScheme='{}';",
+            "document.body.style.color='#{:06x}';document.body.style.backgroundColor='{background}';document.body.style.setProperty('--jam-surface','{background}');document.body.style.setProperty('--jam-link','#{:06x}');document.documentElement.style.colorScheme='{}';",
             palette.foreground,
             palette.accent,
             if dark { "dark" } else { "light" }
@@ -467,6 +467,22 @@ pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<
     page(&path, pane, "pdf.html", script, theme, Some(info))
 }
 
+pub fn table(
+    info: PreviewFile,
+    pane: &str,
+    theme: crate::theme::Theme,
+    format: &str,
+) -> Result<Document> {
+    let path = info.path.clone();
+    let script = format!(
+        "renderTable({}, {}, {})",
+        info.size,
+        crate::preview::PAGE,
+        serde_json::to_string(format)?
+    );
+    page(&path, pane, "table.html", script, theme, Some(info))
+}
+
 // The same WebView is mapped again when it moves between the drawer and dialog.
 fn set_pdf_host(kit: &WebKit, web: &gtk::Widget) {
     let expanded = web.ancestor(adw::Dialog::static_type()).is_some();
@@ -475,16 +491,17 @@ fn set_pdf_host(kit: &WebKit, web: &gtk::Widget) {
 
 // Only an offset crosses the bridge. The pane, resolved path and version
 // stay bound to the file the user opened, even when it lives on another host.
-fn pdf_reader(
+fn chunk_reader(
     kit: &'static WebKit,
     web: &gtk::Widget,
     pane: String,
     info: PreviewFile,
+    chunk_size: u64,
     closed: Arc<AtomicBool>,
 ) -> Result<()> {
     type RegisterMessage =
         unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> glib::ffi::gboolean;
-    type Offset = unsafe extern "C" fn(*mut c_void) -> i32;
+    type Offset = unsafe extern "C" fn(*mut c_void) -> f64;
     let manager = web.property::<glib::Object>("user-content-manager");
     let offset = unsafe {
         let register = kit._library.get::<RegisterMessage>(
@@ -492,25 +509,30 @@ fn pdf_reader(
         )?;
         if register(
             manager.as_ptr().cast(),
-            c"pdfRead".as_ptr(),
+            c"previewRead".as_ptr(),
             std::ptr::null(),
         ) == 0
         {
-            bail!("Cannot start the PDF reader.");
+            bail!("Cannot start the file reader.");
         }
-        *kit._library.get::<Offset>(b"jsc_value_to_int32\0")?
+        *kit._library.get::<Offset>(b"jsc_value_to_double\0")?
     };
     let (send, receive) = mpsc::channel::<u64>(8);
     let send = RefCell::new(send);
     let view = web.downgrade();
     let size = info.size;
-    manager.connect_local("script-message-received::pdfRead", false, move |args| {
+    manager.connect_local("script-message-received::previewRead", false, move |args| {
         let value = args[1].get::<glib::Object>().ok()?;
-        let start = unsafe { offset(value.as_ptr().cast()) } as u64;
+        // Table previews can seek past 2 GiB. Keep JS offsets exact.
+        let number = unsafe { offset(value.as_ptr().cast()) };
+        let start = number as u64;
+        if number != start as f64 {
+            return None;
+        }
         if (start >= size || send.borrow_mut().try_send(start).is_err())
             && let Some(view) = view.upgrade()
         {
-            evaluate(kit, &view, &format!("pdfChunk({start},null)"));
+            evaluate(kit, &view, &format!("previewChunk({start},null)"));
         }
         None
     });
@@ -522,7 +544,7 @@ fn pdf_reader(
                 return;
             }
             let data = gio::spawn_blocking(move || {
-                let length = crate::preview::CHUNK.min(info.size - start);
+                let length = chunk_size.min(info.size - start);
                 crate::preview::chunk(&pane, &info, start, length)
                     .map(|bytes| glib::base64_encode(&bytes))
             })
@@ -532,7 +554,7 @@ fn pdf_reader(
                     Ok(Ok(value)) => format!("'{value}'"),
                     _ => "null".into(),
                 };
-                evaluate(kit, &web, &format!("pdfChunk({start},{encoded})"));
+                evaluate(kit, &web, &format!("previewChunk({start},{encoded})"));
             }
         }
     }));
@@ -597,12 +619,12 @@ fn page(
     resource: &str,
     script: String,
     theme: crate::theme::Theme,
-    pdf: Option<PreviewFile>,
+    stream: Option<PreviewFile>,
 ) -> Result<Document> {
     let status = preview_renderer::current();
     if resource == "preview.html" {
         availability(status).0
-    } else if pdf.is_some() {
+    } else if resource == "pdf.html" {
         availability(status).2
     } else {
         status
@@ -618,10 +640,22 @@ fn page(
     let theme = Rc::new(Cell::new(theme));
     let closed = Arc::new(AtomicBool::new(false));
     let diff = resource == "diff.html";
-    let is_pdf = pdf.is_some();
-    let widget = web_view(kit, pdf.is_none().then_some(path), pane, closed.clone())?;
-    if let Some(info) = pdf {
-        pdf_reader(kit, &widget, pane.to_owned(), info, closed.clone())?;
+    let is_pdf = resource == "pdf.html";
+    let widget = web_view(kit, stream.is_none().then_some(path), pane, closed.clone())?;
+    if let Some(info) = stream {
+        let chunk_size = if is_pdf {
+            crate::preview::CHUNK
+        } else {
+            crate::preview::PAGE
+        };
+        chunk_reader(
+            kit,
+            &widget,
+            pane.to_owned(),
+            info,
+            chunk_size,
+            closed.clone(),
+        )?;
     }
     let loaded = Rc::new(Cell::new(false));
     let flag = loaded.clone();

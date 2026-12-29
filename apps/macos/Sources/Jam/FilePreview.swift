@@ -102,7 +102,7 @@ struct PreviewReader {
         throw PreviewFailure("Invalid line position.")
       }
       target = offset
-      start = file.canFormatDocument ? 0 : max(0, offset - Self.pageSize / 4)
+      start = file.loadsWholeDocument ? 0 : max(0, offset - Self.pageSize / 4)
     } else if ext == "log"
       || (file.path as NSString).lastPathComponent.range(
         of: #"\.log\.\d+$"#, options: .regularExpression) != nil
@@ -113,10 +113,10 @@ struct PreviewReader {
       start = 0
     }
     let end =
-      file.canFormatDocument
+      file.loadsWholeDocument
       ? file.size : min(file.size, start + Self.pageSize)
     let data: Data
-    if file.canFormatDocument {
+    if file.loadsWholeDocument {
       data = try remainingBytes(file, after: sample)
     } else if start == 0 && end <= sample.count {
       data = Data(sample.prefix(end))
@@ -176,12 +176,24 @@ struct PreviewInfo: Equatable {
   let version: String
   var documentName: String? {
     switch (path as NSString).pathExtension.lowercased() {
+    case "csv": "CSV"
+    case "tsv", "tab": "TSV"
+    case "psv": "PSV"
     case "md", "markdown": "Markdown"
     case "html", "htm": "HTML"
     default: nil
     }
   }
-  var canFormatDocument: Bool { documentName != nil && size <= PreviewReader.documentLimit }
+  var isTable: Bool {
+    switch documentName {
+    case "CSV", "TSV", "PSV": true
+    default: false
+    }
+  }
+  var loadsWholeDocument: Bool {
+    !isTable && documentName != nil && size <= PreviewReader.documentLimit
+  }
+  var canFormatDocument: Bool { isTable || loadsWholeDocument }
 }
 struct PreviewPage {
   let text: String
@@ -209,7 +221,7 @@ final class FilePreview: ObservableObject, Identifiable {
   @Published var busy = false
   var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?
-  var pdfView: WKWebView?
+  var streamView: WKWebView?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
   @Published var drawerLinks: [FilePreview] = []
@@ -265,7 +277,7 @@ final class FilePreview: ObservableObject, Identifiable {
             self.gitProbe = nil
             self.drawerPages = []
             self.drawerScroll = nil
-            self.pdfView = nil
+            self.streamView = nil
             self.content = content
           }
           self.busy = false

@@ -1,0 +1,19 @@
+Station,Median (ms),Peak (ms),Uptime
+Stockholm,21,84,99.99%
+Frankfurt,34,96,99.98%
+London,42,105,99.97%
+"Paris, West",45,108,99.98%
+Dublin,49,116,99.99%
+Helsinki,24,91,99.98%
+Oslo,25,82,99.96%
+Warsaw,39,103,99.97%
+Zürich,41,97,99.99%
+Lisbon,63,121,99.98%
+Milan,51,101,99.95%
+Amsterdam,32,89,99.98%
+Madrid,53,117,99.97%
+Prague,38,95,99.96%
+Copenhagen,27,82,99.99%
+Vienna,44,98,99.98%
+Edinburgh,48,107,99.97%
+Brussels,37,93,99.96%

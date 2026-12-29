@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table preview</title>
+  <link rel="stylesheet" href="table.css">
+  <script defer src="table-reader.js"></script>
+  <script defer src="table.js"></script>
+</head>
+<body>
+  <main tabindex="0">
+    <table aria-label="File contents"><thead></thead><tbody></tbody></table>
+    <p role="status" hidden></p>
+  </main>
+  <nav aria-label="Table controls" hidden>
+    <select aria-label="Delimiter" title="Delimiter">
+      <option value=",">Comma</option><option value=";">Semicolon</option>
+      <option value="&#9;">Tab</option><option value="|">Pipe</option>
+    </select>
+    <div>
+      <button id="prev" title="Previous rows" aria-label="Previous rows"><svg viewBox="0 0 16 16"><path d="M10 4 6 8l4 4"/></svg></button>
+      <span aria-live="polite"></span>
+      <button id="next" title="Next rows" aria-label="Next rows"><svg viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
+    </div>
+  </nav>
+</body>
+</html>

@@ -59,6 +59,7 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 #[derive(Clone)]
 enum Document {
     Web(&'static str),
+    Table(&'static str),
     Svg(Result<crate::preview_image::Image, String>),
     TooLarge(&'static str),
 }
@@ -196,7 +197,17 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
             Some((start + advance) as i32)
         })
     };
-    let document = if !document {
+    // Tables use paged reads in both modes, independent of the rich text limit.
+    let table = match ext.as_str() {
+        "csv" => Some("CSV"),
+        "tsv" | "tab" => Some("TSV"),
+        "psv" => Some("PSV"),
+        _ => None,
+    };
+    let document = if let Some(format) = table {
+        let _ = crate::preview_renderer::check(false);
+        Some(Document::Table(format))
+    } else if !document {
         None
     } else if !complete {
         Some(Document::TooLarge(match ext.as_str() {
@@ -568,8 +579,15 @@ impl Drawer {
             .build();
         let expanded = if self.movie.borrow().is_some()
             || matches!(self.content.borrow().as_deref(), Some(Content::Pdf(_)))
-        {
-            // Keep the live player or PDF viewer and its position on expansion.
+            || (!changes
+                && matches!(
+                    self.content.borrow().as_deref(),
+                    Some(Content::Text {
+                        document: Some(Document::Table(_)),
+                        ..
+                    })
+                )) {
+            // Keep the live player or streamed document and its position on expansion.
             let Some(page) = &parent else { return };
             page.set_child(None::<&gtk::Widget>);
             self.back.set_visible(false);
@@ -1018,16 +1036,24 @@ impl Drawer {
                     info.git,
                     Some(jam_core::file_preview::Change::Modified { .. })
                 );
+                let formatted = |label, result: Result<crate::markdown::Document>| {
+                    let result = result
+                        .map(|document| {
+                            pages.add_named(&document.view, Some("formatted"));
+                            self.web.borrow_mut().push(document);
+                        })
+                        .map_err(|reason| reason.to_string());
+                    Some((label, "Formatted", result.err()))
+                };
                 let modes = match document {
-                    Some(Document::Web(label)) => {
-                        let result = crate::markdown::view(&source, &path, &self.pane, theme)
-                            .map(|document| {
-                                pages.add_named(&document.view, Some("formatted"));
-                                self.web.borrow_mut().push(document);
-                            })
-                            .map_err(|reason| reason.to_string());
-                        Some((label, "Formatted", result.err()))
-                    }
+                    Some(Document::Web(label)) => formatted(
+                        label,
+                        crate::markdown::view(&source, &path, &self.pane, theme),
+                    ),
+                    Some(Document::Table(format)) => formatted(
+                        "Table view",
+                        crate::markdown::table(info.clone(), &self.pane, theme, format),
+                    ),
                     Some(Document::Svg(image)) => {
                         let result = image.map(|image| {
                             let (scroll, zoom) = self.image_view(image);
@@ -1140,7 +1166,7 @@ impl Drawer {
                         #[weak]
                         pages,
                         move |_| {
-                            if d.owner_dialog.upgrade().is_none() {
+                            if d.owner_dialog.upgrade().is_none() && !d.is_expanded() {
                                 d.expand(true);
                                 return;
                             }

@@ -5,7 +5,7 @@ import WebKit
 extension DesignCapture {
   static func waitForPreview(in window: NSWindow) async throws {
     guard let mode = value("preview"),
-      ["text", "raw", "expanded", "markdown", "html", "pdf", "diff", "video"].contains(mode)
+      ["text", "raw", "expanded", "markdown", "html", "csv", "pdf", "diff", "video"].contains(mode)
     else { return }
     let root = (window.attachedSheet ?? window).contentView
     let deadline = Date().addingTimeInterval(8)
@@ -33,9 +33,15 @@ extension DesignCapture {
             text, visible: range, language: mode == "raw" ? "markdown" : "swift",
             theme: JamTheme(rawValue: scene.theme)!)
         }
-      case "markdown", "html", "pdf", "diff":
+      case "markdown", "html", "csv", "pdf", "diff":
         if let web = view(WKWebView.self, in: root), !web.isLoading {
-          let selector = mode == "pdf" ? ".textLayer" : (mode == "diff" ? ".cm-content" : "h1")
+          let selector =
+            switch mode {
+            case "csv": "tbody td"
+            case "pdf": ".textLayer"
+            case "diff": ".cm-content"
+            default: "h1"
+            }
           let test = "Boolean(document.querySelector('\(selector)')?.textContent?.trim())"
           ready = (try? await web.evaluateJavaScript(test)) as? Bool == true
         }

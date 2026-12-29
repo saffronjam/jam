@@ -55,10 +55,10 @@ function read(offset) {
 function pump() {
   while (queued.length && inFlight < 2) {
     inFlight++;
-    window.webkit.messageHandlers.pdfRead.postMessage(queued.shift());
+    window.webkit.messageHandlers.previewRead.postMessage(queued.shift());
   }
 }
-function pdfChunk(offset, data) {
+function previewChunk(offset, data) {
   const request = reads.get(offset);
   if (!request) return;
   if (!data) return fail("Couldn’t read this PDF. Reopen it if the file changed.");

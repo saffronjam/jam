@@ -272,6 +272,7 @@ private enum OfflineReplies {
     let file =
       [
         "markdown": "Guide.md", "raw": "Guide.md", "html": "index.html", "pdf": "report.pdf",
+        "csv": "latency.csv",
         "image": "signal.png", "actual-size": "signal.png", "video": "sample.mp4",
         "unsupported": "sample.bin", "error": "missing.swift",
       ][mode] ?? "settings.swift"
@@ -309,10 +310,11 @@ private enum OfflineReplies {
       s.capabilitiesByEndpoint["", default: []].insert("file_preview")
     case "unsupported":
       model.content = try reader.load(model.location, file: info)
-    case "image", "actual-size", "video", "text", "raw", "markdown", "html", "pdf", "diff", "expanded":
+    case "image", "actual-size", "video", "text", "raw", "markdown", "html", "csv", "pdf", "diff",
+      "expanded":
       model.content = try reader.load(model.location, file: info)
       model.drawerActualSize = mode == "actual-size"
-      model.documentMode = ["markdown", "html"].contains(mode) ? .formatted : .raw
+      model.documentMode = ["markdown", "html", "csv"].contains(mode) ? .formatted : .raw
     default: throw DesignError("Unknown preview mode \(mode)")
     }
     if mode == "diff" {

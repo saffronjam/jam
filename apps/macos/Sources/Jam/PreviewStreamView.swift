@@ -1,33 +1,34 @@
 import SwiftUI
 import WebKit
 
-/// Share the live document and reading position, with a zoom for each host.
-struct PreviewPDFView: NSViewRepresentable {
+/// Share one versioned, chunk-backed document between the drawer and sheet.
+struct PreviewStreamView: NSViewRepresentable {
   let model: FilePreview
   let file: PreviewInfo
   let expanded: Bool
+  let table: String?
   @Environment(\.colorScheme) private var scheme
   @Environment(\.jamTheme) private var theme
 
   func makeNSView(context: Context) -> NSView {
     let host = NSView()
     let web: WKWebView
-    if let existing = model.pdfView {
+    if let existing = model.streamView {
       web = existing
     } else {
       let config = WKWebViewConfiguration()
       config.websiteDataStore = .nonPersistent()
       // The content controller retains the reader for the lifetime of the view.
-      let reader = Reader(model: model, file: file)
-      config.userContentController.add(reader, name: "pdfRead")
+      let reader = Reader(model: model, file: file, table: table)
+      config.userContentController.add(reader, name: "previewRead")
       web = WKWebView(frame: .zero, configuration: config)
       web.setValue(false, forKey: "drawsBackground")
       web.navigationDelegate = reader
-      model.pdfView = web
+      model.streamView = web
       if let url = reader.document {
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
       } else {
-        reader.fail("PDF preview resources are missing.")
+        reader.fail("Preview resources are missing.")
       }
     }
     web.removeFromSuperview()
@@ -38,10 +39,10 @@ struct PreviewPDFView: NSViewRepresentable {
   }
 
   func updateNSView(_ host: NSView, context: Context) {
-    guard let web = model.pdfView, web.superview === host,
+    guard let web = model.streamView, web.superview === host,
       let reader = web.navigationDelegate as? Reader
     else { return }
-    if reader.expanded != expanded {
+    if table == nil, reader.expanded != expanded {
       reader.expanded = expanded
       if reader.ready { web.evaluateJavaScript("setPdfExpanded(\(expanded))") }
     }
@@ -55,15 +56,20 @@ struct PreviewPDFView: NSViewRepresentable {
   @MainActor final class Reader: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     weak var model: FilePreview?
     let file: PreviewInfo
-    let document = PreviewMarkdown.document?.deletingLastPathComponent()
-      .appendingPathComponent("pdf.html")
+    let table: String?
+    var chunkSize: Int { table == nil ? PreviewReader.chunkSize : PreviewReader.pageSize }
+    var document: URL? {
+      PreviewMarkdown.document?.deletingLastPathComponent()
+        .appendingPathComponent(table == nil ? "pdf.html" : "table.html")
+    }
     let queue = OperationQueue()
     var ready = false
     var expanded = false
     var dark = false
     var theme: JamTheme = .midnight
 
-    init(model: FilePreview, file: PreviewInfo) {
+    init(model: FilePreview, file: PreviewInfo, table: String?) {
+      self.table = table
       self.model = model
       self.file = file
       super.init()
@@ -84,8 +90,15 @@ struct PreviewPDFView: NSViewRepresentable {
       NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance {
         let ink = theme.foregroundOverride.flatMap(WorkspaceTint.hex)
         web.callAsyncJavaScript(
-          "document.body.style.color = ink; document.documentElement.style.colorScheme = mode",
-          arguments: ["ink": ink ?? "", "mode": dark ? "dark" : "light"], in: nil, in: .page)
+          """
+          document.body.style.color = ink;
+          document.body.style.setProperty('--jam-surface', surface);
+          document.documentElement.style.colorScheme = mode;
+          """,
+          arguments: [
+            "ink": ink ?? "", "surface": WorkspaceTint.hex(theme.background) ?? "Canvas",
+            "mode": dark ? "dark" : "light",
+          ], in: nil, in: .page)
       }
     }
 
@@ -96,12 +109,12 @@ struct PreviewPDFView: NSViewRepresentable {
         let start = message.body as? Int, start >= 0, start < file.size
       else { return }
       let file = file
+      let count = min(chunkSize, file.size - start)
       queue.addOperation { [weak web] in
-        let count = min(PreviewReader.chunkSize, file.size - start)
         let bytes = try? reader.bytes(file, offset: start, count: count)
         DispatchQueue.main.async { [weak web] in
           web?.callAsyncJavaScript(
-            "pdfChunk(offset, data)",
+            "previewChunk(offset, data)",
             arguments: ["offset": start, "data": bytes?.base64EncodedString() ?? ""],
             in: nil, in: .page)
         }
@@ -111,11 +124,15 @@ struct PreviewPDFView: NSViewRepresentable {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
       ready = true
       applyColors(webView)
+      let script =
+        table == nil
+        ? "setPdfExpanded(\(expanded)); await renderPdf(size, chunkSize); return true"
+        : "await renderTable(size, chunkSize, format); return true"
       webView.callAsyncJavaScript(
-        "setPdfExpanded(\(expanded)); await renderPdf(size, chunkSize); return true",
-        arguments: ["size": file.size, "chunkSize": PreviewReader.chunkSize], in: nil, in: .page
+        script, arguments: ["size": file.size, "chunkSize": chunkSize, "format": table ?? ""],
+        in: nil, in: .page
       ) { [weak self] result in
-        if case .failure = result { self?.fail("Couldn’t open this PDF.") }
+        if case .failure = result { self?.fail("Couldn’t open this document.") }
       }
     }
 
@@ -136,7 +153,7 @@ struct PreviewPDFView: NSViewRepresentable {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-      fail("The PDF renderer stopped.")
+      fail("The document renderer stopped.")
     }
   }
 }

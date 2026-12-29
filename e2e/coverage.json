@@ -423,11 +423,13 @@
         "PREVIEW-011",
         "PREVIEW-012",
         "PREVIEW-013",
-        "PREVIEW-014"
+        "PREVIEW-014",
+        "PREVIEW-015"
       ],
       "assertions": [
         "Control-click reads the local or remote pane directory, including quoted paths and Markdown line references",
         "Formatted Markdown, raw source, large file paging, editor tabs and switching back to the drawer remain usable",
+        "Large CSV previews page through quoted rows and switch between Raw and Formatted",
         "Multipage PDFs keep the current page when zooming, expanding and returning to the drawer",
         "Actual image pixels, MP4 and MOV playback positions survive expansion and returning from the sheet",
         "Per-machine integration checks distinguish availability from an older server"

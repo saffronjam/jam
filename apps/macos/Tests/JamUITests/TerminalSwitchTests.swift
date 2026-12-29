@@ -4793,6 +4793,10 @@ extension TerminalSwitchTests {
     }
     assert(page.text == document && page.anchor == firstLine.utf8.count + 1)
     assert(FilePreview(reader: reader, location: location).documentMode == .raw)
+    for path in ["table.CSV", "table.tsv", "table.tab", "table.psv"] {
+      let table = PreviewInfo(path: path, size: 5_000_000_000, version: "v")
+      assert(table.canFormatDocument && table.isTable && !table.loadsWholeDocument)
+    }
     for path in ["index.html", "page.HTM"] {
       let html = PreviewInfo(path: path, size: PreviewReader.documentLimit, version: "v")
       assert(html.canFormatDocument && html.documentName == "HTML")

@@ -21,7 +21,7 @@ def open_file(jam, recipe, remote=False):
     profile, ui = jam.profile, jam.ui
     filename = {
         "text": "./notes.txt", "line": "notes.md:2:4", "markdown": "notes.md", "html": "index.htm",
-        "large": "large.md", "pdf": "pages.PDF", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
+        "csv": "samples.CSV", "large": "large.md", "pdf": "pages.PDF", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
         "quoted": '"sample notes.txt"', "git_modified": "sample.rs", "git_new": "sample.rs",
     }[recipe]
     if remote:
@@ -69,6 +69,14 @@ def open_file(jam, recipe, remote=False):
         # The final page is too short to scroll all the way to the top.
         second = Image.new("RGB", (380, 220), "#00fbfb")
         first.save(profile.repo / filename, "PDF", save_all=True, append_images=[second])
+    elif recipe == "csv":
+        # The second page crosses a 64 KiB read boundary and the file exceeds
+        # the size at which Markdown and HTML fall back to Raw.
+        with (profile.repo / filename).open("w", encoding="utf-8", newline="") as stream:
+            stream.write('Station,Code,Notes\r\n"Harbor, ""East""",007,"two\nlines"\r\n')
+            stream.write(("North,012," + "a" * 250 + "\r\n") * 248)
+            stream.write("Lakeside,045,Open\r\n")
+            stream.write("South,010,Measuring latency\r\n" * 100000)
     elif recipe == "large":
         (profile.repo / filename).write_bytes(b"First page\n" + (b"x" * 100 + b"\n") * 3200 + b"Later source marker\n" + b"other line\n" * 200_000)
     elif recipe == "image":
@@ -258,6 +266,28 @@ def check_html_modes(jam):
         ui.click("Close preview", "button")
         ui.element("Expand preview", "button", enabled=True)
         ui.expect("Gallery heading")
+
+
+def check_table(ui):
+    if not supports_web_sandbox(ui.platform):
+        check_raw_only(ui)
+        ui.expect("Station,Code,Notes")
+        return
+    ui.expect('Harbor, "East"')
+    ui.expect("007")
+    ui.click("Next rows", "button")
+    ui.expect("Lakeside")
+    ui.click("Expand preview", "button")
+    ui.expect_single_sheet("Close preview")
+    ui.expect("Lakeside")
+    ui.click("Previous rows", "button")
+    ui.expect('Harbor, "East"')
+    ui.click("Close preview", "button")
+    ui.element("Expand preview", "button", enabled=True)
+    ui.click("Raw", "preview_mode")
+    ui.expect("Station,Code,Notes")
+    ui.click("Formatted", "preview_mode")
+    ui.expect('Harbor, "East"')
 
 
 def check_pdf(jam):

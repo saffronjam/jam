@@ -33,6 +33,7 @@ def test_unique_cases_have_assertions():
                 "visual_text",
                 "preview_pixels",
                 "pdf_preview",
+                "table_preview",
                 "preview_integrations",
                 "control_value",
                 "reset_receipts",

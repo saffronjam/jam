@@ -150,6 +150,10 @@ done
         from .previews import check_html_modes
 
         check_html_modes(jam)
+    elif op == "table_preview":
+        from .previews import check_table
+
+        check_table(ui)
     elif op == "pdf_preview":
         from .previews import check_pdf
 

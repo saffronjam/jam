@@ -1,0 +1,43 @@
+:root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
+[hidden] { display: none; }
+body {
+  margin: 0; height: 100vh; display: flex; flex-direction: column;
+  --line: color-mix(in srgb, currentColor 12%, transparent);
+  --muted: color-mix(in srgb, currentColor 58%, transparent);
+  --fill: color-mix(in srgb, currentColor 6%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+main { flex: 1; overflow: auto; outline: none; }
+table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+td, th {
+  white-space: pre; text-align: left; vertical-align: top; font-weight: normal;
+  padding: 6px 10px; line-height: 17px; max-width: 26rem; overflow: hidden;
+  text-overflow: ellipsis; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+@media (max-width: 420px) { td, th { padding-inline: 6px; } }
+th[scope=row] {
+  position: sticky; left: 0; width: 1%; font-size: 11px; text-align: right;
+  background-color: var(--jam-surface, Canvas); color: var(--muted);
+  user-select: none; -webkit-user-select: none;
+}
+thead { position: sticky; top: 0; background-color: var(--jam-surface, Canvas); z-index: 1; }
+thead th { background-color: var(--fill); font-weight: 600; }
+tbody tr:nth-child(even) { background: color-mix(in srgb, currentColor 2%, transparent); }
+tbody tr:hover { background: var(--fill); }
+.numeric { text-align: right; }
+p { padding: 16px; margin: 0; color: var(--muted); }
+nav {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  padding: 5px 8px; border-top: 1px solid var(--line); font-size: 12px;
+  user-select: none; -webkit-user-select: none;
+}
+nav div { display: flex; align-items: center; gap: 5px; }
+button, select {
+  color: inherit; background: transparent; border: 0; border-radius: 5px;
+  font: inherit; height: 22px; min-width: 22px; padding: 0 4px;
+}
+button { display: grid; place-items: center; }
+button:disabled { opacity: .3; }
+button:enabled:hover, select { background-color: var(--fill); }
+button:enabled:active { background-color: var(--line); }
+button svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

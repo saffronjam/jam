@@ -2901,6 +2901,13 @@ for number, recipe in ((6, "movie"), (7, "quicktime")):
         ("enabled", "Expand preview", "button"),
     )
 case(
+    "PREVIEW-015",
+    "Large CSVs preserve quoted values, page through rows and switch back to source",
+    ("open_file_preview", "csv"),
+    ("table_preview",),
+    ("click", "Close preview", "button"),
+)
+case(
     "PREVIEW-014",
     "PDF pages render and keep their position across expansion and zoom",
     ("open_file_preview", "pdf"),

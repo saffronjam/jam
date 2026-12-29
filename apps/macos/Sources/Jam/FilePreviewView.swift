@@ -412,6 +412,14 @@ private struct FilePreviewPage: View {
             if let documentError {
               Text(documentError).foregroundStyle(.secondary).padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let file = model.info, file.isTable {
+              if expanded || store.expandedPreview !== model {
+                PreviewStreamView(
+                  model: model, file: file, expanded: expanded, table: file.documentName
+                ).id(file.version)
+              } else {
+                Color.clear
+              }
             } else if let file = model.info {
               PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
                 documentError = $0
@@ -446,7 +454,8 @@ private struct FilePreviewPage: View {
           .id(ObjectIdentifier(image))
         case .pdf(let file):
           if expanded || store.expandedPreview !== model {
-            PreviewPDFView(model: model, file: file, expanded: expanded).id(file.version)
+            PreviewStreamView(model: model, file: file, expanded: expanded, table: nil)
+              .id(file.version)
           } else {
             Color.clear
           }

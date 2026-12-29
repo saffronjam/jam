@@ -57,6 +57,10 @@ Scroll through long text files in either direction. Jam fetches more text as you
 
 Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` and `.htm`) open as static pages with inline styles. Jam skips page scripts and external resources. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
 
+CSV, TSV (`.tsv` or `.tab`) and pipe-separated (`.psv`) files open as tables. The first row stays visible as a header. Use the arrows to page through up to 250 rows at a time. Jam reads more data as needed, even for files over 2 MiB. If the columns look wrong, choose Comma, Semicolon, Tab or Pipe from the footer.
+
+Tables use UTF-8. Choose **Raw** to read long fields in full or inspect records over 2 MiB or 4,096 columns. Links to specific lines open in Raw view.
+
 In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
 
 Images open fitted to the preview. Choose **100%** to inspect individual pixels and drag to pan. On Linux, **Fit** also enlarges small images. SVG files open in **Preview**. Choose **Raw** to read the SVG source. Line links and SVG files over 2 MiB open in Raw view.

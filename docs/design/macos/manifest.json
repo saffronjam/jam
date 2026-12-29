@@ -3151,6 +3151,7 @@
     "debug.upgrades-end": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.window": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.worktrees": "Show every UI Debug tab, dialog section and the collapsed panel",
+    "previews.csv": "Verify the CSV table, row numbers, delimiter and paging controls.",
     "previews.html": "Check the formatted HTML document and raw source switch",
     "previews.pdf": "Verify multipage PDF rendering, the table and chart, and the page and zoom controls.",
     "workspaces.close-batch": "Show the aligned multi-machine workspace confirmation"
