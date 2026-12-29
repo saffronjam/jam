@@ -52,6 +52,8 @@ pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
     launch_directory: Option<PathBuf>,
     theme_css: gtk::CssProvider,
+    pub(super) theme_layers: RefCell<Vec<crate::motion::ThemeLayer>>,
+    applied_theme: Cell<Option<(crate::theme::Theme, bool)>>,
     pub(super) tints: crate::tint::Tints,
     preview: RefCell<Option<(crate::theme::Theme, String)>>,
     cards: RefCell<HashMap<String, crate::pane_card::PaneCard>>,
@@ -277,6 +279,8 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         daemon,
         launch_directory: directory,
         theme_css,
+        applied_theme: Default::default(),
+        theme_layers: Default::default(),
         tints: crate::tint::Tints::new(&gtk::prelude::WidgetExt::display(&window)),
         preview: Default::default(),
         cards: Default::default(),
@@ -791,6 +795,12 @@ impl Desktop {
             return;
         };
         let theme = self.current_theme();
+        let colors = (theme, adw::StyleManager::default().is_dark());
+        if self.applied_theme.replace(Some(colors)) != Some(colors) {
+            for layer in self.theme_layers.borrow().iter() {
+                layer.fade();
+            }
+        }
         theme.apply(&window, &self.theme_css);
         for preview in self.drawers.borrow().values() {
             preview.navigation.apply_theme(theme);

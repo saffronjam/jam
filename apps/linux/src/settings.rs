@@ -1106,7 +1106,18 @@ pub fn open(
         "Keyboard" => keyboard(&content, &draft, pages),
         _ => unreachable!(),
     });
-    dialog.set_child(Some(&shell));
+    let overlay = gtk::Overlay::new();
+    overlay.set_child(Some(&shell));
+    dialog.set_child(Some(&overlay));
+    desktop.theme_layers.replace(
+        parent
+            .content()
+            .and_downcast::<gtk::Overlay>()
+            .iter()
+            .chain([&overlay])
+            .map(crate::motion::ThemeLayer::new)
+            .collect(),
+    );
     let file = nav_button("Settings File", "text-x-generic-symbolic");
     let path = config::path();
     let opening_file = Rc::new(Cell::new(false));
@@ -1151,6 +1162,7 @@ pub fn open(
         launch_preview,
         move |_| {
             desktop.preview_theme(None);
+            desktop.theme_layers.borrow_mut().clear();
             if launch_preview.get() {
                 crate::ui_debug::open(
                     &desktop.pages,

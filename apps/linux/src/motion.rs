@@ -4,7 +4,64 @@ use gtk::{glib, graphene, gsk};
 use std::{cell::Cell, rc::Rc};
 
 pub(super) const SHEET_MS: i64 = 340;
+const THEME_MS: i64 = 200;
 const TRAVEL: f64 = 48.;
+
+/// Keep the last painted frame available even when a click invalidates layout.
+/// The workspace and Settings fade separately so the sheet is free to move.
+pub(super) struct ThemeLayer {
+    frame: gtk::WidgetPaintable,
+    active: glib::WeakRef<gtk::Picture>,
+}
+
+impl ThemeLayer {
+    pub(super) fn new(host: &gtk::Overlay) -> Self {
+        Self {
+            frame: gtk::WidgetPaintable::new(Some(host)),
+            active: Default::default(),
+        }
+    }
+
+    pub(super) fn fade(&self) {
+        let Some(host) = self.frame.widget().and_downcast::<gtk::Overlay>() else {
+            return;
+        };
+        // Include any in-flight fade before replacing it on a second selection.
+        let frame = self.frame.current_image();
+        if let Some(old) = self.active.upgrade().filter(|old| old.parent().is_some()) {
+            host.remove_overlay(&old);
+        }
+        if !host.is_mapped() || !host.settings().is_gtk_enable_animations() {
+            return;
+        }
+        let layer = gtk::Picture::for_paintable(&frame);
+        layer.set_can_target(false);
+        layer.set_accessible_role(gtk::AccessibleRole::Presentation);
+        self.active.set(Some(&layer));
+        host.add_overlay(&layer);
+
+        // Start on the first frame, giving the terminal renderer that frame
+        // to present the new palette beneath the still-opaque snapshot.
+        let start = std::cell::OnceCell::new();
+        let size = (host.width(), host.height());
+        layer.add_tick_callback(move |layer, clock| {
+            let Some(host) = layer.parent().and_downcast::<gtk::Overlay>() else {
+                return glib::ControlFlow::Break;
+            };
+            let time = clock.frame_time();
+            let progress = (time - start.get_or_init(|| time)) as f64 / (THEME_MS * 1000) as f64;
+            if progress >= 1.
+                || (host.width(), host.height()) != size
+                || !host.settings().is_gtk_enable_animations()
+            {
+                host.remove_overlay(layer);
+                return glib::ControlFlow::Break;
+            }
+            layer.set_opacity(1. - ease(progress));
+            glib::ControlFlow::Continue
+        });
+    }
+}
 
 fn sheet_progress(t: f64) -> f64 {
     adw::Easing::EaseInOutSine.ease(t)
@@ -281,6 +338,41 @@ pub(super) fn reorder_index(others: &[f64], mut index: usize, center: f64) -> us
         index -= 1;
     }
     index
+}
+
+#[gtk::test]
+fn theme_fade_replaces_the_previous_frame_without_blocking_input() {
+    let host = gtk::Overlay::new();
+    let button = gtk::Button::with_label("Theme");
+    host.set_child(Some(&button));
+    let fade = ThemeLayer::new(&host);
+    let window = gtk::Window::builder().child(&host).build();
+    window.present();
+    let context = glib::MainContext::default();
+    let clock = window.frame_clock().unwrap();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    let until = |ready: &dyn Fn() -> bool| {
+        let start = clock.frame_counter();
+        while !ready() {
+            assert!(clock.frame_counter() - start < 120);
+            context.iteration(true);
+        }
+    };
+    until(&|| fade.frame.current_image().intrinsic_width() > 0);
+    fade.fade();
+    if host.settings().is_gtk_enable_animations() {
+        let first = fade.active.upgrade().unwrap();
+        assert!(!first.can_target());
+        until(&|| first.opacity() < 1.);
+        assert!(first.opacity() > 0.);
+        fade.fade();
+        assert!(first.parent().is_none());
+        let second = fade.active.upgrade().unwrap();
+        assert_eq!(second.opacity(), 1.);
+        until(&|| second.parent().is_none());
+    }
+    assert_eq!(host.last_child(), Some(button.upcast()));
+    window.destroy();
 }
 
 #[gtk::test]
