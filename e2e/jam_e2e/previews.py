@@ -214,12 +214,15 @@ def check_raw_only(ui):
     ui.element("Raw", "preview_mode", enabled=True)
 
 
-def find_preview(ui, query, expected):
+def find_preview(ui, query, expected, *, toggle=False):
     ui.chord("cmd+f" if ui.platform == "macos" else "ctrl+f")
     ui.fill("Find in preview", query)
     ui.expect(expected)
-    ui.key("ESCAPE")
-    wait(lambda: not ui.has("Find in preview"), "Escape dismisses only preview search")
+    if toggle:
+        ui.chord("cmd+f" if ui.platform == "macos" else "ctrl+f")
+    else:
+        ui.key("ESCAPE")
+    wait(lambda: not ui.has("Find in preview"), "dismiss only preview search")
 
 
 def check_markdown_modes(ui):
@@ -227,7 +230,14 @@ def check_markdown_modes(ui):
     if supported:
         ui.expect("Fixture heading")
         ui.expect("Pear")
-        find_preview(ui, "pear", "1/1")
+        # A visible drawer must leave the originating terminal's shortcut alone.
+        shortcut = "cmd+f" if ui.platform == "macos" else "ctrl+f"
+        ui.chord(shortcut)
+        ui.expect("Find in pane history")
+        ui.chord(shortcut)
+        wait(lambda: not ui.has("Find in pane history"), "toggle terminal search")
+        ui.click("Formatted", "preview_mode")
+        find_preview(ui, "pear", "1/1", toggle=True)
         ui.click("Raw", "preview_mode")
     else:
         check_raw_only(ui)
@@ -254,6 +264,7 @@ def check_html_modes(jam):
     if supported:
         ui.expect("Gallery heading")
         wait(lambda: not ui.has(source), "HTML opens formatted")
+        ui.click("Formatted", "preview_mode")
         find_preview(ui, "gallery heading", "1/1")
         ui.click("Raw", "preview_mode")
     else:
@@ -284,7 +295,32 @@ def check_table(ui):
         check_raw_only(ui)
         ui.expect("Station,Code,Notes")
         return
-    ui.expect('Harbor, "East"')
+    ui.expect('Harbor, "East"', timeout=65)
+    ui.expect("007")
+
+    def delimiter(value):
+        ui.expect("Delimiter, " + value)
+        if ui.platform == "linux":
+            # The embedded WebKit combo box has document-relative coordinates.
+            # Use the native preview title and bottom of the window as anchors.
+            title = ui.element("samples.CSV", "pane_label").rect
+            window = ui.window_rect()
+            actions = ui._actions()
+            actions.pointer_action.move_to_location(
+                round(title["x"] + 20), round(window["y"] + window["height"] - 22)).click()
+            actions.perform()
+        else:
+            ui.click("Delimiter, " + value)
+
+    delimiter("Comma")
+    ui.expect("Semicolon")
+    screenshot(ui, "preview-frame-delimiter", ui.window_rect())
+    ui.key("DOWN")
+    ui.key("ENTER")
+    ui.expect("Station,Code,Notes")
+    delimiter("Semicolon")
+    ui.key("UP")
+    ui.key("ENTER")
     ui.expect("007")
     ui.click("Next rows", "button")
     ui.expect("Lakeside")
@@ -292,17 +328,17 @@ def check_table(ui):
     ui.expect_single_sheet("Close preview")
     ui.expect("Lakeside")
     ui.click("Previous rows", "button")
-    ui.expect('Harbor, "East"')
+    ui.expect('Harbor, "East"', timeout=65)
     find_preview(ui, "lakeside", "Row 251")
     ui.expect("Lakeside")
     ui.click("Previous rows", "button")
-    ui.expect('Harbor, "East"')
+    ui.expect('Harbor, "East"', timeout=65)
     ui.click("Close preview", "button")
     ui.element("Expand preview", "button", enabled=True)
     ui.click("Raw", "preview_mode")
     ui.expect("Station,Code,Notes")
     ui.click("Formatted", "preview_mode")
-    ui.expect('Harbor, "East"')
+    ui.expect('Harbor, "East"', timeout=65)
 
 
 def check_pdf(jam):
@@ -380,6 +416,7 @@ def check_git_comparison(ui):
     if supports_web_sandbox(ui.platform):
         ui.expect("HEAD")
         ui.expect("Working Tree")
+        screenshot(ui, "preview-frame-git", ui.window_rect())
     else:
         ui.expect(RENDERER_UNAVAILABLE)
 

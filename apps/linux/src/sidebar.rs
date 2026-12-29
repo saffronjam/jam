@@ -825,6 +825,15 @@ impl Sidebar {
                         .get(&item.id)
                         .map(|(_, summary)| summary),
                 );
+                if let Some(desktop) = self.desktop.get().cloned() {
+                    let id = item.id.clone();
+                    let name = item.name.clone();
+                    title.on_changes(move || {
+                        if let Some(desktop) = desktop.upgrade() {
+                            crate::preview::changes::open(&desktop, &id, &name);
+                        }
+                    });
+                }
                 let host = gtk::Overlay::new();
                 host.set_child(Some(&title));
                 host.set_hexpand(true);

@@ -129,6 +129,8 @@ final class Store: ObservableObject {
   private var persistsSession: Bool { !isUIPreview && !CommandLine.arguments.contains("--preview") }
   let appUpgrade = AppUpgradeController()
   @Published var filePreviews: [String: FilePreview] = [:]
+  @Published var workspaceChanges: WorkspaceChanges? { didSet { updateInputGate() } }
+  weak var changesFinder: PreviewFinder?
   @Published var expandedPreview: FilePreview? { didSet { updateInputGate() } }
   @Published var remotes: [RemoteMachine] = [] {
     didSet { cachedDisplayedWorkspaces = nil }
@@ -356,6 +358,7 @@ final class Store: ObservableObject {
     get { paneFocus.id }
     set {
       guard paneFocus.id != newValue else { return }
+      if showFind { finder.close(restoreFocus: false) }
       paneFocus.id = newValue
       if !newValue.isEmpty, let currentTab, currentTab.root.ids.contains(newValue),
         lastPaneByTab[currentTab.id] != newValue
@@ -478,7 +481,7 @@ final class Store: ObservableObject {
   func updateInputGate() {
     guard !isUIPreview else { return }
     TerminalInputGate.blocked =
-      expandedPreview != nil || coordinatorRecovery != nil || showFind || showPalette
+      expandedPreview != nil || workspaceChanges != nil || coordinatorRecovery != nil || showPalette
       || showSettings || showAgentIntegrations
       || showWorktree || showRemote || usageSelection != nil
       || renamingPreviewLink != nil || regrouping != nil || directoryLocation != nil
@@ -1452,6 +1455,10 @@ struct ContentView: View {
       }
       .background(Color(nsColor: store.theme.background), ignoresSafeAreaEdges: .top)
       .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: drawer != nil)
+      .jamSheet(item: $store.workspaceChanges) { changes in
+        WorkspaceChangesView(store: store, changes: changes)
+          .frame(width: max(400, detailWidth * 0.9), height: max(220, detailHeight * 0.9))
+      }
       .jamSheet(item: $store.expandedPreview) { model in
         FilePreviewView(model: model, store: store, expanded: true)
           .frame(
@@ -1621,12 +1628,6 @@ struct ContentView: View {
     }
     .overlay(alignment: .bottomTrailing) {
       AppStatusOverlay(store: store, controller: store.appUpgrade)
-    }
-    .overlay(alignment: .topTrailing) {
-      if store.showFind {
-        WorkspaceFindBar(finder: store.finder).padding(.top, 4).padding(.trailing, 12)
-          .transition(.move(edge: .top).combined(with: .opacity))
-      }
     }
   }
 }
@@ -2026,6 +2027,9 @@ struct PaneCard: View {
           isCurrentFocus: { store.focus == id },
           onFocus: {
             guard store.visiblePaneIDs.contains(id) else { return }
+            if let surface = store.previewSurface {
+              store.filePreviews[surface]?.drawerFinder?.selected = false
+            }
             if store.focus != id {
               var transaction = Transaction(animation: nil)
               transaction.disablesAnimations = true
@@ -2062,6 +2066,10 @@ struct PaneCard: View {
             NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
               ? nil : .easeOut(duration: 0.18),
             value: store.awaitingCreatedFrames.contains(id))
+      }
+    }.overlay(alignment: .topTrailing) {
+      if store.showFind && store.focus == id {
+        WorkspaceFindBar(finder: store.finder).padding(.top, headerHeight + dividerHeight)
       }
     }.overlay(alignment: .bottomLeading) {
       if pane?.exited != true, let e = store.paneErrors[id] {

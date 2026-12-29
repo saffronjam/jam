@@ -600,6 +600,11 @@ struct WorkspaceSidebar: NSViewRepresentable {
           ? CoordinatorMark.image
           : workspaceProvider(item).flatMap(AgentBrand.image)
             ?? item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
+      if let w, !item.isCoordinator {
+        cell.showChanges = { [weak store] in
+          store?.workspaceChanges = WorkspaceChanges(id: w.id, name: w.name)
+        }
+      }
       cell.nameField.textColor =
         item.workspace == nil ? .secondaryLabelColor : store.theme.foreground
       cell.setLive(isLive(item))

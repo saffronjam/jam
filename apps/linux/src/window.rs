@@ -70,7 +70,6 @@ pub(super) struct Desktop {
     strip_workspace: RefCell<String>,
     pending_tab: RefCell<Option<gtk::Button>>,
     tab_buttons: RefCell<Vec<(String, String, gtk::Button)>>,
-    find: Rc<crate::find::FindBar>,
     pub(super) updates: Rc<crate::updates::Updates>,
     pub(super) usage: Rc<crate::usage::Usage>,
     pub(super) palette: crate::palette::Palette,
@@ -153,7 +152,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             discard_inactive_strips(stack);
         }
     });
-    let find = crate::find::FindBar::new();
 
     let config_error = adw::Banner::new("Could not load settings");
     view.add_top_bar(&config_error);
@@ -176,12 +174,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let detail_size = gtk::DrawingArea::new();
     detail_size.set_can_target(false);
     detail.add_overlay(&detail_size);
-    detail.add_overlay(&find.bar);
-    view.connect_top_bar_height_notify(glib::clone!(
-        #[weak]
-        find,
-        move |view| find.bar.set_margin_top(view.top_bar_height() + 40)
-    ));
     let columns = adw::OverlaySplitView::builder()
         .min_sidebar_width(196.)
         .max_sidebar_width(f64::from(preferred.get()))
@@ -288,7 +280,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         tints: crate::tint::Tints::new(&gtk::prelude::WidgetExt::display(&window)),
         preview: Default::default(),
         cards: Default::default(),
-        find,
         sidebar,
         rendered: Default::default(),
         inactive: Default::default(),
@@ -453,16 +444,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
             }
         ));
     }
-    let close_find = gio::SimpleAction::new("close-find", None);
-    close_find.connect_activate(glib::clone!(
-        #[weak]
-        desktop,
-        move |_, _| {
-            desktop.find.close();
-            desktop.restore_focus();
-        }
-    ));
-    window.add_action(&close_find);
     let palette = crate::palette::install(&desktop, &window);
     for (name, _) in crate::palette::COMMANDS {
         let action = gio::SimpleAction::new(name, None);
@@ -490,9 +471,15 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                 && window.visible_dialog().is_none()
                 && !crate::ui_debug::active(&desktop.pages)
                 && let Some(drawer) = desktop.drawer_for(&desktop.tab.borrow())
-                && drawer.find_key(key, state)
+                && drawer.surface.has_keyboard_focus()
             {
-                return glib::Propagation::Stop;
+                if drawer.surface.find_key(key, state) {
+                    return glib::Propagation::Stop;
+                }
+                // A media preview cannot search. Do not fall through to a terminal.
+                if key == gtk::gdk::Key::f && state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+                    return glib::Propagation::Proceed;
+                }
             }
             if key == gtk::gdk::Key::Escape {
                 let source = desktop
@@ -1105,9 +1092,14 @@ impl Desktop {
             return;
         }
         match name {
-            "find" => self.find.open(self),
-            "find_next" => self.find.step(1),
-            "find_previous" => self.find.step(-1),
+            "find" | "find_next" | "find_previous" => {
+                if let Some(id) = self.current_pane()
+                    && let Some(card) = self.cards.borrow().get(&id)
+                    && let Some(pane) = self.panes.borrow().get(&id)
+                {
+                    card.find(self, pane, name);
+                }
+            }
             "settings" => {
                 if let Some(window) = self.view.root().and_downcast::<adw::ApplicationWindow>() {
                     let weak = Rc::downgrade(self);
@@ -1788,7 +1780,6 @@ impl Desktop {
             return;
         }
         self.rendered.replace(Some((t.id.clone(), t.root.clone())));
-        self.find.set_scope(self.visible_panes());
     }
 
     fn empty_state(

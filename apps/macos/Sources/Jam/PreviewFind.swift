@@ -12,6 +12,19 @@ extension EnvironmentValues {
   }
 }
 
+// Include the header and blank space as well as native content. Some AppKit
+// controls never take first responder on click.
+struct PreviewFocusArea: NSViewRepresentable {
+  let finder: PreviewFinder
+
+  func makeNSView(context: Context) -> NSView {
+    let area = NSView()
+    finder.area = area
+    return area
+  }
+  func updateNSView(_ view: NSView, context: Context) {}
+}
+
 /// One finder per navigation stack. A covered page cannot claim the search field.
 @MainActor final class PreviewFinder: ObservableObject {
   @Published var open = false
@@ -19,6 +32,13 @@ extension EnvironmentValues {
   @Published var status = ""
   @Published var focus = 0
   weak var current: FilePreview?
+  weak var area: NSView?
+  var selected = false
+
+  func contains(_ event: NSEvent) -> Bool {
+    guard let area, area.window === event.window else { return false }
+    return area.bounds.contains(area.convert(event.locationInWindow, from: nil))
+  }
   private weak var web: WKWebView?
   private weak var source: FileTextCanvas.Coordinator?
   private var search: Task<Void, Never>?
@@ -36,12 +56,17 @@ extension EnvironmentValues {
   func shortcut(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
     switch current?.content {
     case .text, .pdf: break
+    case nil where web != nil: break  // Workspace comparison
     default: return false
     }
     guard let window = web?.window ?? source?.window, event.window === window else { return false }
     if flags == .command && event.charactersIgnoringModifiers?.lowercased() == "f" {
-      open = true
-      focus += 1
+      if open {
+        close()
+      } else {
+        open = true
+        focus += 1
+      }
       return true
     }
     guard open else { return false }
@@ -123,7 +148,7 @@ struct PreviewFindBar: View {
       }
       .accessibilityLabel("Close preview find").help("Close find (Escape)")
     }
-    .buttonStyle(.plain).padding(10)
+    .paneFindStyle()
     .onChange(of: finder.focus, initial: true) { _, _ in focused = true }
     .onExitCommand { finder.close() }
   }

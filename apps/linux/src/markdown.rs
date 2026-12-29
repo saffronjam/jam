@@ -480,7 +480,6 @@ pub fn view(source: &str, path: &Path, pane: &str, theme: crate::theme::Theme) -
 
 pub fn comparison(
     path: &Path,
-    pane: &str,
     original: &str,
     working: &str,
     line: u64,
@@ -492,7 +491,7 @@ pub fn comparison(
         serde_json::to_string(working)?,
         serde_json::to_string(crate::source::language(path))?
     );
-    page(path, pane, "diff.html", script, theme, None)
+    page(path, "", "diff.html", script, theme, None)
 }
 
 pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
@@ -675,7 +674,7 @@ fn page(
     let closed = Arc::new(AtomicBool::new(false));
     let diff = resource == "diff.html";
     let is_pdf = resource == "pdf.html";
-    let widget = web_view(kit, stream.is_none().then_some(path), pane, closed.clone())?;
+    let widget = web_view(kit, markdown.then_some(path), pane, closed.clone())?;
     // High-resolution wheels already supply incremental deltas. Animating
     // them a second time keeps the document moving after the wheel stops.
     let settings: glib::Object = unsafe {

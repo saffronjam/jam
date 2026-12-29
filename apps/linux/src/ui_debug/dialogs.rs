@@ -817,10 +817,10 @@ impl Scene {
                 ("Command Palette", "Done")
             }
             Find => {
-                field("Find in Tab History", "cargo");
+                field("Find in Pane History", "cargo");
                 line("1 of 2 matches");
                 line("❯ cargo build\n❯ cargo test");
-                ("Find in Tab History", "Done")
+                ("Find in Pane History", "Done")
             }
             File => {
                 line("README.md  ·  ~/Projects/jam");

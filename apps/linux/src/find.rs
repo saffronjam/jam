@@ -11,10 +11,10 @@ pub struct FindBar {
     entry: gtk::Entry,
     count: gtk::Label,
     navigation: gtk::Box,
-    panes: RefCell<Vec<TerminalPane>>,
+    pane: TerminalPane,
     generation: Cell<u64>,
     ordinal: Cell<usize>,
-    counts: RefCell<Vec<usize>>,
+    total: Cell<usize>,
     pending: Cell<Option<Instant>>,
     started: Cell<Instant>,
     settled: Cell<bool>,
@@ -22,7 +22,7 @@ pub struct FindBar {
 }
 
 impl FindBar {
-    pub fn new() -> Rc<Self> {
+    pub fn new(pane: &TerminalPane, desktop: &Rc<Desktop>) -> Rc<Self> {
         let bar = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
             .spacing(6)
@@ -37,48 +37,53 @@ impl FindBar {
             .build();
         bar.append(&gtk::Image::from_icon_name("system-search-symbolic"));
         let entry = gtk::Entry::builder()
-            .placeholder_text("Find in all panes…")
-            .width_chars(17)
+            .placeholder_text("Find in pane…")
+            .width_chars(3)
+            .max_width_chars(21)
             .hexpand(true)
             .build();
-        entry.update_property(&[gtk::accessible::Property::Label("Find in tab history")]);
+        entry.update_property(&[gtk::accessible::Property::Label("Find in pane history")]);
         let count = gtk::Label::new(None);
         bar.append(&entry);
         bar.append(&count);
         let navigation = gtk::Box::new(Orientation::Horizontal, 2);
         navigation.set_sensitive(false);
         bar.append(&navigation);
-        for (icon, label, action) in [
-            ("go-up-symbolic", "Find Previous", "win.find_previous"),
-            ("go-down-symbolic", "Find Next", "win.find_next"),
-            ("window-close-symbolic", "Close Find", "win.close-find"),
-        ] {
-            let btn = gtk::Button::builder()
-                .icon_name(icon)
-                .tooltip_text(label)
-                .action_name(action)
-                .build();
-            btn.add_css_class("flat");
-            if action == "win.close-find" {
-                bar.append(&btn);
-            } else {
-                navigation.append(&btn);
-            }
-        }
         let find = Rc::new(Self {
             bar,
             entry,
             count,
             navigation,
-            panes: Default::default(),
+            pane: pane.clone(),
             generation: Cell::new(0),
             ordinal: Cell::new(0),
-            counts: Default::default(),
+            total: Cell::new(0),
             pending: Cell::new(None),
             started: Cell::new(Instant::now()),
             settled: Cell::new(false),
             timer: Default::default(),
         });
+        for (icon, label, action) in [
+            ("go-up-symbolic", "Find Previous", "find_previous"),
+            ("go-down-symbolic", "Find Next", "find_next"),
+            ("window-close-symbolic", "Close Find", "close"),
+        ] {
+            let btn = gtk::Button::builder()
+                .icon_name(icon)
+                .tooltip_text(label)
+                .build();
+            btn.add_css_class("flat");
+            btn.connect_clicked(glib::clone!(
+                #[weak]
+                find,
+                move |_| find.command(action)
+            ));
+            if action == "close" {
+                find.bar.append(&btn);
+            } else {
+                find.navigation.append(&btn);
+            }
+        }
         find.entry.connect_changed(glib::clone!(
             #[weak]
             find,
@@ -90,15 +95,26 @@ impl FindBar {
             move |_| find.step(1)
         ));
         let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         keys.connect_key_pressed(glib::clone!(
+            #[weak]
+            desktop,
             #[weak]
             find,
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_, key, _, mods| {
+                if let Some(chord) = crate::terminal::shortcut_chord(key, mods)
+                    && let Some(action) =
+                        crate::terminal::bound_action(&desktop.session.config.borrow(), &chord)
+                    && matches!(action.as_str(), "find" | "find_next" | "find_previous")
+                {
+                    find.command(&action);
+                    return glib::Propagation::Stop;
+                }
                 match key {
                     gtk::gdk::Key::Escape => {
-                        let _ = find.entry.activate_action("win.close-find", None);
+                        find.close();
                     }
                     gtk::gdk::Key::Return if mods.contains(gtk::gdk::ModifierType::SHIFT_MASK) => {
                         find.step(-1)
@@ -108,13 +124,28 @@ impl FindBar {
                 glib::Propagation::Stop
             }
         ));
-        find.entry.add_controller(keys);
+        find.bar.add_controller(keys);
+        find.bar.connect_unmap(glib::clone!(
+            #[weak]
+            find,
+            move |bar| {
+                bar.set_visible(false);
+                find.stop();
+            }
+        ));
         find
     }
 
-    pub fn open(self: &Rc<Self>, desktop: &Desktop) {
+    pub fn command(self: &Rc<Self>, action: &str) {
+        match action {
+            "find_next" => return self.step(1),
+            "find_previous" => return self.step(-1),
+            "close" => return self.close(),
+            _ if self.bar.is_visible() => return self.close(),
+            _ => {}
+        }
         self.bar.set_visible(true);
-        self.set_scope(desktop.visible_panes());
+        self.restart();
         self.entry.grab_focus();
         self.entry.select_region(0, -1);
         if self.timer.borrow().is_none() {
@@ -133,26 +164,18 @@ impl FindBar {
             )));
         }
     }
-    pub fn set_scope(&self, panes: Vec<TerminalPane>) {
-        if self.bar.is_visible() {
-            self.cancel_search();
-            self.panes.replace(panes);
-            self.restart();
-            self.entry.grab_focus();
-        }
-    }
     fn cancel_search(&self) {
-        for pane in self.panes.borrow().iter() {
-            pane.with_mirror(|m| {
-                m.search.cancel();
-                m.clear_selection();
-            });
-        }
+        self.pane.with_mirror(|m| {
+            m.search.cancel();
+            m.clear_selection();
+        });
     }
-    pub fn close(&self) {
-        self.cancel_search();
-        self.panes.borrow_mut().clear();
+    fn close(&self) {
         self.bar.set_visible(false);
+        self.pane.grab_focus();
+    }
+    fn stop(&self) {
+        self.cancel_search();
         if let Some(timer) = self.timer.take() {
             timer.remove();
         }
@@ -160,7 +183,7 @@ impl FindBar {
     fn restart(&self) {
         self.cancel_search();
         self.ordinal.set(0);
-        self.counts.borrow_mut().clear();
+        self.total.set(0);
         self.schedule();
         self.navigation.set_sensitive(false);
         self.count.set_label(if self.entry.text().is_empty() {
@@ -188,54 +211,39 @@ impl FindBar {
                 return;
             }
             self.started.set(Instant::now());
-            for pane in self.panes.borrow().iter() {
-                pane.with_mirror(|m| m.find(id, query.to_string()));
-            }
+            self.pane.with_mirror(|m| m.find(id, query.to_string()));
         }
         if self.entry.text().is_empty() {
             return;
         }
-        let states: Vec<_> = self
-            .panes
-            .borrow()
-            .iter()
-            .map(|p| p.with_mirror(|m| m.search.status()))
-            .collect();
-        if states.iter().flatten().any(|s| s.id != id || s.busy) {
+        let Some(state) = self.pane.with_mirror(|m| m.search.status()) else {
+            return;
+        };
+        if state.id != id || state.busy {
             return;
         }
         if !self.settled.replace(true) {
-            self.counts.replace(
-                states
-                    .iter()
-                    .map(|s| s.as_ref().map_or(0, |s| s.count))
-                    .collect(),
-            );
-            if let Some(error) = states.iter().flatten().find_map(|s| s.error.as_ref()) {
+            self.total.set(state.count);
+            if let Some(error) = &state.error {
                 self.count.set_label(error);
             } else {
-                let total: usize = self.counts.borrow().iter().sum();
-                self.choose(self.ordinal.get().min(total.saturating_sub(1)));
+                self.choose(self.ordinal.get().min(state.count.saturating_sub(1)));
             }
         }
         if self.started.get().elapsed() >= Duration::from_millis(750)
-            && states
-                .iter()
-                .flatten()
-                .any(|s| s.stale || s.revision != s.snapshot_revision || s.error.is_some())
+            && (state.stale || state.revision != state.snapshot_revision || state.error.is_some())
         {
             self.schedule();
         }
     }
     pub fn step(&self, delta: isize) {
-        let total: usize = self.counts.borrow().iter().sum();
+        let total = self.total.get();
         if total != 0 {
             self.choose((self.ordinal.get() as isize + delta).rem_euclid(total as isize) as usize);
         }
     }
     fn choose(&self, index: usize) {
-        let counts = self.counts.borrow();
-        let total: usize = counts.iter().sum();
+        let total = self.total.get();
         self.navigation.set_sensitive(total > 0);
         if total == 0 {
             self.count.set_label("0/0");
@@ -243,17 +251,7 @@ impl FindBar {
         }
         self.ordinal.set(index);
         self.count.set_label(&format!("{}/{total}", index + 1));
-        let mut remaining = Some(index);
-        for (pane, &n) in self.panes.borrow().iter().zip(counts.iter()) {
-            if let Some(local) = remaining
-                && local < n
-            {
-                pane.with_mirror(|m| m.find_select(self.generation.get(), local));
-                remaining = None;
-            } else {
-                pane.with_mirror(|m| m.clear_selection());
-                remaining = remaining.map(|i| i - n);
-            }
-        }
+        self.pane
+            .with_mirror(|m| m.find_select(self.generation.get(), index));
     }
 }

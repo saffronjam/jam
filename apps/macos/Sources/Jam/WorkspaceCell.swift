@@ -9,6 +9,8 @@ final class WorkspaceCell: NSView {
   private let branchField: NSTextField?
   private let addedField: NSTextField?
   private let removedField: NSTextField?
+  private let changesButton = NSButton(title: "", target: nil, action: nil)
+  var showChanges: (() -> Void)?
   private let reviewButton: NSButton?
   private let reviewURL: URL?
   private let spinner: NSProgressIndicator?
@@ -93,11 +95,22 @@ final class WorkspaceCell: NSView {
       reviewButton.action = #selector(openReview)
       titleRow.addSubview(reviewButton)
     }
+    if addedField != nil {
+      changesButton.isBordered = false
+      changesButton.toolTip = "Show workspace changes"
+      changesButton.setAccessibilityLabel("Show workspace changes")
+      changesButton.target = self
+      changesButton.action = #selector(openChanges)
+      addSubview(changesButton)
+    }
     addedField?.textColor = .systemGreen
     removedField?.textColor = .systemRed
     setAccessibilityLabel(name)
   }
   required init?(coder: NSCoder) { fatalError("unsupported") }
+  @objc private func openChanges() {
+    if isLive { showChanges?() }
+  }
   @objc private func openReview() {
     if let reviewURL { NSWorkspace.shared.open(reviewURL) }
   }
@@ -146,6 +159,9 @@ final class WorkspaceCell: NSView {
     let stacked = showCounts && showReview
     let countsY = center + (stacked ? 8 : 0)
     let reviewY = center - (stacked ? 8 : 0)
+    changesButton.isHidden = !showCounts
+    changesButton.frame = NSRect(
+      x: textLeading + width - counts, y: countsY, width: counts, height: 16)
     addedField?.isHidden = !showCounts
     removedField?.isHidden = !showCounts
     reviewButton?.isHidden = !showReview

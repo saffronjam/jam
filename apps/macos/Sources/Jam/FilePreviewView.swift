@@ -290,6 +290,7 @@ struct FilePreviewView: View {
         .accessibilityHidden(page !== current)
       }
     }
+    .background(PreviewFocusArea(finder: finder))
     .onAppear {
       if expanded { model.expandedFinder = finder } else { model.drawerFinder = finder }
     }
@@ -298,7 +299,10 @@ struct FilePreviewView: View {
       finder.current = current
     }
     .onChange(of: store.expandedPreview?.id) { _, _ in finder.close() }
-    .onDisappear { finder.close() }
+    .onDisappear {
+      finder.selected = false
+      finder.close()
+    }
     .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: current.id)
   }
 }
@@ -405,86 +409,88 @@ private struct FilePreviewPage: View {
         .animation(
           reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument)
       Divider()
-      if finder.open && activeFinder != nil {
-        PreviewFindBar(finder: finder)
-        Divider()
-      }
-      if let error = model.error {
-        VStack(spacing: 8) {
-          Text(error).foregroundStyle(.secondary)
-          Text(model.info?.path ?? model.location.path).font(.caption).textSelection(.enabled)
-          if store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: model.reader.pane)]?
-            .contains("file_preview") == true
-          {
-            Button("Reload") { model.load() }
-          }
-        }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
-      } else if let content = model.content {
-        switch content {
-        case .unsupported:
-          Text("This binary file has no preview.").foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .text(let page):
-          if model.info?.canFormatDocument == true, documentMode.wrappedValue == .formatted {
-            if let documentError {
-              Text(documentError).foregroundStyle(.secondary).padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let file = model.info, file.isTable {
-              if expanded || store.expandedPreview !== model {
-                PreviewStreamView(
-                  model: model, file: file, expanded: expanded, table: file.documentName
-                ).id(file.version)
+      ZStack(alignment: .topTrailing) {
+        if let error = model.error {
+          VStack(spacing: 8) {
+            Text(error).foregroundStyle(.secondary)
+            Text(model.info?.path ?? model.location.path).font(.caption).textSelection(.enabled)
+            if store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: model.reader.pane)]?
+              .contains("file_preview") == true
+            {
+              Button("Reload") { model.load() }
+            }
+          }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let content = model.content {
+          switch content {
+          case .unsupported:
+            Text("This binary file has no preview.").foregroundStyle(.secondary)
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+          case .text(let page):
+            if model.info?.canFormatDocument == true, documentMode.wrappedValue == .formatted {
+              if let documentError {
+                Text(documentError).foregroundStyle(.secondary).padding()
+                  .frame(maxWidth: .infinity, maxHeight: .infinity)
+              } else if let file = model.info, file.isTable {
+                if expanded || store.expandedPreview !== model {
+                  PreviewStreamView(
+                    model: model, file: file, expanded: expanded, table: file.documentName
+                  ).id(file.version)
+                } else {
+                  Color.clear
+                }
+              } else if let file = model.info {
+                PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
+                  documentError = $0
+                }
               } else {
                 Color.clear
               }
-            } else if let file = model.info {
-              PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
-                documentError = $0
+            } else if expanded && showingChanges, case .modified(let blob) = model.gitChange,
+              let file = model.info
+            {
+              GitComparisonView(
+                model: model, file: file, page: page, blob: blob, theme: store.theme)
+            } else {
+              if expanded && showingChanges && model.gitChange == .new {
+                Text("New file").font(.caption.weight(.semibold))
+                  .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(
+                    .vertical, 7)
+                Divider()
               }
+              if let file = model.info, let name = file.documentName, !file.canFormatDocument {
+                Text("\(name) over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
+                  .secondary)
+              }
+              FileTextCanvas(
+                page: page, model: model, expanded: expanded,
+                visible: expanded || store.expandedPreview == nil, theme: store.theme)
+            }
+          case .image(let image):
+            FileImageCanvas(
+              image: image, actualSize: actualSize, model: model, expanded: expanded,
+              visible: expanded || store.expandedPreview == nil
+            )
+            .id(ObjectIdentifier(image))
+          case .pdf(let file):
+            if expanded || store.expandedPreview !== model {
+              PreviewStreamView(model: model, file: file, expanded: expanded, table: nil)
+                .id(file.version)
             } else {
               Color.clear
             }
-          } else if expanded && showingChanges, case .modified(let blob) = model.gitChange,
-            let file = model.info
-          {
-            GitComparisonView(model: model, file: file, page: page, blob: blob, theme: store.theme)
-          } else {
-            if expanded && showingChanges && model.gitChange == .new {
-              Text("New file").font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(
-                  .vertical, 7)
-              Divider()
+          case .movie(let movie):
+            if expanded || store.expandedPreview == nil {
+              PreviewMovieView(movie: movie)
+            } else {
+              Color.clear
             }
-            if let file = model.info, let name = file.documentName, !file.canFormatDocument {
-              Text("\(name) over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
-                .secondary)
-            }
-            FileTextCanvas(
-              page: page, model: model, expanded: expanded,
-              visible: expanded || store.expandedPreview == nil, theme: store.theme)
           }
-        case .image(let image):
-          FileImageCanvas(
-            image: image, actualSize: actualSize, model: model, expanded: expanded,
-            visible: expanded || store.expandedPreview == nil
-          )
-          .id(ObjectIdentifier(image))
-        case .pdf(let file):
-          if expanded || store.expandedPreview !== model {
-            PreviewStreamView(model: model, file: file, expanded: expanded, table: nil)
-              .id(file.version)
-          } else {
-            Color.clear
-          }
-        case .movie(let movie):
-          if expanded || store.expandedPreview == nil {
-            PreviewMovieView(movie: movie)
-          } else {
-            Color.clear
-          }
+        } else {
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        if finder.open && activeFinder != nil {
+          PreviewFindBar(finder: finder)
+        }
       }
     }
     .background(Color(nsColor: store.theme.background))

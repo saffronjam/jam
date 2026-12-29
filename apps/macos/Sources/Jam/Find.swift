@@ -14,18 +14,17 @@ final class WorkspaceFinder: ObservableObject {
   private var timer: Timer?
   private var pending: DispatchWorkItem?
   private var started = Date()
-  private var scope = ""
-  private var views: [TerminalNSView] = []
-  private var counts: [Int] = []
-  private var chosen: (String, Int)?
-  private var observedRevisions: [Int] = []
+  private weak var view: TerminalNSView?
+  private var observedRevision: Int?
   var hasSettledResults: Bool { pending == nil && settled }
   private var settled = false
 
   init(store: Store) { self.store = store }
   func toggle() { if store?.showFind == true { close() } else { open() } }
   func open() {
-    guard let store else { return }
+    guard let store, let pane = store.terminalViews.existing(store.focus) else { return }
+    if view !== pane { query = "" }
+    view = pane
     withAnimation(Self.animation) { store.showFind = true }
     timer?.invalidate()
     timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -33,17 +32,16 @@ final class WorkspaceFinder: ObservableObject {
     }
     update()
   }
-  func close() {
+  func close(restoreFocus: Bool = true) {
     pending?.cancel()
     pending = nil
     timer?.invalidate()
     timer = nil
-    for view in views { _ = view.find(["action": "cancel"]) }
-    views = []
+    _ = view?.find(["action": "cancel"])
     spinning = false
     if let store {
       withAnimation(Self.animation) { store.showFind = false }
-      store.focusTerminal()
+      if restoreFocus { store.focusTerminal() }
     }
   }
   static let motionDuration = 0.2
@@ -53,33 +51,16 @@ final class WorkspaceFinder: ObservableObject {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       ? nil : .timingCurve(motionCurve, duration: motionDuration)
   }
-  private func visibleTerminals() -> [TerminalNSView] {
-    guard let store, let root = NSApp.keyWindow?.contentView else { return [] }
-    let ids = store.visiblePaneIDs
-    var found: [String: TerminalNSView] = [:]
-    func visit(_ view: NSView) {
-      if let terminal = view as? TerminalNSView, ids.contains(terminal.pane),
-        terminal.handle != nil,
-        !terminal.isHiddenOrHasHiddenAncestor
-      {
-        found[terminal.pane] = terminal
-      }
-      for child in view.subviews { visit(child) }
-    }
-    visit(root)
-    return ids.compactMap { found[$0] }
-  }
   func update() {
     pending?.cancel()
-    for view in views { _ = view.find(["action": "cancel"]) }
+    pending = nil
+    _ = view?.find(["action": "cancel"])
     settled = false
     count = 0
     ordinal = 0
-    chosen = nil
     spinning = false
     message = ""
     guard store?.showFind == true, !query.isEmpty else {
-      views = []
       return
     }
     let item = DispatchWorkItem { [weak self] in self?.start() }
@@ -93,54 +74,35 @@ final class WorkspaceFinder: ObservableObject {
     started = Date()
     settled = false
     spinning = false
-    views = visibleTerminals()
-    scope =
-      "\(store.selected)/\(store.surface == .coordinator ? "coordinator" : store.currentTab?.id ?? "")"
-    counts = views.map { _ in 0 }
-    observedRevisions = []
-    for view in views { _ = view.find(["action": "start", "id": generation, "query": query]) }
+    observedRevision = nil
+    _ = view?.find(["action": "start", "id": generation, "query": query])
   }
   private func poll() {
-    guard let store, store.showFind, !query.isEmpty, pending == nil else { return }
-    let live = visibleTerminals()
-    if scope
-      != "\(store.selected)/\(store.surface == .coordinator ? "coordinator" : store.currentTab?.id ?? "")"
-      || live.map(ObjectIdentifier.init) != views.map(ObjectIdentifier.init)
-    {
-      update()
-      return
-    }
-    guard !views.isEmpty else { return }
-    let results = views.map { $0.find(["action": "poll"]) }
-    let busy = results.contains {
-      ($0["id"] as? UInt64) != generation || $0["busy"] as? Bool == true
-    }
+    guard let store, store.showFind, !query.isEmpty, pending == nil, let view,
+      view.pane == store.focus
+    else { return }
+    let result = view.find(["action": "poll"])
+    let busy = result["id"] as? UInt64 != generation || result["busy"] as? Bool == true
     spinning = busy && Date().timeIntervalSince(started) > 0.12
-    // Keep the last settled result during a refresh of the same query and tab.
-    // Query and tab changes still clear it in update().
     guard !busy else { return }
-    if results.contains(where: { $0["stale"] as? Bool == true }) {
+    if result["stale"] as? Bool == true {
       start()
       return
     }
-    counts = results.map { $0["count"] as? Int ?? 0 }
-    count = counts.reduce(0, +)
-    message = results.compactMap { $0["error"] as? String }.first ?? ""
+    count = result["count"] as? Int ?? 0
+    message = result["error"] as? String ?? ""
     if !settled {
       settled = true
-      observedRevisions = results.map { $0["snapshot_revision"] as? Int ?? 0 }
+      observedRevision = result["snapshot_revision"] as? Int
       if count > 0 {
         choose(min(count - 1, max(0, ordinal - 1)))
       } else {
-        chosen = nil
         ordinal = 0
       }
     }
-    let revisions = results.map { $0["revision"] as? Int ?? 0 }
-    if (revisions != observedRevisions || !message.isEmpty)
+    if (result["revision"] as? Int != observedRevision || !message.isEmpty)
       && Date().timeIntervalSince(started) > 0.75
     {
-      // Coalesce live output; never restart a running scan merely because more output arrived.
       start()
     }
   }
@@ -149,20 +111,19 @@ final class WorkspaceFinder: ObservableObject {
     choose((max(0, ordinal - 1) + direction + count) % count)
   }
   private func choose(_ index: Int) {
-    var remaining = index
-    for (i, n) in counts.enumerated() {
-      if remaining < n {
-        if let (previous, _) = chosen, previous != views[i].pane {
-          _ = views.first { $0.pane == previous }?.action("clear_selection")
-        }
-        chosen = (views[i].pane, remaining)
-        ordinal = index + 1
-        store?.focus = views[i].pane
-        _ = views[i].find(["action": "select", "id": generation, "index": remaining])
-        return
-      }
-      remaining -= n
-    }
+    ordinal = index + 1
+    _ = view?.find(["action": "select", "id": generation, "index": index])
+  }
+}
+
+extension View {
+  func paneFindStyle() -> some View {
+    buttonStyle(.plain).padding(10).frame(maxWidth: 360)
+      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+      .overlay(RoundedRectangle(cornerRadius: 10).stroke(.primary.opacity(0.12)))
+      .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
+      .padding(8)
+      .transition(.move(edge: .top).combined(with: .opacity))
   }
 }
 
@@ -172,9 +133,9 @@ struct WorkspaceFindBar: View {
   var body: some View {
     HStack(spacing: 9) {
       Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-      TextField("Find in all panes…", text: $finder.query)
+      TextField("Find in pane…", text: $finder.query)
         .textFieldStyle(.plain).focused($focused)
-        .accessibilityLabel("Find in tab history")
+        .accessibilityLabel("Find in pane history")
         .onChange(of: finder.query) { _, _ in finder.update() }
         .onSubmit { finder.next(1) }
       if finder.spinning { ProgressView().controlSize(.small).frame(width: 16, height: 16) }
@@ -198,12 +159,9 @@ struct WorkspaceFindBar: View {
         Image(systemName: "xmark")
       }.help("Close find (Escape)")
     }
-    .buttonStyle(.plain).padding(12).frame(width: 390)
-    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.primary.opacity(0.12)))
-    .shadow(color: .black.opacity(0.2), radius: 12, y: 5)
+    .paneFindStyle()
     .help(
-      finder.message.isEmpty ? "Searches the history of every pane in this tab" : finder.message
+      finder.message.isEmpty ? "Searches this pane’s history" : finder.message
     )
     .onAppear { DispatchQueue.main.async { focused = true } }
     .onExitCommand { finder.close() }

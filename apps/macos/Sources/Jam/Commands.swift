@@ -6,7 +6,7 @@ struct JamCommand: Identifiable {
   let id: String
   let title: String
   static let all: [JamCommand] = [
-    .init(id: "find", title: "Find in Tab History"),
+    .init(id: "find", title: "Find in Pane History"),
     .init(id: "find_next", title: "Find Next"),
     .init(id: "find_previous", title: "Find Previous"),
     .init(id: "palette", title: "Command Palette"),
@@ -297,10 +297,21 @@ extension Store {
     }
   }
   func installShortcuts() {
-    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+    monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) {
+      [weak self] event in
       guard let self else { return event }
       let handled = MainActor.assumeIsolated {
-        self.handleShortcut(event, keyWindow: NSApp.keyWindow)
+        if event.type == .leftMouseDown {
+          if self.workspaceChanges != nil {
+            if let finder = self.changesFinder { finder.selected = finder.contains(event) }
+          } else if let drawer = self.previewSurface.flatMap({ self.filePreviews[$0]?.drawerFinder }
+          ) {
+            drawer.selected = drawer.contains(event)
+            if drawer.selected && self.showFind { self.finder.close(restoreFocus: false) }
+          }
+          return false
+        }
+        return self.handleShortcut(event, keyWindow: NSApp.keyWindow)
       }
       return handled ? nil : event
     }
@@ -317,10 +328,20 @@ extension Store {
       event.window?.attachedSheet == nil, event.window == keyWindow
     else { return false }
     let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
-    if !showFind, usageSelection == nil, currentRemoval == nil {
-      let finder =
-        expandedPreview?.expandedFinder ?? previewSurface.flatMap { filePreviews[$0]?.drawerFinder }
-      if finder?.shortcut(event, flags: flags) == true { return true }
+    if usageSelection == nil, currentRemoval == nil {
+      if workspaceChanges != nil {
+        guard let finder = changesFinder, finder.selected else { return false }
+        return finder.shortcut(event, flags: flags)
+      }
+      if let expandedPreview {
+        return expandedPreview.expandedFinder?.shortcut(event, flags: flags) == true
+      }
+      if let drawer = previewSurface.flatMap({ filePreviews[$0]?.drawerFinder }), drawer.selected {
+        if drawer.shortcut(event, flags: flags) { return true }
+        if flags == .command && event.charactersIgnoringModifiers?.lowercased() == "f" {
+          return false
+        }
+      }
     }
     guard event.window?.sheetParent == nil else { return false }
     // A usage popover can leave the terminal as first responder. Consume

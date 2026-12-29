@@ -87,7 +87,7 @@ struct GitComparisonView: View {
   }
 }
 
-private struct GitComparisonCanvas: NSViewRepresentable {
+struct GitComparisonCanvas: NSViewRepresentable {
   let document: GitComparison
   let path: String
   let line: Int?

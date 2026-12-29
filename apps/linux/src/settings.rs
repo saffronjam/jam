@@ -11,7 +11,7 @@ use std::{
 type Draft = Rc<RefCell<Config>>;
 
 const SHORTCUTS: &[(&str, &str)] = &[
-    ("find", "Find in Tab History"),
+    ("find", "Find in Pane History"),
     ("find_next", "Find Next"),
     ("find_previous", "Find Previous"),
     ("palette", "Command Palette"),

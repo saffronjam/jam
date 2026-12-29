@@ -1,3 +1,4 @@
+pub(super) mod changes;
 mod find;
 use crate::{
     pane_card::{self, CardFrame, Item},
@@ -337,7 +338,7 @@ pub struct Drawer {
     pub(super) pane: String,
     location: Location,
     body: gtk::Box,
-    find: find::Bar,
+    pub(super) surface: Rc<find::Surface>,
     expand: gtk::Button,
     actions: gtk::Box,
     modes: gtk::Box,
@@ -351,9 +352,7 @@ pub struct Drawer {
     expanded: RefCell<Option<adw::Dialog>>,
     pub(super) handle: gtk::Box,
     content: RefCell<Option<Rc<Content>>>,
-    source: RefCell<Option<Rc<crate::source::Window>>>,
     child: RefCell<Weak<Navigation>>,
-    web: RefCell<Vec<crate::markdown::Document>>,
     refresh_after_edit: Cell<bool>,
     expand_on_load: Cell<bool>,
     cancel: RefCell<Arc<AtomicBool>>,
@@ -377,6 +376,24 @@ impl Drawer {
     ) -> Rc<Self> {
         let view = adw::BreakpointBin::new();
         view.set_size_request(150, 96);
+        view.set_focusable(true);
+        // Clicks on non-focusable content (including the header) still select this pane.
+        let click = gtk::GestureClick::new();
+        click.set_propagation_phase(gtk::PropagationPhase::Capture);
+        click.connect_pressed(glib::clone!(
+            #[weak]
+            view,
+            move |_, _, _, _| {
+                if !view
+                    .root()
+                    .and_then(|root| root.focus())
+                    .is_some_and(|w| w.is_ancestor(&view))
+                {
+                    view.grab_focus();
+                }
+            }
+        ));
+        view.add_controller(click);
         view.add_css_class("jam-file-preview");
         let content = gtk::Box::new(Orientation::Vertical, 0);
         view.set_child(Some(&content));
@@ -457,12 +474,13 @@ impl Drawer {
             view.add_breakpoint(narrow);
         }
         content.append(&header);
-        let find = find::Bar::new();
-        content.append(&find.panel);
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
-        content.append(&body);
+        let surface = gtk::Overlay::builder().child(&body).build();
+
+        content.append(&surface);
         expand.set_sensitive(false);
+        let surface = find::Surface::new(&view, &surface);
         let drawer = Rc::new(Self {
             view,
             back,
@@ -471,7 +489,7 @@ impl Drawer {
             pane,
             location,
             body,
-            find,
+            surface,
             expand: expand.clone(),
             actions,
             modes,
@@ -485,14 +503,11 @@ impl Drawer {
             expanded: Default::default(),
             handle,
             content: Default::default(),
-            source: Default::default(),
             child: Default::default(),
-            web: Default::default(),
             refresh_after_edit: Default::default(),
             expand_on_load: Default::default(),
             cancel: Default::default(),
         });
-        drawer.find.connect(&drawer);
         close.connect_clicked(glib::clone!(
             #[weak]
             drawer,
@@ -564,10 +579,10 @@ impl Drawer {
         }
     }
     pub fn apply_theme(&self, theme: crate::theme::Theme) {
-        if let Some(source) = self.source.borrow().as_ref() {
+        if let Some(source) = self.surface.source.borrow().as_ref() {
             source.apply_theme(theme);
         }
-        for document in self.web.borrow().iter() {
+        for document in self.surface.web.borrow().iter() {
             document.apply_theme(theme);
         }
         if let Some(child) = self.child.borrow().upgrade() {
@@ -616,7 +631,12 @@ impl Drawer {
             };
             child.content.replace(Some(content.clone()));
             child.resolved.replace(self.resolved.borrow().clone());
-            let snapshot = self.source.borrow().as_ref().and_then(|s| s.snapshot());
+            let snapshot = self
+                .surface
+                .source
+                .borrow()
+                .as_ref()
+                .and_then(|s| s.snapshot());
             if let Err(e) = child.show((*content).clone(), snapshot) {
                 child.body.append(&error_page(&e.to_string()));
             }
@@ -640,7 +660,12 @@ impl Drawer {
             glib::Propagation::Proceed,
             move |_, key, _, state| {
                 let current = d.child.borrow().upgrade().map(|n| n.current());
-                current.as_ref().unwrap_or(&d).find_key(key, state).into()
+                current
+                    .as_ref()
+                    .unwrap_or(&d)
+                    .surface
+                    .find_key(key, state)
+                    .into()
             }
         ));
         dialog.add_controller(keys);
@@ -741,7 +766,6 @@ impl Drawer {
                     .and_then(|(original, working)| {
                         crate::markdown::comparison(
                             &path,
-                            &pane,
                             &original,
                             &working,
                             d.location.line.unwrap_or(0),
@@ -752,7 +776,7 @@ impl Drawer {
                         )
                         .map(|document| {
                             let widget = document.view.clone();
-                            d.web.borrow_mut().push(document);
+                            d.surface.web.borrow_mut().push(document);
                             widget
                         })
                     });
@@ -767,7 +791,7 @@ impl Drawer {
         ));
     }
     fn clear(&self) {
-        self.find.close(self);
+        self.surface.find.close(&self.surface);
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
         }
@@ -827,8 +851,8 @@ impl Drawer {
             }
             d.image.take();
             d.movie.take();
-            d.source.take();
-            d.web.borrow_mut().clear();
+            d.surface.source.take();
+            d.surface.web.borrow_mut().clear();
             d.content.take();
             d.expand.set_sensitive(false);
             d.edit.set_sensitive(false);
@@ -899,7 +923,7 @@ impl Drawer {
                 let document = crate::markdown::pdf(info, &self.pane, theme)?;
                 document.view.set_vexpand(true);
                 self.body.append(&document.view);
-                self.web.borrow_mut().push(document);
+                self.surface.web.borrow_mut().push(document);
             }
             Content::Movie(info) => {
                 self.edit.set_visible(false);
@@ -1051,7 +1075,7 @@ impl Drawer {
                 let source_view =
                     crate::source::attach(&view, self, &info, offset, &source, theme, snapshot);
                 raw.add_overlay(&source_view.loading);
-                self.source.replace(Some(source_view));
+                self.surface.source.replace(Some(source_view));
 
                 let changes = Rc::new(Cell::new(false));
                 let modified = matches!(
@@ -1062,7 +1086,7 @@ impl Drawer {
                     let result = result
                         .map(|document| {
                             pages.add_named(&document.view, Some("formatted"));
-                            self.web.borrow_mut().push(document);
+                            self.surface.web.borrow_mut().push(document);
                         })
                         .map_err(|reason| reason.to_string());
                     Some((label, "Formatted", result.err()))
@@ -1154,7 +1178,7 @@ impl Drawer {
                 pages.connect_visible_child_name_notify(glib::clone!(
                     #[weak(rename_to=d)]
                     self,
-                    move |_| d.find.close(&d)
+                    move |_| d.surface.find.close(&d.surface)
                 ));
                 self.body.append(&pages);
                 if info.git.is_some() {

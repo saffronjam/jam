@@ -9,7 +9,34 @@ pub(super) struct Bar {
     cancel: RefCell<Arc<AtomicBool>>,
 }
 
-impl Drawer {
+/// Each preview or comparison owns its own search state and rendered pages.
+pub(crate) struct Surface {
+    pub view: gtk::Widget,
+    pub web: RefCell<Vec<crate::markdown::Document>>,
+    pub source: RefCell<Option<Rc<crate::source::Window>>>,
+    pub(super) find: Bar,
+}
+
+impl Surface {
+    pub fn new(view: &impl IsA<gtk::Widget>, overlay: &gtk::Overlay) -> Rc<Self> {
+        let surface = Rc::new(Self {
+            view: view.as_ref().clone(),
+            web: Default::default(),
+            source: Default::default(),
+            find: Bar::new(),
+        });
+        overlay.add_overlay(&surface.find.panel);
+        surface.find.connect(&surface);
+        surface
+    }
+
+    pub fn has_keyboard_focus(&self) -> bool {
+        self.view
+            .root()
+            .and_then(|root| root.focus())
+            .is_some_and(|w| w == self.view || w.is_ancestor(&self.view))
+    }
+
     pub fn find_key(&self, key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
         let mods = state & gtk::accelerator_get_default_mod_mask();
         let open = key == gtk::gdk::Key::f && mods == gtk::gdk::ModifierType::CONTROL_MASK;
@@ -19,15 +46,13 @@ impl Drawer {
         if !self.view.is_mapped() {
             return false;
         }
-        if !open {
-            if !self.find.panel.reveals_child() {
-                return false;
-            }
+        if self.find.panel.reveals_child() {
             self.find.close(self);
             self.view.grab_focus();
         } else {
-            if !self.web.borrow().iter().any(|d| d.view.is_mapped())
-                && !self.source.borrow().as_ref().is_some_and(|s| s.visible())
+            if !open
+                || (!self.web.borrow().iter().any(|d| d.view.is_mapped())
+                    && !self.source.borrow().as_ref().is_some_and(|s| s.visible()))
             {
                 return false;
             }
@@ -44,7 +69,8 @@ impl Bar {
         let entry = gtk::Entry::builder()
             .placeholder_text("Find in preview…")
             .hexpand(true)
-            .width_chars(5)
+            .width_chars(3)
+            .max_width_chars(21)
             .max_length(1024)
             .build();
         entry.update_property(&[gtk::accessible::Property::Label("Find in preview")]);
@@ -53,7 +79,9 @@ impl Bar {
         status.add_css_class("caption");
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        row.set_margin_top(4);
+        row.add_css_class("jam-find-bar");
+        row.append(&gtk::Image::from_icon_name("system-search-symbolic"));
+        row.set_margin_top(6);
         row.set_margin_bottom(4);
         row.set_margin_start(6);
         row.set_margin_end(6);
@@ -61,6 +89,8 @@ impl Bar {
         row.append(&status);
         row.append(&buttons);
         let panel = gtk::Revealer::builder()
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Start)
             .child(&row)
             .transition_type(gtk::RevealerTransitionType::SlideDown)
             .transition_duration(160)
@@ -74,7 +104,7 @@ impl Bar {
         }
     }
 
-    pub fn connect(&self, d: &Rc<Drawer>) {
+    pub fn connect(&self, d: &Rc<Surface>) {
         for (name, label, step) in [
             ("go-up-symbolic", "Previous match", -1),
             ("go-down-symbolic", "Next match", 1),
@@ -89,6 +119,7 @@ impl Bar {
                 move |_| {
                     if step == 0 {
                         d.find.close(&d);
+                        d.view.grab_focus();
                     } else {
                         d.find.run(&d, step);
                     }
@@ -124,7 +155,7 @@ impl Bar {
         self.entry.add_controller(keys);
     }
 
-    pub fn close(&self, d: &Drawer) {
+    pub fn close(&self, d: &Surface) {
         if !self.panel.reveals_child() {
             return;
         }
@@ -140,7 +171,7 @@ impl Bar {
         }
     }
 
-    fn run(&self, drawer: &Rc<Drawer>, step: i32) {
+    fn run(&self, drawer: &Rc<Surface>, step: i32) {
         if !self.panel.reveals_child() {
             return;
         }

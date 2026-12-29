@@ -30,6 +30,10 @@ paned.jam-split > separator { background: transparent; box-shadow: none; }
 paned.jam-split.horizontal > separator { min-width: 4px; }
 paned.jam-split.vertical > separator { min-height: 4px; }
 .jam-review-link, .jam-git-count { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+button.jam-changes { min-height: 16px; min-width: 32px; padding: 0 3px; border-radius: 4px; }
+.jam-changed-files { background: transparent; padding: 4px 8px; }
+.jam-changed-files row { border-radius: 7px; padding: 6px 8px; margin: 1px 0; }
+.jam-changed-files row:selected { background: alpha(@jam_accent, .30); color: @window_fg_color; }
 button.jam-review-link { min-height: 0; min-width: 0; border: 0; margin: 0; padding: 0; }
 
 .jam-tab { border: 1px solid transparent; border-radius: 999px; min-height: 25px; padding: 0 8px; }

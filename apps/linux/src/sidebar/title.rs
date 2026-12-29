@@ -8,6 +8,7 @@ mod imp {
     pub struct WorkspaceTitle {
         pub name: gtk::Label,
         pub branch: gtk::Label,
+        pub changes: gtk::Button,
         pub counts_slide: gtk::Revealer,
         pub review_slide: gtk::Revealer,
         pub review: gtk::LinkButton,
@@ -38,7 +39,21 @@ mod imp {
                 counts.append(label);
             }
             self.review.add_css_class("jam-review-link");
-            self.counts_slide.set_child(Some(&counts));
+            self.changes.set_sensitive(false);
+            self.counts_slide
+                .connect_child_revealed_notify(glib::clone!(
+                    #[weak(rename_to = button)]
+                    self.changes,
+                    move |slide| button.set_sensitive(slide.is_child_revealed())
+                ));
+            self.changes.add_css_class("flat");
+            self.changes.add_css_class("jam-changes");
+            self.changes
+                .set_tooltip_text(Some("Show workspace changes"));
+            self.changes
+                .update_property(&[gtk::accessible::Property::Label("Show workspace changes")]);
+            self.changes.set_child(Some(&counts));
+            self.counts_slide.set_child(Some(&self.changes));
             self.review_slide.set_child(Some(&self.review));
             for slide in self.groups() {
                 slide.set_transition_type(gtk::RevealerTransitionType::SlideDown);
@@ -89,7 +104,7 @@ mod imp {
                 )
             };
             // Both labels share the space left by the wider of the two badges.
-            let groups = self.groups().map(|slide| {
+            let mut groups = self.groups().map(|slide| {
                 let w = slide.measure(gtk::Orientation::Horizontal, -1).1;
                 let fits = w > 0 && width >= 36 + 5 + w;
                 let h = if fits {
@@ -100,6 +115,11 @@ mod imp {
                 slide.set_child_visible(fits);
                 (slide, w, h)
             });
+            // A standalone count gets the full height of the title as a hit target.
+            // Keep the two buttons separate when a code review is also visible.
+            if groups[0].2 > 0 && groups[1].2 == 0 && self.counts_slide.is_child_revealed() {
+                groups[0].2 = height;
+            }
             let badges_height = groups[0].2 + groups[1].2;
             let mut y = (height - badges_height) / 2;
             let mut text_width = width;
@@ -140,6 +160,9 @@ impl WorkspaceTitle {
             row.imp().branch.set_label(branch);
         }
         row
+    }
+    pub fn on_changes(&self, open: impl Fn() + 'static) {
+        self.imp().changes.connect_clicked(move |_| open());
     }
     pub fn set_summary(&self, summary: Option<&GitSummary>) {
         let imp = self.imp();

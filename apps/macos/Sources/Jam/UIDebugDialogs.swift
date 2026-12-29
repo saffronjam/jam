@@ -109,7 +109,7 @@ enum UIDebugDialog: String {
   case delete = "Delete checkout?"
   case force = "Force delete checkout?"
   case palette = "Command Palette"
-  case find = "Find in Tab History"
+  case find = "Find in Pane History"
   case progress = "Task progress"
   case renameLink = "Rename Preview Link"
   case file = "File preview"
@@ -261,7 +261,7 @@ struct UIDebugSheet: View {
         }, id: \.self
       ) { item in open(item) }
     case .find:
-      TextField("Find in Tab History", text: $input)
+      TextField("Find in Pane History", text: $input)
       Text(
         input.isEmpty
           ? "Enter a search term" : "cargo".contains(input) ? "1 of 2 matches" : "No results")

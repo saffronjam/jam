@@ -108,7 +108,7 @@ def check_settings(desktop, showing, origin, output):
     def binding():
         return Atspi.Text.get_text(field, 0, -1)
     fields = [rect(wait(lambda: showing(Atspi.Role.TEXT, title), title)[0])
-              for title in ("Find in Tab History", "Find Next", "Command Palette", "New Workspace")]
+              for title in ("Find in Pane History", "Find Next", "Command Palette", "New Workspace")]
     assert len({(r.x, r.width) for r in fields}) == 1
     original_binding = binding()
     activate_binding_control("Record")

@@ -221,7 +221,11 @@ pub fn install(list: &gtk::ListBox, desktop: &Rc<Desktop>) {
             }
             let Some(row) = list
                 .pick(x, y, gtk::PickFlags::DEFAULT)
-                .filter(|w| crate::rename::editor_at(w).is_none())
+                .filter(|w| {
+                    !w.is::<gtk::Button>()
+                        && w.ancestor(gtk::Button::static_type()).is_none()
+                        && crate::rename::editor_at(w).is_none()
+                })
                 .and_then(|w| w.ancestor(gtk::ListBoxRow::static_type()))
                 .and_downcast::<gtk::ListBoxRow>()
             else {

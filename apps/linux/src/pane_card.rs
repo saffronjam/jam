@@ -157,6 +157,8 @@ impl CardFrame {
 
 pub struct PaneCard {
     pub view: CardFrame,
+    surface: gtk::Overlay,
+    finder: std::cell::OnceCell<Rc<crate::find::FindBar>>,
     title: gtk::Label,
     directory: gtk::Label,
     activity: gtk::Revealer,
@@ -169,6 +171,20 @@ pub struct PaneCard {
 }
 
 impl PaneCard {
+    pub(super) fn find(
+        &self,
+        desktop: &Rc<Desktop>,
+        pane: &crate::terminal::TerminalPane,
+        action: &str,
+    ) {
+        let finder = self.finder.get_or_init(|| {
+            let finder = crate::find::FindBar::new(pane, desktop);
+            self.surface.add_overlay(&finder.bar);
+            finder
+        });
+        finder.command(action);
+    }
+
     pub(super) fn show_links(&self) {
         self.view.imp().links.get().unwrap().show_overflow();
     }
@@ -255,7 +271,9 @@ impl PaneCard {
         content.set_margin_top(2);
         content.set_margin_bottom(2);
         body.append(content);
-        column.append(&body);
+        let surface = gtk::Overlay::new();
+        surface.set_child(Some(&body));
+        column.append(&surface);
         column.set_parent(&view);
         if let Some(desktop) = desktop {
             for area in [&handle, &space] {
@@ -274,6 +292,8 @@ impl PaneCard {
             install_target(&view, Item::Terminal(pane.id.clone()), desktop);
         }
         let card = Self {
+            surface,
+            finder: Default::default(),
             view,
             title,
             directory,

@@ -84,6 +84,7 @@ impl Sidebar {
                     .pick(x, y, gtk::PickFlags::DEFAULT)
                     .is_some_and(|widget| {
                         crate::rename::editor_at(&widget).is_some()
+                            || widget.is::<gtk::Button>()
                             || widget.ancestor(gtk::Button::static_type()).is_some()
                     })
                 {

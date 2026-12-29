@@ -4,7 +4,7 @@ use gtk::{Orientation, glib};
 use std::{cell::RefCell, rc::Rc};
 
 pub const COMMANDS: &[(&str, &str)] = &[
-    ("find", "Find in Tab History"),
+    ("find", "Find in Pane History"),
     ("new_tab", "New Tab"),
     ("split_right", "Split Right"),
     ("split_down", "Split Down"),
