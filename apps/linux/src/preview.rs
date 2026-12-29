@@ -1064,8 +1064,15 @@ impl Drawer {
                 self.edit.set_visible(true);
                 self.edit.set_sensitive(true);
                 let has_snapshot = snapshot.is_some();
-                let source_view =
-                    crate::source::attach(&view, self, &info, offset, &source, theme, snapshot);
+                let source_view = crate::source::attach(
+                    &view,
+                    Rc::downgrade(self),
+                    &info,
+                    offset,
+                    &source,
+                    theme,
+                    snapshot,
+                );
                 raw.add_overlay(&source_view.loading);
                 self.surface.source.replace(Some(source_view));
 

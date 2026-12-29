@@ -106,6 +106,7 @@ pub(super) struct Window {
     pages: RefCell<VecDeque<(u64, u64, i32)>>,
     owner: Weak<crate::preview::Drawer>,
     info: PreviewFile,
+    initial_anchor: Cell<Option<i32>>,
     busy: Cell<bool>,
     epoch: Cell<u64>,
     hit: RefCell<Option<std::ops::Range<u64>>>,
@@ -135,10 +136,28 @@ impl Window {
         let Some(view) = self.view.upgrade().filter(|v| v.is_mapped()) else {
             return;
         };
+        // Raw may map before its first allocation. Scrolling to an iter then
+        // leaves GTK with a zero-width horizontal page even after layout.
+        if adjustment.page_size() < 1. || view.width() <= 0 {
+            return;
+        }
+        if let Some(anchor) = self.initial_anchor.take() {
+            // The adjustment can change inside size_allocate. Let that allocation finish.
+            glib::idle_add_local_once(glib::clone!(
+                #[weak]
+                view,
+                move || {
+                    let buf = view.buffer();
+                    let mark = buf.create_mark(None, &buf.iter_at_offset(anchor), true);
+                    view.scroll_to_mark(&mark, 0., true, 0., 0.);
+                    buf.delete_mark(&mark);
+                }
+            ));
+        }
         if let Some(paint) = &self.syntax {
             paint.update(&view);
         }
-        if self.busy.get() || adjustment.page_size() < 1. {
+        if self.busy.get() {
             return;
         }
         let (start, end) = {
@@ -265,7 +284,7 @@ impl Window {
 }
 pub(super) fn attach(
     view: &gtk::TextView,
-    owner: &Rc<crate::preview::Drawer>,
+    owner: Weak<crate::preview::Drawer>,
     info: &PreviewFile,
     offset: u64,
     source: &str,
@@ -290,7 +309,8 @@ pub(super) fn attach(
         loading,
         pages: RefCell::new(pages),
         info: info.clone(),
-        owner: Rc::downgrade(owner),
+        owner,
+        initial_anchor: Cell::new(anchor.filter(|&offset| offset > 0)),
         busy: Cell::new(false),
         epoch: Default::default(),
         hit: Default::default(),
@@ -310,35 +330,73 @@ pub(super) fn attach(
             state.scroll(adj);
         }
     ));
-    let initial_anchor = Cell::new(anchor);
     view.connect_map(glib::clone!(
         #[strong]
         state,
         #[weak]
         adj,
-        move |_| {
-            let anchor = initial_anchor.take();
-            glib::idle_add_local_once(glib::clone!(
-                #[weak]
-                adj,
-                #[strong]
-                state,
-                move || {
-                    if let Some(anchor) = anchor
-                        && let Some(view) = state.view.upgrade()
-                    {
-                        view.scroll_to_iter(
-                            &mut view.buffer().iter_at_offset(anchor),
-                            0.,
-                            true,
-                            0.,
-                            0.,
-                        );
-                    }
-                    state.scroll(&adj)
-                }
-            ));
-        }
+        move |_| state.scroll(&adj)
     ));
     state
+}
+
+#[gtk::test]
+fn raw_preview_restores_the_top_line_only_after_layout() {
+    let line = "a line of source text\n";
+    let text = line.repeat(500);
+    let info = PreviewFile {
+        path: "notes.txt".into(),
+        size: text.len() as u64,
+        version: String::new(),
+        data: None,
+        offset: None,
+        git: None,
+    };
+    let view = gtk::TextView::builder()
+        .wrap_mode(gtk::WrapMode::WordChar)
+        .left_margin(8)
+        .build();
+    let scroll = gtk::ScrolledWindow::builder().child(&view).build();
+    let stack = gtk::Stack::new();
+    stack.add_named(&gtk::Label::new(Some("Formatted")), Some("formatted"));
+    stack.add_named(&scroll, Some("raw"));
+    let anchor = 202 * line.len() as i32;
+    let snapshot = Snapshot {
+        pages: [(0, info.size, text.len() as i32)].into(),
+        text,
+        anchor,
+    };
+    let state = attach(
+        &view,
+        Weak::new(),
+        &info,
+        0,
+        "",
+        Theme::default(),
+        Some(snapshot),
+    );
+    let window = gtk::Window::builder()
+        .default_width(640)
+        .default_height(200)
+        .child(&stack)
+        .build();
+    window.present();
+    stack.set_visible_child_name("raw");
+    assert_eq!(state.initial_anchor.get(), Some(anchor));
+    // GTK resolves the mark as it validates the wrapped text over successive frames.
+    let top_line = || nearest(&view, 8, view.visible_rect().y()).line();
+    let context = glib::MainContext::default();
+    let clock = window.frame_clock().unwrap();
+    let start = clock.frame_counter();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    while clock.frame_counter() - start < 120 && top_line() != 202 {
+        context.iteration(true);
+    }
+    assert_eq!(state.initial_anchor.get(), None);
+    let horizontal = scroll.hadjustment();
+    assert_eq!(horizontal.page_size(), view.width() as f64);
+    assert_eq!(horizontal.upper(), horizontal.page_size());
+    assert_eq!(horizontal.value(), 0.);
+    assert_eq!(top_line(), 202);
+    window.destroy();
 }
