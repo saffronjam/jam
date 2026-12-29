@@ -9,6 +9,7 @@ struct FileTextCanvas: NSViewRepresentable {
   let theme: JamTheme
 
   func makeCoordinator() -> Coordinator { Coordinator() }
+  @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = NSTextView.scrollableTextView()
     let text = scroll.documentView as! NSTextView
@@ -26,6 +27,7 @@ struct FileTextCanvas: NSViewRepresentable {
     return scroll
   }
   func updateNSView(_ scroll: NSScrollView, context: Context) {
+    finder?.bind(context.coordinator)
     context.coordinator.update(self, scroll: scroll)
   }
   static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
@@ -49,6 +51,56 @@ struct FileTextCanvas: NSViewRepresentable {
     private var language: String?
     private let syntax = PreviewSyntax()
     private var text: NSTextView? { scroll?.documentView as? NSTextView }
+
+    var window: NSWindow? { scroll?.window }
+    private var hit: Range<Int>?
+
+    func clearFind() {
+      if hit != nil, let text {
+        text.setSelectedRange(NSRange(location: text.selectedRange().location, length: 0))
+      }
+      hit = nil
+    }
+
+    func find(_ query: String, step: Int) async throws -> String {
+      if step == 0 { clearFind() }
+      guard !query.isEmpty, let model, let file = model.info else { return "" }
+      let reader = model.reader
+      let previous = hit
+      let task = Task.detached(priority: .userInitiated) {
+        try reader.find(query, in: file, step: step, after: previous)
+      }
+      let result = try await withTaskCancellationHandler {
+        try await task.value
+      } onCancel: {
+        task.cancel()
+      }
+      guard !Task.isCancelled, let text, file == model.info else { return "" }
+      guard let (page, bytes) = result else { return "No match" }
+      hit = bytes
+      fetch?.cancel()
+      fetch = nil
+      if let first = pages.first, let last = pages.last,
+        bytes.lowerBound < first.bytes.lowerBound || bytes.upperBound > last.bytes.upperBound
+      {
+        syntax.reset(text)
+        pages = [page]
+        text.string = page.text
+        if drawer { model.drawerPages = pages }
+      }
+      let first = pages[0].bytes.lowerBound
+      let contents = text.string.utf8
+      let start = String(decoding: contents.prefix(bytes.lowerBound - first), as: UTF8.self).utf16
+        .count
+      let length = String(
+        decoding: contents.dropFirst(bytes.lowerBound - first).prefix(bytes.count), as: UTF8.self
+      ).utf16.count
+      let selection = NSRange(location: start, length: length)
+      text.setSelectedRange(selection)
+      text.scrollRangeToVisible(selection)
+      schedule()
+      return ""
+    }
 
     func stop() {
       if let observer { NotificationCenter.default.removeObserver(observer) }

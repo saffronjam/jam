@@ -16,3 +16,4 @@ main { flex: 1; min-height: 0; }
 .jam-token1 { color: var(--token1); } .jam-token2 { color: var(--token2); }
 .jam-token3 { color: var(--token3); } .jam-token4 { color: var(--token4); }
 .jam-token5 { color: var(--token5); } .jam-token6 { color: var(--token6); }
+.cm-mergeView .jam-hit { background-color: #ffba2680; }

@@ -159,6 +159,7 @@ private struct GitComparisonCanvas: NSViewRepresentable {
     }
   }
   func makeCoordinator() -> Coordinator { Coordinator(self) }
+  @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
@@ -173,6 +174,7 @@ private struct GitComparisonCanvas: NSViewRepresentable {
     return view
   }
   func updateNSView(_ view: WKWebView, context: Context) {
+    finder?.bind(view)
     context.coordinator.canvas = self
     context.coordinator.update(view)
   }

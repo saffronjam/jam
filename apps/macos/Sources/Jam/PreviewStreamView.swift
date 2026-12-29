@@ -10,6 +10,7 @@ struct PreviewStreamView: NSViewRepresentable {
   @Environment(\.colorScheme) private var scheme
   @Environment(\.jamTheme) private var theme
 
+  @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> NSView {
     let host = NSView()
     let web: WKWebView
@@ -42,6 +43,7 @@ struct PreviewStreamView: NSViewRepresentable {
     guard let web = model.streamView, web.superview === host,
       let reader = web.navigationDelegate as? Reader
     else { return }
+    finder?.bind(web)
     if table == nil, reader.expanded != expanded {
       reader.expanded = expanded
       if reader.ready { web.evaluateJavaScript("setPdfExpanded(\(expanded))") }

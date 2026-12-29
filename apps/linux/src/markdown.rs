@@ -48,6 +48,7 @@ type FinishCall = unsafe extern "C" fn(
     *mut gio::ffi::GAsyncResult,
     *mut *mut glib::ffi::GError,
 ) -> *mut glib::gobject_ffi::GObject;
+type ScriptResult = Rc<dyn Fn(Result<glib::Object, glib::Error>)>;
 type Rendered = Rc<dyn Fn(Result<(), glib::Error>)>;
 type GetPointer = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
 type Uri = unsafe extern "C" fn(*mut c_void) -> *const c_char;
@@ -72,6 +73,8 @@ struct WebKit {
     context: NewSession,
     register: Register,
     sandbox_path: unsafe extern "C" fn(*mut c_void, *const c_char, glib::ffi::gboolean),
+    to_string: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
+    settings: GetPointer,
     request_view: GetPointer,
     scheme_uri: Uri,
     finish: Finish,
@@ -103,6 +106,8 @@ impl WebKit {
                         ignore: *lib.get(b"webkit_policy_decision_ignore\0")?,
                         context: *lib.get(b"webkit_web_context_new\0")?,
                         sandbox_path: *lib.get(b"webkit_web_context_add_path_to_sandbox\0")?,
+                        to_string: *lib.get(b"jsc_value_to_string\0")?,
+                        settings: *lib.get(b"webkit_web_view_get_settings\0")?,
                         request_view: *lib.get(b"webkit_uri_scheme_request_get_web_view\0")?,
                         register: *lib.get(b"webkit_web_context_register_uri_scheme\0")?,
                         scheme_uri: *lib.get(b"webkit_uri_scheme_request_get_uri\0")?,
@@ -363,6 +368,27 @@ fn evaluate(kit: &WebKit, web: &gtk::Widget, script: &str) {
 }
 
 impl Document {
+    pub fn find(&self, query: &str, step: i32, reply: impl Fn(&str) + 'static) {
+        let Ok(kit) = WebKit::get() else { return };
+        let script = format!(
+            "findPreview({}, {step})",
+            serde_json::to_string(query).unwrap()
+        );
+        call(
+            kit,
+            &self.web,
+            &script,
+            Rc::new(move |result| {
+                let Ok(value) = result else {
+                    return reply("Find failed");
+                };
+                let status: glib::GString =
+                    unsafe { from_glib_full((kit.to_string)(value.as_ptr().cast())) };
+                reply(&status);
+            }),
+        );
+    }
+
     pub fn apply_theme(&self, theme: crate::theme::Theme) {
         self.theme.set(theme);
         if self.ready.get()
@@ -379,23 +405,31 @@ impl Document {
 }
 
 fn render(kit: &WebKit, web: &gtk::Widget, script: &str, rendered: Rendered) {
+    call(
+        kit,
+        web,
+        script,
+        Rc::new(move |value| rendered(value.map(drop))),
+    );
+}
+
+fn call(kit: &WebKit, web: &gtk::Widget, script: &str, rendered: ScriptResult) {
     unsafe extern "C" fn complete(
         web: *mut glib::gobject_ffi::GObject,
         result: *mut gio::ffi::GAsyncResult,
         data: *mut c_void,
     ) {
-        let (finish, notify) = *unsafe { Box::from_raw(data.cast::<(FinishCall, Rendered)>()) };
+        let (finish, notify) = *unsafe { Box::from_raw(data.cast::<(FinishCall, ScriptResult)>()) };
         let mut error = std::ptr::null_mut();
         let value = unsafe { finish(web.cast(), result, &mut error) };
-        drop(unsafe { from_glib_full::<_, Option<glib::Object>>(value) });
         notify(if error.is_null() {
-            Ok(())
+            Ok(unsafe { from_glib_full(value) })
         } else {
             Err(unsafe { from_glib_full(error) })
         });
     }
-    let js =
-        CString::new(format!("await {script}; return true;")).expect("JSON script contains no NUL");
+    let js = CString::new(format!("return (await {script}) ?? true;"))
+        .expect("JSON script contains no NUL");
     unsafe {
         (kit.call_async)(
             web.as_ptr().cast(),
@@ -642,6 +676,12 @@ fn page(
     let diff = resource == "diff.html";
     let is_pdf = resource == "pdf.html";
     let widget = web_view(kit, stream.is_none().then_some(path), pane, closed.clone())?;
+    // High-resolution wheels already supply incremental deltas. Animating
+    // them a second time keeps the document moving after the wheel stops.
+    let settings: glib::Object = unsafe {
+        from_glib_none((kit.settings)(widget.as_ptr().cast()).cast::<glib::gobject_ffi::GObject>())
+    };
+    settings.set_property("enable-smooth-scrolling", false);
     if let Some(info) = stream {
         let chunk_size = if is_pdf {
             crate::preview::CHUNK

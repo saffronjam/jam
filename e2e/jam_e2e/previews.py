@@ -214,16 +214,26 @@ def check_raw_only(ui):
     ui.element("Raw", "preview_mode", enabled=True)
 
 
+def find_preview(ui, query, expected):
+    ui.chord("cmd+f" if ui.platform == "macos" else "ctrl+f")
+    ui.fill("Find in preview", query)
+    ui.expect(expected)
+    ui.key("ESCAPE")
+    wait(lambda: not ui.has("Find in preview"), "Escape dismisses only preview search")
+
+
 def check_markdown_modes(ui):
     supported = supports_web_sandbox(ui.platform)
     if supported:
         ui.expect("Fixture heading")
         ui.expect("Pear")
+        find_preview(ui, "pear", "1/1")
         ui.click("Raw", "preview_mode")
     else:
         check_raw_only(ui)
     ui.expect("| Fruit | Pear |")
     ui.expect("North --> South")
+    find_preview(ui, "absent-87943", "No match")
     if supported:
         ui.click("Formatted", "preview_mode")
         ui.expect("Fixture heading")
@@ -244,6 +254,7 @@ def check_html_modes(jam):
     if supported:
         ui.expect("Gallery heading")
         wait(lambda: not ui.has(source), "HTML opens formatted")
+        find_preview(ui, "gallery heading", "1/1")
         ui.click("Raw", "preview_mode")
     else:
         check_raw_only(ui)
@@ -279,6 +290,10 @@ def check_table(ui):
     ui.expect("Lakeside")
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
+    ui.expect("Lakeside")
+    ui.click("Previous rows", "button")
+    ui.expect('Harbor, "East"')
+    find_preview(ui, "lakeside", "Row 251")
     ui.expect("Lakeside")
     ui.click("Previous rows", "button")
     ui.expect('Harbor, "East"')
@@ -318,6 +333,7 @@ def check_pdf(jam):
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     preview_pixels(jam, "cyan")
+    find_preview(ui, "absent-87943", "No match")
     expect_fit(True)
     ui.click("Zoom in", "button")
     expect_fit(False)

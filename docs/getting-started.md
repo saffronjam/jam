@@ -53,11 +53,15 @@ On Linux, drag a terminal or preview by its header. The remaining panes fill the
 
 Control-click a file path in terminal output to preview it beside the terminal. On Linux, the preview opens on the right. Drag the filename to a terminal edge to share its space, or to the outer edge of the tab to span the full height or width. Opening another file reuses that pane. The expand button opens a larger view.
 
+With a text preview open, press **Ctrl+F** on Linux or **Cmd+F** on macOS to search it. **Enter** and **Shift+Enter** move between matches. **Escape** closes Find. You can search source files, formatted Markdown and HTML, table cells, Git comparisons and PDFs with a text layer.
+
 Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML.
 
 Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` and `.htm`) open as static pages with inline styles. Jam skips page scripts and external resources. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
 
 CSV, TSV (`.tsv` or `.tab`) and pipe-separated (`.psv`) files open as tables. The first row stays visible as a header. Use the arrows to page through up to 250 rows at a time. Jam reads more data as needed, even for files over 2 MiB. If the columns look wrong, choose Comma, Semicolon, Tab or Pipe from the footer.
+
+Click a column heading to sort the whole table in ascending order. Click again for descending order, then once more to restore file order. Sorting reads the selected column in the background. The index supports up to two million data rows and 16 million characters of sort keys. Larger files still support paging and Find.
 
 Tables use UTF-8. Choose **Raw** to read long fields in full or inspect records over 2 MiB or 4,096 columns. Links to specific lines open in Raw view.
 

@@ -313,10 +313,16 @@ extension Store {
       !self.busy,
       !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
       !self.showWorktree, self.worktreePicker == nil,
-      !(event.window is NSColorPanel), event.window?.sheetParent == nil,
+      !(event.window is NSColorPanel),
       event.window?.attachedSheet == nil, event.window == keyWindow
     else { return false }
     let flags = event.modifierFlags.intersection([.control, .shift, .option, .command])
+    if !showFind, usageSelection == nil, currentRemoval == nil {
+      let finder =
+        expandedPreview?.expandedFinder ?? previewSurface.flatMap { filePreviews[$0]?.drawerFinder }
+      if finder?.shortcut(event, flags: flags) == true { return true }
+    }
+    guard event.window?.sheetParent == nil else { return false }
     // A usage popover can leave the terminal as first responder. Consume
     // Escape here before the terminal input gate discards it.
     if usageSelection != nil {

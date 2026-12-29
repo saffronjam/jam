@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import WebKit
 
 // Only the fixture host links this boundary. It has no daemon, provider or SSH implementation.
 @_cdecl("design_reply")
@@ -242,6 +243,17 @@ private enum OfflineReplies {
       s.serverAction = ServerAction(endpoint: "", name: "This Mac", kind: kind)
     case "usage": try usage(arg, s)
     case "preview": try preview(arg, s)
+    case "preview-find":
+      try await DesignCapture.waitForPreview(in: window)
+      guard let model = s.filePreviews["main"], let finder = model.drawerFinder,
+        let web = model.streamView
+      else { throw DesignError("Missing table preview") }
+      _ = try await web.callAsyncJavaScript(
+        "await load(0, {sort: {column: 0, direction: 1}}); return true",
+        arguments: [:], in: nil, in: .page)
+      finder.open = true
+      finder.query = arg
+      finder.run(0)
     case "upgrade": try upgrade(arg, s)
     case "warning":
       s.error =

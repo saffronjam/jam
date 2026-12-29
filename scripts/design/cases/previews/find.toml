@@ -1,0 +1,3 @@
+title = "Find in a sorted table"
+actions = ["layout single", "preview csv", "preview-find paris"]
+note = "Check ascending station names, the matched cell and its row number in the preview search field."

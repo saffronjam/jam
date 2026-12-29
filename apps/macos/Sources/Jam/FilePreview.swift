@@ -222,6 +222,8 @@ final class FilePreview: ObservableObject, Identifiable {
   var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?
   var streamView: WKWebView?
+  weak var drawerFinder: PreviewFinder?
+  weak var expandedFinder: PreviewFinder?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
   @Published var drawerLinks: [FilePreview] = []

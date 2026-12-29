@@ -150,7 +150,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 // The driver operates these controls after layout, or supplies their data before launch.
                 "layout" | "tabs" | "agents" | "stopped" | "progress" | "links" | "usage" | "tint"
                 | "menu" | "submenu" | "popover" | "rename-link" | "rename-tab" | "rename-workspace"
-                | "filter-dialogs" | "scroll-panel" | "collapse-panel" | "hover"
+                | "preview-find" | "filter-dialogs" | "scroll-panel" | "collapse-panel" | "hover"
                 | "tab-drag" | "pane-drag" | "warning-details" | "reset-confirm" | "coordinator-available" | "ssh" => {}
                 _ => panic!("Unhandled design action {op} {arg}"),
             }

@@ -1,3 +1,4 @@
+mod find;
 use crate::{
     pane_card::{self, CardFrame, Item},
     window::Desktop,
@@ -336,6 +337,7 @@ pub struct Drawer {
     pub(super) pane: String,
     location: Location,
     body: gtk::Box,
+    find: find::Bar,
     expand: gtk::Button,
     actions: gtk::Box,
     modes: gtk::Box,
@@ -455,6 +457,8 @@ impl Drawer {
             view.add_breakpoint(narrow);
         }
         content.append(&header);
+        let find = find::Bar::new();
+        content.append(&find.panel);
         let body = gtk::Box::new(Orientation::Vertical, 6);
         body.set_vexpand(true);
         content.append(&body);
@@ -467,6 +471,7 @@ impl Drawer {
             pane,
             location,
             body,
+            find,
             expand: expand.clone(),
             actions,
             modes,
@@ -487,6 +492,7 @@ impl Drawer {
             expand_on_load: Default::default(),
             cancel: Default::default(),
         });
+        drawer.find.connect(&drawer);
         close.connect_clicked(glib::clone!(
             #[weak]
             drawer,
@@ -623,6 +629,21 @@ impl Drawer {
         } else {
             dialog.set_child(Some(&self.view));
         }
+        // An open AdwDialog owns keyboard input. Target the visible page,
+        // including linked previews in the sheet's own navigation stack.
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to=d)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, state| {
+                let current = d.child.borrow().upgrade().map(|n| n.current());
+                current.as_ref().unwrap_or(&d).find_key(key, state).into()
+            }
+        ));
+        dialog.add_controller(keys);
         let parent = parent.map(|page| page.downgrade());
         dialog.connect_closed(glib::clone!(
             #[weak(rename_to=d)]
@@ -746,6 +767,7 @@ impl Drawer {
         ));
     }
     fn clear(&self) {
+        self.find.close(self);
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
         }
@@ -1129,6 +1151,11 @@ impl Drawer {
                     }
                     self.modes.append(&picker);
                 }
+                pages.connect_visible_child_name_notify(glib::clone!(
+                    #[weak(rename_to=d)]
+                    self,
+                    move |_| d.find.close(&d)
+                ));
                 self.body.append(&pages);
                 if info.git.is_some() {
                     let new = info.git == Some(jam_core::file_preview::Change::New);

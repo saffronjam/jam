@@ -1,4 +1,5 @@
 //! A file surface retains up to four contiguous pages and keeps GTK text marks across edits.
+mod find;
 use crate::{
     preview::{PAGE, chunk},
     theme::Theme,
@@ -106,6 +107,8 @@ pub(super) struct Window {
     owner: Weak<crate::preview::Drawer>,
     info: PreviewFile,
     busy: Cell<bool>,
+    epoch: Cell<u64>,
+    hit: RefCell<Option<std::ops::Range<u64>>>,
     pub(super) loading: gtk::Spinner,
     view: glib::WeakRef<gtk::TextView>,
     syntax: Option<crate::syntax::Highlight>,
@@ -160,6 +163,7 @@ impl Window {
         let pane = owner.pane.clone();
         self.loading.set_visible(true);
         let info = self.info.clone();
+        let epoch = self.epoch.get();
         let weak = Rc::downgrade(self);
         glib::spawn_future_local(async move {
             let result = gio::spawn_blocking(move || -> Result<_> {
@@ -167,7 +171,9 @@ impl Window {
                 decode(lo, &bytes, info.size)
             })
             .await;
-            let Some(this) = weak.upgrade() else { return };
+            let Some(this) = weak.upgrade().filter(|s| s.epoch.get() == epoch) else {
+                return;
+            };
             this.loading.set_visible(false);
             let Some(view) = this.view.upgrade() else {
                 return;
@@ -240,6 +246,9 @@ impl Window {
                 glib::ControlFlow::Break,
                 move |view, _| {
                     {
+                        if this.epoch.get() != epoch {
+                            return glib::ControlFlow::Break;
+                        }
                         let it = buf.iter_at_mark(&mark);
                         adj.set_value(f64::from(view.iter_location(&it).y() + offset));
                         buf.delete_mark(&mark);
@@ -283,6 +292,8 @@ pub(super) fn attach(
         info: info.clone(),
         owner: Rc::downgrade(owner),
         busy: Cell::new(false),
+        epoch: Default::default(),
+        hit: Default::default(),
         view: view.downgrade(),
         syntax: crate::syntax::Highlight::new(view, language(&info.path), theme),
     });

@@ -254,7 +254,7 @@ function renderText(sheet) {
   sheet.append(container);
   sheet.text = new pdfjsLib.TextLayer({container, viewport, textContentSource: page.streamTextContent()});
   // A missing or malformed text layer must not hide a rendered page.
-  sheet.text.render().catch(() => container.remove());
+  sheet.text.render().then(() => highlightPdf(sheet)).catch(() => container.remove());
 }
 
 function layout(changedView = false) {
@@ -340,3 +340,44 @@ $("out").onclick = () => magnify(pageWidth / normalWidth / 1.25);
 $("in").onclick = () => magnify(pageWidth / normalWidth * 1.25);
 $("scale").onclick = () => magnify(1);
 $("fit").onclick = () => magnify(null);
+
+// Only read text from intervening PDF pages. Render the matching page
+// through the usual bounded canvas cache and highlight its live text layer.
+let pdfHit;
+function highlightPdf(sheet) {
+  if (!pdfHit || sheet.number !== pdfHit.number) return;
+  const nodes = [...sheet.querySelectorAll(".textLayer span")].map(s => s.firstChild)
+    .filter(n => n?.nodeType === Node.TEXT_NODE);
+  const range = textRange(nodes, pdfHit.at, pdfHit.query.length);
+  if (range) {
+    highlightRange(range);
+    // Keep an explicit page selection even when the hit is at its very top.
+    position(main.scrollTop);
+    updatePage(sheet.number);
+  }
+}
+async function findPdf(query, step, cancelled) {
+  const old = pdfHit;
+  pdfHit = null;
+  if (!query || !pdf) return "";
+  const direction = step < 0 ? -1 : 1;
+  const cursor = step && old?.query === query ? old : null;
+  let number = cursor?.number ?? current;
+  for (let i = 0; i < pdf.numPages + (cursor ? 1 : 0); i++) {
+    const page = await pdf.getPage(number);
+    if (cancelled()) return "";
+    const text = (await page.getTextContent()).items.map(item => item.str).join("").toLowerCase();
+    if (cancelled()) return "";
+    const last = i === 0 ? cursor : null;
+    const at = direction > 0 ? text.indexOf(query, last ? last.at + query.length : 0)
+      : last?.at === 0 ? -1 : text.lastIndexOf(query, last ? last.at - 1 : text.length);
+    if (at >= 0) {
+      pdfHit = {number, at, query};
+      goToPage(number);
+      highlightPdf($("pages").children[number - 1]);
+      return "Page " + number;
+    }
+    number = (number - 1 + direction + pdf.numPages) % pdf.numPages + 1;
+  }
+  return "No match";
+}

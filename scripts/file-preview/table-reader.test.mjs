@@ -89,3 +89,44 @@ test("wide and malformed records are bounded, never silently skipped", async () 
   assert.match((await reader(Buffer.from([0xff])).page()).error, /UTF-8/);
   assert.match((await reader("", 65536, "CSV", 10, () => null).page()).error, /changed/);
 });
+
+test("sort covers the full file, keeps the header, and restores file order", async () => {
+  const values = Array.from({length: 527}, (_, n) => [String(527 - n), "ID-" + n]);
+  const input = reader("Amount,ID\n" + values.map(r => r.join(",")).join("\n"), 35);
+  const original = await input.page();
+  assert.ok(input.offsets.at(-1) < 4000);
+  let page = await input.page({sort: {column: 0, direction: 1}});
+  const header = page.rows.shift();
+  const result = page.rows;
+  while (page.next !== null) {
+    page = await input.page({start: page.next});
+    result.push(...page.rows);
+  }
+  assert.deepEqual(header, ["Amount", "ID"]);
+  assert.deepEqual(result, values.slice().reverse());
+  const descending = await input.page({sort: {column: 0, direction: -1}});
+  assert.deepEqual(descending.rows, original.rows);
+  const text = await input.page({sort: {column: 1, direction: -1}});
+  assert.equal(text.rows[1][1], "ID-526");
+  assert.deepEqual(await input.page({sort: {direction: 0}}), original);
+});
+
+test("numeric sort accepts decimal commas, ties stay stable and blanks sort last", async () => {
+  const input = reader("Item;Price\na;2,40\nb;10,10\nc;\nd;2,4\ne;-3,2");
+  await input.page();
+  for (const [direction, expected] of [[1, "eadbc"], [-1, "badec"]]) {
+    const {rows} = await input.page({sort: {column: 1, direction}});
+    assert.equal(rows.slice(1).map(row => row[0]).join(""), expected);
+  }
+});
+
+test("Find skips sending unmatched pages and respects sorted order", async () => {
+  const input = reader("A,B\n" + "1,here\n".repeat(300) + '0,"Find, me"');
+  await input.page();
+  const skipped = await input.page({query: "find, me"});
+  assert.equal(skipped.rows, null);
+  const hit = await input.page({query: "find, me", start: skipped.next});
+  assert.equal(hit.rows.at(-1)[1], "Find, me");
+  const sorted = await input.page({sort: {column: 0, direction: 1}, query: "find, me"});
+  assert.equal(sorted.rows[1][1], "Find, me");
+});

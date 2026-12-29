@@ -226,6 +226,20 @@ def operate(ui, case):
         elif verb == "upgrade" and arg == "staging":
             bar = ui.element("Update download", role="progress bar")
             wait_for(lambda: abs(bar.queryValue().currentValue - .42) < .001, "42% download")
+        elif verb == "preview-find":
+            wait_for(lambda: Path("/tmp/web-ready").exists(), "table renderer", timeout=15)
+            # WebKit's accessibility coordinates are relative to the document.
+            # Click the first data header in the 1200 x 760 reference window.
+            ui.click_at(920 * SCALE, 100 * SCALE)
+            ui.move(1, 1)
+            control = ui.x.XKeysymToKeycode(ui.display, ui.x.XStringToKeysym(b"Control_L"))
+            ui.test.XTestFakeKeyEvent(ui.display, control, True, 0)
+            ui.type("f")
+            ui.test.XTestFakeKeyEvent(ui.display, control, False, 0)
+            ui.x.XSync(ui.display, 0)
+            ui.element("Find in preview")
+            ui.type(arg)
+            ui.element("Row 14", role="label")
         elif verb == "preview" and arg in ("expanded", "diff", "actual-size", "raw"):
             name = {"expanded": "Expand preview", "diff": "Show Git changes", "actual-size": "100%", "raw": "Raw"}[arg]
             ui.element(name, sensitive=True)

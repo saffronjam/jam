@@ -486,6 +486,14 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         #[upgrade_or]
         glib::Propagation::Proceed,
         move |_, key, _, state| {
+            if matches!(key, gtk::gdk::Key::f | gtk::gdk::Key::Escape)
+                && window.visible_dialog().is_none()
+                && !crate::ui_debug::active(&desktop.pages)
+                && let Some(drawer) = desktop.drawer_for(&desktop.tab.borrow())
+                && drawer.find_key(key, state)
+            {
+                return glib::Propagation::Stop;
+            }
             if key == gtk::gdk::Key::Escape {
                 let source = desktop
                     .lifted

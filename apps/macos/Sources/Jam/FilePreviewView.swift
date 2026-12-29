@@ -259,6 +259,7 @@ struct FilePreviewView: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
   var expanded = false
+  @StateObject private var finder = PreviewFinder()
   @State private var expandedLinks: [FilePreview] = []
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -270,7 +271,7 @@ struct FilePreviewView: View {
     ZStack {
       ForEach([model] + links.wrappedValue) { page in
         FilePreviewPage(
-          model: page, store: store, expanded: expanded, canGoBack: page !== model,
+          model: page, store: store, finder: finder, expanded: expanded, canGoBack: page !== model,
           back: {
             guard links.wrappedValue.last === page else { return }
             links.wrappedValue.removeLast().cancel()
@@ -283,11 +284,21 @@ struct FilePreviewView: View {
           }
         )
         // Keep the underlying WKWebView, including its scroll and search state.
+        .environment(\.previewFinder, page === current ? finder : nil)
         .opacity(page === current ? 1 : 0)
         .allowsHitTesting(page === current)
         .accessibilityHidden(page !== current)
       }
     }
+    .onAppear {
+      if expanded { model.expandedFinder = finder } else { model.drawerFinder = finder }
+    }
+    .onChange(of: current.id, initial: true) { _, _ in
+      finder.close()
+      finder.current = current
+    }
+    .onChange(of: store.expandedPreview?.id) { _, _ in finder.close() }
+    .onDisappear { finder.close() }
     .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: current.id)
   }
 }
@@ -295,11 +306,13 @@ struct FilePreviewView: View {
 private struct FilePreviewPage: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
+  @ObservedObject var finder: PreviewFinder
   let expanded: Bool
   let canGoBack: Bool
   let back: () -> Void
   let open: (String) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.previewFinder) private var activeFinder
   @State private var overlayActualSize = false
   @State private var expandedMode: DocumentMode?
   @State private var showingChanges = false
@@ -392,6 +405,10 @@ private struct FilePreviewPage: View {
         .animation(
           reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument)
       Divider()
+      if finder.open && activeFinder != nil {
+        PreviewFindBar(finder: finder)
+        Divider()
+      }
       if let error = model.error {
         VStack(spacing: 8) {
           Text(error).foregroundStyle(.secondary)
@@ -472,7 +489,10 @@ private struct FilePreviewPage: View {
     }
     .background(Color(nsColor: store.theme.background))
     .task(id: gitFile?.version) { if let file = gitFile { await model.inspectGit(file) } }
+    .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: finder.open)
+    .onChange(of: showingChanges) { _, _ in finder.close() }
     .onChange(of: documentMode.wrappedValue) { _, mode in
+      finder.close()
       documentError = nil
       if mode == .formatted { showingChanges = false }
     }

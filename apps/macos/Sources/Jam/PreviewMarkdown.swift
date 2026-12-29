@@ -89,6 +89,7 @@ struct PreviewMarkdown: NSViewRepresentable {
   }
 
   func makeCoordinator() -> Coordinator { Coordinator() }
+  @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
@@ -105,6 +106,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     return view
   }
   func updateNSView(_ view: WKWebView, context: Context) {
+    finder?.bind(view)
     let state = context.coordinator
     state.onError = onError
     state.openFile = openFile
