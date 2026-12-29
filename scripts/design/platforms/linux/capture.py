@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from PIL import ImageGrab
-from scene import HOME_DIR, PROJECT, STATE, prepare_project, prepare_scene
+from scene import HOME_DIR, PROJECT, STATE, jam, prepare_project, prepare_scene
 
 SCALE = 2
 
@@ -227,6 +227,12 @@ def operate(ui, case):
             bar = ui.element("Update download", role="progress bar")
             wait_for(lambda: abs(bar.queryValue().currentValue - .42) < .001, "42% download")
         elif verb == "changes":
+            # The fixture supplies sidebar badges immediately. Let the daemon
+            # finish resolving the live checkout before requesting its files.
+            def ready_checkout():
+                root = jam("workspace", "list")["State"]["workspaces"][0]
+                return (root.get("context") or {}).get("repository")
+            wait_for(ready_checkout, "checkout discovery")
             ui.click("Show workspace changes")
             wait_for(lambda: Path("/tmp/web-ready").exists(), "diff renderer", timeout=15)
             ui.element("Filter files")
