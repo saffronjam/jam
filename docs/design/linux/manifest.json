@@ -1449,8 +1449,6 @@
       }
     },
     {
-      "revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
-      "driver_revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
       "source": "fixture",
       "actions": [
         "toast"
@@ -1465,9 +1463,10 @@
       "scheme": "dark",
       "note": "",
       "title": "Copy confirmation",
+      "motion": "The confirmation rises 48 points from below and fades in over 340 ms. It reverses on dismissal and stays still with Reduce Motion.",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "a1a25e696127602f4275182ff8c8436ff900543f254408531845084157d6e3b3",
+      "sha256": "098e03650c8a210f8e30183c76e61bab82003c1a360c5df06ac7bffd6efc33cb",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1479,7 +1478,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "0bcc5b1e62ea64003c9f9dffcde7cebf672c9350",
+      "driver_revision": "0bcc5b1e62ea64003c9f9dffcde7cebf672c9350"
     },
     {
       "revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
