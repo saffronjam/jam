@@ -1,0 +1,3 @@
+title = "Table delimiter menu"
+actions = ["layout single", "preview csv", "preview-delimiter"]
+note = "Check that the current separator is marked and all four choices fit above the toolbar."

@@ -226,6 +226,16 @@ def operate(ui, case):
         elif verb == "upgrade" and arg == "staging":
             bar = ui.element("Update download", role="progress bar")
             wait_for(lambda: abs(bar.queryValue().currentValue - .42) < .001, "42% download")
+        elif verb == "changes":
+            ui.click("Show workspace changes")
+            wait_for(lambda: Path("/tmp/web-ready").exists(), "diff renderer", timeout=15)
+            ui.element("Filter files")
+            ui.move(1, 1)
+        elif verb == "preview-delimiter":
+            wait_for(lambda: Path("/tmp/web-ready").exists(), "table renderer", timeout=15)
+            ui.click_at(890 * SCALE, 735 * SCALE)
+            ui.move(1, 1)
+            ui.element("Semicolon")
         elif verb == "preview-find":
             wait_for(lambda: Path("/tmp/web-ready").exists(), "table renderer", timeout=15)
             # WebKit's accessibility coordinates are relative to the document.

@@ -1,0 +1,4 @@
+title = "Workspace changes"
+actions = ["git", "changes"]
+sheet = true
+note = "The selected file in the filterable sidebar should match the path and the HEAD and working tree comparison."

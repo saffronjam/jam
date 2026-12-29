@@ -62,6 +62,7 @@ exec /bin/cat >/dev/null
             split = state["workspaces"][0]["tabs"][0]["root"]["Split"]
             split["ratio"] = 0.54
             left = split["a"]["Leaf"]
+            state["workspaces"][0]["active_pane"] = split["b"]["Leaf"]
             for pane in state["panes"]:
                 jam("pane", "send", "--pane", pane["id"], "--text", "shell" if pane["id"] == left else "build", "--enter")
         for pane in state["panes"]:

@@ -4,7 +4,7 @@ import WebKit
 
 extension DesignCapture {
   static func waitForPreview(in window: NSWindow) async throws {
-    guard let mode = value("preview"),
+    guard let mode = scene.actions.contains("changes") ? "diff" : value("preview"),
       ["text", "raw", "expanded", "markdown", "html", "csv", "pdf", "diff", "video"].contains(mode)
     else { return }
     let root = (window.attachedSheet ?? window).contentView

@@ -9,11 +9,28 @@ func designReply(_ service: UnsafePointer<CChar>, _ request: UnsafePointer<CChar
 {
   let name = String(cString: service)
   let request = String(cString: request)
-  let object = (try? JSONSerialization.jsonObject(with: Data(request.utf8))) as? [String: Any]
-  let key = object?.keys.first ?? request
+  let payload = try? JSONSerialization.jsonObject(
+    with: Data(request.utf8), options: .fragmentsAllowed)
+  let object = payload as? [String: Any]
+  let key = object?.keys.first ?? (payload as? String) ?? request
   let replies = OfflineReplies.all
-  let value: Any =
-    replies[name + "." + key] ?? replies[name] ?? ["error": "Unavailable in the offline fixture"]
+  let value: Any
+  if let changes = object?["GitChanges"] as? [String: String] {
+    if changes["path"] == nil {
+      value = ["GitChanges": ["settings.swift", "src/editor.swift", "src/window.swift"]]
+    } else {
+      let path = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
+      let settings = try! Data(contentsOf: path.appendingPathComponent("settings.swift"))
+      value = [
+        "GitComparison": [
+          "original": Data("let refreshSeconds = 10\n".utf8).base64EncodedString(),
+          "working": settings.base64EncodedString(),
+        ]
+      ]
+    }
+  } else {
+    value = replies[name + "." + key] ?? replies[name] ?? ["error": "Unavailable in the offline fixture"]
+  }
   guard let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
   return strdup(String(decoding: data, as: UTF8.self))
 }
@@ -139,6 +156,8 @@ private enum OfflineReplies {
     case "recovery":
       s.coordinatorRecovery = CoordinatorRecovery(
         id: "jam", pane: "preview-coordinator", endpoint: "", provider: "claude")
+    case "changes":
+      s.workspaceChanges = WorkspaceChanges(id: "jam", name: "jam")
     case "git":
       s.gitSummaries["worktree"] = GitSummary(added: 142, removed: 28, review: nil)
       s.gitSummaries["jam"] = GitSummary(
@@ -243,11 +262,17 @@ private enum OfflineReplies {
       s.serverAction = ServerAction(endpoint: "", name: "This Mac", kind: kind)
     case "usage": try usage(arg, s)
     case "preview": try preview(arg, s)
-    case "preview-find":
+    case "preview-find", "preview-delimiter":
       try await DesignCapture.waitForPreview(in: window)
       guard let model = s.filePreviews["main"], let finder = model.drawerFinder,
         let web = model.streamView
       else { throw DesignError("Missing table preview") }
+      if parts.first == "preview-delimiter" {
+        _ = try await web.callAsyncJavaScript(
+          "document.getElementById('separator').click(); return true",
+          arguments: [:], in: nil, in: .page)
+        break
+      }
       _ = try await web.callAsyncJavaScript(
         "await load(0, {sort: {column: 0, direction: 1}}); return true",
         arguments: [:], in: nil, in: .page)

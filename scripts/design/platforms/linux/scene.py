@@ -36,11 +36,15 @@ def prepare_project(case):
     for name in ("Guide.md", "index.html", "report.pdf", "latency.csv", "signal.png", "sample.mp4", "settings.swift"):
         shutil.copyfile(FIXTURES / name, PROJECT / name)
     (PROJECT / "sample.bin").write_bytes(b"\x00\x01\x02\x03")
-    if case["id"] == "previews.diff":
+    if case["id"] in ("previews.diff", "workspaces.changes"):
         (PROJECT / "settings.swift").write_text("let refreshSeconds = 10\n")
     run("git", "add", ".", cwd=PROJECT)
     run("git", "-c", "user.name=Demo", "-c", "user.email=demo@example.invalid", "commit", "-qm", "Initial", cwd=PROJECT)
     shutil.copyfile(FIXTURES / "settings.swift", PROJECT / "settings.swift")
+    if case["id"] == "workspaces.changes":
+        (PROJECT / "src").mkdir(exist_ok=True)
+        for file in ("editor.swift", "window.swift"):
+            (PROJECT / "src" / file).write_text("import Foundation\n")
 
 
 def split(a, b, vertical=False, ratio=0.54):
@@ -86,6 +90,8 @@ def prepare_scene(case):
         tree = split(leaf, split(right, bottom, True), ratio=0.55)
     root.update(name="Atlas" if native else "jam", auto_name=False, active_pane=first,
                 branch="main", repository=str(PROJECT / ".git"), main_path=str(PROJECT))
+    if "find" in actions:
+        root["active_pane"] = panes[1]
     root["tabs"] = [dict(id="main", name="Terminal" if native else "Development", root=tree)]
     for i in range(1, int(actions.get("tabs", 0)) + 1):
         root["tabs"].append(dict(id=f"tab-{i}", name=f"Terminal {i}", root=leaf))
