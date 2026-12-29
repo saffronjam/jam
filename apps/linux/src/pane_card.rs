@@ -238,7 +238,8 @@ impl PaneCard {
         let split_right = header_button(&header, "Split right", "view-dual-symbolic");
         let split_down = header_button(&header, "Split down", "view-dual-symbolic");
         split_down.add_css_class("jam-split-down");
-        let close = header_button(&header, "Close terminal", "window-close-symbolic");
+        let close = header_button(&header, "Close terminal", "jam-close-symbolic");
+        close.add_css_class("jam-pane-close");
         close.set_margin_end(12);
         for (button, action) in [
             (&split_right, "split_right"),

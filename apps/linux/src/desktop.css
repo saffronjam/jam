@@ -14,6 +14,7 @@ tooltip { opacity: 0; }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
 .jam-pane-header button image { -gtk-icon-size: 12px; }
 .jam-pane-header button.jam-preview-close { min-width: 22px; min-height: 26px; }
+.jam-pane-header button.jam-pane-close image,
 .jam-pane-header button.jam-preview-close image { -gtk-icon-size: 16px; }
 .jam-pane-header button.jam-preview-zoom {
   min-width: 31px; min-height: 18px; padding: 1px 5px; border-radius: 4px;

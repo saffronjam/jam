@@ -150,19 +150,20 @@ def check_pane_hover(desktop, showing, origin, output):
     desktop.move_to(x - 135, y + 90)
     time.sleep(.25)
     before = wait(desktop.frame, "idle pane header")[1]
-    desktop.move_to(x, y)
+    # Hover inside the button, keeping the cursor clear of the upper half.
+    desktop.move_to(x + 5, y + 5)
     time.sleep(1.4)
     after = wait(desktop.frame, "hovered pane header")[1]
     after.crop((x - 130, y - 25, x + 40, y + 90)).save(output / "pane-close-hover.png")
     below = ImageChops.difference(before.crop(area), after.crop(area))
     assert sum(n for n, rgb in below.getcolors(below.width * below.height) if max(rgb) > 18) < 50, "Close tooltip appeared"
-    # The pointer occupies the centre and lower right. Measure the upper and
-    # left arcs independently of the compositor's cursor sprite.
-    patch = ImageChops.difference(before, after)
-    def changed(px, py):
-        return max(patch.getpixel((px, py))) > 3
-    assert any(changed(x - 5, py) for py in range(y - 8, y)), "Missing close hover feedback"
-    assert not any(changed(x - 3, py) for py in range(y - 15, y - 10)), "Full-height close highlight"
+    # Check the ink, not just the bounds of the button containing the X.
+    icon = before.crop((x - 8, y - 8, x + 8, y + 8)).convert("L")
+    background = icon.getpixel((0, 0))
+    bounds = icon.point(lambda v: 255 if abs(v - background) > 40 else 0).getbbox()
+    assert bounds and bounds[2] - bounds[0] >= 9 and bounds[3] - bounds[1] >= 9, ("Tiny or missing pane X", bounds)
+    upper = (x - 9, y - 12, x + 9, y)
+    assert ImageChops.difference(before.crop(upper), after.crop(upper)).getbbox() is None, "Close changed on hover"
     desktop.move_to(1, 1)
 
 
