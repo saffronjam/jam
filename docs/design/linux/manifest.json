@@ -2390,6 +2390,41 @@
       "source": "fixture",
       "actions": [
         "layout single",
+        "preview csv",
+        "preview-find paris"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check ascending station names, the matched cell and its row number in the preview search field.",
+      "title": "Find in a sorted table",
+      "id": "previews.find",
+      "image": "previews/find.png",
+      "sha256": "626e59b7484569dd1c018655029d14aa99a5f759a973480d02df35b29713d259",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "4829a963a62d914b7ae74f63d228171190150dfb",
+      "driver_revision": "4829a963a62d914b7ae74f63d228171190150dfb"
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
         "preview html"
       ],
       "width": 1200,
