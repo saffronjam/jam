@@ -51,7 +51,7 @@ Right-click a sample workspace or worktree to open its usual context menu. Renam
 To try **Move to Workspace…**, convert one worktree first so another has a destination on the same machine.
 
 Use **+** beside the tabs to add a sample shell. Double-click a tab to rename it inline.
-Switch between the shell and an agent to see the worktree icon follow the active pane. The activity indicator still reflects all agents in that worktree.
+Switch between the shell and an agent to see the workspace icon follow the active pane. Shells show a folder for a top-level workspace or a branch for a worktree. The activity indicator still reflects all agents in that workspace.
 Click the progress bar in a pane header to see the individual steps.
 
 The preview uses in-memory examples. Settings, server operations, usage resets and upgrades have no external effects.

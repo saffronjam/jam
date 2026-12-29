@@ -887,7 +887,7 @@ impl Sidebar {
         self.sync_selection(selected);
     }
 
-    pub(super) fn worktree_symbol(&self, id: &str, provider: Option<&str>) {
+    pub(super) fn workspace_symbol(&self, id: &str, provider: Option<&str>) {
         if let Some(symbol) = self
             .workspace_icons
             .borrow()
@@ -925,16 +925,14 @@ impl Sidebar {
         let indicators = self.indicators.borrow();
         for workspace in &state.workspaces {
             let live = self.connected(jam_client::endpoint::of(&workspace.id));
-            if workspace.linked_checkout {
-                let active = workspace.active_pane.as_deref();
-                let tab = workspace
-                    .tabs
-                    .iter()
-                    .find(|t| active.is_some_and(|id| t.root.contains(id)))
-                    .or_else(|| workspace.tabs.first().filter(|_| workspace.tabs.len() == 1));
-                let provider = tab.and_then(|t| crate::activity::tab_provider(t, state, active));
-                self.worktree_symbol(&workspace.id, provider);
-            }
+            let active = workspace.active_pane.as_deref();
+            let tab = workspace
+                .tabs
+                .iter()
+                .find(|t| active.is_some_and(|id| t.root.contains(id)))
+                .or_else(|| workspace.tabs.first().filter(|_| workspace.tabs.len() == 1));
+            let provider = tab.and_then(|t| crate::activity::tab_provider(t, state, active));
+            self.workspace_symbol(&workspace.id, provider);
             if let Some(indicator) = indicators.get(&workspace.id) {
                 let status = workspace
                     .tabs

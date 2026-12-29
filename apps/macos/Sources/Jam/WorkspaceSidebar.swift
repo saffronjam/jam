@@ -131,10 +131,10 @@ struct WorkspaceSidebar: NSViewRepresentable {
       ]
       return fields.joined(separator: "|")
     }
-    private func worktreeProvider(_ item: Item) -> String? {
-      guard !item.isCoordinator, !item.repositoryGroup, let workspace = item.workspace,
-        workspace.linkedCheckout
-      else { return nil }
+    private func workspaceProvider(_ item: Item) -> String? {
+      guard !item.isCoordinator, !item.repositoryGroup, let workspace = item.workspace else {
+        return nil
+      }
       return store.provider(for: workspace)
     }
     private func rowSignature(for item: Item) -> (String, [String]) {
@@ -150,7 +150,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         String(summary?.added ?? 0), String(summary?.removed ?? 0),
         summary?.review?.displaySignature ?? "",
         parentItem?.key ?? "",
-        iconLoadingLabel(for: item) ?? "", worktreeProvider(item) ?? "",
+        iconLoadingLabel(for: item) ?? "", workspaceProvider(item) ?? "",
         item.machine.flatMap { store.remoteMessages[$0] } ?? "",
         item.machine.flatMap { store.remoteOS($0)?.icon } ?? "",
       ]
@@ -598,7 +598,7 @@ struct WorkspaceSidebar: NSViewRepresentable {
         detail: item.machineLabel,
         image: item.isCoordinator
           ? CoordinatorMark.image
-          : worktreeProvider(item).flatMap(AgentBrand.image)
+          : workspaceProvider(item).flatMap(AgentBrand.image)
             ?? item.machine.flatMap { MachineIcon.image(for: store.remoteOS($0)) })
       cell.nameField.textColor =
         item.workspace == nil ? .secondaryLabelColor : store.theme.foreground

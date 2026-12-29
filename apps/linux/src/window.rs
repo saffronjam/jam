@@ -371,9 +371,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
                 {
                     let provider = crate::activity::tab_provider(tab, &layout, Some(id));
                     crate::tabs::set_symbol(button, provider, true);
-                    if workspace.linked_checkout {
-                        desktop.sidebar.worktree_symbol(&workspace.id, provider);
-                    }
+                    desktop.sidebar.workspace_symbol(&workspace.id, provider);
                 }
             }
         }
