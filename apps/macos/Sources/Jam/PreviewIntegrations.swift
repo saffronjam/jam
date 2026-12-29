@@ -6,6 +6,7 @@ private enum PreviewFeature: String, CaseIterable {
   case text = "Text"
   case images = "Images"
   case markdown = "Formatted Markdown"
+  case pdf = "PDF documents"
   case mermaid = "Mermaid diagrams"
   case mp4 = "MP4 playback"
   case mov = "MOV playback"
@@ -88,11 +89,14 @@ struct PreviewIntegrations: View {
     }
     let markdown = ["preview.html", "preview.css", "preview.js", "markdown-it.min.js"].allSatisfy(
       installed)
+    let pdf = ["pdf.html", "pdf.js", "pdf.css", "pdf.min.js", "pdf-resources.js"].allSatisfy(
+      installed)
     let imageTypes = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
     let movies = AVURLAsset.audiovisualTypes()
     let reasons: [PreviewFeature: String?] = [
       .images: imageTypes.contains("public.png") ? nil : "Image decoder unavailable",
       .markdown: markdown ? nil : "Markdown renderer missing",
+      .pdf: pdf ? nil : "PDF renderer missing",
       .mermaid: markdown && installed("mermaid.min.js") ? nil : "Diagram renderer missing",
       .mp4: movies.contains(.mp4) ? nil : "MP4 playback unavailable",
       .mov: movies.contains(.mov) ? nil : "MOV playback unavailable",

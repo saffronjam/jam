@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src blob: data:; img-src blob: data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF preview</title>
+  <link rel="stylesheet" href="pdf.css">
+  <script defer src="pdf.min.js"></script>
+  <script defer src="pdf.js"></script>
+</head>
+<body>
+  <main aria-label="PDF pages" tabindex="0"><div id="pages"></div></main>
+  <nav aria-label="PDF controls" hidden>
+    <div>
+      <button id="prev" title="Previous page" aria-label="Previous page"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
+      <input id="page" aria-label="Page number" inputmode="numeric" value="1" maxlength="5">
+      <span id="count"></span>
+      <button id="next" title="Next page" aria-label="Next page"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
+    </div>
+    <div>
+      <button id="out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+      <button id="scale" title="Actual size" aria-label="Actual size"></button>
+      <button id="in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10"/></svg></button>
+      <button id="fit" title="Fit width" aria-label="Fit width"><svg viewBox="0 0 16 16"><path d="M1 3v10M15 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2"/></svg></button>
+    </div>
+  </nav>
+  <p role="alert" hidden></p>
+</body>
+</html>

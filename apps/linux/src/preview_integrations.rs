@@ -71,6 +71,7 @@ fn rows(
         "Images",
         "Formatted Markdown",
         "Mermaid diagrams",
+        "PDF documents",
         "MP4 playback",
         "MOV playback",
         "WebM playback",
@@ -127,7 +128,7 @@ pub fn install(group: &adw::PreferencesGroup) {
             let generation = generation.clone();
             let statuses = statuses.clone();
             glib::spawn_future_local(async move {
-                let Ok((result, (md, mermaid))) = gio::spawn_blocking(move || {
+                let Ok((result, (md, mermaid, pdf))) = gio::spawn_blocking(move || {
                     (
                         endpoint::call(&id, Request::Capabilities),
                         crate::markdown::availability(crate::preview_renderer::check(recheck)),
@@ -157,7 +158,7 @@ pub fn install(group: &adw::PreferencesGroup) {
                 for (view, status) in
                     statuses
                         .iter()
-                        .zip([Ok(()), image, md, mermaid, media, media, webm])
+                        .zip([Ok(()), image, md, mermaid, pdf, media, media, webm])
                 {
                     view.show(machine_error.or(status.err()));
                 }

@@ -280,7 +280,7 @@ def verify_state(ui, case):
     if key.startswith("previews."):
         mode = key.split(".")[1]
         marker = {"text": "syntax", "expanded": "syntax", "raw": "syntax", "diff": "web",
-                  "markdown": "web", "html": "web", "video": "video"}.get(mode)
+                  "markdown": "web", "html": "web", "pdf": "web", "video": "video"}.get(mode)
         if marker:
             wait_for(lambda: Path(f"/tmp/{marker}-ready").exists(), f"{mode} renderer", timeout=15)
     if key.startswith("terminals."):

@@ -1924,7 +1924,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck PDF availability in File previews."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3152,6 +3152,7 @@
     "debug.window": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.worktrees": "Show every UI Debug tab, dialog section and the collapsed panel",
     "previews.html": "Check the formatted HTML document and raw source switch",
+    "previews.pdf": "Verify multipage PDF rendering, the table and chart, and the page and zoom controls.",
     "workspaces.close-batch": "Show the aligned multi-machine workspace confirmation"
   }
 }

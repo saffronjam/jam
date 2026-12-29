@@ -66,6 +66,7 @@ enum Document {
 #[derive(Clone)]
 enum Content {
     Unsupported,
+    Pdf(PreviewFile),
     Text {
         source: Arc<str>,
         path: PathBuf,
@@ -98,6 +99,15 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
         return Ok((f.path.clone(), Content::Movie(f)));
     }
     let sample = chunk(pane, &f, 0, f.size.min(8192))?;
+    if ext == "pdf" || sample.starts_with(b"%PDF-") {
+        ensure!(f.size > 0, "This PDF is empty.");
+        ensure!(
+            f.size <= 128 * 1024 * 1024,
+            "PDFs up to 128 MiB can be previewed."
+        );
+        crate::preview_renderer::check(false).map_err(anyhow::Error::msg)?;
+        return Ok((f.path.clone(), Content::Pdf(f)));
+    }
     let mime = crate::preview_image::raster_mime(&sample, &f.path);
     let image = mime.is_some();
     if image {
@@ -556,8 +566,10 @@ impl Drawer {
             .title("File preview")
             .css_classes(["jam-expanded-preview"])
             .build();
-        let expanded = if self.movie.borrow().is_some() {
-            // Keep the live stream and its playback position in the expanded view.
+        let expanded = if self.movie.borrow().is_some()
+            || matches!(self.content.borrow().as_deref(), Some(Content::Pdf(_)))
+        {
+            // Keep the live player or PDF viewer and its position on expansion.
             let Some(page) = &parent else { return };
             page.set_child(None::<&gtk::Widget>);
             self.back.set_visible(false);
@@ -836,6 +848,18 @@ impl Drawer {
                 label.add_css_class("dim-label");
                 label.set_vexpand(true);
                 self.body.append(&label);
+            }
+            Content::Pdf(info) => {
+                self.edit.set_visible(false);
+                let theme = self
+                    .desktop
+                    .upgrade()
+                    .map(|d| d.current_theme())
+                    .unwrap_or_default();
+                let document = crate::markdown::pdf(info, &self.pane, theme)?;
+                document.view.set_vexpand(true);
+                self.body.append(&document.view);
+                self.web.borrow_mut().push(document);
             }
             Content::Movie(info) => {
                 self.edit.set_visible(false);

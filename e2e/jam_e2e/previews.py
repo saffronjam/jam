@@ -21,7 +21,7 @@ def open_file(jam, recipe, remote=False):
     profile, ui = jam.profile, jam.ui
     filename = {
         "text": "./notes.txt", "line": "notes.md:2:4", "markdown": "notes.md", "html": "index.htm",
-        "large": "large.md", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
+        "large": "large.md", "pdf": "pages.PDF", "image": "image.png", "movie": "clip.mp4", "quicktime": "clip.mov",
         "quoted": '"sample notes.txt"', "git_modified": "sample.rs", "git_new": "sample.rs",
     }[recipe]
     if remote:
@@ -64,6 +64,9 @@ def open_file(jam, recipe, remote=False):
             subprocess.run([*git, "-c", "user.name=Jam fixture", "-c", "user.email=fixture@example.test",
                             "-c", "commit.gpgSign=false", "commit", "-m", "Preview base", "--", filename], check=True)
         path.write_text("// working preview marker\n")
+    elif recipe == "pdf":
+        first, second = [Image.new("RGB", (380, 1140), color) for color in ("#fb00fb", "#00fbfb")]
+        first.save(profile.repo / filename, "PDF", save_all=True, append_images=[second])
     elif recipe == "large":
         (profile.repo / filename).write_bytes(b"First page\n" + (b"x" * 100 + b"\n") * 3200 + b"Later source marker\n" + b"other line\n" * 200_000)
     elif recipe == "image":
@@ -255,6 +258,27 @@ def check_html_modes(jam):
         ui.expect("Gallery heading")
 
 
+def check_pdf(jam):
+    ui = jam.ui
+    if not supports_web_sandbox(ui.platform):
+        ui.expect(RENDERER_UNAVAILABLE)
+        return
+
+    preview_pixels(jam, "magenta")
+    ui.click("Next page", "button")
+    preview_pixels(jam, "cyan")
+    ui.click("Expand preview", "button")
+    ui.expect_single_sheet("Close preview")
+    preview_pixels(jam, "cyan")
+    ui.click("Zoom in", "button")
+    ui.click("Fit width")
+    ui.click("Previous page", "button")
+    preview_pixels(jam, "magenta")
+    ui.click("Close preview", "button")
+    ui.element("Expand preview", "button", enabled=True)
+    preview_pixels(jam, "magenta")
+
+
 def check_remote_markdown(jam):
     ui = jam.ui
     ui.expect("Remote heading")
@@ -283,6 +307,7 @@ def check_integrations(ui, expected):
         if needs_fallback:
             expected_rows = {
                 "Text": expected, "Images": expected,
+                "PDF documents": RENDERER_UNAVAILABLE,
                 "Formatted Markdown": RENDERER_UNAVAILABLE, "Mermaid diagrams": RENDERER_UNAVAILABLE,
                 "MP4 playback": expected, "MOV playback": expected,
             }
@@ -303,7 +328,7 @@ def check_integrations(ui, expected):
                     and float(node.get("height", 0)) > 0]
         else:
             rows = [node for node in rows if "showing" in node.get("states", "").lower()]
-        return len(rows) == (7 if ui.platform == "linux" else 6)
+        return len(rows) == (8 if ui.platform == "linux" else 7)
 
     wait(ready, f"all preview integrations report {expected}")
 

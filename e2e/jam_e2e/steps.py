@@ -150,6 +150,10 @@ done
         from .previews import check_html_modes
 
         check_html_modes(jam)
+    elif op == "pdf_preview":
+        from .previews import check_pdf
+
+        check_pdf(jam)
     elif op == "remote_markdown":
         from .previews import check_remote_markdown
 

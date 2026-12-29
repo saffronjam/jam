@@ -1,0 +1,3 @@
+title = "Rendered PDF"
+actions = ["layout single", "preview pdf"]
+note = "Check that the chart, headings and table stay sharp at fit width and page and zoom controls fit the drawer."

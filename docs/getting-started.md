@@ -21,7 +21,7 @@ chmod +x Jam-x86_64.AppImage
 ./Jam-x86_64.AppImage
 ```
 
-The AppImage includes GTK, the offline Markdown and syntax renderers, image and movie decoders, Jam's CLI, and its server.
+The AppImage includes GTK, the offline PDF, Markdown and syntax renderers, image and movie decoders, Jam's CLI, and its server.
 
 For CLI commands, run `./Jam-x86_64.AppImage --cli --help`. On systems without FUSE, launch with `APPIMAGE_EXTRACT_AND_RUN=1 ./Jam-x86_64.AppImage`.
 
@@ -60,5 +60,7 @@ Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` a
 In Raw view, **Show Git changes** opens a read-only side-by-side comparison of HEAD and the working file with syntax highlighting. New files open in a single pane. Split comparisons support text up to 16 MiB per side.
 
 Images open fitted to the preview. Choose **100%** to inspect individual pixels and drag to pan. On Linux, **Fit** also enlarges small images. SVG files open in **Preview**. Choose **Raw** to read the SVG source. Line links and SVG files over 2 MiB open in Raw view.
+
+PDFs open at page width. Scroll continuously, use the arrows or enter a page number, and select text to copy it. The percentage button resets zoom to 100%. **Fit width** follows the pane as you resize it. Expanding keeps your place. Jam previews unencrypted PDFs up to 128 MiB and 5,000 pages.
 
 Animated GIFs play while visible. MP4 and MOV files use native playback controls and keep their playback position when expanded. Linux also supports WebM recordings. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.

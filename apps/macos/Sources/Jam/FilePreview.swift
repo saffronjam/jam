@@ -1,6 +1,7 @@
 import AppKit
 import ImageIO
 import SwiftUI
+import WebKit
 
 struct PreviewFailure: LocalizedError {
   let message: String
@@ -73,6 +74,13 @@ struct PreviewReader {
       return .movie(PreviewMovie(reader: self, file: file, quickTime: ext == "mov"))
     }
     let sample = try bytes(file, offset: 0, count: min(max(file.size, 1), 8192))
+    if ext == "pdf" || sample.starts(with: "%PDF-".utf8) {
+      guard file.size > 0 else { throw PreviewFailure("This PDF is empty.") }
+      guard file.size <= 128 * 1024 * 1024 else {
+        throw PreviewFailure("PDFs up to 128 MiB can be previewed.")
+      }
+      return .pdf(file)
+    }
     let sourceType =
       CGImageSourceCreateWithData(sample as CFData, nil).flatMap { CGImageSourceGetType($0) }
       as String?
@@ -184,6 +192,7 @@ struct PreviewPage {
 enum PreviewContent {
   case unsupported
   case image(PreviewImage)
+  case pdf(PreviewInfo)
   case text(PreviewPage)
   case movie(PreviewMovie)
 }
@@ -200,6 +209,7 @@ final class FilePreview: ObservableObject, Identifiable {
   @Published var busy = false
   var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?
+  var pdfView: WKWebView?
   var imageOrigin: NSPoint = .zero
   @Published var drawerActualSize = false
   @Published var drawerLinks: [FilePreview] = []
@@ -255,6 +265,7 @@ final class FilePreview: ObservableObject, Identifiable {
             self.gitProbe = nil
             self.drawerPages = []
             self.drawerScroll = nil
+            self.pdfView = nil
             self.content = content
           }
           self.busy = false

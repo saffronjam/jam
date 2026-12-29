@@ -5,6 +5,7 @@ use futures_channel::mpsc;
 use futures_util::StreamExt;
 use glib::translate::{FromGlib, ToGlibPtr, from_glib_full, from_glib_none};
 use gtk::{gio, glib, prelude::*};
+use jam_core::file_preview::PreviewFile;
 use libloading::Library;
 use std::{
     cell::{Cell, RefCell},
@@ -140,7 +141,7 @@ pub(super) fn assets() -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn availability(renderer: Status) -> (Status, Status) {
+pub fn availability(renderer: Status) -> (Status, Status, Status) {
     let dir = assets().ok();
     let installed = |name| dir.as_ref().is_some_and(|p| p.join(name).is_file());
     let markdown = if [
@@ -161,7 +162,21 @@ pub fn availability(renderer: Status) -> (Status, Status) {
             .then_some(())
             .ok_or("Diagram renderer missing")
     });
-    (markdown, mermaid)
+    let pdf = if [
+        "pdf.html",
+        "pdf.js",
+        "pdf.css",
+        "pdf.min.js",
+        "pdf-resources.js",
+    ]
+    .into_iter()
+    .all(installed)
+    {
+        renderer
+    } else {
+        Err("PDF renderer missing")
+    };
+    (markdown, mermaid, pdf)
 }
 
 type Requests = RefCell<mpsc::Sender<glib::Object>>;
@@ -183,22 +198,23 @@ fn fail(request: &glib::Object, message: &str) {
         unsafe { (kit.finish_error)(request.as_ptr().cast(), err.to_glib_none().0) };
     }
 }
-fn image_context(
+fn document_context(
     kit: &'static WebKit,
-    path: &Path,
+    path: Option<&Path>,
     pane: &str,
     closed: Arc<AtomicBool>,
 ) -> Result<glib::Object> {
-    let directory = path
-        .parent()
-        .context("Missing document directory")?
-        .to_owned();
-    let pane = pane.to_owned();
     let context = unsafe { from_glib_full::<_, glib::Object>((kit.context)()) };
     if let Some(appdir) = crate::bundled_prefix() {
         let path = CString::new(appdir.as_os_str().as_encoded_bytes())?;
         unsafe { (kit.sandbox_path)(context.as_ptr().cast(), path.as_ptr(), 1) };
     }
+    let Some(path) = path else { return Ok(context) };
+    let directory = path
+        .parent()
+        .context("Missing document directory")?
+        .to_owned();
+    let pane = pane.to_owned();
     let (send, receive) = mpsc::channel::<glib::Object>(24);
     let queue = Box::into_raw(Box::new(RefCell::new(send)));
     unsafe {
@@ -317,6 +333,7 @@ pub struct Document {
     ready: Rc<Cell<bool>>,
     theme: Rc<Cell<crate::theme::Theme>>,
     markdown: bool,
+    diff: bool,
     dark: Cell<bool>,
     script: Rc<str>,
     rendered: Rendered,
@@ -353,7 +370,7 @@ impl Document {
         {
             let dark = adw::StyleManager::default().is_dark();
             let scheme_changed = self.dark.replace(dark) != dark;
-            evaluate(kit, &self.web, &appearance(&self.web, theme, self.markdown));
+            evaluate(kit, &self.web, &appearance(&self.web, theme, self.diff));
             if scheme_changed && self.markdown {
                 render(kit, &self.web, &self.script, self.rendered.clone());
             }
@@ -394,7 +411,7 @@ fn render(kit: &WebKit, web: &gtk::Widget, script: &str, rendered: Rendered) {
     }
 }
 
-fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, markdown: bool) -> String {
+fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, diff: bool) -> String {
     let dark = adw::StyleManager::default().is_dark();
     let palette = theme.palette(dark);
     #[allow(deprecated)]
@@ -403,7 +420,7 @@ fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, markdown: bool) -> 
         .lookup_color("jam_bg")
         .map(|rgba| rgba.to_string())
         .unwrap_or_else(|| format!("#{:06x}", palette.surface));
-    if markdown {
+    if !diff {
         format!(
             "document.body.style.color='#{:06x}';document.body.style.backgroundColor='{background}';document.body.style.setProperty('--jam-link','#{:06x}');document.documentElement.style.colorScheme='{}';",
             palette.foreground,
@@ -424,7 +441,7 @@ pub fn view(source: &str, path: &Path, pane: &str, theme: crate::theme::Theme) -
         serde_json::to_string(source)?,
         serde_json::to_string(path)?
     );
-    page(path, pane, "preview.html", script, theme)
+    page(path, pane, "preview.html", script, theme, None)
 }
 
 pub fn comparison(
@@ -441,12 +458,84 @@ pub fn comparison(
         serde_json::to_string(working)?,
         serde_json::to_string(crate::source::language(path))?
     );
-    page(path, pane, "diff.html", script, theme)
+    page(path, pane, "diff.html", script, theme, None)
+}
+
+pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
+    let path = info.path.clone();
+    let script = format!("renderPdf({}, {})", info.size, crate::preview::CHUNK);
+    page(&path, pane, "pdf.html", script, theme, Some(info))
+}
+
+// Only an offset crosses the bridge. The pane, resolved path and version
+// stay bound to the file the user opened, even when it lives on another host.
+fn pdf_reader(
+    kit: &'static WebKit,
+    web: &gtk::Widget,
+    pane: String,
+    info: PreviewFile,
+    closed: Arc<AtomicBool>,
+) -> Result<()> {
+    type RegisterMessage =
+        unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char) -> glib::ffi::gboolean;
+    type Offset = unsafe extern "C" fn(*mut c_void) -> i32;
+    let manager = web.property::<glib::Object>("user-content-manager");
+    let offset = unsafe {
+        let register = kit._library.get::<RegisterMessage>(
+            b"webkit_user_content_manager_register_script_message_handler\0",
+        )?;
+        if register(
+            manager.as_ptr().cast(),
+            c"pdfRead".as_ptr(),
+            std::ptr::null(),
+        ) == 0
+        {
+            bail!("Cannot start the PDF reader.");
+        }
+        *kit._library.get::<Offset>(b"jsc_value_to_int32\0")?
+    };
+    let (send, receive) = mpsc::channel::<u64>(8);
+    let send = RefCell::new(send);
+    let view = web.downgrade();
+    let size = info.size;
+    manager.connect_local("script-message-received::pdfRead", false, move |args| {
+        let value = args[1].get::<glib::Object>().ok()?;
+        let start = unsafe { offset(value.as_ptr().cast()) } as u64;
+        if (start >= size || send.borrow_mut().try_send(start).is_err())
+            && let Some(view) = view.upgrade()
+        {
+            evaluate(kit, &view, &format!("pdfChunk({start},null)"));
+        }
+        None
+    });
+    let view = web.downgrade();
+    glib::spawn_future_local(receive.for_each_concurrent(2, move |start| {
+        let (pane, info, view, closed) = (pane.clone(), info.clone(), view.clone(), closed.clone());
+        async move {
+            if closed.load(Ordering::Relaxed) {
+                return;
+            }
+            let data = gio::spawn_blocking(move || {
+                let length = crate::preview::CHUNK.min(info.size - start);
+                crate::preview::chunk(&pane, &info, start, length)
+                    .map(|bytes| glib::base64_encode(&bytes))
+            })
+            .await;
+            if let Some(web) = view.upgrade() {
+                let encoded = match data {
+                    Ok(Ok(value)) => format!("'{value}'"),
+                    _ => "null".into(),
+                };
+                evaluate(kit, &web, &format!("pdfChunk({start},{encoded})"));
+            }
+        }
+    }));
+    Ok(())
 }
 
 fn web_view(
     kit: &'static WebKit,
-    path: &Path,
+    path: Option<&Path>,
     pane: &str,
     closed: Arc<AtomicBool>,
 ) -> Result<gtk::Widget> {
@@ -459,7 +548,7 @@ fn web_view(
     };
     glib::Object::builder_with_type(ty)
         .property("network-session", session)
-        .property("web-context", image_context(kit, path, pane, closed)?)
+        .property("web-context", document_context(kit, path, pane, closed)?)
         .build()
         .downcast::<gtk::Widget>()
         .map_err(|_| anyhow::anyhow!("Invalid WebKitGTK widget"))
@@ -469,7 +558,7 @@ fn web_view(
 // contacting the daemon. A failed sandbox launch can abort the calling process.
 pub(super) fn probe() -> Result<()> {
     let kit = WebKit::get()?;
-    let web = web_view(kit, Path::new("/probe"), "", Arc::default())?;
+    let web = web_view(kit, Some(Path::new("/probe")), "", Arc::default())?;
     let (send, receive) = futures_channel::oneshot::channel();
     let reply = RefCell::new(Some(send));
     let done: Rendered = Rc::new(move |result| {
@@ -502,10 +591,13 @@ fn page(
     resource: &str,
     script: String,
     theme: crate::theme::Theme,
+    pdf: Option<PreviewFile>,
 ) -> Result<Document> {
     let status = preview_renderer::current();
     if resource == "preview.html" {
         availability(status).0
+    } else if pdf.is_some() {
+        availability(status).2
     } else {
         status
     }
@@ -519,7 +611,11 @@ fn page(
     let markdown = resource == "preview.html";
     let theme = Rc::new(Cell::new(theme));
     let closed = Arc::new(AtomicBool::new(false));
-    let widget = web_view(kit, path, pane, closed.clone())?;
+    let diff = resource == "diff.html";
+    let widget = web_view(kit, pdf.is_none().then_some(path), pane, closed.clone())?;
+    if let Some(info) = pdf {
+        pdf_reader(kit, &widget, pane.to_owned(), info, closed.clone())?;
+    }
     let loaded = Rc::new(Cell::new(false));
     let flag = loaded.clone();
     let colors = theme.clone();
@@ -579,7 +675,7 @@ fn page(
                 glib::EnumValue::from_value(&args[1]).is_some_and(|(_, v)| v.nick() == "finished");
             if finished && !flag.replace(true) {
                 let web = args[0].get::<gtk::Widget>().unwrap();
-                evaluate(kit, &web, &appearance(&web, colors.get(), markdown));
+                evaluate(kit, &web, &appearance(&web, colors.get(), diff));
                 render(kit, &web, &script, rendered.clone());
             }
             None
@@ -643,6 +739,7 @@ fn page(
         ready,
         theme,
         markdown,
+        diff,
         script,
         rendered,
         dark: Cell::new(adw::StyleManager::default().is_dark()),

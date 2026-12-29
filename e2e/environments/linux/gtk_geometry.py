@@ -86,6 +86,13 @@ def element_position(element):
     x, y = component.getPosition(pyatspi.XY_WINDOW)
     window = element
     while window.parent and window.parent.getRole() != pyatspi.ROLE_APPLICATION:
+        # WebKit reports child positions relative to its embedded document.
+        if window.getRole() == pyatspi.ROLE_DOCUMENT_WEB:
+            host = window.parent
+            while host.parent and host.get_process_id() == window.get_process_id():
+                host = host.parent
+            hx, hy = host.queryComponent().getPosition(pyatspi.XY_WINDOW)
+            x, y = x + hx, y + hy
         # GtkMenuButton can expose its GtkPopover as a panel. Its children
         # use the same popup-local coordinate system as a context menu.
         if window.getRole() in (pyatspi.ROLE_MENU, pyatspi.ROLE_PANEL):
@@ -98,7 +105,9 @@ def element_position(element):
                 origin = window_origin(element.get_process_id(), "", popup_size=popup.getSize())
                 return x - px + origin["x"], y - py + origin["y"]
         window = window.parent
-    origin = window_origin(element.get_process_id(), window.name)
+    # WebKit buttons live in the web process. KWin knows only the GTK
+    # window that contains the embedded accessibility tree.
+    origin = window_origin(window.get_process_id(), window.name)
     return x + origin["x"], y + origin["y"]
 
 

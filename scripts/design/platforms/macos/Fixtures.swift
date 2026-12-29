@@ -271,8 +271,9 @@ private enum OfflineReplies {
     let directory = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
     let file =
       [
-        "markdown": "Guide.md", "raw": "Guide.md", "html": "index.html", "image": "signal.png",
-        "actual-size": "signal.png", "video": "sample.mp4", "unsupported": "sample.bin", "error": "missing.swift",
+        "markdown": "Guide.md", "raw": "Guide.md", "html": "index.html", "pdf": "report.pdf",
+        "image": "signal.png", "actual-size": "signal.png", "video": "sample.mp4",
+        "unsupported": "sample.bin", "error": "missing.swift",
       ][mode] ?? "settings.swift"
     let data =
       ["unsupported", "error"].contains(mode)
@@ -308,7 +309,7 @@ private enum OfflineReplies {
       s.capabilitiesByEndpoint["", default: []].insert("file_preview")
     case "unsupported":
       model.content = try reader.load(model.location, file: info)
-    case "image", "actual-size", "video", "text", "raw", "markdown", "html", "diff", "expanded":
+    case "image", "actual-size", "video", "text", "raw", "markdown", "html", "pdf", "diff", "expanded":
       model.content = try reader.load(model.location, file: info)
       model.drawerActualSize = mode == "actual-size"
       model.documentMode = ["markdown", "html"].contains(mode) ? .formatted : .raw

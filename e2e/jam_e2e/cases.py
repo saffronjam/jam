@@ -2901,6 +2901,13 @@ for number, recipe in ((6, "movie"), (7, "quicktime")):
         ("enabled", "Expand preview", "button"),
     )
 case(
+    "PREVIEW-014",
+    "PDF pages render and keep their position across expansion and zoom",
+    ("open_file_preview", "pdf"),
+    ("pdf_preview",),
+    ("click", "Close preview", "button"),
+)
+case(
     "PREVIEW-013", "A published pane link can be renamed, copied and removed from its header",
     ("clipboard", "Before copying the pane link"),
     ("publish_preview_link", "Docs", "http://localhost:9000/manual"),
@@ -2935,7 +2942,7 @@ case(
     ("settings", "Integrations"),
     ("visible", "File previews"),
     *(("visible", label) for label in
-      ("Text", "Images", "Formatted Markdown", "Mermaid diagrams", "MP4 playback", "MOV playback")),
+      ("Text", "Images", "Formatted Markdown", "Mermaid diagrams", "PDF documents", "MP4 playback", "MOV playback")),
     ("preview_integrations", "Available"),
     ("click", "Check again", "button"),
     ("preview_integrations", "Available"),
