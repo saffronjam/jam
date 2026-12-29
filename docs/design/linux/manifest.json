@@ -2254,6 +2254,40 @@
       "source": "fixture",
       "actions": [
         "layout single",
+        "preview csv"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check column alignment, the quoted station name, row numbers and the delimiter and paging controls.",
+      "title": "Formatted CSV",
+      "id": "previews.csv",
+      "image": "previews/csv.png",
+      "sha256": "62880a478fe8a4e3d802afc21677464dee03c617c51ed7273acfda86a869e7e5",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "7c3a22b2d3bdd7f52df0236622bcd66c988225f5",
+      "driver_revision": "7c3a22b2d3bdd7f52df0236622bcd66c988225f5"
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
         "preview diff"
       ],
       "width": 1200,
