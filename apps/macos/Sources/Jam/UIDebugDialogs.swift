@@ -280,7 +280,6 @@ struct UIDebugSheet: View {
     case .addMachine, .editMachine:
       TextField("Name", text: $input)
       TextField("SSH destination", text: $destination).disabled(dialog == .editMachine)
-      Text("Jam connects using your SSH configuration and agent.").foregroundStyle(.secondary)
       Button("Continue") { debug.dialog = .inspect }
     case .inspect:
       Text(destination)

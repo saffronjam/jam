@@ -635,7 +635,6 @@ impl Scene {
                         ""
                     },
                 );
-                line("Jam connects using your SSH configuration and agent.");
                 next = Inspect;
                 if edit {
                     ("Edit Machine", "Save")

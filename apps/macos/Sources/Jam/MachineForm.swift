@@ -216,7 +216,6 @@ struct RemoteForm: View {
           Text(destination).textSelection(.enabled).accessibilityLabel("SSH destination")
         } else {
           TextField("SSH destination, e.g. dev@dev-server", text: $destination)
-          Text("Uses your SSH configuration and agent.").font(.caption).foregroundStyle(.secondary)
         }
       }
       if !error.isEmpty { ErrorNotice(message: error) }
