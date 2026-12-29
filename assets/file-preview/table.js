@@ -3,7 +3,11 @@
 const main = document.querySelector("main");
 const nav = document.querySelector("nav");
 const statusLine = document.querySelector("[role=status]");
-const select = document.querySelector("select");
+const delimiter = document.getElementById("delimiter");
+const select = document.getElementById("separator");
+const choices = document.getElementById("choices");
+const options = [...choices.children];
+const rangeLabel = document.getElementById("range");
 const previous = document.getElementById("prev");
 const cancelSort = document.getElementById("cancel");
 const next = document.getElementById("next");
@@ -48,6 +52,48 @@ function showRows(rows, start, header) {
   main.scrollTop = 0;
 }
 
+function installDelimiterMenu() {
+  function show(open) {
+    choices.hidden = !open;
+    select.setAttribute("aria-expanded", String(open));
+    if (open) choices.querySelector('[aria-checked=true]')?.focus();
+  }
+  select.onclick = () => show(choices.hidden);
+  for (const option of options) {
+    option.onclick = () => {
+      show(false);
+      select.focus();
+      if (option.value !== current.separator) load(0, {separator: option.value});
+    };
+  }
+  delimiter.onkeydown = event => {
+    const index = options.indexOf(document.activeElement);
+    const count = options.length;
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown":
+        if (choices.hidden) show(true);
+        else options[(index + (event.key === "ArrowUp" ? -1 : 1) + count) % count].focus();
+        break;
+      case "Escape":
+        if (choices.hidden) return;
+        show(false);
+        select.focus();
+        break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("pointerdown", event => {
+    if (!delimiter.contains(event.target)) show(false);
+  });
+  delimiter.onfocusout = event => {
+    if (event.relatedTarget && !delimiter.contains(event.relatedTarget)) show(false);
+  };
+  window.addEventListener("blur", () => show(false));
+}
+
 function busy(value) {
   previous.disabled = value || page === 0;
   next.disabled = value || !pages[page + 1];
@@ -70,23 +116,29 @@ function display(i, data) {
   current = data;
   page = i;
   remember(page, data);
-  select.value = data.separator;
+  for (const option of options) {
+    const checked = option.value === data.separator;
+    option.setAttribute("aria-checked", String(checked));
+    if (checked) {
+      select.firstElementChild.textContent = option.textContent;
+      select.setAttribute("aria-label", "Delimiter, " + option.textContent);
+    }
+  }
   const first = pages[page].number;
   const last = first + data.count - 1;
   if (!page) header = data.rows[0];
   showRows(page ? data.rows : data.rows.slice(1), page ? first : 2, header);
-  nav.querySelector("span").textContent = first === last ? "Row " + first : "Rows " + first + "–" + last;
+  rangeLabel.textContent = first === last ? "Row " + first : "Rows " + first + "–" + last;
 }
 
 async function load(i, options = {}) {
   if (pending) return;
   busy(true);
   statusLine.hidden = true;
-  const label = nav.querySelector("span");
-  const original = label.textContent;
+  const original = rangeLabel.textContent;
   try {
     const data = await request({...pages[i], ...options});
-    if (data.cancelled) { label.textContent = original; return; }
+    if (data.cancelled) { rangeLabel.textContent = original; return; }
     if ("sort" in options || options.separator) {
       pages.length = 1;
       sort = options.sort?.direction ? options.sort : null;
@@ -95,12 +147,12 @@ async function load(i, options = {}) {
     if (!data.count) throw Error("This table is empty.");
     display(i, data);
   } catch (error) {
-    label.textContent = original;
+    rangeLabel.textContent = original;
     statusLine.hidden = false;
     statusLine.textContent = error.message;
   } finally {
     cancelSort.hidden = true;
-    select.hidden = false;
+    delimiter.hidden = false;
     busy(false);
   }
 }
@@ -126,9 +178,9 @@ async function renderTable(size, chunkSize, format) {
   };
   worker.onmessage = ({data}) => {
     if ("percent" in data) {
-      nav.querySelector("span").textContent = data.percent < 100 ? "Sorting " + data.percent + "%" : "Sorting…";
+      rangeLabel.textContent = data.percent < 100 ? "Sorting " + data.percent + "%" : "Sorting…";
       cancelSort.hidden = data.percent === 100;
-      select.hidden = !cancelSort.hidden;
+      delimiter.hidden = !cancelSort.hidden;
       return;
     }
     if ("offset" in data) {
@@ -142,7 +194,7 @@ async function renderTable(size, chunkSize, format) {
   cancelSort.onclick = () => worker.postMessage({cancel: true});
   next.onclick = () => load(page + 1);
   previous.onclick = () => load(page - 1);
-  select.onchange = () => load(0, {separator: select.value});
+  installDelimiterMenu();
   main.onclick = event => toggleSort(event.target.closest("th[scope=col]"));
   main.onkeydown = event => {
     if (event.key === "Enter" || event.key === " ") {

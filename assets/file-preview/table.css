@@ -1,5 +1,5 @@
 :root { color-scheme: light dark; font: 13px system-ui, sans-serif; }
-[hidden] { display: none; }
+[hidden] { display: none !important; }
 body {
   margin: 0; height: 100vh; display: flex; flex-direction: column;
   --line: color-mix(in srgb, currentColor 12%, transparent);
@@ -32,13 +32,13 @@ nav {
   user-select: none; -webkit-user-select: none;
 }
 nav div { display: flex; align-items: center; gap: 5px; }
-button, select {
+button {
   color: inherit; background: transparent; border: 0; border-radius: 5px;
   font: inherit; height: 22px; min-width: 22px; padding: 0 4px;
 }
 button { display: grid; place-items: center; }
 button:disabled { opacity: .3; }
-button:enabled:hover, select { background-color: var(--fill); }
+button:enabled:hover { background-color: var(--fill); }
 button:enabled:active { background-color: var(--line); }
 button svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 th[scope=col] { cursor: pointer; user-select: none; -webkit-user-select: none; }
@@ -48,3 +48,27 @@ th[aria-sort=descending]::after { content: " ↓"; }
 td.found, th.found { background: #e6a92166; box-shadow: inset 0 0 0 1px #e6a921; }
 main[aria-busy=true] th { cursor: progress; }
 [role=status] { position: sticky; bottom: 0; left: 0; background-color: var(--jam-surface, Canvas); }
+
+#delimiter { position: relative; }
+#separator {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 90px; padding: 0 6px 0 9px; background: var(--fill);
+}
+#separator:is(:hover, [aria-expanded=true]) { background: var(--line); }
+#separator svg { color: var(--muted); }
+#choices {
+  position: absolute; z-index: 2; left: 0; bottom: calc(100% + 6px);
+  padding: 4px; min-width: 120px; max-height: calc(100vh - 60px); overflow: auto;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 5%, var(--jam-surface, Canvas));
+  box-shadow: 0 6px 18px #0004;
+}
+#choices button {
+  display: flex; align-items: center; width: 100%; padding: 0 9px; height: 26px; gap: 5px;
+}
+#choices button::before { content: ""; width: 13px; }
+#choices [aria-checked=true]::before { content: "✓"; font-weight: 600; }
+#choices button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--jam-link, currentColor) 32%, var(--fill));
+}
+#delimiter button { outline: none; }

@@ -16,14 +16,21 @@
     <p role="status" hidden></p>
   </main>
   <nav aria-label="Table controls" hidden>
-    <select aria-label="Delimiter" title="Delimiter">
-      <option value=",">Comma</option><option value=";">Semicolon</option>
-      <option value="&#9;">Tab</option><option value="|">Pipe</option>
-    </select>
+    <div id="delimiter">
+      <button id="separator" aria-haspopup="menu" aria-controls="choices" aria-expanded="false" title="Delimiter">
+        <span></span><svg viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
+      </button>
+      <section id="choices" role="menu" aria-label="Delimiter" hidden>
+        <button role="menuitemradio" tabindex="-1" value=",">Comma</button>
+        <button role="menuitemradio" tabindex="-1" value=";">Semicolon</button>
+        <button role="menuitemradio" tabindex="-1" value="&#9;">Tab</button>
+        <button role="menuitemradio" tabindex="-1" value="|">Pipe</button>
+      </section>
+    </div>
     <button id="cancel" hidden>Cancel sort</button>
     <div>
       <button id="prev" title="Previous rows" aria-label="Previous rows"><svg viewBox="0 0 16 16"><path d="M10 4 6 8l4 4"/></svg></button>
-      <span aria-live="polite"></span>
+      <span id="range" aria-live="polite"></span>
       <button id="next" title="Next rows" aria-label="Next rows"><svg viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></svg></button>
     </div>
   </nav>

@@ -95,10 +95,12 @@ struct PreviewStreamView: NSViewRepresentable {
           """
           document.body.style.color = ink;
           document.body.style.setProperty('--jam-surface', surface);
+          document.body.style.setProperty('--jam-link', accent);
           document.documentElement.style.colorScheme = mode;
           """,
           arguments: [
             "ink": ink ?? "", "surface": WorkspaceTint.hex(theme.background) ?? "Canvas",
+            "accent": WorkspaceTint.hex(theme.accent) ?? "currentColor",
             "mode": dark ? "dark" : "light",
           ], in: nil, in: .page)
       }
