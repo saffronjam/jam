@@ -5072,6 +5072,12 @@ extension TerminalSwitchTests {
       let player = movie.player
       try wait("AVFoundation loads " + ext) { player.currentItem?.status != .unknown }
       assert(player.currentItem?.status == .readyToPlay, movie.error ?? "Movie is not ready")
+      guard let controls = child(AVPlayerView.self, in: window.contentView) else {
+        throw PreviewFailure("Movie controls missing")
+      }
+      assert(controls.speeds.map(\.rate) == [0.25, 0.5, 1, 2])
+      controls.selectSpeed(controls.speeds[1])
+      assert(player.defaultRate == 0.5 && player.rate == 0)
       var sought = false
       player.seek(
         to: CMTime(seconds: 0.8, preferredTimescale: 600), toleranceBefore: .zero,
@@ -5086,7 +5092,9 @@ extension TerminalSwitchTests {
       }
       assert(abs(player.currentTime().seconds - 0.8) < 0.1)
       player.play()
-      try wait("expanded movie plays past seek") { player.currentTime().seconds > 1.0 }
+      try wait("expanded movie plays past seek at the chosen speed") {
+        player.rate == 0.5 && player.currentTime().seconds > 1.0
+      }
       store.expandedPreview = nil
       try wait("player returns to drawer") {
         window.attachedSheet == nil

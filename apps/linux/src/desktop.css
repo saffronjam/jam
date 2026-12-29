@@ -431,6 +431,15 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop .jam-pane-header button.flat { color: alpha(@window_fg_color, .66); }
 .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
 .jam-desktop .jam-video { background: black; }
+.jam-transport { background: alpha(black, .65); border-radius: 8px; color: white; }
+.jam-transport mediacontrols { background: transparent; }
+.jam-playback-speed > button {
+  min-width: 42px; min-height: 28px; padding: 0 3px; margin-right: 3px;
+  background: transparent; box-shadow: none; color: white;
+  font: 600 12px sans-serif; font-variant-numeric: tabular-nums;
+}
+.jam-playback-speed > button label { transition: opacity 100ms ease-out; }
+.jam-playback-speed > button:active label { opacity: .6; transition-duration: 40ms; }
 .jam-preview-modes { background: alpha(@window_fg_color, .08); border-radius: 5px; }
 .jam-preview-modes button {
   min-width: 62px; min-height: 20px; padding: 0 6px; border-radius: 5px;

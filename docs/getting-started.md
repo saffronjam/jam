@@ -71,4 +71,4 @@ Images open fitted to the preview. Choose **100%** to inspect individual pixels 
 
 PDFs open at page width. Scroll continuously, use the arrows or enter a page number, and select text to copy it. The percentage button resets zoom to 100%. **Fit width** follows the pane as you resize it. The drawer and expanded view keep your place and remember their own zoom settings. Jam previews unencrypted PDFs up to 128 MiB and 5,000 pages.
 
-Animated GIFs play while visible. MP4 and MOV files use native playback controls and keep their playback position when expanded. Linux also supports WebM recordings. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.
+Animated GIFs play while visible. MP4 and MOV previews support 0.25×, 0.5×, 1× and 2× playback. Linux also supports WebM recordings. Expanding a video keeps its position and speed. Jam reads the requested ranges from the machine that owns the pane. **Settings → Integrations** shows which file previews are available for each machine.

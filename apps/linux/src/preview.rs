@@ -924,6 +924,7 @@ impl Drawer {
                     info,
                     self.cancel.borrow().clone(),
                 )?;
+                let speed = registration.speed_button(&stream);
                 self.movie.replace(Some(registration));
                 let picture = gtk::Picture::for_paintable(&stream);
                 picture.set_vexpand(true);
@@ -962,6 +963,11 @@ impl Drawer {
                             #[weak]
                             picture,
                             move || {
+                                // Moving the player into the sheet can unmap it
+                                // until the dialog's first frame.
+                                if picture.ancestor(adw::Dialog::static_type()).is_some() {
+                                    return;
+                                }
                                 // A collapsed drag source is temporarily unmapped
                                 // while its split remains in the active tab.
                                 let in_active_split = picture
@@ -988,11 +994,17 @@ impl Drawer {
                     .sync_create()
                     .build();
                 let controls = gtk::MediaControls::new(Some(&stream));
-                controls.set_valign(gtk::Align::End);
-                controls.set_margin_start(8);
-                controls.set_margin_end(8);
-                controls.set_margin_bottom(8);
-                movie.add_overlay(&controls);
+                controls.set_hexpand(true);
+                let transport = gtk::Box::builder()
+                    .valign(gtk::Align::End)
+                    .margin_start(8)
+                    .margin_end(8)
+                    .margin_bottom(8)
+                    .css_classes(["jam-transport"])
+                    .build();
+                transport.append(&controls);
+                transport.append(&speed);
+                movie.add_overlay(&transport);
                 // Place the transport at the picture's edge, including when letterboxed.
                 let frame = gtk::AspectFrame::builder()
                     .child(&movie)
