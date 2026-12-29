@@ -33,7 +33,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -118,7 +118,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -147,7 +147,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -176,7 +176,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -235,7 +235,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -267,7 +267,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -323,7 +323,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -351,7 +351,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the stopped session name and the manual resume command.\nCheck the session title and that a missing conversation ID leaves a usable manual resume command.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Verify the stopped session name and the manual resume command.\nCheck the session title and that a missing conversation ID leaves a usable manual resume command.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -408,7 +408,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
     },
     {
       "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
@@ -3136,7 +3136,7 @@
     }
   ],
   "pending": {
-    "agents.progress-hover": "Check the task progress track under the pointer",
+    "agents.progress-hover": "Check the task progress track under the pointer\nCheck the active agent icon on the top-level workspace.",
     "debug.collapsed": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel",
     "debug.dialogs-agents": "Show every UI Debug tab, dialog section and the collapsed panel",

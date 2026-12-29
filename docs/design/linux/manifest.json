@@ -24,7 +24,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.blocked",
       "image": "agents/blocked.png",
-      "sha256": "b1b7d5e8de6a0c038af942cdfcc24acc21460a095678c3af85fb6fb060d35696",
+      "sha256": "f48b3fe1c95afe5d89f6cd5189a2a6bb3102a8b780529d7c5808ecbdcd7bc0ef",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -37,8 +37,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -124,7 +124,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.done",
       "image": "agents/done.png",
-      "sha256": "08d06a26de0b9bc282f0aa092a1f34f44121a1bcf5dedcc262836ec7d886eeea",
+      "sha256": "a2cef187efa966f8d1e45290b3e03bd7f15df5de2b04513b7c2ebd300c8f4200",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -137,8 +137,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -158,7 +158,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.error",
       "image": "agents/error.png",
-      "sha256": "6fc6a4d97f3db00ba0a9dd186a9a06f62f85431f40a6b2dd56b9e61528b1fdd6",
+      "sha256": "07bfdba1a4a5b3edf9d371523e251dfeb3666cb052b2e1002d5a4e82d83acac5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -171,8 +171,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -192,7 +192,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.idle",
       "image": "agents/idle.png",
-      "sha256": "3243fbe87c9537f077b9f05364537801e4858c4eb84252b65ac94fe49195f2fa",
+      "sha256": "140edfb1b7dc3ad8e2e41f551079a1374197ce16833587a13ae44ad0874442b0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -205,8 +205,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -261,7 +261,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress",
       "image": "agents/progress.png",
-      "sha256": "47e2bbdac770ad5963810234dec25be7e7837190c98d6ff153fd77b40cf68524",
+      "sha256": "cbbdd0042da30eb3fb9b351701a59cbd211e021aa3ee9451ace6e05de66edc4e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -274,8 +274,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -298,7 +298,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-details",
       "image": "agents/progress-details.png",
-      "sha256": "3f07f313373d2c12368a265adbebb48ef79fdf19adad15faff27d51a9b7b60ae",
+      "sha256": "f69a6956285198155e9bfaf416cbb7fa7a623ee01eb9ff7451147f7fa90b0577",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -311,8 +311,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -335,7 +335,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-hover",
       "image": "agents/progress-hover.png",
-      "sha256": "2864f60b02ed7322e368eb43c8b7cd55e7b341a6fc0f6d8b62cdb5fa6f05c690",
+      "sha256": "d2f7af15e78743da25f63491471233ee35bfcbabc3554c10ac7204703a859db2",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -348,8 +348,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -401,7 +401,7 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "22598db1ee225a22344945673dfaa2b61b954b2e9056b4e56cd28dde71109317",
+      "sha256": "f25fa729fd7513c40a88479cd79de607b62fe786fcccfaa12a9c6de3aee6bdb5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -414,8 +414,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -434,7 +434,7 @@
       "title": "Stopped manual",
       "id": "agents.stopped-manual",
       "image": "agents/stopped-manual.png",
-      "sha256": "37ec2855a7d39dde0279e75ba7fb9ec681333e4727f9b2fb7e9eeff48ba24388",
+      "sha256": "c49008c2534a52a80f636a7b88751c9eb9e96d2f8fb80476babcc7ae2744c3a5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -447,8 +447,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
@@ -501,7 +501,7 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.working",
       "image": "agents/working.png",
-      "sha256": "e5f39ccbf7e52a7fb91e0a6815ba252cf365b31843ab268b7bcdb481a4c18f8a",
+      "sha256": "ea0c0f966ea385843666eca9eea28fe969eb3fb923ed14b187bd9771e608d59d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -514,8 +514,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "bfe210bdd5ae112c68124d218449ad317c246b87",
-      "driver_revision": "bfe210bdd5ae112c68124d218449ad317c246b87"
+      "revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad",
+      "driver_revision": "39972af6b89f5a296bb3ef3193b4315bec4522ad"
     },
     {
       "source": "fixture",
