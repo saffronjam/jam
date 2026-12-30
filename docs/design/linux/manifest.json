@@ -3591,8 +3591,41 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "1b931b6344dce5d1f513f5b005f706184d62692e",
-      "driver_revision": "1b931b6344dce5d1f513f5b005f706184d62692e"
+      "revision": "72cd29517b9201cee4fb02ac0e6ec3479dd4eddb",
+      "driver_revision": "72cd29517b9201cee4fb02ac0e6ec3479dd4eddb"
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm project"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "The heading reads “Close project?” and only the project appears in the list, even with a coordinator running.",
+      "title": "Close a project without open worktrees",
+      "id": "workspaces.close-project",
+      "image": "workspaces/close-project.png",
+      "sha256": "255761f487cfcaae6e46c40d4cf666e2d936cd29e68b2d652af67947c7bd5632",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "72cd29517b9201cee4fb02ac0e6ec3479dd4eddb",
+      "driver_revision": "72cd29517b9201cee4fb02ac0e6ec3479dd4eddb"
     },
     {
       "revision": "6af54da10fe0cf47b771a873da35a8d7cb4004e1",
