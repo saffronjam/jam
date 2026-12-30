@@ -156,13 +156,13 @@
 +            managed: std::env::var_os("DESIGN_SCENE").is_some() || upgrade::appimage::current().is_some()
                  || upgrade::managed_installation().is_ok(),
              automatic: Cell::new(true),
-@@ -620,5 +625,5 @@
-                             let bar = bar.clone();
-                             move || {
--                                set_download_percent(&bar, upgrade::download_percent());
-+                                set_download_percent(&bar, 42);
-                                 glib::ControlFlow::Continue
-                             }
+@@ -721,5 +726,5 @@
+                     async move {
+                         let poll = glib::timeout_add_local(Duration::from_millis(100), move || {
+-                            progress.update(upgrade::download_percent());
++                            progress.update(42);
+                             glib::ControlFlow::Continue
+                         });
 @@ -905,2 +910,4 @@
      }
  }
