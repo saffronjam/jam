@@ -822,7 +822,7 @@ impl Scene {
                     "This stops its terminals and deletes checkout files. Branches are preserved.",
                 );
                 if dialog == Force {
-                    line("Uncommitted and untracked files will be permanently lost.");
+                    body.append(&crate::removal::force_warning());
                     ("Force delete checkout?", "Force Delete")
                 } else {
                     ("Delete checkout?", "Delete")

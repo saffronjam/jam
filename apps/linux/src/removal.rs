@@ -87,11 +87,9 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
         return;
     };
     let list = target_list(&desktop.sidebar, [w]);
-    let mut body = String::from(
-        "Running terminals will stop and checkout files will be deleted. Branches are preserved.",
-    );
+    let body =
+        "Running terminals will stop and checkout files will be deleted. Branches are preserved.";
     let (title, button) = if force {
-        body.push_str("\n\nUncommitted and untracked files will be permanently lost.");
         ("Force delete checkout?", "Force Delete")
     } else {
         ("Delete checkout?", "Delete")
@@ -101,7 +99,7 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
         id,
         Removal::Delete { force },
         title,
-        &body,
+        body,
         button,
         Some(&list),
     );
@@ -122,6 +120,7 @@ fn confirm(
         body,
         button,
         targets,
+        matches!(action, Removal::Delete { force: true }).then(force_warning),
         glib::clone!(
             #[weak]
             desktop,
@@ -234,27 +233,30 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
     (content, heading, details, actions)
 }
 
+pub(super) fn force_warning() -> gtk::Label {
+    let warning = crate::usage::text("Uncommitted and untracked files will be permanently lost.");
+    warning.add_css_class("heading");
+    warning
+}
+
 pub(super) fn confirmation(
     title: &str,
     body: &str,
     button: &str,
     targets: Option<&gtk::Grid>,
+    warning: Option<gtk::Label>,
     respond: impl Fn(bool) + 'static,
 ) -> adw::Dialog {
     let (content, heading, details, actions) = sheet_layout();
     heading.set_label(title);
-    for paragraph in body.split("\n\n") {
-        details.append(
-            &gtk::Label::builder()
-                .label(paragraph)
-                .xalign(0.)
-                .wrap(true)
-                .wrap_mode(gtk::pango::WrapMode::WordChar)
-                .build(),
-        );
-    }
+    let summary = crate::usage::text(body);
+    summary.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    details.append(&summary);
     if let Some(targets) = targets {
         details.append(targets);
+    }
+    if let Some(warning) = warning {
+        details.append(&warning);
     }
     let cancel = gtk::Button::with_label("Cancel");
     let accept = gtk::Button::with_label(button);
@@ -318,6 +320,7 @@ pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, de
         detail,
         label,
         Some(&list),
+        None,
         glib::clone!(
             #[weak]
             desktop,

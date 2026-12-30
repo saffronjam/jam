@@ -802,7 +802,15 @@ impl Updates {
             pending.version
         )));
         if let Some(reason) = pending.error.as_deref().filter(|s| !s.is_empty()) {
-            body.append(&text(reason));
+            let notice = gtk::Box::new(Orientation::Horizontal, 6);
+            notice.set_css_classes(&["caption", "dim-label"]);
+            let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+            icon.set_pixel_size(13);
+            notice.append(&icon);
+            let detail = text(reason);
+            detail.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            notice.append(&detail);
+            body.append(&notice);
         }
         confirm.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]

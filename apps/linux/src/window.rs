@@ -1155,6 +1155,7 @@ impl Desktop {
                 "The coordinator session will stop.",
                 "Close",
                 Some(&targets),
+                None,
                 glib::clone!(
                     #[weak(rename_to=desktop)]
                     self,

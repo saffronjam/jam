@@ -203,6 +203,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   min-height: 22px; padding: 0 6px; border-radius: 5px; border: 1px solid @jam_border;
 }
 .jam-palette-body .caption { font-size: 11px; }
+.jam-palette-body list > row { min-height: 34px; padding: 0; }
 .jam-form .jam-folder-navigation button,
 .jam-desktop .jam-form button.text-button:not(.suggested-action):not(.destructive-action):not(.toggle),
 .jam-desktop .jam-settings .jam-dialog-actions button.text-button:not(.suggested-action),
