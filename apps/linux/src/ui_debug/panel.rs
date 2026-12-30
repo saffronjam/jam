@@ -39,8 +39,8 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
         .transition_type(gtk::StackTransitionType::Crossfade)
         .transition_duration(140)
         .build();
-    let content = gtk::Box::new(Orientation::Vertical, 10);
-    content.set_margin_top(10);
+    let content = gtk::Box::new(Orientation::Vertical, 8);
+    content.set_margin_top(8);
     content.append(&gtk::StackSwitcher::builder().stack(&pages).build());
     content.append(&pages);
     let reveal = gtk::Revealer::builder()
@@ -262,18 +262,18 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
     form.page(&pages, "Upgrades");
     form.slider("Download %", 0, 100, |o| &mut o.download);
     for stage in STAGES {
-        let button = gtk::Button::with_label(stage);
+        let row = gtk::Overlay::new();
+        row.set_child(Some(&gtk::Label::new(Some(stage))));
+        let check = gtk::Image::from_icon_name("object-select-symbolic");
+        check.set_halign(gtk::Align::End);
+        check.add_css_class("jam-stage-check");
+        row.add_overlay(&check);
+        let button = gtk::Button::builder().child(&row).build();
+        button.update_property(&[gtk::accessible::Property::Label(stage)]);
         let scene = scene.clone();
         button.connect_clicked(move |_| scene.upgrade(stage));
-        let weak = button.downgrade();
         scene_rule(form.scene, move |opts| {
-            if let Some(button) = weak.upgrade() {
-                if opts.stage == *stage {
-                    button.add_css_class("suggested-action");
-                } else {
-                    button.remove_css_class("suggested-action");
-                }
-            }
+            check.set_visible(opts.stage == *stage)
         });
         form.body.append(&button);
     }
@@ -354,7 +354,7 @@ fn movable(
         #[upgrade_or]
         None,
         move |overlay, panel| {
-            let width = panel.measure(Orientation::Horizontal, -1).0.max(424);
+            let width = panel.measure(Orientation::Horizontal, -1).0.max(404);
             let height = panel
                 .measure(Orientation::Vertical, width)
                 .1
@@ -447,7 +447,7 @@ impl<'a> Form<'a> {
     fn page(&mut self, stack: &gtk::Stack, name: &str) {
         self.body = gtk::Box::builder()
             .orientation(Orientation::Vertical)
-            .spacing(6)
+            .spacing(5)
             .margin_start(4)
             .margin_end(4)
             .margin_bottom(4)

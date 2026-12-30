@@ -125,7 +125,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let sidebar = crate::sidebar::Sidebar::new();
     let header = workspace_header(&sidebar.toggle);
     let updates = crate::updates::Updates::new();
-    header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
     window.add_css_class("jam-desktop");
     view.add_top_bar(&header);
@@ -310,6 +309,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let settings = toolbar_button("jam-settings-symbolic", "Settings", "win.settings");
     settings.update_property(&[gtk::accessible::Property::Description("settings.open")]);
     header.pack_end(&settings);
+    header.pack_end(&desktop.updates.view);
     let focus = gio::SimpleAction::new("focus-pane", Some(glib::VariantTy::STRING));
     focus.connect_activate(glib::clone!(
         #[weak]
@@ -1147,14 +1147,14 @@ impl Desktop {
             return;
         }
         let pane = pane.to_owned();
-        let body = format!("This closes the coordinator session in “{}”.", owner.name);
+        let targets = crate::removal::target_list(&self.sidebar, [owner]);
         let owner = owner.id.clone();
         let dialog =
             crate::removal::confirmation(
                 "Close coordinator?",
-                &body,
+                "The coordinator session will stop.",
                 "Close",
-                None,
+                Some(&targets),
                 glib::clone!(
                     #[weak(rename_to=desktop)]
                     self,
@@ -1534,28 +1534,16 @@ impl Desktop {
                     );
                 });
             } else if self.sidebar.known_endpoint(&endpoint) {
-                let message = self.sidebar.connection_message(&endpoint);
                 if self.sidebar.connected(&endpoint) {
                     self.empty_state(
                         "No workspaces",
-                        message.as_deref(),
+                        Some("Connected"),
                         "New Workspace",
                         true,
                         |d| d.command("new_workspace"),
                     );
-                } else {
-                    let name = self
-                        .sidebar
-                        .remote_name(&endpoint)
-                        .unwrap_or_else(|| endpoint.clone());
-                    let connecting = message.as_deref() == Some("Connecting…");
-                    self.empty_state(
-                        &name,
-                        message.as_deref(),
-                        if connecting { "" } else { "Reconnect" },
-                        !connecting,
-                        move |d| d.sidebar.connect_remote(&endpoint),
-                    );
+                } else if let Some(machine) = self.sidebar.machine(&endpoint) {
+                    self.view.set_content(Some(machine.unavailable()));
                 }
             } else {
                 self.empty_state("No workspace selected", None, "", false, |_| {});
@@ -1786,11 +1774,6 @@ impl Desktop {
         empty.set_halign(gtk::Align::Center);
         empty.set_valign(gtk::Align::Center);
         empty.set_widget_name(&name);
-        if message == Some("Connecting…") {
-            let spinner = gtk::Spinner::new();
-            spinner.start();
-            empty.append(&spinner);
-        }
         if !title.is_empty() {
             let label = gtk::Label::new(Some(title));
             label.add_css_class("title-2");

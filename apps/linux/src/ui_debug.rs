@@ -109,8 +109,8 @@ impl Scene {
         exit.connect_clicked(move |_| exit_preview());
         let chip = crate::updates::upgrade_chip();
         chip.set_action_name(Some("debug.upgrade"));
-        header.pack_end(&settings);
         header.pack_end(&exit);
+        header.pack_end(&settings);
         header.pack_end(&chip);
         let tabs = tabs::Tabs::new();
         header.pack_start(&tabs.strip.page);
@@ -229,7 +229,6 @@ impl Scene {
         detail.add_overlay(&size);
         let notices = Notifications::install(None, &detail, &size);
         let columns = adw::OverlaySplitView::builder()
-            .css_classes(["jam-dialog-background"])
             .sidebar(&sidebar.view)
             .content(&detail)
             .min_sidebar_width(196.)
@@ -904,9 +903,16 @@ mod tests {
             scene.show(Dialog::Claude);
             scene.show(Dialog::Codex);
         }
+        fn checked(widget: &gtk::Widget) -> usize {
+            usize::from(widget.has_css_class("jam-stage-check") && widget.get_visible())
+                + std::iter::successors(widget.first_child(), gtk::Widget::next_sibling)
+                    .map(|w| checked(&w))
+                    .sum::<usize>()
+        }
         for stage in dialogs::STAGES {
             scene.upgrade(stage);
             assert_eq!(scene.options.get().stage, *stage);
+            assert_eq!(checked(&controls), 1);
             assert_eq!(overlay.last_child().as_ref(), Some(&controls));
         }
         scene.show(Dialog::None);

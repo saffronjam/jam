@@ -20,11 +20,13 @@ pub struct PendingRow {
 
 struct Pending {
     endpoint: String,
-    operation_label: &'static str,
+    creating: bool,
     row: PendingRow,
     receipt: RefCell<Option<Creation>>,
     page: gtk::Box,
-    status: adw::StatusPage,
+    status: gtk::Label,
+    detail: gtk::Label,
+    warning: gtk::Box,
     spinner: gtk::Spinner,
     buttons: gtk::Box,
     retry: gtk::Button,
@@ -124,32 +126,40 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
     let page = gtk::Box::new(Orientation::Vertical, 8);
     page.set_focusable(true);
     page.set_valign(gtk::Align::Center);
-    let status = adw::StatusPage::builder()
-        .title("Opening workspace")
-        .description(name)
+    let status = gtk::Label::builder().wrap(true).build();
+    let warning = gtk::Box::new(Orientation::Horizontal, 6);
+    warning.set_halign(gtk::Align::Center);
+    let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+    icon.add_css_class("warning");
+    warning.append(&icon);
+    let detail = gtk::Label::builder()
+        .wrap(true)
+        .max_width_chars(55)
+        .selectable(true)
         .build();
+    warning.append(&detail);
     let spinner = gtk::Spinner::builder()
         .spinning(true)
-        .width_request(40)
-        .height_request(40)
+        .width_request(26)
+        .height_request(26)
+        .halign(gtk::Align::Center)
         .build();
-    status.set_paintable(None::<&gtk::gdk::Paintable>);
     page.append(&spinner);
     page.append(&status);
+    page.append(&warning);
     let buttons = gtk::Box::new(Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::Center);
     buttons.set_visible(false);
     let dismiss = gtk::Button::with_label("Dismiss");
     let retry = gtk::Button::with_label("Retry");
     retry.set_sensitive(desktop.sidebar.connected(&endpoint));
-    retry.add_css_class("suggested-action");
     buttons.append(&dismiss);
     buttons.append(&retry);
     page.append(&buttons);
-    let operation_label = match &request {
-        Request::NewWorkspace { .. } | Request::WorktreeCreate { .. } => "Creating workspace",
-        _ => "Opening workspace",
-    };
+    let creating = matches!(
+        request,
+        Request::NewWorkspace { .. } | Request::WorktreeCreate { .. }
+    );
     let receipt = Creation::new(request);
     let id = if endpoint.is_empty() {
         receipt.proposed_id().to_owned()
@@ -158,7 +168,7 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
     };
     let pending = Rc::new(Pending {
         endpoint,
-        operation_label,
+        creating,
         row: PendingRow {
             id,
             name: name.into(),
@@ -167,6 +177,8 @@ fn begin_on(desktop: &Rc<Desktop>, endpoint: String, name: &str, request: Reques
         receipt: RefCell::new(Some(receipt)),
         page,
         status,
+        detail,
+        warning,
         spinner,
         buttons,
         retry: retry.clone(),
@@ -208,13 +220,25 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
     let Some(mut receipt) = pending.receipt.take() else {
         return;
     };
+    let (operation, caption) = if pending.creating {
+        (
+            "Creating workspace",
+            format!("Creating {}…", pending.row.name),
+        )
+    } else {
+        (
+            "Opening workspace",
+            format!("Opening {}…", pending.row.name),
+        )
+    };
     desktop
         .sidebar
-        .show_operation(&pending.row.id, Some(pending.operation_label));
+        .show_operation(&pending.row.id, Some(operation));
     pending.buttons.set_visible(false);
     pending.spinner.set_visible(true);
-    pending.status.set_title("Opening workspace");
-    pending.status.set_description(Some(&pending.row.name));
+    pending.warning.set_visible(false);
+    pending.status.set_css_classes(&["dim-label"]);
+    pending.status.set_label(&caption);
     let weak = Rc::downgrade(desktop);
     let pending = pending.clone();
     let endpoint = pending.endpoint.clone();
@@ -255,13 +279,12 @@ fn run(desktop: &Rc<Desktop>, pending: &Rc<Pending>) {
             }
             Err(e) => {
                 pending.receipt.replace(Some(receipt));
+                pending.status.set_css_classes(&["heading"]);
                 pending
                     .status
-                    .set_title(&format!("Could not open {}", pending.row.name));
-                pending
-                    .status
-                    .set_icon_name(Some("dialog-warning-symbolic"));
-                pending.status.set_description(Some(&e.to_string()));
+                    .set_label(&format!("Could not open {}", pending.row.name));
+                pending.detail.set_label(&e.to_string());
+                pending.warning.set_visible(true);
                 pending.spinner.set_visible(false);
                 pending.buttons.set_visible(true);
             }
@@ -275,7 +298,7 @@ pub(super) fn form(
     dismiss: &str,
     primary: &str,
 ) -> (adw::Dialog, gtk::Box, gtk::Button) {
-    let (dialog, fields, accept, _) = form_with_footer(title, dismiss, primary);
+    let (dialog, fields, accept, _) = form_with_footer(title, dismiss, primary, None);
     (dialog, fields, accept)
 }
 
@@ -283,13 +306,32 @@ pub(super) fn form_with_footer(
     title: &str,
     dismiss: &str,
     primary: &str,
+    host: Option<&str>,
 ) -> (adw::Dialog, gtk::Box, gtk::Button, gtk::Box) {
     let dialog = adw::Dialog::builder()
         .title(title)
         .content_width(440)
         .build();
     let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
+    let header = adw::HeaderBar::new();
+    if let Some(host) = host {
+        let line = gtk::Box::new(Orientation::Horizontal, 8);
+        line.append(
+            &gtk::Label::builder()
+                .label(title)
+                .css_classes(["heading"])
+                .build(),
+        );
+        line.append(
+            &gtk::Label::builder()
+                .label(host)
+                .css_classes(["dim-label"])
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .build(),
+        );
+        header.set_title_widget(Some(&line));
+    }
+    view.add_top_bar(&header);
     let content = gtk::Box::new(Orientation::Vertical, 10);
     content.set_margin_top(12);
     content.set_margin_bottom(20);
@@ -329,6 +371,12 @@ pub(super) fn field(label: &str) -> gtk::Entry {
 
 pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     let local = endpoint.is_empty();
+    let host = (!local).then(|| {
+        desktop
+            .sidebar
+            .remote_name(&endpoint)
+            .unwrap_or_else(|| endpoint.clone())
+    });
     let (dialog, fields, open, footer) = form_with_footer(
         if endpoint.is_empty() {
             "Open Workspace"
@@ -337,22 +385,9 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         },
         "Cancel",
         "Open Workspace",
+        host.as_deref(),
     );
     dialog.set_content_width(540);
-    if !endpoint.is_empty() {
-        let host = jam_core::remote::list()
-            .unwrap_or_default()
-            .into_iter()
-            .find(|machine| machine.id == endpoint)
-            .map_or_else(|| endpoint.clone(), |machine| machine.name);
-        fields.append(
-            &gtk::Label::builder()
-                .label(host)
-                .xalign(0.)
-                .css_classes(["heading"])
-                .build(),
-        );
-    }
     let navigation = gtk::Box::new(Orientation::Horizontal, 6);
     let parent = gtk::Button::from_icon_name("go-up-symbolic");
     parent.update_property(&[gtk::accessible::Property::Label("Parent folder")]);
@@ -369,6 +404,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         .activate_on_single_click(true)
         .build();
     folders.add_css_class("boxed-list");
+    folders.add_css_class("jam-folders");
     fields.append(
         &gtk::ScrolledWindow::builder()
             .child(&folders)
@@ -444,6 +480,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         generation,
         move |requested: String, confirm: bool| {
             path.set_text(&requested);
+            path.set_position(-1);
             let token = generation.get().wrapping_add(1);
             generation.set(token);
             open.set_sensitive(false);
@@ -510,6 +547,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
                                 resolved.replace(directory);
                                 names.replace(directories);
                                 path.set_text(&actual);
+                                path.set_position(-1);
                                 render();
                             }
                         }
@@ -603,7 +641,8 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
             } else if mods.contains(ModifierType::CONTROL_MASK | ModifierType::SHIFT_MASK)
                 && matches!(key, Key::g | Key::G)
             {
-                path.grab_focus();
+                path.grab_focus_without_selecting();
+                path.set_position(-1);
             } else if key == Key::Up
                 && mods.contains(ModifierType::CONTROL_MASK)
                 && parent.is_sensitive()
@@ -669,7 +708,8 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     let local = field("Local branch");
     base.set_text("HEAD");
     let picker = |entry: &gtk::Entry, title: &str| {
-        let row = gtk::Box::new(Orientation::Horizontal, 6);
+        let row = gtk::Box::new(Orientation::Horizontal, 0);
+        row.add_css_class("jam-branch-field");
         entry.set_hexpand(true);
         row.append(entry);
         let options = gtk::MenuButton::builder()
@@ -684,8 +724,10 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     let (local_row, locals) = picker(&local, "Choose existing branch");
     let new_fields = gtk::Box::new(Orientation::Vertical, fields.spacing());
     new_fields.append(&branch);
-    new_fields.append(&gtk::Label::builder().label("Start from").xalign(0.).build());
-    new_fields.append(&base_row);
+    let start = gtk::Box::new(Orientation::Horizontal, 8);
+    start.append(&gtk::Label::new(Some("Start from")));
+    start.append(&base_row);
+    new_fields.append(&start);
     local_row.set_valign(gtk::Align::Start);
     let mode_fields = gtk::Stack::builder()
         .vhomogeneous(false)
@@ -991,7 +1033,7 @@ pub(super) fn move_choices(
         );
     }
     let list = gtk::ListBox::new();
-    list.add_css_class("boxed-list");
+    list.add_css_class("jam-destinations");
     for w in workspaces.iter().filter(|w| {
         if let Some((desktop, batch)) = batch {
             return batch.destination(desktop, w);
@@ -1006,10 +1048,17 @@ pub(super) fn move_choices(
             .title(glib::markup_escape_text(&w.name))
             .subtitle(glib::markup_escape_text(&w.path))
             .build();
+        row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
+        let check = gtk::Image::from_icon_name("object-select-symbolic");
+        check.add_css_class("jam-destination-check");
+        row.add_suffix(&check);
         row.set_widget_name(&w.id);
         list.append(&row);
     }
     if list.first_child().is_some() {
+        if list.row_at_index(1).is_some() {
+            list.add_css_class("boxed-list");
+        }
         fields.append(
             &gtk::ScrolledWindow::builder()
                 .propagate_natural_height(true)
@@ -1037,6 +1086,7 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         return;
     }
     let (dialog, fields, open) = form("Open Worktree", "Cancel", "Open");
+    dialog.set_content_width(590);
     let filter = field("Filter by branch or path");
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
@@ -1054,6 +1104,7 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
     open.set_sensitive(false);
     let choices = Rc::new(RefCell::new(Vec::<jam_core::worktree::Checkout>::new()));
     let machine = jam_client::endpoint::of(&workspace).to_owned();
+    let home = desktop.sidebar.home(&machine);
     let rebuild = glib::clone!(
         #[weak]
         desktop,
@@ -1061,6 +1112,8 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         list,
         #[strong]
         choices,
+        #[strong]
+        home,
         move |query: &str| {
             let query = query.to_lowercase();
             while let Some(row) = list.row_at_index(0) {
@@ -1079,14 +1132,21 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
             }) {
                 let row = adw::ActionRow::builder()
                     .use_markup(false)
-                    .title(&c.branch)
-                    .subtitle(&c.path)
+                    .title(if c.main {
+                        format!("{}   Main", c.branch)
+                    } else {
+                        c.branch.clone()
+                    })
+                    .subtitle(crate::removal::display_path(&c.path, home.as_deref()))
                     .build();
+                row.add_prefix(&gtk::Image::from_icon_name(if c.main {
+                    "folder-symbolic"
+                } else {
+                    "jam-branch-symbolic"
+                }));
+                row.set_tooltip_text(Some(&c.path));
                 row.set_widget_name(&c.path);
                 let is_open = opened.contains(std::path::Path::new(&c.path));
-                if c.main {
-                    row.add_suffix(&gtk::Label::new(Some("Main")));
-                }
                 if is_open {
                     row.add_suffix(&gtk::Label::new(Some("Open")));
                 }
@@ -1155,7 +1215,7 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
             Ok(Ok(Message::Worktrees(repo))) => {
                 repo_label.set_label(&format!(
                     "{} · {} checkouts",
-                    repo.main_path,
+                    crate::removal::display_path(&repo.main_path, home.as_deref()),
                     repo.checkouts.len()
                 ));
                 choices.replace(repo.checkouts);

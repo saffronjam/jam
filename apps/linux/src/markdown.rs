@@ -496,7 +496,11 @@ pub fn comparison(
 
 pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
     let path = info.path.clone();
-    let script = format!("renderPdf({}, {})", info.size, crate::preview::CHUNK);
+    let script = format!(
+        "document.getElementById('pages').style.paddingInline = '8px'; renderPdf({}, {})",
+        info.size,
+        crate::preview::CHUNK
+    );
     page(&path, pane, "pdf.html", script, theme, Some(info))
 }
 

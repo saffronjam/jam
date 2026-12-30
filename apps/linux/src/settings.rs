@@ -1265,6 +1265,26 @@ fn settings_rows_do_not_activate_their_switches() {
     assert!(enabled.get());
 }
 
+#[test]
+fn shortcut_display_tracks_dispatch_and_respects_conflicts() {
+    use crate::terminal::{bound_action, effective_bindings};
+    let mut config = Config::default();
+    assert_eq!(effective_bindings(&config, "find_previous"), "ctrl+alt+g");
+    assert_eq!(
+        bound_action(&config, "ctrl+shift+g").as_deref(),
+        Some("open_worktree")
+    );
+    let keys = ["ctrl+g", "ctrl+alt+g"];
+    config
+        .bindings
+        .insert("find_next".into(), keys.map(String::from).to_vec());
+    assert_eq!(effective_bindings(&config, "find_next"), keys.join(", "));
+    assert_eq!(effective_bindings(&config, "find_previous"), "");
+    for chord in keys {
+        assert_eq!(bound_action(&config, chord).as_deref(), Some("find_next"));
+    }
+}
+
 #[gtk::test]
 fn shortcuts_keep_their_own_assignments_and_explicit_unbindings() {
     adw::init().unwrap();

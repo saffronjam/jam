@@ -50,6 +50,7 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
         },
         "Cancel",
         "Continue",
+        None,
     );
     let name = creation::field("Name");
     let address = creation::field("SSH destination, e.g. dev@dev-server");
@@ -335,7 +336,7 @@ impl Form {
         let mut facts = vec![(
             "System",
             format!(
-                "{} · {}",
+                "{} ({})",
                 host["system"].as_str().unwrap_or("Unknown"),
                 host["arch"].as_str().unwrap_or("Unknown")
             ),
@@ -356,26 +357,26 @@ impl Form {
             }
             release.to_owned()
         };
-        let server = if host["running"] == true {
-            format!(
-                "{} · Running",
-                version(installed, host["info"]["build"].as_str())
-            )
+        let running = host["running"] == true;
+        let server = if running {
+            "Running"
         } else if host["installed"] == true {
-            let build = &host["installed_info"];
-            format!(
-                "{} · Stopped",
-                version(
-                    installed,
-                    build["server_build"].as_str().or(build["build"].as_str())
-                )
-            )
+            "Stopped"
         } else if host["installed"] == false && host["running"] == false {
-            "Not installed".into()
+            "Not installed"
         } else {
-            "Unknown".into()
+            "Unknown"
         };
-        facts.push(("Jam server", server));
+        facts.push(("Jam server", server.into()));
+        if running || host["installed"] == true {
+            let build = &host["installed_info"];
+            let id = if running {
+                host["info"]["build"].as_str()
+            } else {
+                build["server_build"].as_str().or(build["build"].as_str())
+            };
+            facts.push(("Version", version(installed, id)));
+        }
         if let Some(client) = host["client_version"].as_str() {
             facts.push(("Your client", client.to_owned()));
         }
@@ -394,15 +395,13 @@ impl Form {
         {
             facts.push(("Replacing", path.into()));
         }
-        if let (Some(w), Some(t)) = (host["workspaces"].as_u64(), host["terminals"].as_u64()) {
-            facts.push((
-                "Sessions",
-                format!(
-                    "{w} workspace{} · {t} running terminal{}",
-                    if w == 1 { "" } else { "s" },
-                    if t == 1 { "" } else { "s" }
-                ),
-            ));
+        for (label, key) in [
+            ("Workspaces", "workspaces"),
+            ("Running terminals", "terminals"),
+        ] {
+            if let Some(count) = host[key].as_u64() {
+                facts.push((label, count.to_string()));
+            }
         }
         let grid = gtk::Grid::builder()
             .column_spacing(18)
@@ -416,6 +415,14 @@ impl Form {
         }
         self.facts.append(&grid);
         let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
+        if choices.iter().any(|c| interrupts(c))
+            && let Some(n) = host["terminals"].as_u64().filter(|n| *n > 0)
+        {
+            self.facts.append(&label(&format!(
+                "Restarting ends {n} running terminal{}.",
+                if n == 1 { "" } else { "s" }
+            )));
+        }
         if let Some(problem) = host["problem"].as_str() {
             self.status.set_text(problem);
         }

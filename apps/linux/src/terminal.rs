@@ -645,10 +645,13 @@ pub(super) fn shortcut_chord(key: gdk::Key, state: gdk::ModifierType) -> Option<
     Some(format!("{}+{}", parts.join("+"), c.to_ascii_lowercase()))
 }
 
-const LINUX_ALIASES: [(&str, &str, &str); 3] = [
+const LINUX_ALIASES: [(&str, &str, &str); 4] = [
     ("ctrl+o", "open_workspace", "cmd+o"),
     ("ctrl+g", "find_next", "cmd+g"),
+    // Open Worktree owns Ctrl+Shift+G by default. Keep the old alias
+    // when it is free and provide a non-conflicting shortcut as well.
     ("ctrl+shift+g", "find_previous", "shift+cmd+g"),
+    ("ctrl+alt+g", "find_previous", "shift+cmd+g"),
 ];
 
 pub(super) fn effective_bindings(config: &jam_core::config::Config, command: &str) -> String {

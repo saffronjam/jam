@@ -141,20 +141,13 @@ fn valid(color: &str) -> bool {
         && color.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
-fn swatch(value: &str) -> gio::BytesIcon {
-    let svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6" fill="{value}"/></svg>"#
-    );
-    gio::BytesIcon::new(&glib::Bytes::from_owned(svg.into_bytes()))
-}
-
 pub struct Menu {
     pub model: gio::Menu,
     pub group: gio::SimpleActionGroup,
-    pub swatch: Option<gio::BytesIcon>,
+    pub swatch: gio::BytesIcon,
 }
 
-fn tint_item(title: &str, target: &str, fill: Option<&str>) -> gio::MenuItem {
+fn swatch(fill: Option<&str>) -> gio::BytesIcon {
     let circle = match fill {
         Some(color) => format!(r#"r="6" fill="{color}""#),
         None => r##"r="5.25" fill="none" stroke="#888888" stroke-width="1.5""##.to_owned(),
@@ -162,10 +155,12 @@ fn tint_item(title: &str, target: &str, fill: Option<&str>) -> gio::MenuItem {
     let swatch = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" {circle}/></svg>"#
     );
+    gio::BytesIcon::new(&glib::Bytes::from_owned(swatch.into_bytes()))
+}
+
+fn tint_item(title: &str, target: &str, fill: Option<&str>) -> gio::MenuItem {
     let item = gio::MenuItem::new(Some(title), None);
-    item.set_icon(&gio::BytesIcon::new(&glib::Bytes::from_owned(
-        swatch.into_bytes(),
-    )));
+    item.set_icon(&swatch(fill));
     item.set_action_and_target_value(Some("tint.select"), Some(&target.to_variant()));
     item
 }
@@ -317,7 +312,7 @@ pub fn color_menu(
     apply: impl Fn(String) + 'static,
 ) -> Menu {
     let group = gio::SimpleActionGroup::new();
-    let current_swatch = color.as_deref().map(swatch);
+    let current_swatch = swatch(color.as_deref());
     let (model, select) = choices(color.as_deref(), mixed);
     select.set_enabled(enabled);
     let apply = Rc::new(apply);
@@ -389,10 +384,8 @@ mod tests {
         }
     }
 
-    #[test]
-    #[ignore = "requires a graphical GTK session"]
+    #[gtk::test]
     fn tint_swatches_and_labels_align_for_every_selection() {
-        gtk::init().unwrap();
         for (color, mixed, expected) in [
             (None, false, "default"),
             (None, true, "mixed"),

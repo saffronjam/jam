@@ -15,7 +15,7 @@ def execute(jam, step, memory):
     ui, profile = jam.ui, jam.profile
     if op == "worktree_progress":
         op, branch = args
-        args = [f"Creating {branch}…" if ui.platform == "macos" else "Opening workspace"]
+        args = [f"Creating {branch}…"]
         if op == "visible" and ui.platform == "linux":
             ui.expect(branch)
     # Workspace selection can precede AppKit's transfer of keyboard focus.

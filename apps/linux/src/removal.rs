@@ -84,9 +84,9 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
     else {
         return;
     };
-    let mut body = format!(
-        "{}\n\nThis stops its terminals and deletes checkout files. Branches are preserved.",
-        w.path
+    let list = target_list(&desktop.sidebar, [w]);
+    let mut body = String::from(
+        "Running terminals will stop and checkout files will be deleted. Branches are preserved.",
     );
     let (title, button) = if force {
         body.push_str("\n\nUncommitted and untracked files will be permanently lost.");
@@ -101,7 +101,7 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
         title,
         &body,
         button,
-        None,
+        Some(&list),
     );
 }
 
@@ -131,6 +131,30 @@ fn confirm(
         ),
     )
     .present(Some(&desktop.view));
+}
+
+pub(super) fn display_path(path: &str, home: Option<&std::path::Path>) -> String {
+    let Some(relative) = home
+        .filter(|h| h.is_absolute())
+        .and_then(|h| std::path::Path::new(path).strip_prefix(h).ok())
+    else {
+        return path.into();
+    };
+    std::path::Path::new("~")
+        .join(relative)
+        .display()
+        .to_string()
+        .trim_end_matches('/')
+        .to_owned()
+}
+
+#[test]
+fn checkout_paths_use_the_owning_machines_home() {
+    let home = Some(std::path::Path::new("/home/demo"));
+    assert_eq!(display_path("/home/demo", home), "~");
+    assert_eq!(display_path("/home/demo/jam", home), "~/jam");
+    assert_eq!(display_path("/home/demo2/jam", home), "/home/demo2/jam");
+    assert_eq!(display_path("/home/demo/jam", None), "/home/demo/jam");
 }
 
 pub(super) fn target_list<'a>(
@@ -163,7 +187,9 @@ pub(super) fn target_list<'a>(
         let name = label(&w.name);
         name.add_css_class("heading");
         workspace.append(&name);
-        let path = label(&w.path);
+        let home = sidebar.home(jam_client::endpoint::of(&w.id));
+        let path = label(&display_path(&w.path, home.as_deref()));
+        path.set_tooltip_text(Some(&w.path));
         path.set_css_classes(&["caption", "dim-label"]);
         path.set_selectable(true);
         workspace.append(&path);

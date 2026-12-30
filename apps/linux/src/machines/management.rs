@@ -16,6 +16,7 @@ pub(super) struct Control {
     pub(super) busy: Cell<bool>,
     scheduled: Cell<bool>,
     checked: Cell<Option<Instant>>,
+    connections: RefCell<Vec<(bool, glib::WeakRef<gio::SimpleAction>)>>,
     menu_actions: RefCell<Vec<(Action, glib::WeakRef<gio::SimpleAction>)>>,
 }
 
@@ -144,7 +145,30 @@ impl Machine {
         self.refresh_server_actions();
     }
 
+    pub(super) fn bind_connection_action(&self, action: &gio::SimpleAction, reconnect: bool) {
+        self.control
+            .connections
+            .borrow_mut()
+            .push((reconnect, action.downgrade()));
+        self.refresh_server_actions();
+    }
+
     pub(super) fn refresh_server_actions(&self) {
+        self.control
+            .connections
+            .borrow_mut()
+            .retain(|(reconnect, weak)| {
+                let Some(action) = weak.upgrade() else {
+                    return false;
+                };
+                action.set_enabled(
+                    !self.control.busy.get()
+                        && !self.interactive.get()
+                        && !super::connecting(&self.status.text())
+                        && *reconnect == self.offline.get(),
+                );
+                true
+            });
         let status = self.control.info.borrow();
         let manageable = !self.offline.get()
             && !self.control.busy.get()
@@ -263,15 +287,16 @@ impl Machine {
         if self.control.busy.get() {
             return;
         }
+        if kind == Action::Takeover
+            && (self.paused.get() || self.control.info.borrow()["can_takeover"] != true)
+        {
+            return;
+        }
         let title = match kind {
             Action::Update => format!("Update Server — {}", self.name),
             Action::Restart => format!("Restart Server — {}", self.name),
             Action::Takeover => format!("Take over the server on {}?", self.name),
         };
-        let dialog = adw::AlertDialog::builder().heading(title).build();
-        dialog.add_response("cancel", "Cancel");
-        dialog.set_close_response("cancel");
-        dialog.set_default_response(Some("cancel"));
         let info = self.control.info.borrow().clone();
         let count = info["terminals"].as_u64().unwrap_or_else(|| {
             desktop
@@ -289,7 +314,7 @@ impl Machine {
             Action::Takeover if info["state"] == "recovery_required" => "Recover and Reconnect",
             Action::Takeover => "Take Over and Reconnect",
         };
-        if kind == Action::Takeover {
+        let message = if kind == Action::Takeover {
             let reason = match info["state"].as_str() {
                 Some("recovery_required") => {
                     "Finish the interrupted server operation and reconnect."
@@ -297,25 +322,67 @@ impl Machine {
                 Some("takeover_required") => "The server belongs to another Jam installation.",
                 _ => "The server uses an unsupported version.",
             };
-            dialog.set_body(&format!("{reason} Running terminals will stop. This installation will replace the server. Saved workspaces and layouts will be preserved. Previous commands will not be replayed."));
+            format!(
+                "{reason} Running terminals will stop. This installation will replace the server. Saved workspaces and layouts will be preserved."
+            )
         } else {
-            dialog.set_body(&format!("{count} running terminal{}. Restarting stops its sessions and preserves the workspace layout. Previous commands will not be replayed.", if count == 1 { "" } else { "s" }));
-        }
+            format!(
+                "Restarting closes {count} running terminal{}. The workspace layout is preserved. Previous commands will not be replayed.",
+                if count == 1 { "" } else { "s" }
+            )
+        };
         if kind == Action::Update && count > 0 {
-            dialog.add_response("schedule", "Update When Sessions End");
-            dialog.connect_response(
-                Some("schedule"),
-                glib::clone!(
-                    #[weak(rename_to=m)]
-                    self,
-                    move |_, _| {
-                        m.control.scheduled.set(true);
-                        m.inspection.take();
-                        m.control.checked.set(None);
-                    }
-                ),
+            let (sheet, body, apply, footer) =
+                crate::creation::form_with_footer(&title, "Cancel", button, None);
+            sheet.set_content_width(548);
+            sheet.set_default_widget(None::<&gtk::Widget>);
+            body.append(
+                &gtk::Label::builder()
+                    .wrap(true)
+                    .xalign(0.)
+                    .label(&message)
+                    .build(),
             );
+            apply.set_css_classes(&["destructive-action", "text-button"]);
+            let schedule = gtk::Button::with_label("Update When Sessions End");
+            footer.set_halign(gtk::Align::Fill);
+            schedule.set_hexpand(true);
+            schedule.set_halign(gtk::Align::Start);
+            footer.prepend(&schedule);
+            schedule.connect_clicked(glib::clone!(
+                #[weak(rename_to=m)]
+                self,
+                #[weak]
+                sheet,
+                move |_| {
+                    m.control.scheduled.set(true);
+                    m.inspection.take();
+                    m.control.checked.set(None);
+                    sheet.close();
+                }
+            ));
+            apply.connect_clicked(glib::clone!(
+                #[weak(rename_to=m)]
+                self,
+                #[weak]
+                desktop,
+                #[weak]
+                sheet,
+                move |_| {
+                    sheet.close();
+                    m.perform(&desktop, Action::Update, None, true);
+                }
+            ));
+            sheet.present(Some(&desktop.view));
+            return;
         }
+        let dialog = adw::AlertDialog::builder()
+            .heading(title)
+            .body(message)
+            .build();
+        dialog.add_response("cancel", "Cancel");
+        dialog.set_close_response("cancel");
+        dialog.set_default_response(Some("cancel"));
         dialog.add_response("apply", button);
         dialog.set_response_appearance("apply", adw::ResponseAppearance::Destructive);
         let token = Rc::new(RefCell::new(None));

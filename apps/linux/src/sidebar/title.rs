@@ -161,6 +161,9 @@ impl WorkspaceTitle {
         }
         row
     }
+    pub fn name_label(&self) -> &gtk::Label {
+        &self.imp().name
+    }
     pub fn on_changes(&self, open: impl Fn() + 'static) {
         self.imp().changes.connect_clicked(move |_| open());
     }

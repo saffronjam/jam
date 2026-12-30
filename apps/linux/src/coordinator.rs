@@ -151,6 +151,7 @@ pub(super) fn stopped_page(title: &str) -> (gtk::ScrolledWindow, gtk::Label, gtk
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     controls.set_halign(gtk::Align::Center);
     controls.add_css_class("jam-stopped-controls");
+    controls.set_margin_top(12);
     body.append(&controls);
     let clamp = adw::Clamp::builder().maximum_size(520).child(&body).build();
     let page = gtk::ScrolledWindow::builder()

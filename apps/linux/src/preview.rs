@@ -566,8 +566,8 @@ impl Drawer {
     }
     pub(super) fn resize_expanded(&self, width: i32, height: i32) {
         if let Some(dialog) = self.expanded.borrow().as_ref() {
-            dialog.set_content_width((width * 9 / 10).max(300));
-            dialog.set_content_height((height * 9 / 10).max(220));
+            dialog.set_content_width((width * 86 / 100).max(300));
+            dialog.set_content_height((height * 85 / 100).max(220));
         }
     }
     pub fn follow_expanded(&self) {
@@ -1014,29 +1014,31 @@ impl Drawer {
                     .css_classes(["jam-transport"])
                     .build();
                 transport.append(&controls);
-                transport.append(&speed);
-                movie.add_overlay(&transport);
-                // Place the transport at the picture's edge, including when letterboxed.
-                let frame = gtk::AspectFrame::builder()
-                    .child(&movie)
-                    .vexpand(true)
-                    .obey_child(false)
-                    .ratio(16. / 9.)
-                    .css_classes(["jam-video"])
-                    .build();
-                let resize = glib::clone!(
-                    #[weak]
-                    frame,
-                    move |stream: &gtk::MediaFile| {
-                        let ratio = stream.intrinsic_aspect_ratio();
-                        if ratio.is_finite() && ratio > 0. {
-                            frame.set_ratio(ratio as f32);
+                for (symbol, label, seconds) in [
+                    ("media-seek-backward-symbolic", "Back 10 seconds", -10),
+                    ("media-seek-forward-symbolic", "Forward 10 seconds", 10),
+                ] {
+                    let skip = icon(symbol, label);
+                    stream
+                        .bind_property("seekable", &skip, "sensitive")
+                        .sync_create()
+                        .build();
+                    skip.connect_clicked(glib::clone!(
+                        #[weak]
+                        stream,
+                        move |_| {
+                            let end = stream.duration();
+                            if stream.is_seekable() && end > 0 {
+                                stream
+                                    .seek((stream.timestamp() + seconds * 1_000_000).clamp(0, end));
+                            }
                         }
-                    }
-                );
-                resize(&stream);
-                stream.connect_invalidate_size(resize);
-                self.body.append(&frame);
+                    ));
+                    transport.append(&skip);
+                }
+                transport.append(&speed);
+                self.body.append(&movie);
+                self.body.append(&transport);
                 let show_error = glib::clone!(
                     #[weak(rename_to = drawer)]
                     self,
@@ -1066,6 +1068,9 @@ impl Drawer {
                 let view = gtk::TextView::builder()
                     .editable(false)
                     .monospace(true)
+                    .top_margin(8)
+                    .bottom_margin(8)
+                    .css_classes(["jam-source"])
                     .left_margin(8)
                     .right_margin(8)
                     .wrap_mode(gtk::WrapMode::WordChar)
@@ -1325,12 +1330,13 @@ fn error_page(message: &str) -> gtk::ScrolledWindow {
 pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Option<gtk::Button>) {
     // The daemon sends a text diagnostic. Canonicalization can also fail for
     // other reasons, so only shorten the known missing-file diagnostic.
-    let (heading, detail) = message
+    let missing = message
         .strip_prefix("Cannot find ")
-        .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"))
-        .map_or(("Preview unavailable", message), |path| {
-            ("File not found", path)
-        });
+        .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"));
+    let (heading, detail) = match missing {
+        Some(path) => ("File not found", path),
+        None => ("Preview unavailable", message),
+    };
     let content = gtk::Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(6)
@@ -1340,15 +1346,17 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Opt
         .margin_start(16)
         .margin_end(16)
         .build();
-    content.append(
-        &gtk::Image::builder()
-            .icon_name("dialog-warning-symbolic")
-            .pixel_size(32)
-            .margin_bottom(6)
-            .css_classes(["dim-label"])
-            .accessible_role(gtk::AccessibleRole::Presentation)
-            .build(),
-    );
+    if missing.is_none() {
+        content.append(
+            &gtk::Image::builder()
+                .icon_name("dialog-warning-symbolic")
+                .pixel_size(32)
+                .margin_bottom(6)
+                .css_classes(["dim-label"])
+                .accessible_role(gtk::AccessibleRole::Presentation)
+                .build(),
+        );
+    }
     content.append(
         &gtk::Label::builder()
             .label(heading)
@@ -1364,6 +1372,13 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Opt
         .selectable(true)
         .css_classes(["dim-label"])
         .build();
+    if missing.is_some() {
+        detail.set_wrap(false);
+        detail.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        detail.set_max_width_chars(40);
+        detail.set_tooltip_text(missing);
+        detail.add_css_class("caption");
+    }
     content.append(&detail);
     if let Some(retry) = retry {
         retry.set_halign(gtk::Align::Center);

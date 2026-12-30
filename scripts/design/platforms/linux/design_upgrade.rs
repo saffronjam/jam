@@ -3,7 +3,6 @@ fn design_download(release: &Release) -> Result<Prepared> {
     let data = crate::window::design_data();
     match data["id"].as_str() {
         Some("upgrades.staging") => std::thread::park(),
-        Some("upgrades.error") => anyhow::bail!("Downloaded asset checksum differs from signed manifest"),
         _ => {}
     }
     let stage = serde_json::from_value(serde_json::json!({
@@ -38,6 +37,14 @@ impl Updates {
             desktop
                 .notifications
                 .update(&completed(version), Some(version));
+            return;
+        }
+        if mode == "error" {
+            // Like the Mac sample, this failure has no remaining update candidate.
+            self.release.take();
+            if let Some((dialog, body, retry)) = self.sheet(FAILED_TITLE, "Retry", desktop.view.upcast_ref()) {
+                failed(&dialog, &body, &retry, self.can_prepare(), "Downloaded asset checksum differs from signed manifest");
+            }
             return;
         }
         self.release.replace(Some(Release {

@@ -19,7 +19,24 @@ pub fn open(parent: &impl IsA<gtk::Widget>) {
         .hscrollbar_policy(gtk::PolicyType::Never)
         .child(&list)
         .build();
-    view.set_content(Some(&scroll));
+    scroll.set_vexpand(true);
+    let body = gtk::Box::new(Orientation::Vertical, 0);
+    body.append(&scroll);
+    let done = gtk::Button::builder()
+        .label("Done")
+        .halign(gtk::Align::End)
+        .margin_end(18)
+        .margin_bottom(18)
+        .build();
+    done.connect_clicked(glib::clone!(
+        #[weak]
+        dialog,
+        move |_| {
+            dialog.close();
+        }
+    ));
+    body.append(&done);
+    view.set_content(Some(&body));
     dialog.set_child(Some(&view));
     dialog.present(Some(parent));
     refresh(&list, Action::Status, None);
@@ -77,26 +94,47 @@ fn row(list: &gtk::Box, report: AgentReport) {
         Agent::Claude => "Claude Code",
         Agent::Codex => "Codex",
     };
-    let group = adw::PreferencesGroup::builder().title(name).build();
+    let group = gtk::Box::new(Orientation::Vertical, 4);
     let installed = report.skill == "current" && report.hook == "current";
     let status = if installed {
         "Installed".into()
     } else {
         format!("Skill: {}, hook: {}", report.skill, report.hook)
     };
-    let entry = adw::ActionRow::builder()
-        .title(status)
-        .subtitle(if report.detected {
+    let heading = gtk::Box::new(Orientation::Horizontal, 12);
+    heading.append(
+        &gtk::Label::builder()
+            .label(name)
+            .css_classes(["heading"])
+            .build(),
+    );
+    let state = gtk::Label::builder()
+        .label(status)
+        .css_classes(["caption", "dim-label"])
+        .wrap(true)
+        .hexpand(true)
+        .xalign(1.)
+        .build();
+    heading.append(&state);
+    group.append(&heading);
+    for path in [report.skill_path, report.hook_path] {
+        let path = message(&path.display().to_string());
+        path.set_css_classes(&["caption", "monospace"]);
+        path.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        group.append(&path);
+    }
+    let actions = gtk::Box::new(Orientation::Horizontal, 8);
+    let detection = gtk::Label::builder()
+        .label(if report.detected {
             "Detected"
         } else {
             "Not detected"
         })
+        .css_classes(["dim-label", "caption"])
+        .hexpand(true)
+        .xalign(0.)
         .build();
-    group.set_description(Some(&format!(
-        "Skill: {}\nHook: {}",
-        report.skill_path.display(),
-        report.hook_path.display()
-    )));
+    actions.append(&detection);
     let agent = report.agent;
     for (action, label, id, visible) in [
         (
@@ -131,11 +169,11 @@ fn row(list: &gtk::Box, report: AgentReport) {
             list,
             move |_| refresh(&list, action, Some(agent))
         ));
-        entry.add_suffix(&button);
+        actions.append(&button);
     }
-    group.add(&entry);
+    group.append(&actions);
     if report.skill == "foreign" {
-        group.add(&message("Your existing skill will be preserved."));
+        group.append(&message("Your existing skill will be preserved."));
     }
     list.append(&group);
 }

@@ -108,50 +108,50 @@ impl Dialog {
                 &[
                     ("Local menu", Local),
                     ("Build server menu", Machine),
-                    ("Add machine", AddMachine),
-                    ("Edit machine", EditMachine),
-                    ("SSH inspection", Inspect),
-                    ("Trust host key", Trust),
+                    ("Add Machine", AddMachine),
+                    ("Edit Machine", EditMachine),
+                    ("Server Details", Inspect),
+                    ("Trust SSH host key?", Trust),
                     ("SSH password", Password),
-                    ("Persistence warning", Persistence),
-                    ("Update server", ServerUpdate),
-                    ("Restart server", Restart),
-                    ("Take over server", Takeover),
-                    ("Remove machine", RemoveMachine),
+                    ("Session persistence", Persistence),
+                    ("Update server?", ServerUpdate),
+                    ("Restart server?", Restart),
+                    ("Take over server?", Takeover),
+                    ("Remove machine?", RemoveMachine),
                 ],
             ),
             (
                 "Agents",
                 &[
-                    ("Agent integrations", Integrations),
+                    ("Agent Integrations", Integrations),
                     ("Coordinator recovery", Recovery),
-                    ("Close coordinator", CloseCoordinator),
+                    ("Close coordinator?", CloseCoordinator),
                 ],
             ),
             (
                 "Workspaces",
                 &[
-                    ("New workspace", Workspace),
-                    ("Open folder", Folder),
-                    ("New worktree", Worktree),
-                    ("Open worktree", OpenTree),
-                    ("Move worktree", Move),
-                    ("Creation failed", CreationError),
-                    ("Choose tint", Tint),
-                    ("Close workspace", CloseWorkspace),
-                    ("Close project", CloseGroup),
-                    ("Delete checkout", Delete),
-                    ("Force delete checkout", Force),
+                    ("New Workspace", Workspace),
+                    ("Open Workspace", Folder),
+                    ("New Worktree", Worktree),
+                    ("Open Worktree", OpenTree),
+                    ("Move Worktree", Move),
+                    ("Could not create workspace", CreationError),
+                    ("Workspace tint", Tint),
+                    ("Close workspace?", CloseWorkspace),
+                    ("Close project and its open worktrees?", CloseGroup),
+                    ("Delete checkout?", Delete),
+                    ("Force delete checkout?", Force),
                 ],
             ),
             (
                 "Tools",
                 &[
-                    ("Command palette", Palette),
-                    ("Find in history", Find),
-                    ("Progress details", Progress),
+                    ("Command Palette", Palette),
+                    ("Find in Pane History", Find),
+                    ("Task progress", Progress),
                     ("Preview links", Links),
-                    ("Rename link", RenameLink),
+                    ("Rename Preview Link", RenameLink),
                     ("File preview", File),
                 ],
             ),
@@ -373,7 +373,6 @@ impl Scene {
                     Disconnect => scene.change(|o| o.remote = "Disconnected"),
                     Edit => scene.show(Dialog::EditMachine),
                     Remove => scene.show(Dialog::RemoveMachine),
-                    Add => scene.show(Dialog::AddMachine),
                     Inspect => scene.show(Dialog::Inspect),
                     Update => scene.show(Dialog::ServerUpdate),
                     Restart => scene.show(Dialog::Restart),
@@ -415,13 +414,11 @@ impl Scene {
         s.tip.queue_draw();
         let modal = dialog != None && !dialog.popover();
         if modal {
-            self.columns.add_css_class("obscured");
             s.card.add_css_class("modal");
             s.card.add_css_class("open");
             s.reveal
                 .set_transition_duration(crate::motion::SHEET_MS as u32);
         } else {
-            self.columns.remove_css_class("obscured");
             s.card.remove_css_class("open");
             if dialog != None {
                 s.card.remove_css_class("modal");
@@ -750,7 +747,7 @@ impl Scene {
                     if dialog == Folder { "Open" } else { "Create" },
                 )
             }
-            Move => ("Move to Workspace", "Move"),
+            Move => ("Move Worktree", "Move"),
             OpenTree => {
                 for tree in super::TREES {
                     body.append(&self.button(tree, move |s| {
@@ -838,7 +835,9 @@ impl Scene {
                     } else {
                         o.download as u8
                     };
-                    body.append(&crate::updates::download_bar(percent));
+                    body.append(&crate::updates::download_view(
+                        &crate::updates::download_bar(percent),
+                    ));
                     (crate::updates::STAGING_TITLE, "Upgrade and Restart")
                 }
                 "Ready" => {
@@ -854,6 +853,7 @@ impl Scene {
                 }
                 "Applying" => {
                     spinner();
+                    body.append(&crate::updates::applying_caption());
                     (crate::updates::APPLYING_TITLE, "Upgrade and Restart")
                 }
                 "Recovery" => {
@@ -876,6 +876,7 @@ impl Scene {
             },
         };
         title.set_label(heading);
+        title.set_visible(heading != crate::updates::APPLYING_TITLE);
         if primary != "Done" {
             let cancel = self.button("Cancel", move |s| {
                 if dialog == Upgrade {
@@ -921,7 +922,7 @@ impl Scene {
                 dialog != Upgrade
                     || !matches!(
                         o.stage,
-                        "Downloading" | "Verifying" | "Staging" | "Applying"
+                        "Downloading" | "Verifying" | "Staging" | "Applying" | "Error"
                     ),
             );
             if dialog == Move {

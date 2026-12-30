@@ -5,20 +5,20 @@ use std::{cell::RefCell, rc::Rc};
 
 pub const COMMANDS: &[(&str, &str)] = &[
     ("find", "Find in Pane History"),
+    ("find_next", "Find Next"),
+    ("find_previous", "Find Previous"),
+    ("new_workspace", "New Workspace"),
+    ("open_workspace", "Open Workspace"),
     ("new_tab", "New Tab"),
     ("split_right", "Split Right"),
     ("split_down", "Split Down"),
-    ("close_pane", "Close Pane"),
-    ("new_workspace", "New Workspace"),
-    ("open_workspace", "Open Workspace"),
-    ("add_remote", "Add Remote…"),
     ("new_worktree", "New Worktree"),
     ("open_worktree", "Open Worktree"),
+    ("close_pane", "Close Pane"),
     ("close_workspace", "Close Workspace"),
+    ("add_remote", "Add Remote…"),
     ("agent_integrations", "Agent Integrations"),
     ("settings", "Settings"),
-    ("find_next", "Find Next"),
-    ("find_previous", "Find Previous"),
 ];
 
 #[derive(Default)]
@@ -144,8 +144,8 @@ pub fn install(desktop: &Rc<Desktop>, window: &adw::ApplicationWindow) -> gtk::g
                     .xalign(0.0)
                     .margin_start(12)
                     .margin_end(12)
-                    .margin_top(7)
-                    .margin_bottom(7)
+                    .margin_top(5)
+                    .margin_bottom(5)
                     .build();
                 let line = gtk::Box::new(Orientation::Horizontal, 5);
                 if let Some(status) = status {

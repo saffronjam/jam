@@ -37,11 +37,14 @@ impl FindBar {
         let entry = gtk::Entry::builder()
             .placeholder_text("Find in pane…")
             .width_chars(3)
-            .max_width_chars(21)
+            .max_width_chars(17)
             .hexpand(true)
             .build();
         entry.update_property(&[gtk::accessible::Property::Label("Find in pane history")]);
-        let count = gtk::Label::new(None);
+        let count = gtk::Label::builder()
+            .width_chars(7)
+            .css_classes(["caption", "dim-label"])
+            .build();
         bar.append(&entry);
         bar.append(&count);
         let navigation = gtk::Box::new(Orientation::Horizontal, 2);

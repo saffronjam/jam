@@ -29,13 +29,13 @@ impl Notifications {
         let status = gtk::Box::new(Orientation::Vertical, 0);
         status.set_halign(Align::End);
         status.set_valign(Align::End);
-        status.set_margin_end(12);
-        status.set_margin_bottom(12);
+        status.set_margin_end(20);
+        status.set_margin_bottom(32);
         size.connect_resize(glib::clone!(
             #[weak]
             status,
             move |_, width, _| {
-                status.set_width_request((width - 24).clamp(0, 360));
+                status.set_width_request((width - 40).clamp(0, 312));
             }
         ));
         let warning = Slot::status(&status, reader.as_ref());
@@ -347,9 +347,11 @@ impl Notifications {
         if !plain.trim().is_empty() && plain.trim() != summary {
             let detail = label(&plain);
             detail.set_selectable(true);
+            detail.add_css_class("caption");
+            detail.set_max_width_chars(36);
             let scroll = gtk::ScrolledWindow::builder()
                 .hscrollbar_policy(gtk::PolicyType::Never)
-                .max_content_height(180)
+                .max_content_height(138)
                 .propagate_natural_height(true)
                 .child(&detail)
                 .build();
@@ -451,7 +453,7 @@ fn label(message: &str) -> gtk::Label {
         .xalign(0.)
         .wrap(true)
         .wrap_mode(gtk::pango::WrapMode::WordChar)
-        .max_width_chars(40)
+        .max_width_chars(30)
         .build()
 }
 

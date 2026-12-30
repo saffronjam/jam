@@ -305,7 +305,7 @@ pub fn popup_with_providers(
         }
         let section = gio::Menu::new();
         for (i, (name, action)) in actions.iter().enumerate() {
-            if *name == "Add Coordinator" && !providers.is_empty() {
+            if *name == "Add Coordinator" && action.is_enabled() && !providers.is_empty() {
                 let choices = gio::Menu::new();
                 for (label, action) in providers {
                     let provider = label.to_ascii_lowercase();
@@ -332,9 +332,7 @@ pub fn popup_with_providers(
             && let Some(tint) = &tint
         {
             let item = gio::MenuItem::new_submenu(Some("Tint"), &tint.model);
-            if let Some(icon) = &tint.swatch {
-                item.set_icon(icon);
-            }
+            item.set_icon(&tint.swatch);
             section.insert_item(section.n_items().min(2), &item);
         }
         model.append_section(None, &section);

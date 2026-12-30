@@ -160,6 +160,15 @@ pub(super) fn edit(
         Target::Tab => "Tab name",
     })]);
     let label = label.as_ref();
+    if matches!(target, Target::Workspace) {
+        entry.set_height_request(20);
+        if label
+            .next_sibling()
+            .is_some_and(|branch| branch.get_visible())
+        {
+            entry.set_valign(gtk::Align::Start);
+        }
+    }
     label.set_opacity(0.);
     label.update_state(&[gtk::accessible::State::Hidden(true)]);
     host.add_overlay(&entry);

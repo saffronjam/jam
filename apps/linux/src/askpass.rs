@@ -34,7 +34,8 @@ pub fn handle() -> Result<Option<bool>> {
             let window = adw::ApplicationWindow::builder()
                 .application(app)
                 .title("SSH Authentication")
-                .default_width(440)
+                .modal(true)
+                .default_width(480)
                 .resizable(false)
                 .build();
             if let Ok(config) = jam_core::config::load() {
@@ -49,7 +50,17 @@ pub fn handle() -> Result<Option<bool>> {
             );
             crate::settings::saved_theme().apply(&window, &provider);
             let view = adw::ToolbarView::new();
-            view.add_top_bar(&adw::HeaderBar::new());
+            let header = adw::HeaderBar::new();
+            let title = gtk::Label::builder()
+                .label(if confirm {
+                    "Verify SSH host"
+                } else {
+                    "SSH Authentication"
+                })
+                .css_classes(["title-3"])
+                .build();
+            header.set_title_widget(Some(&title));
+            view.add_top_bar(&header);
             let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
             body.set_margin_top(16);
             body.set_margin_bottom(18);
@@ -57,6 +68,8 @@ pub fn handle() -> Result<Option<bool>> {
             body.set_margin_end(20);
             let question = gtk::Label::builder()
                 .label(&prompt)
+                .css_classes(["monospace"])
+                .wrap_mode(gtk::pango::WrapMode::WordChar)
                 .wrap(true)
                 .selectable(true)
                 .xalign(0.)
@@ -125,6 +138,14 @@ pub fn handle() -> Result<Option<bool>> {
             body.append(&actions);
             view.set_content(Some(&body));
             window.set_content(Some(&view));
+            gtk::prelude::GtkWindowExt::set_focus(
+                &window,
+                Some(if confirm {
+                    cancel.upcast_ref::<gtk::Widget>()
+                } else {
+                    password.upcast_ref()
+                }),
+            );
             window.present();
             if confirm {
                 cancel.grab_focus();

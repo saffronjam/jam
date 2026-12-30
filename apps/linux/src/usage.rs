@@ -45,6 +45,7 @@ struct Card {
     meters: Meters,
     error: gtk::Label,
     login: gtk::Box,
+    clock: gtk::Image,
     interactive: bool,
 }
 
@@ -60,6 +61,10 @@ impl Card {
 
     fn update(&self, src: &Source, endpoint: &str) {
         self.meters.update(&src.report);
+        self.meters
+            .view
+            .set_opacity(if src.offline { 0.55 } else { 1. });
+        self.clock.set_visible(src.offline);
         self.login
             .set_visible(src.login_required_on.contains(endpoint));
         let message = src
@@ -314,6 +319,8 @@ impl Usage {
             icon.set_pixel_size(12);
             login.append(&icon);
             login.append(&gtk::Label::new(Some(LOGIN_REQUIRED)));
+            let clock = stale_icon();
+            heading.append(&clock);
             heading.append(&login);
             content.append(&heading);
             let meters = Meters::new(false);
@@ -352,6 +359,7 @@ impl Usage {
                 meters,
                 error,
                 login,
+                clock,
                 interactive,
             };
             next_card.update(src, &self.endpoint.borrow());
@@ -442,6 +450,15 @@ fn details(button: &gtk::Button, usage: &Rc<Usage>, source: &Source) -> Option<O
     Some(open)
 }
 
+fn stale_icon() -> gtk::Image {
+    let icon = gtk::Image::from_icon_name("preferences-system-time-symbolic");
+    icon.set_pixel_size(13);
+    icon.add_css_class("dim-label");
+    icon.set_tooltip_text(Some("Last updated while online"));
+    icon.update_property(&[gtk::accessible::Property::Label("Offline usage")]);
+    icon
+}
+
 fn details_panel(
     usage: &Rc<Usage>,
     source: &Source,
@@ -469,12 +486,18 @@ fn details_panel(
         image.set_accessible_role(gtk::AccessibleRole::Presentation);
         heading.prepend(&image);
     }
+    if source.offline {
+        heading.append(&stale_icon());
+    }
     panel.append(&heading);
     panel.append(&gtk::Separator::new(Orientation::Horizontal));
     let body = gtk::Box::new(Orientation::Vertical, 0);
     let details = gtk::Box::new(Orientation::Vertical, 14);
     body.append(&details);
     let meters = Meters::new(true);
+    if source.offline {
+        meters.view.set_opacity(0.55);
+    }
     details.append(&meters.view);
     let notes = gtk::Box::new(Orientation::Vertical, 14);
     details.append(&notes);
@@ -497,16 +520,14 @@ fn details_panel(
     });
     body.append(&reset_section);
     resets.append(&gtk::Separator::new(Orientation::Horizontal));
-    if r.account_key.is_none() || source.offline || sample.is_some() {
+    if !source.offline && (r.account_key.is_none() || sample.is_some()) {
         reset_section.set_reveal_child(true);
     }
     if r.account_key.is_none() {
         resets.append(&text(
             "Account identity unavailable. Refresh usage after signing in.",
         ));
-    } else if source.offline {
-        resets.append(&text("Reconnect to check availability."));
-    } else {
+    } else if !source.offline {
         let source = source.clone();
         crate::usage_resets::install(
             &resets,
@@ -611,9 +632,6 @@ impl OpenDetails {
             ),
             _ => {}
         }
-        if self.offline {
-            lines.push(format!("Showing last known usage from {machine}."));
-        }
         let mut next = self.notes.first_child();
         for line in &lines {
             if let Some(child) = next {
@@ -648,6 +666,21 @@ fn login_warning_switches_with_machine_even_when_meters_do_not_change() {
     }))
     .unwrap();
     usage.update("studio", "Studio", Some(vec![report.clone()]));
+    usage.select("studio");
+    for offline in [true, false] {
+        usage.update("studio", "Studio", (!offline).then(|| vec![report.clone()]));
+        let card = usage
+            .providers
+            .iter()
+            .find(|p| p.0 == Provider::Claude)
+            .unwrap()
+            .2
+            .borrow();
+        let card = card.as_ref().unwrap();
+        assert_eq!(card.clock.get_visible(), offline);
+        assert_eq!(card.meters.view.opacity() < 1., offline);
+    }
+    usage.select("");
     report.error = Some(LOGIN_REQUIRED.into());
     report.windows.clear();
     usage.update("", "Local", Some(vec![report.clone()]));
