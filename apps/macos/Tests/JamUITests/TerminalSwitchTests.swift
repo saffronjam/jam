@@ -524,9 +524,54 @@ struct WorktreeListFixture: View {
     assert(keys.map { JamDefaults.shared.string(forKey: $0) } == before)
   }
 
+  @MainActor static func checkUIDebugPanel() throws {
+    func picker(in view: NSView) -> NSSegmentedControl? {
+      if let control = view as? NSSegmentedControl, control.segmentCount == 5 { return control }
+      return view.subviews.lazy.compactMap { picker(in: $0) }.first
+    }
+
+    for size in [CGSize(width: 800, height: 520), CGSize(width: 1160, height: 676)] {
+      let window = NSWindow(
+        contentRect: CGRect(origin: CGPoint(x: -3000, y: -3000), size: size),
+        styleMask: [.titled], backing: .buffered, defer: false)
+      let host = NSHostingView(
+        rootView: UIDebugPreview(close: {}).modifier(JamSheetSurface()).jamTheme(.midnight))
+      window.contentView = host
+      window.orderFront(nil)
+      defer {
+        window.contentView = nil
+        window.orderOut(nil)
+      }
+      try wait("UI debug tabs") { picker(in: host) != nil }
+      let tabs = picker(in: host)!
+      let frame = tabs.convert(tabs.bounds, to: host)
+      // The inspector is inset 18 points. Neither end of the selector may cross its edge.
+      assert(
+        frame.maxX <= host.bounds.maxX - 18 && frame.width <= 400,
+        "Overflowing debug tabs: \(frame)")
+      let labels = (0..<tabs.segmentCount).map { tabs.label(forSegment: $0) ?? "" }
+      assert(labels == ["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"])
+      for index in [1, 2, 3, 4, 0] {
+        tabs.selectedSegment = index
+        tabs.sendAction(tabs.action, to: tabs.target)
+        if index == 3 {
+          try wait("debug dialog filter") {
+            textField(in: host)?.placeholderString == "Filter dialogs"
+          }
+        } else if index == 4 {
+          try wait("debug upgrade options") { textField(in: host) == nil }
+        } else if index == 0 {
+          try wait("debug Git counters") { textField(in: host)?.stringValue == "128" }
+        }
+        assert(tabs.convert(tabs.bounds, to: host) == frame)
+      }
+    }
+  }
+
   static func checkControls() throws {
     try MainActor.assumeIsolated {
       checkUIDebugPreview()
+      try checkUIDebugPanel()
       try checkThemedContextMenus()
     }
     checkFirstServerObservation()

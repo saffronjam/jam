@@ -68,11 +68,11 @@
 +      ContentView().environmentObject(store).onAppear { DesignCapture.start(store) }
          .onReceive(
            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-@@ -1298,3 +1299,3 @@
--          AppSettingsView(store: store, close: { store.showSettings = false })
-+          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })
-         }
-         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
+@@ -1319,3 +1320,3 @@
+-              AppSettingsView(store: store, windowSize: size) { store.showSettings = false }
++              AppSettingsView(store: store, windowSize: size, initialSection: DesignCapture.value("settings") ?? "General") { store.showSettings = false }
+             }
+           }
 @@ -1325,4 +1326,5 @@
      ).commands {
        CommandGroup(after: .appSettings) {
@@ -176,11 +176,11 @@
 +  @State private var manuallyCollapsed = DesignCapture.scene.actions.contains("collapse-panel")
    @State private var expandedInTightSpace = false
    @State private var placement: PanelPlacement?
-@@ -686,5 +686,6 @@
-             .padding(.horizontal, 4)
+@@ -698,5 +698,6 @@
+             .padding(4)
              .frame(maxWidth: .infinity)
--        }.toggleStyle(.switch).controlSize(.small).transition(.opacity)
+-        }.id(section)
 +        }.defaultScrollAnchor(DesignCapture.scene.actions.contains("scroll-panel") ? .bottom : .top)
-+          .toggleStyle(.switch).controlSize(.small).transition(.opacity)
++          .id(section)
+           .toggleStyle(.switch).controlSize(.small).transition(.opacity)
        }
-     }

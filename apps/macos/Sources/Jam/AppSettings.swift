@@ -139,6 +139,7 @@ struct ShortcutField: View {
 }
 
 struct AppSettingsView: View {
+  let windowSize: CGSize
   @ObservedObject var store: Store
   let close: () -> Void
   @StateObject private var draft: SettingsDraft
@@ -161,7 +162,11 @@ struct AppSettingsView: View {
     ("Integrations", Image(systemName: "puzzlepiece.extension")),
     ("Appearance", Image(systemName: "paintbrush")), ("Keyboard", Image(systemName: "keyboard")),
   ]
-  init(store: Store, initialSection: String = "General", close: @escaping () -> Void) {
+  init(
+    store: Store, windowSize: CGSize = .zero, initialSection: String = "General",
+    close: @escaping () -> Void
+  ) {
+    self.windowSize = windowSize
     self.store = store
     self.close = close
     _draft = StateObject(
@@ -176,8 +181,8 @@ struct AppSettingsView: View {
     if previewOpen {
       UIDebugPreview(close: close)
         .frame(
-          minWidth: 800, idealWidth: 1100, maxWidth: .infinity,
-          minHeight: 520, idealHeight: 760, maxHeight: .infinity)
+          width: max(800, windowSize.width - 40),
+          height: max(520, windowSize.height - 44))
     } else {
       settings.frame(width: store.isUIPreview ? nil : 860, height: store.isUIPreview ? nil : 600)
     }

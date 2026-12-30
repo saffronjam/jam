@@ -1311,8 +1311,15 @@ final class Store: ObservableObject {
         }
         .frame(minWidth: 800, minHeight: 520)
         .background(MainWindowPlacement())
-        .jamSheet(isPresented: $store.showSettings, onDismiss: store.appUpgrade.settingsDismissed) {
-          AppSettingsView(store: store, close: { store.showSettings = false })
+        .background {
+          GeometryReader { window in
+            let size = window.size
+            Color.clear.jamSheet(
+              isPresented: $store.showSettings, onDismiss: store.appUpgrade.settingsDismissed
+            ) {
+              AppSettingsView(store: store, windowSize: size) { store.showSettings = false }
+            }
+          }
         }
         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
         .jamSheet(isPresented: $store.showRemote) {
