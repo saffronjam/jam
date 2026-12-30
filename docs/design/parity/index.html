@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jam · Desktop parity</title>
+  <link rel="stylesheet" href="../parity/review.css">
+</head>
+<body>
+  <header>
+    <select id="topic" aria-label="Decision"></select>
+    <select id="example" aria-label="Screenshot example"></select>
+    <span class="space"></span>
+    <button id="remaining" title="Go to next unanswered decision"></button>
+    <button id="load">Load answers</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="save" class="primary">Save answers</button>
+  </header>
+  <p id="notice" role="status" hidden></p>
+  <main>
+    <section>
+      <h2><b>A</b> <span></span></h2>
+      <p></p>
+      <a target="_blank" rel="noopener" title="Open full-size screenshot"><img alt=""></a>
+    </section>
+    <section>
+      <h2><b>B</b> <span></span></h2>
+      <p></p>
+      <a target="_blank" rel="noopener" title="Open full-size screenshot"><img alt=""></a>
+    </section>
+  </main>
+  <footer>
+    <label for="keep">Keep</label>
+    <select id="keep" autocomplete="off"></select>
+    <textarea id="comment" rows="1" autocomplete="off" placeholder="Optional comment" aria-label="Optional comment"></textarea>
+    <nav aria-label="Decisions">
+      <button id="previous" aria-label="Previous decision">←</button>
+      <output id="position" aria-live="polite"></output>
+      <button id="next" aria-label="Next decision">Next →</button>
+    </nav>
+  </footer>
+  <noscript>Open this page in a browser with JavaScript enabled.</noscript>
+
+  <script type="application/json" id="review">
+  {
+    "id": "jam-parity-2026-12-30",
+    "revision": "0f5894859ff486f1819cb7fe95e787f8af0fd030",
+    "platforms": {"linux": "Linux", "macos": "macOS"},
+    "decisions": [
+      {
+        "id": "debug-window", "title": "UI Debug · Workspace",
+        "cases": ["debug.worktrees", "debug.collapsed", "debug.panes", "debug.window", "debug.dialogs", "debug.dialogs-agents", "debug.dialogs-machines", "debug.dialogs-machines-end", "debug.dialogs-tools", "debug.dialogs-usage", "debug.dialogs-workspaces", "debug.dialogs-workspaces-end", "debug.upgrades", "debug.upgrades-end"],
+        "a": "The debug workspace fills the window. Only the controls float.",
+        "b": "A second workspace opens in a modal over the dimmed original."
+      },
+      {
+        "id": "debug-panel", "title": "UI Debug · Control panel",
+        "cases": ["debug.worktrees", "debug.panes", "debug.window", "debug.collapsed"],
+        "a": "A dotted drag handle, taller tabs and a prominent Exit UI Debug button.",
+        "b": "A three-line handle, compact tabs and a plain Exit UI Debug label."
+      },
+      {
+        "id": "debug-panes", "title": "UI Debug · Disabled switch",
+        "cases": ["debug.panes"],
+        "a": "The disabled Stack vertically switch looks distinct from Split pane.",
+        "b": "The label fades, but the switch looks much like the enabled one."
+      },
+      {
+        "id": "debug-tools", "title": "UI Debug · Preview links",
+        "cases": ["debug.dialogs-tools", "debug.panes"],
+        "a": "Tools lists Preview links and Rename link. Panes says Preview links.",
+        "b": "Tools lists only Rename Preview Link. Panes says Show all preview links."
+      },
+      {
+        "id": "debug-labels", "title": "UI Debug · Dialog names",
+        "cases": ["debug.dialogs-workspaces-end", "debug.dialogs-workspaces", "debug.dialogs-machines-end", "debug.dialogs-machines", "debug.dialogs-agents", "debug.dialogs-tools"],
+        "a": "Short action names such as Open folder and Choose tint.",
+        "b": "Dialog titles such as Open Workspace and Workspace tint. Confirmations use questions."
+      },
+      {
+        "id": "debug-list", "title": "UI Debug · Visible dialog rows",
+        "cases": ["debug.dialogs", "debug.dialogs-usage", "debug.dialogs-machines", "debug.dialogs-machines-end", "debug.dialogs-workspaces", "debug.dialogs-workspaces-end"],
+        "a": "More rows fit. The scroll position is visible at the end of long lists.",
+        "b": "Fewer rows fit. Usage adds Keychain access. No scroll indicator is visible."
+      },
+      {
+        "id": "debug-upgrades", "title": "UI Debug · Upgrade selection",
+        "cases": ["debug.upgrades", "debug.upgrades-end"],
+        "a": "The selected upgrade state has a full-width highlight.",
+        "b": "A checkmark on the right identifies the selected state."
+      },
+      {
+        "id": "preview-frame", "title": "File preview · Docked layout",
+        "cases": ["previews.markdown", "previews.text", "previews.html", "previews.csv", "previews.image", "previews.video", "previews.pdf", "previews.raw", "previews.loading", "previews.error", "previews.unsupported"],
+        "a": "An inset pane lines up with the terminal and has a file icon in its header.",
+        "b": "A flush sidebar runs the full height of the window. The header has no file icon."
+      },
+      {
+        "id": "preview-fit", "title": "File preview · Fit small images",
+        "cases": ["previews.image", "previews.image-actual-size"],
+        "a": "Fit enlarges the image to the pane width. Actual size leaves margins.",
+        "b": "Fit leaves the same margins as actual size for this image."
+      },
+      {
+        "id": "preview-diff", "title": "File preview · Diff toolbar",
+        "cases": ["previews.diff"],
+        "a": "A split-view icon appears beside Edit and Close.",
+        "b": "The toolbar shows only Edit and Close."
+      },
+      {
+        "id": "preview-expanded", "title": "File preview · Expanded view",
+        "cases": ["previews.expanded", "previews.diff"],
+        "a": "The overlay fills more of the window and blurs the source behind it.",
+        "b": "The overlay leaves larger margins. The source and its toolbar stay legible."
+      },
+      {
+        "id": "preview-actions", "title": "File preview · Unavailable content",
+        "cases": ["previews.error", "previews.loading", "previews.unsupported"],
+        "a": "Edit and Expand stay visible and dimmed.",
+        "b": "Edit disappears. Expand retains its normal emphasis."
+      },
+      {
+        "id": "preview-missing", "title": "File preview · Missing file",
+        "cases": ["previews.error"],
+        "a": "A warning triangle, prominent heading and full path.",
+        "b": "A compact message with a shortened path and no warning icon."
+      },
+      {
+        "id": "preview-text", "title": "File preview · Source spacing",
+        "cases": ["previews.text", "previews.expanded", "previews.raw"],
+        "a": "Source starts just under the header with more space between lines.",
+        "b": "Source starts lower with tighter lines. Slightly more text fits per line."
+      },
+      {
+        "id": "preview-csv", "title": "File preview · CSV header",
+        "cases": ["previews.csv", "previews.delimiter"],
+        "a": "The filename is shortened in the middle. A checkmark marks the delimiter.",
+        "b": "The full filename fits. The checked delimiter row is also highlighted."
+      },
+      {
+        "id": "preview-find", "title": "File preview · Find in table",
+        "cases": ["previews.find"],
+        "a": "A taller search panel covers Amsterdam. The caret follows the query.",
+        "b": "A shorter panel overlaps part of Amsterdam. The query is selected."
+      },
+      {
+        "id": "preview-pdf", "title": "File preview · PDF width",
+        "cases": ["previews.pdf"],
+        "a": "At 47% the scrollbar and more of the second chart are visible.",
+        "b": "At 48% the document is slightly larger and less of the chart fits."
+      },
+      {
+        "id": "preview-video", "title": "File preview · Video controls",
+        "cases": ["previews.video"],
+        "a": "Playback, seek and volume sit over the picture. White text crosses a white bar.",
+        "b": "Two rows below the picture include skip buttons. No volume icon is visible."
+      },
+      {
+        "id": "changes-width", "title": "Changes · Space for the diff",
+        "cases": ["workspaces.changes"],
+        "a": "The file list takes about a quarter of the width. Line 8 fits.",
+        "b": "The file list takes nearly two fifths. Line 8 wraps after the equals sign."
+      },
+      {
+        "id": "sidebar", "title": "Workspace · Sidebar space",
+        "cases": ["workspaces.overview", "appearance.wide", "appearance.narrow", "workspaces.git-review", "workspaces.single", "workspaces.stacked", "workspaces.mixed-splits"],
+        "a": "The workspace tree starts at the top. Build server fits beside Connected.",
+        "b": "The tree starts below the sidebar toggle. Server and branch names cut off sooner."
+      },
+      {
+        "id": "pane-header", "title": "Workspace · Pane headers",
+        "cases": ["workspaces.overview", "agents.working", "agents.coordinator", "agents.idle", "agents.blocked", "agents.done", "agents.error", "agents.recovery", "workspaces.tabs"],
+        "a": "Tinted headers separate pane names from muted folder names.",
+        "b": "The tint is faint. Pane and folder names have similar emphasis."
+      },
+      {
+        "id": "narrow-title", "title": "Workspace · Narrow pane title",
+        "cases": ["appearance.narrow", "workspaces.tab-overflow"],
+        "a": "The header fits “Build jam”. The terminal wraps inside “tree”.",
+        "b": "The header reads “B…d jam” with space left. The terminal wraps before “tree”."
+      },
+      {
+        "id": "tab-overflow", "title": "Workspace · Tab overflow",
+        "cases": ["workspaces.tab-overflow", "workspaces.tabs"],
+        "a": "At narrow width two full tabs fit, followed by part of Terminal 2.",
+        "b": "At narrow width four full tabs fit, followed by part of the next tab."
+      },
+      {
+        "id": "rename", "title": "Workspace · Rename",
+        "cases": ["workspaces.rename-workspace"],
+        "a": "The branch disappears while editing. The editor uses the full row height.",
+        "b": "The branch stays visible. The field clips the bottom of the “j” in “jam”."
+      },
+      {
+        "id": "drag-pane", "title": "Workspace · Drag a pane",
+        "cases": ["workspaces.drag-pane"],
+        "a": "Build fills the workspace. A floating thumbnail overlaps a blue drop zone.",
+        "b": "Both panes stay in place. The source dims and the drop zone is orange."
+      },
+      {
+        "id": "drag-tab", "title": "Workspace · Drag a tab",
+        "cases": ["workspaces.drag-tab"],
+        "a": "The dragged tab has a bright terminal icon and a solid fill.",
+        "b": "The dragged tab has a dark icon and a light outline."
+      },
+      {
+        "id": "git-counts", "title": "Workspace · Git badges",
+        "cases": ["workspaces.git-review"],
+        "a": "Muted change counts leave slightly more room for the branch.",
+        "b": "Brighter change counts and a stronger review link take more space."
+      },
+      {
+        "id": "pane-find", "title": "Workspace · Find in pane",
+        "cases": ["workspaces.find", "workspaces.find-empty", "workspaces.find-no-results"],
+        "a": "The bar grows for the count. The caret follows the query.",
+        "b": "A wider bar covers the folder name even when empty. The query is selected."
+      },
+      {
+        "id": "palette", "title": "Command palette · Order",
+        "cases": ["workspaces.palette", "workspaces.palette-filtered"],
+        "a": "Tab and split actions follow Find. Close Pane and Add Remote are in view.",
+        "b": "Find Next, Find Previous and workspace actions come first. Open Worktree fits."
+      },
+      {
+        "id": "opening", "title": "Workspace · Opening",
+        "cases": ["workspaces.creating"],
+        "a": "A large “Opening workspace” heading with Atlas underneath.",
+        "b": "A small “Creating Atlas…” caption beneath the spinner."
+      },
+      {
+        "id": "open-error", "title": "Workspace · Opening failed",
+        "cases": ["workspaces.creation-error"],
+        "a": "A large warning above the title. Retry stands out.",
+        "b": "A small warning beside the detail. Dismiss and Retry have equal weight."
+      },
+      {
+        "id": "remote-folder", "title": "Workspace · Remote folder picker",
+        "cases": ["workspaces.open-folder"],
+        "a": "A separate server heading, selected path and spacious folder rows.",
+        "b": "A small server label beside the title, a caret at the end of the path and compact rows."
+      },
+      {
+        "id": "destructive", "title": "Confirmations · Destructive actions",
+        "cases": ["workspaces.force-delete", "workspaces.delete-checkout", "workspaces.close-batch", "workspaces.close-group", "agents.close", "machines.server-restart", "machines.ssh-inspection"],
+        "a": "Red marks the action that stops sessions or deletes files.",
+        "b": "The action uses ordinary blue. Cancel stands out in the delete dialogs."
+      },
+      {
+        "id": "dialog-backdrop", "title": "Dialogs · Background",
+        "cases": ["workspaces.close-group", "agents.close", "machines.add", "settings.general", "workspaces.palette"],
+        "a": "Blur obscures terminal text behind the dialog.",
+        "b": "Dimming leaves terminal text readable."
+      },
+      {
+        "id": "paths", "title": "Dialogs · Checkout paths",
+        "cases": ["workspaces.close-group", "workspaces.close-batch", "workspaces.delete-checkout", "workspaces.force-delete"],
+        "a": "Paths include the full home directory.",
+        "b": "A tilde stands for the home directory."
+      },
+      {
+        "id": "worktree-availability", "title": "Worktrees · Availability",
+        "cases": ["menus.worktree", "workspaces.palette"],
+        "a": "New Worktree looks available in the menu and dim in the palette.",
+        "b": "The menu says “Checking repository…” and dims New Worktree. The palette offers it."
+      },
+      {
+        "id": "worktree-start", "title": "New Worktree · Start from",
+        "cases": ["workspaces.worktree-create"],
+        "a": "HEAD sits under the label with a separate dropdown arrow.",
+        "b": "HEAD sits beside the label in a field with no visible picker."
+      },
+      {
+        "id": "worktree-open", "title": "Open Worktree · Checkout list",
+        "cases": ["workspaces.worktree-open"],
+        "a": "A compact list uses blue selection and puts Main beside Open.",
+        "b": "A larger dialog uses icons, brown selection and Main beside the branch."
+      },
+      {
+        "id": "worktree-move", "title": "Move worktree · Destination",
+        "cases": ["workspaces.worktree-move"],
+        "a": "A blue highlight identifies the destination.",
+        "b": "A folder icon and checkmark accompany a subtler highlight."
+      },
+      {
+        "id": "settings-height", "title": "Settings · Visible content",
+        "cases": ["settings.general", "settings.keyboard", "settings.appearance", "settings.agents", "settings.coordination", "settings.integrations"],
+        "a": "A tall dialog fits the worktree path example or 12 shortcut rows.",
+        "b": "Wider navigation and larger margins leave the path cut off or nine full rows."
+      },
+      {
+        "id": "settings-actions", "title": "Settings · Footer actions",
+        "cases": ["settings.general", "settings.appearance", "settings.keyboard"],
+        "a": "Settings File is visible at normal contrast and Save is highlighted.",
+        "b": "Settings File and Save both appear dimmed."
+      },
+      {
+        "id": "integration-list", "title": "Settings · Preview capabilities",
+        "cases": ["settings.integrations"],
+        "a": "Eight rows include WebM. This server shows green checks.",
+        "b": "Seven rows omit WebM. This server shows update messages."
+      },
+      {
+        "id": "key-bindings", "title": "Settings · Shortcut display",
+        "cases": ["settings.keyboard", "workspaces.palette-filtered"],
+        "a": "One shortcut per action. Find Previous is unassigned in Settings.",
+        "b": "Some actions list two shortcuts. Find Previous has a binding."
+      },
+      {
+        "id": "integrations", "title": "Agents · Integration manager",
+        "cases": ["agents.integration-manager"],
+        "a": "Each agent shows detection status and labels the Skill and Hook paths.",
+        "b": "Install status sits by the name. Paths have no labels. Done sits below."
+      },
+      {
+        "id": "agent-stop", "title": "Agents · Stopped panes",
+        "cases": ["agents.stopped-shell", "agents.stopped-managed", "agents.stopped-manual"],
+        "a": "A terminal-colored margin surrounds the stopped state.",
+        "b": "The stopped state fills the pane below its header."
+      },
+      {
+        "id": "shell-stop", "title": "Agents · Stopped shell",
+        "cases": ["agents.stopped-shell"],
+        "a": "The pause icon and title stand out. Start Shell sits close to the message.",
+        "b": "A faint pause icon and title sit farther above Start Shell."
+      },
+      {
+        "id": "agent-progress", "title": "Agents · Progress feedback",
+        "cases": ["agents.progress-hover", "agents.progress-details", "agents.progress"],
+        "a": "The bar stays flat on hover. The progress details have more space.",
+        "b": "The bar glows on hover. The details fit more tightly."
+      },
+      {
+        "id": "chip-overflow", "title": "Preview links · Overflow",
+        "cases": ["chips.overflow-list", "chips.overflow"],
+        "a": "The shell name stays visible. The active +4 opens a close-fitting list.",
+        "b": "The shell name becomes an ellipsis. Narrow links sit in a wide popover."
+      },
+      {
+        "id": "machine-menu", "title": "Machine menu · Available actions",
+        "cases": ["menus.machine"],
+        "a": "Add Remote, Update Server and Restart Server all appear available.",
+        "b": "Reconnect replaces Add Remote. Only Restart Server appears available."
+      },
+      {
+        "id": "tint-menu", "title": "Menus · Tint swatch",
+        "cases": ["menus.tint-default", "menus.tint-selected", "menus.workspace", "menus.worktree", "menus.tab", "menus.coordinator"],
+        "a": "Default has no swatch. Choosing Orange shifts the label and arrow.",
+        "b": "A hollow swatch reserves space so the label and arrow stay aligned."
+      },
+      {
+        "id": "coordinator-menu", "title": "Menus · Disabled coordinator",
+        "cases": ["menus.add-coordinator"],
+        "a": "Disabled Add Coordinator has no submenu arrow.",
+        "b": "The submenu arrow remains visible when Add Coordinator is dimmed."
+      },
+      {
+        "id": "menu-position", "title": "Menus · Placement",
+        "cases": ["menus.chip", "menus.tab", "menus.coordinator", "menus.empty-sidebar"],
+        "a": "More of the originating label stays visible. The sidebar menu opens high.",
+        "b": "Menus partly cover the originating label. The sidebar menu opens lower."
+      },
+      {
+        "id": "machine-connecting", "title": "Machines · Connecting",
+        "cases": ["machines.connecting"],
+        "a": "The machine name sits above a separate Connecting message.",
+        "b": "One line combines both. Spinners shorten the name in both sidebar rows."
+      },
+      {
+        "id": "machine-offline", "title": "Machines · Offline",
+        "cases": ["machines.offline"],
+        "a": "The main view shows the timeout and retry plan. The sidebar repeats the cause.",
+        "b": "The main view shows Offline and Reconnect. Only the sidebar mentions retrying."
+      },
+      {
+        "id": "machine-edit", "title": "Machines · SSH destination",
+        "cases": ["machines.edit"],
+        "a": "The destination appears in a muted second field.",
+        "b": "The destination appears as plain text below the name."
+      },
+      {
+        "id": "server-details", "title": "Local server · Details",
+        "cases": ["machines.server-inspect"],
+        "a": "Separate lines show version, terminals and protocol, plus a session safety note.",
+        "b": "One line combines status, version and terminal count. Protocol is omitted."
+      },
+      {
+        "id": "server-update", "title": "Local server · Update options",
+        "cases": ["machines.server-update"],
+        "a": "Three stacked actions put immediate update first and mark it red.",
+        "b": "One row puts deferred update on the left and immediate update on the right."
+      },
+      {
+        "id": "server-takeover", "title": "Server takeover · Warning",
+        "cases": ["machines.server-takeover"],
+        "a": "The dialog warns that commands will not replay. Takeover is prominent.",
+        "b": "The sidebar warns about takeover. The dialog omits replay details and dims takeover."
+      },
+      {
+        "id": "remote-upgrade", "title": "Remote server · Upgrade warning",
+        "cases": ["machines.ssh-inspection"],
+        "a": "A short prompt marks Upgrade & Connect in red.",
+        "b": "The explanation lists affected terminals and mentions connecting as-is."
+      },
+      {
+        "id": "ssh-prompts", "title": "SSH · Prompt placement",
+        "cases": ["machines.ssh-trust", "machines.ssh-password"],
+        "a": "The centered prompt leaves terminal output visible. Prompt text is selected.",
+        "b": "The higher prompt overlaps terminal output and leaves space above its heading."
+      },
+      {
+        "id": "warnings", "title": "Warnings · Placement",
+        "cases": ["feedback.warning", "feedback.warning-details", "upgrades.interrupted"],
+        "a": "The warning spans most of the pane and sits near the bottom edge.",
+        "b": "The narrower warning floats higher with denser, fainter detail text."
+      },
+      {
+        "id": "upgrade-badge", "title": "Upgrades · Badge",
+        "cases": ["upgrades.available"],
+        "a": "A larger badge sits to the right of Settings.",
+        "b": "A smaller badge sits to the left of Settings."
+      },
+      {
+        "id": "upgrade-progress", "title": "Upgrades · Progress",
+        "cases": ["upgrades.applying", "upgrades.staging"],
+        "a": "Status leads above the spinner. Download percentage is above the bar.",
+        "b": "Status and download percentage sit below their indicators."
+      },
+      {
+        "id": "upgrade-offline", "title": "Upgrades · Offline warning",
+        "cases": ["upgrades.consent", "upgrades.recover"],
+        "a": "No offline warning appears for the connected Build server.",
+        "b": "The dialog says Build server is offline while the sidebar says Connected."
+      },
+      {
+        "id": "upgrade-retry", "title": "Upgrades · Retry",
+        "cases": ["upgrades.error"],
+        "a": "Retry is highlighted after the signed-release mismatch.",
+        "b": "Retry looks disabled for the same mismatch."
+      },
+      {
+        "id": "usage-card", "title": "Usage · Details card",
+        "cases": ["usage.claude", "usage.codex", "usage.reset-confirm", "usage.stale"],
+        "a": "An outlined popover points to the account row. Dates and periods stand out.",
+        "b": "The card blends into the sidebar. Percentages stand out."
+      },
+      {
+        "id": "usage-stale", "title": "Usage · Stale data",
+        "cases": ["usage.stale"],
+        "a": "Meters keep their usual appearance. The popover separates the two messages.",
+        "b": "Dimmed meters and a clock signal stale data before opening the popover."
+      },
+      {
+        "id": "terminal-branch", "title": "Terminal · Workspace name",
+        "cases": ["terminals.stacked", "terminals.unicode"],
+        "a": "The sidebar shows the main branch below Atlas.",
+        "b": "Atlas uses one line without a branch label."
+      },
+      {
+        "id": "usage-machine", "title": "Usage · One machine",
+        "cases": ["terminals.unicode", "terminals.stacked"],
+        "a": "Usage has no machine selector when only Local appears.",
+        "b": "Usage shows “(Local)” and navigation arrows even with one machine."
+      },
+      {
+        "id": "themes", "title": "Appearance · Theme contrast",
+        "cases": ["appearance.warm-dark", "appearance.warm-light", "appearance.midnight-dark", "appearance.midnight-light", "appearance.afterglow-dark", "appearance.afterglow-light", "appearance.night-owl-dark", "appearance.night-owl-light"],
+        "a": "Warm tints the meter tracks. Pane headings and light-theme status text stand out.",
+        "b": "Warm uses gray tracks. Headers and light-theme status text are more muted."
+      }
+    ]
+  }
+  </script>
+  <script src="../parity/review.js"></script>
+</body>
+</html>
