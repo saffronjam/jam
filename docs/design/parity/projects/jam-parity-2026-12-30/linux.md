@@ -22,6 +22,14 @@ The follow-up refreshed 50 Linux cases at `1fba41e` and `9fdf685`. All 48 native
 - Tested [HTML zoom](../../../linux/previews/html.png) in the installed app. `PREVIEW-002` checks that navigating back restores 125% and closing an expanded preview at 150% leaves the drawer at 125%.
 - Measured four expansion and dismissal cycles with the 134-case gallery in an isolated 1680 × 1080 session. After `a45b5d9` and `e4c60a7`, the longest interval between paints on close fell from 49 to 34 ms with Cairo and from 254 to 84 ms with software Vulkan. The first Vulkan open still had a 423 ms pause. These are software-rendered measurements.
 
+### Dialog actions
+
+The button review at `5688010` and `5d99226` covered 31 Linux captures. Compare the enabled [Mac restart](../../../macos/machines/server-restart.png) with [Linux restart](../../../linux/machines/server-restart.png) for the destructive color. The [Mac takeover](../../../macos/machines/server-takeover.png) fixture has no preparation token. The [Linux takeover](../../../linux/machines/server-takeover.png) fixture has one, so its action is enabled.
+
+- In disposable sessions, withheld the token and checked 50% opacity. With a token, the enabled fill stayed unchanged on hover and dimmed to 75% on press. The server update button used a regular style with zero terminals. With two terminals it showed the red restart action and the option to defer.
+- Pressing Enter in [SSH inspection](../../../linux/machines/ssh-inspection.png) canceled the interrupting upgrade. Checked [Force Delete](../../../linux/workspaces/force-delete.png) and [Upgrade and Restart](../../../linux/upgrades/consent.png) in all four themes, light and dark.
+- Linux uses the Mac contrast adjustment for white labels on accent buttons. Save in Settings and Create in New Worktree use the selection tint. Entering a new branch name enabled Create.
+
 ## UI Debug
 
 - [x] **UI Debug · Control panel** (`debug-panel`, Linux). Retain the dotted handle and clear exit action. Slim the controls and tab padding a little. At the smallest size, all five tabs must remain readable. At 800 × 520 the handle, exit action and all five tab names fit. Checked the collapsed panel and four expanded pages.
