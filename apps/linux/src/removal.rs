@@ -8,7 +8,9 @@ use std::{rc::Rc, time::Duration};
 
 pub(super) const CLOSE_DETAIL: &str =
     "Running terminals will stop. Files and branches will be preserved.";
-pub(super) const SHEET_WIDTH: i32 = 484;
+const SHEET_MARGIN: i32 = 20;
+pub(super) const SHEET_BODY_WIDTH: i32 = 444;
+const SHEET_WIDTH: i32 = SHEET_BODY_WIDTH + 2 * SHEET_MARGIN;
 
 #[derive(Clone, Copy)]
 enum Removal {
@@ -206,8 +208,8 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
         .spacing(14)
         .margin_top(20)
         .margin_bottom(18)
-        .margin_start(20)
-        .margin_end(20)
+        .margin_start(SHEET_MARGIN)
+        .margin_end(SHEET_MARGIN)
         .build();
     let heading = gtk::Label::builder()
         .css_classes(["title-4"])

@@ -574,9 +574,11 @@ impl Updates {
             return None;
         }
         let (content, heading, body, buttons) = crate::removal::sheet_layout();
+        // Following the content also makes Adwaita ignore content-width.
+        // Keep the normal confirmation width while the plan changes height.
+        content.set_width_request(crate::removal::SHEET_BODY_WIDTH);
         let d = adw::Dialog::builder()
             .title(title)
-            .content_width(crate::removal::SHEET_WIDTH)
             .follows_content_size(true)
             .css_classes(["jam-confirmation"])
             .child(&content)
@@ -990,6 +992,8 @@ mod tests {
             timeout.remove();
         };
         until(&|| progress.height() > 0);
+        let width = body.width();
+        assert_eq!(width, crate::removal::SHEET_BODY_WIDTH);
         body.remove(&progress);
         dialog.set_title(READY_TITLE);
         consent(&body, [("Local", 2)], &["Build server".into()]);
@@ -1001,6 +1005,7 @@ mod tests {
         until(&|| {
             grid.height() > 0 && scroll.vadjustment().upper() <= scroll.vadjustment().page_size()
         });
+        assert_eq!(body.width(), width);
         dialog.force_close();
         window.destroy();
     }

@@ -600,7 +600,7 @@ impl Scene {
     ) -> gtk::Box {
         use Dialog::*;
         let (frame, title, body, actions) = crate::removal::sheet_layout();
-        frame.set_width_request(444);
+        frame.set_width_request(crate::removal::SHEET_BODY_WIDTH);
         let line = |message: &str| body.append(&text(message));
         let field = |hint: &str, value: &str| {
             let input = gtk::Entry::builder()
