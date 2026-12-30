@@ -8,9 +8,19 @@ Start with the [Mac implementation notes](macos.md) for updated examples. Keep t
 
 ## Linux verification
 
-The [Linux gallery](../../../linux/index.html) records 124 cases at `8927dde`, two path fixes at `3fb0758` and eight upgrade cases at `49e1238`. The review used the [Mac gallery](../../../macos/index.html) from `14f99fb`. Both checklists together account for all 70 decisions, including the two intentional platform differences below.
+The first [Linux gallery](../../../linux/index.html) pass recorded 124 cases at `8927dde`, two path fixes at `3fb0758` and eight upgrade cases at `49e1238`. The review used the [Mac gallery](../../../macos/index.html) from `14f99fb`. Both checklists together account for all 70 decisions, including the two intentional platform differences below.
 
 All 45 native tests passed. `just design check --platform linux` reproduced all 134 captures. The installed app ran in an isolated Wayland session. Additional keyboard, pointer, accessibility and theme checks used disposable GTK sessions with the gallery fixtures. Machine and upgrade checks used fixture services and did not restart a live server or install an update.
+
+### Follow-up on dialog hierarchy, UI Debug and HTML previews
+
+The follow-up refreshed 50 Linux cases at `1fba41e` and `9fdf685`. All 48 native tests passed. The gallery checks reproduced all 134 cases, including a separate recheck of the five revised captures.
+
+- Compared [Open Remote Workspace](../../../linux/workspaces/open-folder.png) and [server takeover](../../../linux/machines/server-takeover.png) with the matching Mac sheets. Forms use their footer actions and Escape for dismissal. Preview windows keep their close control. Tested folder path editing with a long server name, Cancel on the server prompts and deferred updates with active sessions.
+- The installed app showed the [permanent deletion warning](../../../linux/workspaces/force-delete.png) below the checkout. After Cancel, `WT-012` verified the uncommitted file, layout and process IDs were unchanged.
+- Compared the [UI Debug controls](../../../linux/debug/window.png) at `180ceb3` with the Mac reference. Changed the line count, selected GitLab, adjusted the sidebar width and reset the panel.
+- Tested [HTML zoom](../../../linux/previews/html.png) in the installed app. `PREVIEW-002` checks that navigating back restores 125% and closing an expanded preview at 150% leaves the drawer at 125%.
+- Measured four expansion and dismissal cycles with the 134-case gallery in an isolated 1680 × 1080 session. After `a45b5d9` and `e4c60a7`, the longest interval between paints on close fell from 49 to 34 ms with Cairo and from 254 to 84 ms with software Vulkan. The first Vulkan open still had a 423 ms pause. These are software-rendered measurements.
 
 ## UI Debug
 

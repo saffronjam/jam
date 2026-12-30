@@ -41,8 +41,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -59,7 +59,7 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "08a4c5dc4d7e510279ca1cf2c91d3b80bd4682561921dbdd35cf47546d7caa9f",
+      "sha256": "9959fc0433841ee827e3d5db158e3c5cef10e58cedcae08e940a8b3e2d40af46",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -209,8 +209,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -227,7 +227,7 @@
       "title": "Provider skill and hook status",
       "id": "agents.integration-manager",
       "image": "agents/integration-manager.png",
-      "sha256": "df9314a928fdda77c2bf246114d174ba472564764e0affcb17a51808991b6774",
+      "sha256": "0fa5d71d53ae7dcedfaa2856b5d3868411dca7b13d89c1b774b4eddb214dd208",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -352,8 +352,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -370,7 +370,7 @@
       "title": "Coordinator recovery",
       "id": "agents.recovery",
       "image": "agents/recovery.png",
-      "sha256": "f5ec8e0618e42556f7e7a39ee1f626a669e12d3943b02bcfc90d205c9f611314",
+      "sha256": "ed4f0d9ae54c90337b3555933a115550b192581fe878385b8fc6f95ef6e45642",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -895,8 +895,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -914,7 +914,7 @@
       "title": "Rename hosted link",
       "id": "chips.rename",
       "image": "chips/rename.png",
-      "sha256": "798ef3bc131287a5fb655b1d1cda1dc104ee61e8b805424120983bada0fd5efb",
+      "sha256": "f83e093592b847dfbbd85b5cec19558498c9dfc6dcaef933fe99e59a56b60c55",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -962,8 +962,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Worktrees",
@@ -982,7 +982,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.collapsed",
       "image": "debug/collapsed.png",
-      "sha256": "5fd927b2ce903a4f415b711befca0727d643953cf16baae363bff1db8549b943",
+      "sha256": "2fec3e4709bb89a983be62ec078471c5ff7cc3326bebfbe03b7e7eececa50e56",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -997,8 +997,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs"
@@ -1016,7 +1016,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs",
       "image": "debug/dialogs.png",
-      "sha256": "e92cf7c63348613eed0b88ceaf42b8754fc67bba5c72e20238f3d9f4ad0d892f",
+      "sha256": "b93cea6fb96cf35d38a85301d1bc30e9a22e31ccd9d9d31690d00f9974ff1c6e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1031,8 +1031,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1051,7 +1051,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-agents",
       "image": "debug/dialogs-agents.png",
-      "sha256": "3638b04b52c635d23a9fdf6cf6510691985311fc8b76c8229ab975522b63019a",
+      "sha256": "457c74700490d03c5467b94453b8e476d581b40d6ffe5ec4cc1b85615374b069",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1066,8 +1066,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1086,7 +1086,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-machines",
       "image": "debug/dialogs-machines.png",
-      "sha256": "4ac1ddb72d05074542162c820bb9d2c0de81c90b9676f001370b8d2e8b7dcf2f",
+      "sha256": "b77cf7f3992219f17504882c19ec2f4e48600bc39a88eb418db726bf6aadd0b2",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1101,8 +1101,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1122,7 +1122,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-machines-end",
       "image": "debug/dialogs-machines-end.png",
-      "sha256": "83034aa95a2c4c9422a7027634526d3dd949a3cfd2449c5a80e34fdf1327b5c9",
+      "sha256": "430df355a7ade293d4e65797fce9ab0bbf33dc2c5fac291d0e119e460043d758",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1137,8 +1137,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1157,7 +1157,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-tools",
       "image": "debug/dialogs-tools.png",
-      "sha256": "a94e9dc54a6ead7e983b128c9fdfbf0a5ae0bb4606f26cd2b16c4057967394f1",
+      "sha256": "517beae340b82105adb999092a526219d2b96bfffba1322e6c149359a31a53a0",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1172,8 +1172,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1192,7 +1192,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-usage",
       "image": "debug/dialogs-usage.png",
-      "sha256": "1b90025da0810f9a1db2012952c958e5c7a71dcd734c8f2ec81aed135dcd4dce",
+      "sha256": "723015c9452f2fbe9aca82cc27b2a389b694f521ef1b8f7fc6abe145fea56b9c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1207,8 +1207,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1227,7 +1227,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-workspaces",
       "image": "debug/dialogs-workspaces.png",
-      "sha256": "952d20daaa37f123bd11cd8dc91e9c8fdf9da825408e96624ac22c0ce65dc560",
+      "sha256": "7977a465d4546f6edccee2d28fee48719906e8d894ef2b6fe4f377d2258c89eb",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1242,8 +1242,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1263,7 +1263,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-workspaces-end",
       "image": "debug/dialogs-workspaces-end.png",
-      "sha256": "9c4f404640690ee22302f6954fe5bd6618c5e16fc064d612998a0bf885b63e29",
+      "sha256": "7c42d846bd8fe28107706f273ee28dd940ec408bc7e7f9415a9c798cf90e6c4b",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1278,8 +1278,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Panes"
@@ -1297,7 +1297,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.panes",
       "image": "debug/panes.png",
-      "sha256": "00ba5271aa531fc7370bfb8fb1d32b89d2a6bdb465550f297eb2cd50c3351de8",
+      "sha256": "b81bd3093ac058bdec0645224f1003032a24bb0b68d3988ced2958b953859ae7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1312,8 +1312,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Upgrades"
@@ -1331,7 +1331,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.upgrades",
       "image": "debug/upgrades.png",
-      "sha256": "7014722b1346eeeccec3c0a63c9fd41a9cef9a1fe5f4213a6e97301716b2e50a",
+      "sha256": "688f5626fdafa95b3e53399bfd0e194276fe1ae9516b901c6be86000f779ebee",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1346,8 +1346,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Upgrades",
@@ -1366,7 +1366,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.upgrades-end",
       "image": "debug/upgrades-end.png",
-      "sha256": "6087ed24a1e362a1f833fef7a6e6c7b3d54bb51908538bb2b7b83b3360d25c64",
+      "sha256": "a47d7b8a210d8a0b1889307588a294246365f7963ad9de9892c0ac44ae52721d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1381,8 +1381,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Window"
@@ -1400,7 +1400,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.window",
       "image": "debug/window.png",
-      "sha256": "c26d3d53b242da55b55b2038a5c7b19bc6e214758826ac8ae417e003749c7b46",
+      "sha256": "3e7be80c3eb84717a244388b6bea6181e72d9f0ff1a927d51193d04273b809ef",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1415,8 +1415,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "debug Worktrees"
@@ -1434,7 +1434,7 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.worktrees",
       "image": "debug/worktrees.png",
-      "sha256": "cea432ae3d7348b45cd276b03d42951b962a11ec8dcfa3925b20b472fba5586e",
+      "sha256": "dd2597250dc0138b875a835bd4d58c4061873e0115748ee0c3547e67a588d506",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1551,8 +1551,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1569,7 +1569,7 @@
       "title": "Remote machine / add",
       "id": "machines.add",
       "image": "machines/add.png",
-      "sha256": "bdc174142ee67d0bd6da100bdfe9f2dbc9d32b40ccc8c8f74c68b21e8c66c6c4",
+      "sha256": "554514583a767293e73791479dcf1c511405198d45a88f44b2fb2c14970e8165",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1618,8 +1618,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1636,7 +1636,7 @@
       "title": "Remote machine / edit",
       "id": "machines.edit",
       "image": "machines/edit.png",
-      "sha256": "27341bd290952a8d4d07270b3217db504db1fd8c3f02a0414fad14919b4d6bc3",
+      "sha256": "d3ae3729e5161258a6f24016319d4aa804a8833df7d6a51ab710592d6f5519f6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1684,8 +1684,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1702,7 +1702,7 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "9e4cb561a4fa7d7c7767944cba2b00eeab11e6ee412dd9c5982201150a843c89",
+      "sha256": "3a72e0e7f2303e01cd946c403de7ff8cc231175298ef41bcc7d45fc21132b231",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1717,8 +1717,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1735,7 +1735,7 @@
       "title": "Server / restart",
       "id": "machines.server-restart",
       "image": "machines/server-restart.png",
-      "sha256": "e38f9e0aeaa4d0e39c488141ccad9433fe3669fa7675290b179869a4a041fd5d",
+      "sha256": "add96a5955dd7991e9c84c31a377a24854c54b004efc0dcdbfdbcae89e2614cd",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1750,8 +1750,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1768,7 +1768,7 @@
       "title": "Server / takeover",
       "id": "machines.server-takeover",
       "image": "machines/server-takeover.png",
-      "sha256": "77b31b4e61738906fe82f6291469e7a60d8c7cf0f273a50cfd439812d12b8a6a",
+      "sha256": "5b5137ca2d9efca3f9977b167fa2687113ecbd743f9636ddaf585d1291594614",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1783,8 +1783,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1801,7 +1801,7 @@
       "title": "Server / update",
       "id": "machines.server-update",
       "image": "machines/server-update.png",
-      "sha256": "f120d8c5ad61b86979f6f980c6c54f824c3138f80dec6f1f0e1a0fd20ba4c24d",
+      "sha256": "ca4cd28cd50d89a118482c317ab63fbc4fa11fda43f07964090ef96eede74e27",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1816,8 +1816,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1834,7 +1834,7 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "86034b1353e92c4cb0bf515162a57b494d3823af2bbbb64882fb9971360ad4b4",
+      "sha256": "7a0ea0a1e45b2509c1583e028c58429d537ce8a11962d1763792e92d6f992fe6",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1849,8 +1849,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1867,7 +1867,7 @@
       "title": "SSH password prompt",
       "id": "machines.ssh-password",
       "image": "machines/ssh-password.png",
-      "sha256": "4a88af3cc8fbdfd309083114452c999e141645f5ae1a50efe64ae987c133649a",
+      "sha256": "dbde465f4e5a3ef70a6e233d7e52b3d3509c5e7b3097821462e029575b68a1f7",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1882,8 +1882,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1900,7 +1900,7 @@
       "title": "Trust an SSH host key",
       "id": "machines.ssh-trust",
       "image": "machines/ssh-trust.png",
-      "sha256": "5f5dd3e1b6933c2015b7641708006aba3bd2ac1a0e1598dc7fd30ee537318bd3",
+      "sha256": "424a5cab55222e47e809f32eef5b4b9fcc021baccf06120519e71534a6a0d083",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2458,8 +2458,6 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2477,7 +2475,7 @@
       "title": "Rendered HTML",
       "id": "previews.html",
       "image": "previews/html.png",
-      "sha256": "6ec451c8b1f9725a031073450395d5faef6599fdd49196cda7cb10eb63148281",
+      "sha256": "9ef22e61ba6ea92f4565c627d9400a32ab35fbe1522f1b86567e8b96a8a41518",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2489,7 +2487,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4",
+      "driver_revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4"
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -2799,8 +2799,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2817,7 +2817,7 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "8ff43b4879764d753e2a5cb25fbeb2d857534f60001727d4bc767357fbaff330",
+      "sha256": "b71a28b48a8bb332a81915b3bd529357995da87019c0c774bfbd30d9f9dcd9c3",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2832,8 +2832,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2850,7 +2850,7 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "8461858883a60a8ec0335ab99fc13bcd8b1026c541619cb0348f69f89c6d681d",
+      "sha256": "87d4954e59b5093455996ca6fa227127b6a8a72fe76df96598704317d7ac1399",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2865,8 +2865,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2883,7 +2883,7 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "ea922b3e97e5a2d8213f3ba789c0a1dc7aae9ad87c447e5196dbf7ce8578648e",
+      "sha256": "72a72fb1039e2fe698cd4547d6bae01460726dab202c5abd1b097c600a7e4a9d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2898,8 +2898,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2916,7 +2916,7 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "b382b0c4994ebb5139e386fc7a59f7c005e746a1754106500c5dd5f90a7b0cf7",
+      "sha256": "23265aed89ead45dbb7c27bca125e14e8ddd65d9da43c31e5afe5fabef600c59",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2931,8 +2931,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2949,7 +2949,7 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "e6d66529e82953be9fd250b855e8265b1ea8648283e86a1670c3526ebb399823",
+      "sha256": "887330d582b0afdaca8a6fb305561c449f2ac57934f9dd9c4df4e762145230c9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2964,8 +2964,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2982,7 +2982,7 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "33157a91510a1af015d69f212123071ec83a92a75af1481989a0df49fbd18b51",
+      "sha256": "f6d5f98be310bfd54572e507ff3a72f4c5c347f997021d2ee44324ac48715070",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3063,6 +3063,8 @@
       }
     },
     {
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -3080,7 +3082,7 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "3817dfc8af1c287d360ac1d06320646d50f1001be221beb0e0e0c793f74348b6",
+      "sha256": "9b6ad779184989278f843d17116da2c787d458aff9157fc5fb9bcd886882aa78",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3092,11 +3094,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
+      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
+      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -3125,11 +3127,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -3146,7 +3148,7 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "2b19f722375b89e8121bcf0fc2bf73011e3a392d31c3c508b1fbd6232982ad54",
+      "sha256": "a3b926f69ac14833a7aba8f7d131519f1db6ce71b7869c9b25b668ca004b2aad",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3158,11 +3160,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -3179,7 +3181,7 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "7d7123741f7f492d3f76ad4cb407017a3f39cecbcfc33dda742674630b1130dd",
+      "sha256": "1a9b246d9d42cc42296ad1a26a3615397da1d74bde20571dfa55e5a941c126f5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3191,11 +3193,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
+      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
+      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -3224,11 +3226,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
+      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
+      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -3257,9 +3259,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
       "source": "fixture",
@@ -3278,7 +3278,7 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "bdb6f2bc9a6c9d306a1d2eb9fa9032147860a0df1ed9afc6f3bee5601cc8a006",
+      "sha256": "d91dc277eb5ead3c672d96a2e816007cf0f6afcdb604c37a5ce1584c21e77a96",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3291,10 +3291,12 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      "revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4",
+      "driver_revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4"
     },
     {
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -3312,7 +3314,7 @@
       "motion": "The bar follows the download. The fixture holds it at 42%.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "26993295d7fdef6f3adad97900b7a14ca1edfeb9c4f4fdbd4ac56c08c7a41a5f",
+      "sha256": "8647896a6116901f909b93e4c1365da91c9e840be8628c7524a84535cff38324",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3324,9 +3326,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870"
+      }
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -3529,8 +3529,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "confirm batch"
@@ -3547,7 +3547,7 @@
       "title": "Close multiple workspaces",
       "id": "workspaces.close-batch",
       "image": "workspaces/close-batch.png",
-      "sha256": "87e6b8827d41c022e7f1ca993bc19e91839123c3077fa3b1a65d92d2f67db999",
+      "sha256": "a67507f2eb29beabac6cb626ca05d1425f5b0d3a8d4e5dd6359e7bdfbe7f6fd9",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3562,8 +3562,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -3580,7 +3580,7 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "11d6fe80abbce5721368dd75a91b96b9c8bda5536457cd3c18eb318cf4f6378d",
+      "sha256": "df088e0902aaf14a4fe7bd9823809cb1266f550b0bc06a3cb07bbe7d46b6eff8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3595,8 +3595,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "confirm project"
@@ -3613,7 +3613,7 @@
       "title": "Close a project without open worktrees",
       "id": "workspaces.close-project",
       "image": "workspaces/close-project.png",
-      "sha256": "1830136c7447075684527f12bae81209462a1d2c6a3b1155198197fd2c97c276",
+      "sha256": "54913ac44fc6ec5ef00704860f580a7a7d45ac96e7ae19146f05e22baf8d991e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3695,8 +3695,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -3713,7 +3713,7 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "2d73e74fd32d16091add88a0b0bce2b60035d968a741b389ada710374827f4da",
+      "sha256": "c1b8ae64212ffd953068e0f5adc986e133fe7cc6e5f84fbec28084f23b0c5220",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3960,8 +3960,6 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3978,7 +3976,7 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "62d5ec9a95123c79d8e97b5a99a46815812b095770054e80530f7c749a35c9bb",
+      "sha256": "51f3a55cd6bca9c4147e343f36992a456ea28cacbea3767b68597689ccbe68df",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3990,7 +3988,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4",
+      "driver_revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4"
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -4059,8 +4059,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -4077,7 +4077,7 @@
       "title": "Remote folder picker",
       "id": "workspaces.open-folder",
       "image": "workspaces/open-folder.png",
-      "sha256": "f6ef7cca591e856ffc4cfec754c3664c83f110ac2146d4883426ded6b34220d2",
+      "sha256": "926a39d7f6ff3bcb2f47efdb62605918e5842793ef7d8c0739e44f546102aa59",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -4123,8 +4123,6 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
       "actions": [
         "palette"
@@ -4141,7 +4139,7 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "07377d7c79af7cb0369519184b01743570ff2489368236f92cd4d5c9b58c6336",
+      "sha256": "6e72f59a28b71e1850e34ddde00bc3b04f5276dffcde65755ef86adf47485c4e",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -4153,11 +4151,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4",
+      "driver_revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4"
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -4174,7 +4172,7 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "756b5785137b46e02db4c08e847f7ab89d5f232e669f4728ade7b25bd4e4250a",
+      "sha256": "4ee1c462c2fd42d0964b601599b267cd1b2dd4db0e8c45df583370887f686067",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -4186,7 +4184,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4",
+      "driver_revision": "9fdf68517287d5e38e18e47312442b46bd9d7cd4"
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -4388,8 +4388,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -4406,7 +4406,7 @@
       "title": "New worktree",
       "id": "workspaces.worktree-create",
       "image": "workspaces/worktree-create.png",
-      "sha256": "89edd4193f410cce92921bfa5fecf076dda043fae911be78faa9522d31b268fd",
+      "sha256": "46ef12a709b631424d58850f968c342dbc4dac8db35ab4f919f7830cd8e38e12",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -4421,8 +4421,8 @@
       }
     },
     {
-      "revision": "3fb0758b1b4873de16eec415a5ceb689c8c76a48",
-      "driver_revision": "3fb0758b1b4873de16eec415a5ceb689c8c76a48",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -4439,7 +4439,7 @@
       "title": "Move worktree",
       "id": "workspaces.worktree-move",
       "image": "workspaces/worktree-move.png",
-      "sha256": "234dffe10603d1b4047ba1b83f129dc0a3b7d211f6d0e9ad6972790252fbb4d8",
+      "sha256": "d775ba679d437f61ed2d28095f030eff76c809a0b2739b5d3b38f01cabb973aa",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -4454,8 +4454,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
+      "driver_revision": "1fba41e5f1268d09299576ce95b0e23c62211d8a",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -4472,7 +4472,7 @@
       "title": "Open worktree",
       "id": "workspaces.worktree-open",
       "image": "workspaces/worktree-open.png",
-      "sha256": "1711120b605f9b092521b241a7ec53a4c1a038bf853989bf76b030ff4c254aba",
+      "sha256": "3d55e33f6610410305f3f8527ec5d50446d30fbb5f8facd2c159d2fdfbbc5f25",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
