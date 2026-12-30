@@ -103,7 +103,7 @@ struct PreviewFocusArea: NSViewRepresentable {
         if let web {
           let value = try await web.callAsyncJavaScript(
             "return await findPreview(query, step)", arguments: ["query": query, "step": step],
-            in: nil, in: .page)
+            contentWorld: .page)
           result = value as? String ?? ""
         } else if let source {
           result = try await source.find(query, step: step)

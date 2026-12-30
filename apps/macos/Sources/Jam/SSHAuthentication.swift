@@ -10,8 +10,13 @@ struct SSHAuthenticationForm: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
-      Text("SSH Authentication").font(.headline)
-      Text(prompt).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+      Label(
+        confirmingHost ? "Verify SSH host" : "SSH authentication",
+        systemImage: confirmingHost ? "checkmark.shield" : "lock"
+      )
+      .font(.title3.weight(.semibold))
+      Text(prompt).font(.callout.monospaced()).lineSpacing(3)
+        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
       if !confirmingHost {
         SecureField("Password or passphrase", text: $password)
           .focused($editingPassword).onSubmit { finish(password) }
@@ -68,10 +73,17 @@ func askSSH(prompt: String, confirmingHost: Bool, theme: JamTheme) -> String? {
     answer = response
     app.stopModal(withCode: response == nil ? .cancel : .OK)
   }
-  let content = NSHostingView(rootView: form.modifier(JamSheetSurface()).jamTheme(theme))
+  let content = NSHostingView(
+    rootView: form.modifier(JamSheetSurface()).jamTheme(theme).ignoresSafeArea())
   window.contentView = content
   window.setContentSize(content.fittingSize)
-  window.center()
+  let bounds = app.mainWindow?.frame ?? NSScreen.main?.visibleFrame ?? .zero
+  if !bounds.isEmpty {
+    window.setFrameOrigin(
+      NSPoint(
+        x: (bounds.midX - window.frame.width / 2).rounded(),
+        y: (bounds.midY - window.frame.height / 2).rounded()))
+  }
   app.activate(ignoringOtherApps: true)
   window.makeKeyAndOrderFront(nil)
   let result = app.runModal(for: window)

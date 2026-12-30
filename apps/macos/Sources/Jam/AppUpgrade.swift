@@ -116,7 +116,7 @@ final class AppUpgradeController: ObservableObject {
       return
     }
     configured = true
-    DispatchQueue.global(qos: .utility).async {
+    DispatchQueue.global(qos: .utility).async { [self] in
       let valid = (try? self.engine(["action": "eligibility"])) != nil
       DispatchQueue.main.async {
         self.managed = valid
@@ -449,7 +449,7 @@ final class AppUpgradeController: ObservableObject {
       !pendingRecoveries.contains(where: { $0.journal == path })
     else { return }
     polling = true
-    DispatchQueue.global(qos: .utility).async {
+    DispatchQueue.global(qos: .utility).async { [self] in
       let reply = Result {
         try JSONSerialization.jsonObject(with: self.engine(["action": "status", "journal": path]))
           as? [String: Any]
@@ -697,13 +697,11 @@ struct UpgradeConsent: View {
               }
             }
           }
-          if !offline.isEmpty {
-            Divider()
-            Text(
-              "Offline machines will need confirmation when reachable: "
-                + offline.joined(separator: ", ")
-            )
-            .font(.callout).foregroundStyle(.secondary)
+          ForEach(offline, id: \.self) { name in
+            HStack(spacing: 12) {
+              Text(name).foregroundStyle(.secondary)
+              Text("Offline")
+            }
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
       }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
@@ -737,7 +735,7 @@ struct UpgradeSheetContent<Content: View>: View {
         Spacer()
         Button("Cancel", action: cancel).keyboardShortcut(.cancelAction).disabled(applying)
         Button(retry ? "Retry" : "Upgrade and Restart", action: launch)
-          .keyboardShortcut(.defaultAction).disabled(!canLaunch)
+          .buttonStyle(JamActionStyle()).keyboardShortcut(.defaultAction).disabled(!canLaunch)
       }
     }.padding(24).frame(width: 540)
       .interactiveDismissDisabled(applying)

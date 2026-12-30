@@ -165,13 +165,18 @@ struct PaneLinkChips: View {
       }
     }
     .font(.system(size: 10, weight: .medium))
+    .background {
+      if showOverflow {
+        Capsule().fill(Color(nsColor: theme.accent).opacity(0.2)).padding(-4)
+      }
+    }
     .accessibilityLabel("More preview links")
     .popover(isPresented: $showOverflow) {
       ScrollView {
         VStack(alignment: .leading, spacing: 6) {
-          ForEach(pane.links.dropFirst(count)) { chip($0, width: chipWidth($0)) }
+          ForEach(pane.links.dropFirst(count)) { chip($0, width: 130) }
         }.padding(9)
-      }.frame(width: 154, height: min(240, CGFloat(pane.links.count - count) * 28 + 18))
+      }.frame(width: 148, height: min(240, CGFloat(pane.links.count - count) * 26 + 12))
         .presentationBackground(Color(nsColor: theme.menuBackground))
     }
   }

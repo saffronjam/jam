@@ -70,7 +70,7 @@ struct NativeContextMenus: NSViewRepresentable {
           self.pending = nil
           // Keep action targets alive until the themed menu has completed its action.
           let targets = menu.items.compactMap(\.target)
-          RunLoop.main.perform(inModes: [.eventTracking, .default]) {
+          RunLoop.main.perform(inModes: [.eventTracking, .default]) { [weak self] in
             menu.cancelTrackingWithoutAnimation()
             RunLoop.main.perform(inModes: [.default]) { [weak self] in
               guard let self, let window = self.window, window.isVisible, !menu.items.isEmpty else {

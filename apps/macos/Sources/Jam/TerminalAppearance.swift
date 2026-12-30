@@ -46,6 +46,9 @@ enum JamTheme: String, CaseIterable, Identifiable {
   func panelFill(overlayOpacity: Double = 0.035) -> Color {
     palette.panel.map { Color(nsColor: $0) } ?? Color.primary.opacity(overlayOpacity)
   }
+  var paneHeader: Color {
+    Color(nsColor: accent).opacity(0.10)
+  }
   func tabFill(selected: Bool, tint: NSColor?) -> NSColor {
     guard let tint else { return selected ? selectionFill : background }
     let surface = background
@@ -207,7 +210,28 @@ struct JamSheetSurface: ViewModifier {
     content
       .background(NativeContextMenus(theme: theme))
       .textFieldStyle(JamSheetFieldStyle())
+      .overlay {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .strokeBorder(Color.primary.opacity(0.18)).allowsHitTesting(false)
+      }
       .presentationBackground(Color(nsColor: theme.background))
+  }
+}
+
+/// Retain contrast when the theme uses a light accent on dark surfaces.
+struct JamActionStyle: ButtonStyle {
+  @Environment(\.jamTheme) private var theme
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let tint = configuration.role == .destructive ? NSColor.systemRed : theme.accent
+    configuration.label.fontWeight(.medium).foregroundStyle(.white)
+      .padding(.horizontal, 12).padding(.vertical, 5)
+      .background(
+        Color(nsColor: theme.tabFill(selected: true, tint: tint)),
+        in: RoundedRectangle(cornerRadius: 7)
+      )
+      .opacity(!enabled ? 0.5 : configuration.isPressed ? 0.75 : 1)
   }
 }
 

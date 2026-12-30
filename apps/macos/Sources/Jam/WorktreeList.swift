@@ -4,6 +4,7 @@ import SwiftUI
 /// Fixed-height native rows keep selection and scrolling independent of SwiftUI
 /// layout and of the Store's background remote/state updates.
 struct WorktreeList: NSViewRepresentable {
+  @Environment(\.jamTheme) private var theme
   let checkouts: [WorktreeCheckout]
   let opened: Set<String>
   @Binding var selection: String?
@@ -48,10 +49,15 @@ struct WorktreeList: NSViewRepresentable {
     coordinator.onSelect = { selection = $0 }
     coordinator.onOpen = onOpen
     coordinator.enabled = enabled
+    if coordinator.theme != theme {
+      coordinator.theme = theme
+      coordinator.table?.reloadData()
+    }
     coordinator.update(checkouts: checkouts, opened: opened, selection: selection)
   }
 
   final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    var theme = JamTheme.saved
     weak var table: WorktreeTable?
     private(set) var checkouts: [WorktreeCheckout] = []
     private var opened = Set<String>()
@@ -109,7 +115,9 @@ struct WorktreeList: NSViewRepresentable {
       return cell
     }
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-      WorktreeListRow()
+      let view = WorktreeListRow()
+      view.theme = theme
+      return view
     }
     func move(by direction: Int) {
       guard enabled, let table else { return }
@@ -155,8 +163,9 @@ final class WorktreeTable: NSTableView {
 }
 
 private final class WorktreeListRow: NSTableRowView {
+  var theme = JamTheme.saved
   override func drawSelection(in dirtyRect: NSRect) {
-    NSColor.controlAccentColor.withAlphaComponent(0.15).setFill()
+    theme.selectionFill.setFill()
     NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 7, yRadius: 7).fill()
   }
 }

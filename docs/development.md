@@ -11,6 +11,8 @@ Run this from the checkout to build and launch Jam.
 just dev
 ```
 
+On macOS, use `just build` to build without launching. With Swift 6.4 and standalone Command Line Tools, Jam calls the Swift compiler directly to avoid [invalid test framework paths added by Swift Build](https://github.com/swiftlang/swift-package-manager/issues/10557). Other toolchains use SwiftPM. Both paths link the Rust library and verify the packaged executable’s SDK and deployment target.
+
 On Linux, this reuses available server bundles. Use `just dev --build-remote-bundles` to build missing bundles when testing SSH setup.
 
 ## Private Linux test sessions

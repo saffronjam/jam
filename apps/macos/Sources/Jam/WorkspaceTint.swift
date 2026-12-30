@@ -116,7 +116,7 @@ extension Store {
       menu.addItem(item)
     }
     menu.addItem(.separator())
-    let custom = SidebarMenuItem(title: "Custom…") {
+    let custom = SidebarMenuItem(title: "Custom…") { [self] in
       if self.tintPicker == nil { self.tintPicker = WorkspaceTintPicker() }
       self.tintPicker?.show(color: color) { [weak self] hex in self?.setTint(hex, target: target) }
     }

@@ -53,7 +53,8 @@ enum PreviewCapture {
               try await Task.sleep(for: .milliseconds(100))
             }
             if let query = ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] {
-              store.finder.open()
+              // Focusing a moving field can round the placeholder baseline to either pixel.
+              store.finder.open(animated: false)
               store.finder.query = query
               store.finder.update()
               while !query.isEmpty && !store.finder.hasSettledResults {
@@ -139,14 +140,21 @@ extension PreviewCapture {
         let selected = store.workspaces.first(where: { $0.id == workspace }),
         let tab = selected.tabs.first
       else { throw NSError(domain: "Documentation workspace has no terminal tab", code: 1) }
-      store.select(workspace, tab: tab.id, pane: tab.root.ids.first)
+      // Pane-local Find must search the transcript selected by the fixture.
+      // Other native references keep the first pane focused regardless of split order.
+      let capturingFind = ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil
+      let pane = capturingFind ? selected.activePane : tab.root.ids.first
+      store.select(workspace, tab: tab.id, pane: pane)
+      if capturingFind && store.focus != selected.activePane {
+        throw NSError(domain: "The requested Find pane is missing from the capture tab", code: 1)
+      }
       if let diffs = value["git_summaries"] as? [String: [String: Int]] {
         for (id, diff) in diffs {
           store.gitSummaries[id] = GitSummary(
             added: diff["added"] ?? 0, removed: diff["removed"] ?? 0)
         }
       }
-      if ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil {
+      if capturingFind {
         store.workspaces.append(
           Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []))
         store.configureDemoSidebar(for: workspace)
@@ -156,12 +164,12 @@ extension PreviewCapture {
       store.agentUsage[""] = [
         AgentUsageReport(
           provider: "codex", profileKey: "demo-codex", accountKey: "demo-codex",
-          accountLabel: "Demo account", activeSessions: 1,
+          accountLabel: "demo@example.invalid", activeSessions: 1,
           windows: [AgentUsageWindow(key: "weekly", label: "7d", percent: 24, resetsAt: nil)],
           extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil),
         AgentUsageReport(
           provider: "claude", profileKey: "demo-claude", accountKey: "demo-claude",
-          accountLabel: "Demo account", activeSessions: 1,
+          accountLabel: "demo@example.invalid", activeSessions: 1,
           windows: [
             AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
             AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),

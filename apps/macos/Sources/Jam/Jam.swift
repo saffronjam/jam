@@ -128,6 +128,7 @@ final class Store: ObservableObject {
   let isUIPreview: Bool
   private var persistsSession: Bool { !isUIPreview && !CommandLine.arguments.contains("--preview") }
   let appUpgrade = AppUpgradeController()
+  @Published var previewDocks: [String: PreviewDock] = [:]
   @Published var filePreviews: [String: FilePreview] = [:]
   @Published var workspaceChanges: WorkspaceChanges? { didSet { updateInputGate() } }
   weak var changesFinder: PreviewFinder?
@@ -252,6 +253,7 @@ final class Store: ObservableObject {
       let live = Set(
         workspaces.flatMap { $0.tabs.map(\.id) + [$0.coordinator?.pane].compactMap { $0 } })
       for key in Array(filePreviews.keys) where !live.contains(key) {
+        previewDocks[key] = nil
         let removed = filePreviews.removeValue(forKey: key)
         removed?.cancel()
         if let removed, let expandedPreview,
@@ -379,6 +381,12 @@ final class Store: ObservableObject {
   }
   lazy var finder = WorkspaceFinder(store: self)
   @Published var showFind = false { didSet { updateInputGate() } }
+  @Published var showUIDebug = false {
+    didSet {
+      updateInputGate()
+      if !showUIDebug { focusTerminal() }
+    }
+  }
   @Published var showSettings = false {
     didSet { updateInputGate() }
   }
@@ -482,7 +490,7 @@ final class Store: ObservableObject {
     guard !isUIPreview else { return }
     TerminalInputGate.blocked =
       expandedPreview != nil || workspaceChanges != nil || coordinatorRecovery != nil || showPalette
-      || showSettings || showAgentIntegrations
+      || showSettings || showUIDebug || showAgentIntegrations
       || showWorktree || showRemote || usageSelection != nil
       || renamingPreviewLink != nil || regrouping != nil || directoryLocation != nil
       || removalConfirmation != nil
@@ -1311,8 +1319,15 @@ final class Store: ObservableObject {
         }
         .frame(minWidth: 800, minHeight: 520)
         .background(MainWindowPlacement())
-        .jamSheet(isPresented: $store.showSettings, onDismiss: store.appUpgrade.settingsDismissed) {
-          AppSettingsView(store: store, close: { store.showSettings = false })
+        .background {
+          GeometryReader { window in
+            let size = window.size
+            Color.clear.jamSheet(
+              isPresented: $store.showSettings, onDismiss: store.appUpgrade.settingsDismissed
+            ) {
+              AppSettingsView(store: store, windowSize: size) { store.showSettings = false }
+            }
+          }
         }
         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
         .jamSheet(isPresented: $store.showRemote) {
@@ -1341,9 +1356,11 @@ final class Store: ObservableObject {
       .unifiedCompact(showsTitle: false)
     ).commands {
       CommandGroup(after: .appSettings) {
-        Button("Check for Updates…") { store.appUpgrade.check() }
-        Button("Settings…") { store.execute("settings") }.keyboardShortcut(",", modifiers: .command)
-        Button("Agent Integrations…") { store.execute("agent_integrations") }
+        Button("Check for Updates…") { store.appUpgrade.check() }.disabled(store.showUIDebug)
+        Button("Settings…") { store.execute("settings") }.disabled(store.showUIDebug)
+          .keyboardShortcut(",", modifiers: .command)
+        Button("Agent Integrations…") { store.execute("agent_integrations") }.disabled(
+          store.showUIDebug)
       }
       CommandMenu("Terminal") {
         Button("Command Palette…") { store.execute("palette") }.keyboardShortcut(
@@ -1352,11 +1369,13 @@ final class Store: ObservableObject {
           !store.enabled("new_worktree"))
         Button("Open Worktree…") { store.execute("open_worktree") }.disabled(
           !store.enabled("open_worktree"))
-        Button("Increase Font Size") { store.fontScale = min(2, store.fontScale + 0.1) }
-          .keyboardShortcut("+")
-        Button("Decrease Font Size") { store.fontScale = max(0.7, store.fontScale - 0.1) }
-          .keyboardShortcut("-")
-        Button("Reset Font Size") { store.fontScale = 1 }.keyboardShortcut("0")
+        Group {
+          Button("Increase Font Size") { store.fontScale = min(2, store.fontScale + 0.1) }
+            .keyboardShortcut("+")
+          Button("Decrease Font Size") { store.fontScale = max(0.7, store.fontScale - 0.1) }
+            .keyboardShortcut("-")
+          Button("Reset Font Size") { store.fontScale = 1 }.keyboardShortcut("0")
+        }.disabled(store.showUIDebug)
       }
       CommandGroup(replacing: .newItem) {
         Button("New Workspace") { store.execute("new_workspace") }
@@ -1384,20 +1403,23 @@ struct ContentView: View {
   @State private var detailWidth: CGFloat = 540
   @State private var detailHeight: CGFloat = 600
   @State private var toolbarActionsWidth: CGFloat = 28
-  @State private var previewWidth: CGFloat?
-  @State private var dragStartWidth: CGFloat?
-  private var drawer: FilePreview? {
-    guard store.currentRemoval == nil, let key = store.previewSurface else { return nil }
-    return store.filePreviews[key]
-  }
-  private var drawerWidth: CGFloat {
-    min(max(150, detailWidth - 150), max(150, previewWidth ?? min(560, detailWidth * 0.36)))
-  }
   private func visibleSidebarWidth(in width: CGFloat) -> CGFloat {
     min(max(196, sidebarWidth), max(196, width - SidebarGeometry.minimumDetailWidth))
   }
 
   var body: some View {
+    if store.showUIDebug {
+      UIDebugPreview { store.showUIDebug = false }
+        .background(NativeContextMenus(theme: store.theme))
+        .toolbarBackground(.hidden, for: .windowToolbar)
+    } else {
+      mainWorkspace.overlay {
+        PaneDragLayer(controller: store.paneDragController).allowsHitTesting(false)
+      }
+    }
+  }
+
+  private var mainWorkspace: some View {
     NavigationSplitView(columnVisibility: $columns) {
       VStack(spacing: 4) {
         HStack {
@@ -1428,51 +1450,26 @@ struct ContentView: View {
         ideal: max(0, visibleSidebarWidth(in: windowWidth) - sidebarInset),
         max: .infinity)
     } detail: {
-      HStack(spacing: 0) {
-        workspaceContent
-        ZStack(alignment: .leading) {
-          if let model = drawer {
-            HStack(spacing: 0) {
-              Divider().overlay {
-                Color.clear.frame(width: 7).contentShape(Rectangle())
-                  .gesture(
-                    DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { event in
-                      if dragStartWidth == nil { dragStartWidth = drawerWidth }
-                      previewWidth = min(
-                        max(150, detailWidth - 150),
-                        max(150, (dragStartWidth ?? drawerWidth) - event.translation.width))
-                    }.onEnded { _ in dragStartWidth = nil }
-                  )
-                  .onHover { inside in
-                    if inside { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
-                  }
-              }.zIndex(1)
-              FilePreviewView(model: model, store: store)
-                .frame(width: drawerWidth).id(model.id)
-            }.transition(.opacity)
-          }
-        }.frame(width: drawer == nil ? 0 : drawerWidth + 1, alignment: .leading).clipped()
-      }
-      .background(Color(nsColor: store.theme.background), ignoresSafeAreaEdges: .top)
-      .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: drawer != nil)
-      .jamSheet(item: $store.workspaceChanges) { changes in
-        WorkspaceChangesView(store: store, changes: changes)
-          .frame(width: max(400, detailWidth * 0.9), height: max(220, detailHeight * 0.9))
-      }
-      .jamSheet(item: $store.expandedPreview) { model in
-        FilePreviewView(model: model, store: store, expanded: true)
-          .frame(
-            width: max(300, detailWidth * 0.9),
-            height: max(220, detailHeight * 0.9)
-          )
-          .onExitCommand { store.expandedPreview = nil }
-      }
-      .onGeometryChange(for: CGSize.self) {
-        $0.size
-      } action: {
-        detailWidth = $0.width
-        detailHeight = $0.height
-      }
+      workspaceContent
+        .background(Color(nsColor: store.theme.background), ignoresSafeAreaEdges: .top)
+        .jamSheet(item: $store.workspaceChanges) { changes in
+          WorkspaceChangesView(store: store, changes: changes)
+            .frame(width: max(400, detailWidth * 0.9), height: max(220, detailHeight * 0.9))
+        }
+        .jamSheet(item: $store.expandedPreview) { model in
+          FilePreviewView(model: model, store: store, expanded: true)
+            .frame(
+              width: max(300, detailWidth * 0.9),
+              height: max(220, detailHeight * 0.9)
+            )
+            .onExitCommand { store.expandedPreview = nil }
+        }
+        .onGeometryChange(for: CGSize.self) {
+          $0.size
+        } action: {
+          detailWidth = $0.width
+          detailHeight = $0.height
+        }
     }
     .navigationSplitViewStyle(.balanced)
     .onGeometryChange(for: CGFloat.self) {
@@ -1566,7 +1563,7 @@ struct ContentView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
           } else {
             if store.surface == .coordinator, let coordinator = store.current?.coordinator {
-              PaneCard(id: coordinator.pane).padding(5)
+              PaneTree(node: .leaf(coordinator.pane), tab: coordinator.pane).padding(5)
             } else if let t = store.currentTab {
               GeometryReader { geometry in
                 let viewport = CGSize(
@@ -1574,7 +1571,7 @@ struct ContentView: View {
                   height: max(0, geometry.size.height - 10))
                 let canvas = SplitLayout.canvas(viewport: viewport)
                 Group {
-                  if t.root.ids.isEmpty {
+                  if t.root.ids.isEmpty && store.filePreviews[t.id] == nil {
                     VStack(spacing: 12) {
                       Text("No terminals").foregroundStyle(.secondary)
                       Button("New Terminal") { store.request(["NewPane": ["tab": t.id]]) }
@@ -1758,6 +1755,7 @@ struct WorkspaceTitleBar: View {
 }
 
 struct PaneTree: View {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @EnvironmentObject var store: Store
   let node: Node
   let tab: String
@@ -1765,18 +1763,46 @@ struct PaneTree: View {
   @State private var ratioPaneIDs: [String] = []
   @State private var dividerDrag: LayoutDrag?
   var body: some View {
+    let pending = store.pendingPaneSplits[tab]
+    let terminals = pending?.preview(in: node) ?? node
+    let lifted = store.liftedPane
+    let remaining = terminals.removing(lifted) ?? .empty
+    let model = store.filePreviews[tab]
+    let dock = store.previewDocks[tab] ?? PreviewDock()
     GeometryReader { geometry in
-      let pending = store.pendingPaneSplits[tab]
-      let preview = pending?.preview(in: node) ?? node
+      let local =
+        model != nil && lifted != PreviewDock.pane
+        ? dock.layout(in: remaining, width: geometry.size.width) : nil
+      let preview = local?.tree ?? remaining
       let showingPreview = preview.ids.contains(where: { $0 == pending?.placeholder })
       let layout = PaneLayout(
         node: preview, size: geometry.size, ratios: ratioPaneIDs == preview.ids ? ratios : [:])
       let sizes: [String: CGSize] = Dictionary(
         uniqueKeysWithValues: layout.panes.compactMap { pane in
-          Store.layoutPlaceholder(pane.id) ? nil : (pane.id, pane.frame.size)
+          pane.id == PreviewDock.pane || Store.layoutPlaceholder(pane.id)
+            ? nil : (pane.id, pane.frame.size)
         })
       ZStack(alignment: .topLeading) {
-        ForEach(layout.panes) { pane in
+        if let model {
+          let rect = layout.panes.first { $0.id == PreviewDock.pane }?.frame
+          FilePreviewView(model: model, store: store)
+            .id(model.id)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(
+              RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(Color(nsColor: store.theme.paneBorder(focused: false)))
+                .allowsHitTesting(false)
+            )
+            .padding(1)
+            .background(PaneDropSurface(pane: PreviewDock.pane, preview: ""))
+            .frame(width: rect?.width ?? 0, height: rect?.height ?? 0)
+            .clipped()
+            .position(x: rect?.midX ?? 0, y: rect?.midY ?? 0)
+            .opacity(rect == nil ? 0 : 1)
+            .allowsHitTesting(rect != nil)
+            .transition(.opacity)
+        }
+        ForEach(layout.panes.filter { $0.id != PreviewDock.pane }) { pane in
           let placeholder = Store.layoutPlaceholder(pane.id)
           PaneCard(id: pane.id, starting: placeholder, desiredSize: pane.frame.size)
             .frame(width: pane.frame.width, height: pane.frame.height)
@@ -1806,7 +1832,7 @@ struct PaneTree: View {
               DragGesture(coordinateSpace: .named("pane-layout-\(tab)"))
                 .onChanged { value in
                   if dividerDrag == nil { dividerDrag = LayoutDrag(store, id: tab) }
-                  ratioPaneIDs = node.ids
+                  ratioPaneIDs = preview.ids
                   let total = divider.vertical ? divider.parent.height : divider.parent.width
                   let position =
                     divider.vertical
@@ -1818,21 +1844,29 @@ struct PaneTree: View {
                 .onEnded { _ in
                   defer { dividerDrag = nil }
                   if let ratio = ratios[divider.id] {
-                    store.commitDivider(
-                      tab: tab, path: divider.path, ratio: ratio, drag: dividerDrag)
+                    if let path = PreviewDock.terminalPath(divider.path, dock: local?.divider) {
+                      store.commitDivider(tab: tab, path: path, ratio: ratio, drag: dividerDrag)
+                    } else {
+                      var resized = dock
+                      resized.fraction = dock.before ? ratio : 1 - ratio
+                      store.previewDocks[tab] = resized
+                    }
                     ratios.removeValue(forKey: divider.id)
                   }
                 }
             )
-            .allowsHitTesting(!showingPreview)
+            .allowsHitTesting(!showingPreview && store.liftedPane == nil)
         }
       }.coordinateSpace(name: "pane-layout-\(tab)")
-        .animation(WorkspaceFinder.animation, value: preview.ids)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: preview.ids)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: dock)
         .onChange(of: preview.ids) { _, _ in ratios.removeAll() }
         .onChange(of: geometry.size, initial: true) { _, size in
           if store.currentTab?.id == tab { store.paneCanvas = (tab, size) }
         }
         .onChange(of: sizes, initial: true) { _, sizes in
+          let drag = store.paneDragController
+          if drag.started { drag.update(drag.lastPoint) }
           if store.currentTab?.id == tab && store.paneSizes != sizes { store.paneSizes = sizes }
         }
     }.transition(.identity)
@@ -1881,10 +1915,11 @@ struct PaneCard: View {
             if let title = paneHeaderTitle {
               Text(title)
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(.primary)
+                .lineLimit(1).truncationMode(.middle).layoutPriority(1)
             }
           }
+          .layoutPriority(1)
           .id(pane?.agentProvider)
           .transition(.opacity)
           if let pane {
@@ -1893,6 +1928,7 @@ struct PaneCard: View {
               .font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
           }
         }
+        .layoutPriority(1)
         .overlay {
           if !store.isUIPreview && !starting && pane?.agentRole != "coordinator" {
             PaneDragHandle(pane: id, store: store)
@@ -1955,7 +1991,7 @@ struct PaneCard: View {
       }
     }.buttonStyle(.plain).font(.system(size: 10)).padding(.horizontal, 12)
       .frame(height: headerHeight)
-      .background(store.theme.panelFill(overlayOpacity: 0.025))
+      .background(store.theme.paneHeader).background(Color(nsColor: store.theme.background))
   }
 
   private var previewOutput: String {
@@ -2081,7 +2117,9 @@ struct PaneCard: View {
         lineWidth: 1)
     ).shadow(color: .black.opacity(0.07), radius: 10, y: 4).padding(cardInset)
       .background {
-        if !starting { PaneDropSurface(pane: id) }
+        if !starting {
+          PaneDropSurface(pane: id, preview: id.hasPrefix("preview") ? previewOutput : "")
+        }
       }
       .opacity(store.draggingPane == id ? 0.65 : 1)
       .onTapGesture {

@@ -80,6 +80,63 @@ extension Node {
   }
 }
 
+/// Only the local canvas includes this split. Terminal divider paths sent to the
+/// daemon must skip the additional branch, including after a sibling closes.
+struct PreviewDock: Equatable {
+  static let pane = "\u{0}file-preview"
+  var target: String?
+  var vertical = false
+  var before = false
+  var fraction: Double?
+
+  func layout(in root: Node, width: CGFloat) -> (tree: Node, divider: [Bool]) {
+    let fraction = fraction ?? (target == nil && !vertical ? min(0.36, 560 / max(1, width)) : 0.5)
+    func dock(_ node: Node) -> Node {
+      if node.ids.isEmpty { return .leaf(Self.pane) }
+      return before
+        ? .split(vertical, fraction, .leaf(Self.pane), node)
+        : .split(vertical, 1 - fraction, node, .leaf(Self.pane))
+    }
+    guard let target, root.ids.contains(target) else { return (dock(root), []) }
+    func attach(_ node: Node, path: [Bool]) -> (Node, [Bool]) {
+      guard case .split(let direction, let ratio, let a, let b) = node else {
+        return (dock(node), path)
+      }
+      if a.ids.contains(target) {
+        let (child, divider) = attach(a, path: path + [false])
+        return (.split(direction, ratio, child, b), divider)
+      }
+      let (child, divider) = attach(b, path: path + [true])
+      return (.split(direction, ratio, a, child), divider)
+    }
+    return attach(root, path: [])
+  }
+
+  // The daemon can only name a terminal as the destination. A reverse drop
+  // is representable when the preview has at most one other terminal beside it.
+  func terminalDrop(_ source: String, in root: Node, vertical: Bool, before: Bool)
+    -> (dock: PreviewDock, neighbour: String?)?
+  {
+    guard root.ids.contains(source) else { return nil }
+    let peers = target.flatMap { root.ids.contains($0) ? [$0] : nil } ?? root.ids
+    let others = peers.filter { $0 != source }
+    guard others.count <= 1 else { return nil }
+    return (PreviewDock(target: source, vertical: vertical, before: !before), others.first)
+  }
+
+  var placement: String {
+    vertical ? (before ? "Above" : "Below") : (before ? "Left" : "Right")
+  }
+
+  static func terminalPath(_ path: [Bool], dock: [Bool]?) -> [Bool]? {
+    guard let dock, path.starts(with: dock) else { return path }
+    if path == dock { return nil }
+    var result = path
+    result.remove(at: dock.count)
+    return result
+  }
+}
+
 struct PendingPaneSplit {
   let tab: String
   let source: String

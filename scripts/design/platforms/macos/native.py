@@ -16,6 +16,7 @@ def terminal_snapshot(app, cli, home, env, actions):
     find = next((a.partition(" ")[2] for a in actions if a.split()[0] == "find"), None)
     repo = home / ("Atlas" if find is None else "jam")
     repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], env=env, check=True)
     shell = home / "design-shell"
     shell.write_text("""#!/bin/sh
 printf '\\033[?25l\\033[2J\\033[H'

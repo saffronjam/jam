@@ -15,7 +15,10 @@ func designReply(_ service: UnsafePointer<CChar>, _ request: UnsafePointer<CChar
   let key = object?.keys.first ?? (payload as? String) ?? request
   let replies = OfflineReplies.all
   let value: Any
-  if let changes = object?["GitChanges"] as? [String: String] {
+  if name == "config", let template = object?["worktree_template"] as? String {
+    value = ["path": template.replacingOccurrences(of: "{{repo}}", with: "jam")
+      .replacingOccurrences(of: "{{worktree}}", with: "feature/login")]
+  } else if let changes = object?["GitChanges"] as? [String: String] {
     if changes["path"] == nil {
       value = ["GitChanges": ["settings.swift", "src/editor.swift", "src/window.swift"]]
     } else {
@@ -38,7 +41,11 @@ private enum OfflineReplies {
   static let all: [String: Any] = {
     let path = URL(fileURLWithPath: ProcessInfo.processInfo.environment["DESIGN_FIXTURES"]!)
     let data = try! Data(contentsOf: path.appendingPathComponent("services.json"))
-    return try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+    var replies = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+    var features = replies["request.Capabilities"] as! [String: [String]]
+    features["Capabilities", default: []] += ["file_preview", "file_preview_git"]
+    replies["request.Capabilities"] = features
+    return replies
   }()
 }
 
@@ -67,6 +74,7 @@ private enum OfflineReplies {
       s.select(item.id)
     case "pane-drag":
       s.canMovePanes = true
+      try await Task.sleep(for: .milliseconds(300))
       func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat) -> NSEvent {
         NSEvent.mouseEvent(
           with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: 0,
@@ -76,7 +84,9 @@ private enum OfflineReplies {
       let drag = s.paneDragController
       drag.begin(pane: first, event: mouse(.leftMouseDown, 380, 690), window: window)
       _ = drag.handle(mouse(.leftMouseDragged, 850, 390))
-      guard drag.started, drag.ghost?.superview != nil else {
+      try await Task.sleep(for: .milliseconds(320))
+      _ = drag.handle(mouse(.leftMouseDragged, 950, 390))
+      guard drag.started, drag.ghost?.superview != nil, drag.overlay?.isHidden == false else {
         throw DesignError("Pane drag did not start")
       }
     case "tab-drag":
@@ -115,12 +125,18 @@ private enum OfflineReplies {
       s.workspaces[0].coordinator = nil
       s.capabilitiesByEndpoint["", default: []].insert("coordination_v1")
       s.availableAgents[""] = ["claude", "codex"]
-    case "settings", "debug":
+    case "debug": s.showUIDebug = true
+    case "settings":
       s.config = referenceConfig
       s.showSettings = true
     case "filter-dialogs", "collapse-panel", "scroll-panel": break  // Initial debug panel state.
     case "integrations": s.showAgentIntegrations = true
     case "palette":
+      // This snapshot exercises opening a checkout while creation is unavailable.
+      let repo = s.workspaces[0].path
+      s.workspaces[0].context = RepositoryContext(
+        path: repo, mainPath: repo, checkoutPath: repo, ready: true,
+        repository: repo + "/.git", branch: "main", createDisabledReason: "Repository is read-only")
       s.config = referenceConfig
       s.showPalette = true
     case "layout":
@@ -270,12 +286,12 @@ private enum OfflineReplies {
       if parts.first == "preview-delimiter" {
         _ = try await web.callAsyncJavaScript(
           "document.getElementById('separator').click(); return true",
-          arguments: [:], in: nil, in: .page)
+          arguments: [:], contentWorld: .page)
         break
       }
       _ = try await web.callAsyncJavaScript(
         "await load(0, {sort: {column: 0, direction: 1}}); return true",
-        arguments: [:], in: nil, in: .page)
+        arguments: [:], contentWorld: .page)
       finder.open = true
       finder.query = arg
       finder.run(0)
@@ -300,7 +316,9 @@ private enum OfflineReplies {
       extra: .init(label: "Extra usage", unit: "EUR", used: 12, limit: 50, balance: nil),
       checking: false, checkedAt: nil, lastSuccessAt: nil,
       error: mode == "keychain" ? "Keychain access is required" : nil)
-    s.agentUsage[""] = mode == "stale" ? [] : [report]
+    // A failed refresh retains the last report. Removing the account dismisses its popover.
+    s.agentUsage[""] = [report]
+    if mode == "stale" { s.usageErrors[""] = "Could not refresh usage" }
     s.usageSelection = UsageSelection(report: report, endpoint: "", machine: "This Mac")
   }
 
@@ -355,6 +373,7 @@ private enum OfflineReplies {
     default: throw DesignError("Unknown preview mode \(mode)")
     }
     if mode == "diff" {
+      s.capabilitiesByEndpoint["", default: []].insert("file_preview_git")
       model.gitChange = .modified("fixture")
       model.openShowingChanges = true
     }
@@ -377,6 +396,10 @@ private enum OfflineReplies {
       u.phase = mode == "staging" ? .staging : .applying
       u.showSheet = true
     case "consent":
+      if let remote = s.remotes.first?.id {
+        s.loadedRemotes.remove(remote)
+        s.remoteMessages[remote] = "Connection timed out"
+      }
       u.recoveriesKnown = true
       u.staged = AppUpgradeStage(
         staged: .init(directory: "/fixture", release: release, archive: "Jam.zip"),

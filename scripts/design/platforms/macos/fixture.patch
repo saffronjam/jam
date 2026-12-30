@@ -1,6 +1,6 @@
 --- a/AppSettings.swift
 +++ b/AppSettings.swift
-@@ -41,29 +41,6 @@
+@@ -41,29 +41,7 @@
        return
      }
 -    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -29,16 +29,10 @@
 -      } catch { DispatchQueue.main.async { self?.error = error.localizedDescription } }
 -    }
 +    loaded = true
++    path = "/Users/demo/.config/jam/config.toml"
 +    installed = ["claude", "codex"]
    }
    func stopWatching() {
-@@ -144,5 +144,5 @@
-   @StateObject private var draft: SettingsDraft
-   @State private var debugMode = false
--  @State private var previewOpen = false
-+  @State private var previewOpen = DesignCapture.value("debug") != nil
-   @State private var section = "General"
-   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 --- a/Commands.swift
 +++ b/Commands.swift
 @@ -348,7 +348,7 @@
@@ -68,20 +62,28 @@
 +      ContentView().environmentObject(store).onAppear { DesignCapture.start(store) }
          .onReceive(
            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-@@ -1298,3 +1299,3 @@
--          AppSettingsView(store: store, close: { store.showSettings = false })
-+          AppSettingsView(store: store, initialSection: DesignCapture.value("settings") ?? "General", close: { store.showSettings = false })
-         }
-         .jamSheet(isPresented: $store.showPalette) { CommandPalette().environmentObject(store) }
+@@ -1319,3 +1320,3 @@
+-              AppSettingsView(store: store, windowSize: size) { store.showSettings = false }
++              AppSettingsView(store: store, windowSize: size, initialSection: DesignCapture.value("settings") ?? "General") { store.showSettings = false }
+             }
+           }
 @@ -1325,4 +1326,5 @@
      ).commands {
        CommandGroup(after: .appSettings) {
 +        Button("Open Design Scene") { openDesignWindow(id: "main") }
-         Button("Check for Updates…") { store.appUpgrade.check() }
-         Button("Settings…") { store.execute("settings") }.keyboardShortcut(",", modifiers: .command)
+         Button("Check for Updates…") { store.appUpgrade.check() }.disabled(store.showUIDebug)
+         Button("Settings…") { store.execute("settings") }.disabled(store.showUIDebug)
 --- a/JamContextMenu.swift
 +++ b/JamContextMenu.swift
-@@ -368,3 +368,15 @@
+@@ -184,5 +184,6 @@
+       rootView: MenuSurface(
+         level: level, theme: theme,
+-        hover: { [weak self, weak level] i in if let level { self?.hover(i, in: level) } },
++        // Only designSubmenu selects a row. Ignore the user's pointer during a capture.
++        hover: { _ in },
+         choose: { [weak self, weak level] i in if let level { self?.choose(i, in: level) } }))
+     level.panel.setFrame(
+@@ -368,3 +369,15 @@
      view.theme = theme
    }
  }
@@ -125,7 +127,7 @@
 --- a/SSHAuthentication.swift
 +++ b/SSHAuthentication.swift
 @@ -74,6 +74,7 @@
-   window.center()
+   }
    app.activate(ignoringOtherApps: true)
    window.makeKeyAndOrderFront(nil)
 +  if let parent = MainActor.assumeIsolated({ DesignCapture.owner }) { parent.addChildWindow(window, ordered: .above); return nil }
@@ -166,8 +168,8 @@
 --- a/UIDebugPreview.swift
 +++ b/UIDebugPreview.swift
 @@ -613,7 +613,7 @@
-   let confirm: () -> Void
    let reset: () -> Void
+   @State private var scrollFrame = CGRect.zero
 -  @State private var section = "Worktrees"
 -  @State private var query = ""
 -  @State private var manuallyCollapsed = false
@@ -176,11 +178,11 @@
 +  @State private var manuallyCollapsed = DesignCapture.scene.actions.contains("collapse-panel")
    @State private var expandedInTightSpace = false
    @State private var placement: PanelPlacement?
-@@ -686,5 +686,6 @@
-             .padding(.horizontal, 4)
-             .frame(maxWidth: .infinity)
--        }.toggleStyle(.switch).controlSize(.small).transition(.opacity)
+@@ -747,5 +747,6 @@
+               scrollFrame = $0
+             }
+-        }.id(section)
 +        }.defaultScrollAnchor(DesignCapture.scene.actions.contains("scroll-panel") ? .bottom : .top)
-+          .toggleStyle(.switch).controlSize(.small).transition(.opacity)
-       }
-     }
++          .id(section)
+           .scrollIndicators(.hidden)
+           .overlay(alignment: .trailing) {

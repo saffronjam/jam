@@ -128,7 +128,8 @@ struct WorktreeListFixture: View {
         == "linux")
     let live = try MachineInspection.decode(data)
     assert(live.actions.first == .connect && live.actions.last?.interrupts == true)
-    assert(live.server == "1.0.0 (aaaaaaaa) · Running")
+    assert(live.serverVersion == "1.0.0 (aaaaaaaa)" && live.serverStatus == "Running")
+    assert(live.explanation?.contains("Connect to the current sessions") == false)
     assert(live.explanation?.contains("2 running terminals") == true)
     let takeover = try MachineInspection.decode(
       JSONSerialization.data(withJSONObject: [
@@ -524,9 +525,54 @@ struct WorktreeListFixture: View {
     assert(keys.map { JamDefaults.shared.string(forKey: $0) } == before)
   }
 
+  @MainActor static func checkUIDebugPanel() throws {
+    func picker(in view: NSView) -> NSSegmentedControl? {
+      if let control = view as? NSSegmentedControl, control.segmentCount == 5 { return control }
+      return view.subviews.lazy.compactMap { picker(in: $0) }.first
+    }
+
+    for size in [CGSize(width: 800, height: 520), CGSize(width: 1160, height: 676)] {
+      let window = NSWindow(
+        contentRect: CGRect(origin: CGPoint(x: -3000, y: -3000), size: size),
+        styleMask: [.titled], backing: .buffered, defer: false)
+      let host = NSHostingView(
+        rootView: UIDebugPreview(close: {}).modifier(JamSheetSurface()).jamTheme(.midnight))
+      window.contentView = host
+      window.orderFront(nil)
+      defer {
+        window.contentView = nil
+        window.orderOut(nil)
+      }
+      try wait("UI debug tabs") { picker(in: host) != nil }
+      let tabs = picker(in: host)!
+      let frame = tabs.convert(tabs.bounds, to: host)
+      // The inspector is inset 18 points. Neither end of the selector may cross its edge.
+      assert(
+        frame.maxX <= host.bounds.maxX - 18 && frame.width <= 400,
+        "Overflowing debug tabs: \(frame)")
+      let labels = (0..<tabs.segmentCount).map { tabs.label(forSegment: $0) ?? "" }
+      assert(labels == ["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"])
+      for index in [1, 2, 3, 4, 0] {
+        tabs.selectedSegment = index
+        tabs.sendAction(tabs.action, to: tabs.target)
+        if index == 3 {
+          try wait("debug dialog filter") {
+            textField(in: host)?.placeholderString == "Filter dialogs"
+          }
+        } else if index == 4 {
+          try wait("debug upgrade options") { textField(in: host) == nil }
+        } else if index == 0 {
+          try wait("debug Git counters") { textField(in: host)?.stringValue == "128" }
+        }
+        assert(tabs.convert(tabs.bounds, to: host) == frame)
+      }
+    }
+  }
+
   static func checkControls() throws {
     try MainActor.assumeIsolated {
       checkUIDebugPreview()
+      try checkUIDebugPanel()
       try checkThemedContextMenus()
     }
     checkFirstServerObservation()
@@ -4294,6 +4340,14 @@ struct WorktreeListFixture: View {
 
 extension TerminalSwitchTests {
   static func checkFilePreviews() throws {
+    assert(WebMRange.parse(nil, size: 15) == 0..<15)
+    assert(WebMRange.parse("bytes=7-", size: 15) == 7..<15)
+    assert(WebMRange.parse("bytes=-5", size: 15) == 10..<15)
+    assert(WebMRange.parse("bytes=0-1", size: 15) == 0..<2)
+    assert(WebMRange.parse("bytes=1-25", size: 15) == 1..<15)
+    assert(WebMRange.parse("bytes=9-2", size: 15) == nil)
+    assert(WebMRange.parse("bytes=15-", size: 15) == nil)
+    assert(WebMRange.parse("bytes=0-1,4-5", size: 15) == nil)
     func hit(_ line: String, at offset: Int) -> TerminalTarget? {
       TerminalTarget.hit([
         "line": line, "offset": offset, "offsets": Array(0..<line.utf16.count), "start": 3,
@@ -4482,6 +4536,74 @@ extension TerminalSwitchTests {
       visibleText(window.contentView, "drawer body")
     }
     let initialReads = lock.withLock { count }
+    func dropTarget(_ view: NSView, id: String) -> PaneDropView? {
+      if let target = view as? PaneDropView, target.pane == id { return target }
+      return view.subviews.lazy.compactMap { dropTarget($0, id: id) }.first
+    }
+    guard let root = window.contentView, let target = dropTarget(root, id: pane) else {
+      throw PreviewFailure("Missing preview drop target")
+    }
+    func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent {
+      NSEvent.mouseEvent(
+        with: type, location: at, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+        pressure: 1)!
+    }
+    guard let preview = dropTarget(root, id: PreviewDock.pane) else {
+      throw PreviewFailure("Missing preview divider")
+    }
+    try wait("preview reaches its initial width") { preview.visibleRect.width > 180 }
+    // Let the tab restoration finish moving the divider before hit testing it.
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    let frame = preview.convert(preview.bounds, to: nil)
+    let handle = CGPoint(x: frame.minX - SplitLayout.divider / 2, y: frame.midY)
+    let dragged = CGPoint(x: handle.x - 72, y: handle.y)
+    window.sendEvent(event(.leftMouseDown, handle))
+    window.sendEvent(event(.leftMouseDragged, CGPoint(x: handle.x - 16, y: handle.y)))
+    window.sendEvent(event(.leftMouseDragged, dragged))
+    do {
+      defer { window.sendEvent(event(.leftMouseUp, dragged)) }
+      try wait(
+        "divider resizes the file before mouse-up", timeout: 2,
+        details: "frame \(frame), current width \(preview.bounds.width)"
+      ) {
+        preview.bounds.width > frame.width + 30
+      }
+    }
+    try wait("preview keeps its width after mouse-up") {
+      store.previewDocks[from.1]?.fraction != nil && preview.bounds.width > frame.width + 30
+    }
+    let drag = store.paneDragController
+    let before = store.currentTab?.root.ids
+    drag.begin(pane: PreviewDock.pane, event: event(.leftMouseDown, .zero), window: window)
+    let point = target.convert(CGPoint(x: 12, y: target.bounds.midY), to: nil)
+    _ = drag.handle(event(.leftMouseDragged, point))
+    try wait("preview drop area appears") { drag.overlay?.isHidden == false }
+    _ = drag.handle(event(.leftMouseUp, point))
+    try wait("file is docked to the left without moving terminals") {
+      store.previewDocks[from.1]?.target == pane && store.previewDocks[from.1]?.before == true
+        && store.currentTab?.root.ids == before && !TerminalInputGate.blocked
+        && visibleText(window.contentView, "drawer body")
+    }
+    let savedDock = store.previewDocks[from.1]
+    drag.begin(pane: PreviewDock.pane, event: event(.leftMouseDown, .zero), window: window)
+    _ = drag.handle(event(.leftMouseDragged, point))
+    drag.cleanup(restore: true)
+    assert(store.previewDocks[from.1] == savedDock && !TerminalInputGate.blocked)
+    // A terminal can target its own preview without passing the client-only ID to MovePane.
+    guard let fileView = dropTarget(root, id: PreviewDock.pane) else {
+      throw PreviewFailure("File cannot receive drops")
+    }
+    try wait("preview drop view is laid out") { fileView.visibleRect.width > 40 }
+    let filePoint = fileView.convert(CGPoint(x: 12, y: fileView.bounds.midY), to: nil)
+    drag.begin(pane: pane, event: event(.leftMouseDown, .zero), window: window)
+    _ = drag.handle(event(.leftMouseDragged, filePoint))
+    _ = drag.handle(event(.leftMouseUp, filePoint))
+    try wait("terminal docks to the left of its preview") {
+      store.previewDocks[from.1]?.before == false && store.currentTab?.root.ids == before
+        && !TerminalInputGate.blocked && visibleText(window.contentView, "drawer body")
+    }
     store.expandedPreview = model
     try wait("expanded sheet displays the same preview") {
       visibleText(window.attachedSheet?.contentView, "drawer body")
@@ -4500,7 +4622,8 @@ extension TerminalSwitchTests {
     }
     store.closePreview()
     try wait("closing the drawer restores the terminal") {
-      store.filePreviews[from.1] == nil && !visibleText(window.contentView, "edited body")
+      store.previewDocks[from.1] == nil && store.filePreviews[from.1] == nil
+        && !visibleText(window.contentView, "edited body")
         && !TerminalInputGate.blocked
     }
     print(
@@ -4669,7 +4792,7 @@ extension TerminalSwitchTests {
   {
     func child<T: NSView>(_ type: T.Type, in root: NSView?) -> T? {
       guard let root, !root.isHidden else { return nil }
-      if let match = root as? T { return match }
+      if let match = root as? T, (match as? NSTextView)?.isFieldEditor != true { return match }
       for view in root.subviews { if let match = child(type, in: view) { return match } }
       return nil
     }
@@ -4891,6 +5014,26 @@ extension TerminalSwitchTests {
       }
       return missing.isEmpty
     }
+    try MainActor.assumeIsolated {
+      guard let finder = model.drawerFinder else { throw PreviewFailure("Missing preview finder") }
+      let shortcut = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, characters: "f", charactersIgnoringModifiers: "f", isARepeat: false,
+        keyCode: 3)!
+      assert(finder.shortcut(shortcut, flags: .command))
+      try wait("preview Find opens") {
+        textField(in: window.contentView)?.placeholderString == "Find in preview…"
+      }
+      for (query, expected) in [("Markdown fixture", "1/1"), ("absent phrase", "No match")] {
+        finder.query = query
+        try wait("WebKit Find returns \(expected)", details: finder.status) {
+          finder.status == expected
+        }
+      }
+      assert(finder.shortcut(shortcut, flags: .command))
+      assert(!finder.open && finder.query.isEmpty && finder.status.isEmpty)
+    }
     model.documentMode = .raw
     store.expandedPreview = model
     try wait("expanded Markdown keeps the selected raw view") {
@@ -4951,6 +5094,41 @@ extension TerminalSwitchTests {
       }
       store.closePreview()
     }
+    store.preview(
+      PreviewLocation(path: fixtures.appendingPathComponent("preview.webm").path), from: pane)
+    let webM = store.filePreviews[from.1]!
+    try wait("WebM attaches to the pane") {
+      webM.streamView != nil && child(WKWebView.self, in: window.contentView) === webM.streamView
+    }
+    guard let video = webM.streamView else { throw PreviewFailure("Missing WebM player") }
+    func checkVideo(_ label: String, _ script: String) throws {
+      var pending = false
+      var done = false
+      try wait(label, timeout: webNavigationTimeout) {
+        if !pending && !done {
+          pending = true
+          video.evaluateJavaScript(script) { result, _ in
+            done = result as? Bool == true
+            pending = false
+          }
+        }
+        return done
+      }
+    }
+    try checkVideo("WebM decodes the fixture", "video.videoWidth === 128 && video.readyState >= 2")
+    try checkVideo("WebM seeks", "video.muted = true; video.currentTime = 0.6; video.play(); true")
+    try checkVideo("WebM plays past the seek", "video.currentTime > 0.7 && (video.pause(), true)")
+    store.expandedPreview = webM
+    try wait("WebM keeps its player when expanded") {
+      child(WKWebView.self, in: window.attachedSheet?.contentView) === video
+    }
+    try checkVideo("WebM keeps the playhead", "video.currentTime > 0.7")
+    store.expandedPreview = nil
+    try wait("WebM returns to the pane") {
+      window.attachedSheet == nil && child(WKWebView.self, in: window.contentView) === video
+    }
+    store.closePreview()
+    print("WebM decoded, played, sought and retained its position across expansion.")
     print(
       "Markdown rendered a heading, table and Mermaid diagram offline; raw mode survived expansion. MP4 and MOV played and sought over the file preview RPC."
     )

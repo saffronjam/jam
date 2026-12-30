@@ -30,7 +30,7 @@ class GalleryTests(unittest.TestCase):
         self.dest = self.root / "refs"
         self.dest.mkdir()
         self.label = "before"
-        self.fail = None
+        self.failed_case = None
         test = self
 
         class Platform:
@@ -42,7 +42,7 @@ class GalleryTests(unittest.TestCase):
                     pass
 
                 def capture(self, case, path):
-                    if case["id"] == test.fail:
+                    if case["id"] == test.failed_case:
                         raise ValueError("fixture failed")
                     path.write_text(test.label + case["id"])
 
@@ -99,11 +99,11 @@ class GalleryTests(unittest.TestCase):
         menus = design.selected(self.catalog, [], ["menus"])
         design.mark_stale(tree, "demo", menus, "New menu surface", self.platform.RELEASE)
         before = self.snapshot()
-        self.fail = "menus.tint"
+        self.failed_case = "menus.tint"
         with self.assertRaisesRegex(ValueError, "fixture failed"):
             design.batch(self.dest, "demo", menus, True, False, self.platform, "def")
         self.assertEqual(self.snapshot(), before)
-        self.fail = None
+        self.failed_case = None
         design.batch(self.dest, "demo", menus[:1], True, False, self.platform, "def")
         entries = design.saved_entries(tree)
         self.assertEqual(entries["menus.tab"]["revision"], "def")
@@ -143,7 +143,7 @@ class GalleryTests(unittest.TestCase):
         self.batch()
         before = self.snapshot()
         self.label = "after"
-        self.fail = "menus.tint"
+        self.failed_case = "menus.tint"
         with self.assertRaisesRegex(ValueError, "fixture failed"):
             self.batch()
         self.assertEqual(before, self.snapshot())
@@ -176,6 +176,13 @@ class GalleryTests(unittest.TestCase):
                 path.write_text('title = "Nested"\n' + invalid)
                 with self.assertRaises(ValueError):
                     design.catalog(self.cases)
+
+    def test_mac_footer_menu_uses_the_screen_edge_to_stay_inside_the_capture(self):
+        mac = design.adapter_for("macos")
+        case = design.catalog(design.HERE / "cases")["menus.machine"]
+        self.assertEqual(mac.reference_case(case, "current")["position"], "bottom")
+        self.assertEqual(mac.reference_case(case, mac.RELEASE["commit"])["position"], "center")
+        self.assertEqual(design.adapter_for("linux").reference_case(case)["position"], "center")
 
     def test_overlapping_selectors_capture_once(self):
         result = design.selected(self.catalog, ["menus.tab"], ["menus"])

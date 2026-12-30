@@ -70,6 +70,7 @@ struct PreviewReader {
     -> PreviewContent
   {
     let ext = (file.path as NSString).pathExtension.lowercased()
+    if ext == "webm" { return .webm(file) }
     if ext == "mp4" || ext == "mov" {
       return .movie(PreviewMovie(reader: self, file: file, quickTime: ext == "mov"))
     }
@@ -207,6 +208,7 @@ enum PreviewContent {
   case pdf(PreviewInfo)
   case text(PreviewPage)
   case movie(PreviewMovie)
+  case webm(PreviewInfo)
 }
 
 enum DocumentMode { case raw, formatted }
@@ -334,7 +336,10 @@ extension Store {
   }
 
   func closePreview() {
-    if let key = previewSurface { filePreviews.removeValue(forKey: key)?.cancel() }
+    if let key = previewSurface {
+      previewDocks[key] = nil
+      filePreviews.removeValue(forKey: key)?.cancel()
+    }
     expandedPreview = nil
     focusTerminal()
   }

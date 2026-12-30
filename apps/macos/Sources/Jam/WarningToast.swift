@@ -144,6 +144,7 @@ extension View {
 
 /// An overlay never participates in pane layout or claims keyboard focus.
 struct WarningToast: View {
+  @Environment(\.jamTheme) private var theme
   private enum Action: Hashable { case dismiss, retry, details, copy }
   let message: String
   let retry: (() -> Void)?
@@ -182,7 +183,7 @@ struct WarningToast: View {
         }.buttonStyle(.bordered).controlSize(.small)
       }
     }.padding(14).frame(maxWidth: 360, alignment: .leading)
-      .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+      .background(Color(nsColor: theme.menuBackground), in: RoundedRectangle(cornerRadius: 12))
       .overlay {
         RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12), lineWidth: 1)
           .allowsHitTesting(false)

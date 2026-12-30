@@ -35,9 +35,7 @@ _linux-desktop: bootstrap
 [private]
 _build-macos:
     cargo build --workspace --locked
-    # Make SwiftPM relink Rust changes through its dependency graph.
-    touch apps/macos/Sources/CJam/shim.c
-    cd apps/macos && swift build
+    python3 scripts/build_macos_swift.py
     python3 scripts/package-macos.py
 
 [doc('Build and launch')]

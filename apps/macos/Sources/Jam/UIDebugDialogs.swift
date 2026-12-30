@@ -111,7 +111,8 @@ enum UIDebugDialog: String {
   case palette = "Command Palette"
   case find = "Find in Pane History"
   case progress = "Task progress"
-  case renameLink = "Rename Preview Link"
+  case links = "Preview links"
+  case renameLink = "Rename link"
   case file = "File preview"
 
   var isUsage: Bool {
@@ -143,7 +144,7 @@ enum UIDebugDialog: String {
         .workspace, .folder, .worktree, .openTree, .move, .creationError,
         .tint, .closeWorkspace, .closeGroup, .delete, .force,
       ]),
-    Group("Tools", [.palette, .find, .progress, .renameLink, .file]),
+    Group("Tools", [.palette, .find, .progress, .links, .renameLink, .file]),
   ]
 }
 
@@ -182,12 +183,11 @@ struct UIDebugSheet: View {
   var body: some View {
     Group {
       if dialog == .settings {
-        // Erase the recursive type here since Settings also hosts the preview.
         AnyView(
           AppSettingsView(store: sample, initialSection: debug.settingsPage) { debug.dialog = nil }
         )
         .id(options.settingsState + options.stage)
-        .frame(maxWidth: 860, maxHeight: 600)
+        .frame(maxWidth: 860, maxHeight: 820)
       } else if dialog == .upgrade,
         ["Staging", "Downloading", "Verifying", "Ready", "Applying", "Error"].contains(
           options.stage)
@@ -225,6 +225,10 @@ struct UIDebugSheet: View {
       }
     }
     .background(Color(nsColor: sample.theme.background), in: RoundedRectangle(cornerRadius: 16))
+    .overlay(
+      RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.16)).allowsHitTesting(
+        false)
+    )
     .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
   }
 
@@ -279,12 +283,18 @@ struct UIDebugSheet: View {
     switch dialog {
     case .addMachine, .editMachine:
       TextField("Name", text: $input)
-      TextField("SSH destination", text: $destination).disabled(dialog == .editMachine)
+      if dialog == .editMachine {
+        Text("SSH destination").font(.caption).foregroundStyle(.secondary)
+        Text(destination).monospaced().textSelection(.enabled)
+      } else {
+        TextField("SSH destination", text: $destination)
+      }
       Button("Continue") { debug.dialog = .inspect }
     case .inspect:
       Text(destination)
-      Text("Ubuntu 24.04 · x86_64")
-      Text("Jam server running · 2 running terminals")
+      LabeledContent("System", value: "Ubuntu 24.04 (x86_64)")
+      LabeledContent("Status", value: "Jam server running")
+      LabeledContent("Running terminals", value: "2")
       open(.trust)
       open(.password)
     case .trust:
@@ -301,9 +311,10 @@ struct UIDebugSheet: View {
       Text(
         "Disconnect Build server and remove it from Machines. Files on the server will be preserved."
       )
-      Button("Remove", role: .destructive) { debug.dialog = nil }
+      Button("Remove", role: .destructive) { debug.dialog = nil }.buttonStyle(JamActionStyle())
     default:
-      Text(debug.localServer ? "Local · 1 running terminal" : "Build server · 2 running terminals")
+      Text(debug.localServer ? "Local" : "Build server").fontWeight(.medium)
+      LabeledContent("Running terminals", value: debug.localServer ? "1" : "2")
       Text(
         "Running shell jobs may stop. Saved workspaces and agent conversations will be preserved.")
       if dialog == .serverUpdate { Toggle("Wait until all sessions end", isOn: $checked) }
@@ -340,6 +351,14 @@ struct UIDebugSheet: View {
     case .creationError:
       Text("The destination already exists. Choose another directory.")
       Button("Try again") { debug.dialog = .workspace }
+    case .links:
+      ForEach(UIDebugOptions.links, id: \.self) { name in
+        Label(name, systemImage: "link").frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Button("Show all in pane") {
+        debug.options.links = UIDebugOptions.links.count
+        debug.dialog = nil
+      }
     case .renameLink:
       TextField("Name", text: $input).onAppear {
         input =

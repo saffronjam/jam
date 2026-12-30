@@ -312,6 +312,13 @@ extension Store {
   }
 }
 
+struct ServerActionStyle: ViewModifier {
+  let interrupts: Bool
+  @ViewBuilder func body(content: Content) -> some View {
+    if interrupts { content.buttonStyle(JamActionStyle()) } else { content }
+  }
+}
+
 struct ServerActionSheet: View {
   let action: ServerAction
   @EnvironmentObject var store: Store
@@ -332,16 +339,6 @@ struct ServerActionSheet: View {
   }
   private var explanation: String {
     if action.kind == .inspect {
-      if let status, status.running, status.state != "inspection_failed", status.error == nil,
-        !(action.endpoint.isEmpty && store.localTimeout != nil)
-      {
-        var details = [status.label ?? "Server running"]
-        if let build = status.build { details.append(build) }
-        if let count = status.terminals {
-          details.append("\(count) running terminal\(count == 1 ? "" : "s")")
-        }
-        return details.joined(separator: " · ")
-      }
       return
         "Could not verify the server. Jam will keep retrying without stopping running sessions."
     }
@@ -382,10 +379,10 @@ struct ServerActionSheet: View {
     VStack(alignment: .leading, spacing: 16) {
       Text(
         action.kind == .inspect
-          ? "Server — \(action.name)"
+          ? "\(action.name) server"
           : action.kind == .takeover
             ? "Take over the server on \(action.name)?"
-            : "\(action.kind == .update ? "Update" : "Restart") Server — \(action.name)"
+            : "\(action.kind == .update ? "Update" : "Restart") the server on \(action.name)?"
       ).font(
         .headline)
       if store.serverBusy.contains(action.endpoint)
@@ -394,7 +391,30 @@ struct ServerActionSheet: View {
         ProgressView(progressMessage)
           .frame(maxWidth: .infinity, alignment: .center)
       } else {
-        Text(explanation).textSelection(.enabled)
+        if action.kind == .inspect, let status, status.running, status.state != "inspection_failed",
+          status.error == nil, !action.endpoint.isEmpty || store.localTimeout == nil
+        {
+          Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+            GridRow {
+              Text("Status").foregroundStyle(.secondary)
+              Text(status.label ?? "Server running").fontWeight(.medium)
+            }
+            if let build = status.build {
+              GridRow {
+                Text("Version").foregroundStyle(.secondary)
+                Text(build).monospaced()
+              }
+            }
+            if let count = status.terminals {
+              GridRow {
+                Text("Running terminals").foregroundStyle(.secondary)
+                Text(String(count))
+              }
+            }
+          }.textSelection(.enabled)
+        } else {
+          Text(explanation).textSelection(.enabled)
+        }
         if let error = store.serverActionErrors[action.endpoint]
           ?? (action.endpoint.isEmpty ? store.localTimeout : nil) ?? status?.error,
           !error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -412,37 +432,39 @@ struct ServerActionSheet: View {
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         if action.kind == .inspect {
           Button("Retry") { store.checkServer(action.endpoint) }
-            .disabled(checking).keyboardShortcut(.defaultAction)
+            .buttonStyle(JamActionStyle()).disabled(checking).keyboardShortcut(.defaultAction)
         } else if action.kind == .takeover {
           Button(
             store.serverActionErrors[action.endpoint] != nil
               ? "Try Again"
               : status?.state == "recovery_required"
-                ? "Recover and Reconnect" : "Take Over and Reconnect"
+                ? "Recover and Reconnect" : "Take Over and Reconnect", role: .destructive
           ) {
             if store.serverActionErrors[action.endpoint] != nil {
               store.showServerAction(action.endpoint, kind: .takeover)
             } else {
               store.performServerAction(action.endpoint, kind: .takeover, force: true)
             }
-          }.disabled(
+          }.buttonStyle(JamActionStyle()).disabled(
             (store.serverTokens[action.endpoint] == nil
               && store.serverActionErrors[action.endpoint] == nil)
               || store.serverBusy.contains(action.endpoint))
         } else if action.kind == .update {
           Button(
             (status?.terminals ?? 1) > 0 || status?.compatible != true
-              ? "Update and Restart" : "Update"
+              ? "Update and Restart" : "Update",
+            role: (status?.terminals ?? 1) > 0 ? .destructive : nil
           ) {
             store.performServerAction(
               action.endpoint, kind: .update,
               force: (status?.terminals ?? 1) > 0 || status?.compatible != true)
-          }.disabled(checking || status?.updateAvailable != true)
+          }.modifier(ServerActionStyle(interrupts: (status?.terminals ?? 1) > 0)).disabled(
+            checking || status?.updateAvailable != true)
         } else {
-          Button("Restart Server") {
+          Button("Restart Server", role: .destructive) {
             store.performServerAction(action.endpoint, kind: .restart, force: true)
           }
-          .disabled(checking).keyboardShortcut(.defaultAction)
+          .buttonStyle(JamActionStyle()).disabled(checking)
         }
       }
     }.disabled(store.serverBusy.contains(action.endpoint)).interactiveDismissDisabled(

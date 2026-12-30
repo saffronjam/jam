@@ -97,7 +97,8 @@ struct WorktreeDestinationPicker: View {
           }.padding(4)
         }.frame(height: min(CGFloat(destinations.count * 48 + 8), 260))
           .background(
-            Color(nsColor: store.theme.terminalBackground), in: RoundedRectangle(cornerRadius: 7))
+            destinations.count > 1 ? Color(nsColor: store.theme.terminalBackground) : .clear,
+            in: RoundedRectangle(cornerRadius: 7))
       }
       HStack {
         Spacer()

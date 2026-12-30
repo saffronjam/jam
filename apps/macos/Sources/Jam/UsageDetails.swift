@@ -103,10 +103,9 @@ struct UsageDetails: View {
         Button("Done") { close() }.keyboardShortcut(.defaultAction)
       }
     }
-    .foregroundStyle(Color(nsColor: .labelColor))
+    .foregroundStyle(Color(nsColor: store.theme.foreground))
     .buttonStyle(UsageActionStyle(theme: store.theme))
     .padding(16).frame(width: 400).frame(maxHeight: 550)
-    .background(Color(nsColor: store.theme.menuBackground))
     .onChange(of: store.agentUsage[selection.endpoint]) {
       if let active = store.agentUsage[selection.endpoint]?.first(where: {
         $0.profileKey == selection.report.profileKey
@@ -163,12 +162,9 @@ struct UsageDetails: View {
       if report.needsKeychainAccess, selection.endpoint.isEmpty, current != nil {
         UsageKeychainAccess(report: report)
       }
-      if stale {
-        Text("Showing last known usage from \(selection.machine).").font(.caption).foregroundStyle(
-          .secondary)
-        Text("Reconnect to check availability.").font(.caption).foregroundStyle(.secondary)
-      } else if (credits?.available ?? 0) > 0 || resetError != nil || applyingReset
-        || feedback != nil || report.accountKey == nil
+      if !stale,
+        (credits?.available ?? 0) > 0 || resetError != nil || applyingReset
+          || feedback != nil || report.accountKey == nil
       {
         Rectangle().fill(Color(nsColor: store.theme.paneBorder(focused: false))).frame(height: 1)
         resetSection

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// A temporary settings surface. Only the controls edit the sample data.
-/// The real store, its input gate, and its terminal views stay in the main window.
+/// An isolated workspace in the main window. The live store gates terminal input until exit.
 struct UIDebugPreview: View {
   let close: () -> Void
   @StateObject private var sample = Store(isUIPreview: true)
@@ -70,6 +69,7 @@ struct UIDebugPreview: View {
         }
         UIDebugPanel(
           debug: debug, options: $debug.options, bounds: geometry.size,
+          sidebarWidth: sidebar ? CGFloat(options.width) : 0,
           warn: { warning = true },
           confirm: { toast = QuickToastMessage(text: "Copied") },
           reset: {
@@ -148,6 +148,7 @@ struct UIDebugPreview: View {
             UpgradeButton { debug.upgrade("Downloading") }
           }
           Button("Exit UI Debug", action: close).fixedSize()
+            .buttonStyle(.bordered).fontWeight(.semibold)
           Button {
             debug.dialog = .settings
           } label: {
@@ -605,30 +606,80 @@ struct UIDebugOptions: Equatable {
   }
 }
 
+/// Keep native keyboard navigation while giving the five segments explicit widths.
+/// SwiftUI's regular segmented picker can insist on widths wider than the inspector.
+private struct DebugSections: NSViewRepresentable {
+  @Environment(\.jamTheme) private var theme
+  @Binding var selection: String
+  private static let titles = ["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"]
+
+  final class Coordinator: NSObject {
+    let selection: Binding<String>
+    init(_ selection: Binding<String>) { self.selection = selection }
+    @objc func selectSection(_ control: NSSegmentedControl) {
+      guard titles.indices.contains(control.selectedSegment) else { return }
+      selection.wrappedValue = titles[control.selectedSegment]
+    }
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator($selection) }
+
+  func makeNSView(context: Context) -> NSSegmentedControl {
+    let control = NSSegmentedControl(
+      labels: Self.titles, trackingMode: .selectOne,
+      target: context.coordinator, action: #selector(Coordinator.selectSection(_:)))
+    control.font = .systemFont(ofSize: 12, weight: .medium)
+    control.segmentDistribution = .fillProportionally
+    control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    control.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    control.setAccessibilityLabel("Controls")
+    return control
+  }
+
+  func updateNSView(_ control: NSSegmentedControl, context: Context) {
+    control.selectedSegmentBezelColor = theme.selectionFill
+    control.selectedSegment = Self.titles.firstIndex(of: selection) ?? 0
+  }
+}
+
 private struct UIDebugPanel: View {
   @ObservedObject var debug: UIDebugControls
   @Binding var options: UIDebugOptions
   let bounds: CGSize
+  let sidebarWidth: CGFloat
   let warn: () -> Void
   let confirm: () -> Void
   let reset: () -> Void
+  @State private var scrollFrame = CGRect.zero
   @State private var section = "Worktrees"
   @State private var query = ""
   @State private var manuallyCollapsed = false
   @State private var expandedInTightSpace = false
   @State private var placement: PanelPlacement?
   @GestureState private var translation = CGSize.zero
+  @FocusState private var filtering: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.jamTheme) private var theme
+
+  // Leave room for all five native segments, including the control's intrinsic padding.
+  private let panelWidth: CGFloat = 400
 
   private var tight: Bool {
     guard let dialog = debug.dialog, !dialog.isPopover else { return false }
     let width: CGFloat = dialog == .settings ? 860 : 404
-    return bounds.width < width + 2 * (408 + 26)
+    return bounds.width < width + 2 * (panelWidth + 26)
   }
   private var collapsed: Bool { manuallyCollapsed || (tight && !expandedInTightSpace) }
 
+  // Keep the sample commands visible when the sidebar and inspector share a narrow window.
+  private var defaultTop: CGFloat {
+    if tight { return 42 }
+    return bounds.width - sidebarWidth - panelWidth < 280 ? 240 : 88
+  }
+
   private var size: CGSize {
-    CGSize(width: 408, height: collapsed ? 52 : min(540, max(52, bounds.height - 52)))
+    let height = min(546, max(224, bounds.height - defaultTop - 12))
+    return CGSize(width: panelWidth, height: collapsed ? 52 : height)
   }
 
   private struct PanelPlacement {
@@ -638,7 +689,7 @@ private struct UIDebugPanel: View {
   }
 
   private func position(_ offset: CGSize) -> CGPoint {
-    let place = placement ?? PanelPlacement(right: true, inset: 18, top: tight ? 42 : 88)
+    let place = placement ?? PanelPlacement(right: true, inset: 18, top: defaultTop)
     let available = bounds.width - size.width
     let x = place.right ? available - place.inset : place.inset
     let start = CGPoint(
@@ -652,19 +703,30 @@ private struct UIDebugPanel: View {
     let point = position(translation)
     VStack(spacing: 10) {
       HStack(spacing: 12) {
-        Label("UI debug mode", systemImage: "line.3.horizontal")
-          .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-          .frame(height: 28).contentShape(Rectangle())
-          .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-              .updating($translation) { drag, value, _ in value = drag.translation }
-              .onEnded { drag in
-                let point = position(drag.translation)
-                let trailing = bounds.width - size.width - point.x
-                placement = PanelPlacement(
-                  right: trailing < point.x, inset: min(point.x, trailing), top: point.y)
+        Label {
+          Text("UI debug mode")
+        } icon: {
+          Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+              GridRow {
+                Circle().frame(width: 3, height: 3)
+                Circle().frame(width: 3, height: 3)
               }
-          ).help("Drag to move the controls")
+            }
+          }
+        }
+        .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 28).contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .updating($translation) { drag, value, _ in value = drag.translation }
+            .onEnded { drag in
+              let point = position(drag.translation)
+              let trailing = bounds.width - size.width - point.x
+              placement = PanelPlacement(
+                right: trailing < point.x, inset: min(point.x, trailing), top: point.y)
+            }
+        ).help("Drag to move the controls")
         Button("Reset") {
           query = ""
           reset()
@@ -678,23 +740,43 @@ private struct UIDebugPanel: View {
         }.accessibilityLabel(collapsed ? "Expand controls" : "Collapse controls")
       }.buttonStyle(.plain)
       if !collapsed {
-        Picker("Controls", selection: $section) {
-          ForEach(["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"], id: \.self) { Text($0) }
-        }.pickerStyle(.segmented).labelsHidden()
+        DebugSections(selection: $section).frame(height: 28)
         ScrollView {
-          VStack(spacing: 10) { controls }
-            .padding(.horizontal, 4)
+          VStack(alignment: .leading, spacing: section == "Dialogs" ? 5 : 7) { controls }
+            .font(.system(size: 13))
+            .padding(4)
+            .padding(.trailing, 4)
             .frame(maxWidth: .infinity)
-        }.toggleStyle(.switch).controlSize(.small).transition(.opacity)
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .scrollView)
+            } action: {
+              scrollFrame = $0
+            }
+        }.id(section)
+          .scrollIndicators(.hidden)
+          .overlay(alignment: .trailing) {
+            GeometryReader { proxy in
+              let height = proxy.size.height
+              if scrollFrame.height > height + 1 {
+                let thumb = max(20, height * height / scrollFrame.height)
+                let progress = min(1, max(0, -scrollFrame.minY / (scrollFrame.height - height)))
+                Capsule().fill(.secondary.opacity(0.6)).frame(width: 4, height: thumb)
+                  .offset(y: progress * (height - thumb))
+              }
+            }.frame(width: 4).allowsHitTesting(false)
+          }
+          .toggleStyle(.switch).controlSize(.small).transition(.opacity)
       }
     }
     .padding(12)
     .frame(width: size.width, height: size.height, alignment: .top)
-    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+    .background(Color(nsColor: theme.menuBackground), in: RoundedRectangle(cornerRadius: 16))
     .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.primary.opacity(0.14)))
     .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
     .offset(x: point.x, y: point.y)
     .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: collapsed)
+    .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: section)
+    .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: defaultTop)
     .onChange(of: tight) { expandedInTightSpace = false }
   }
 
@@ -704,14 +786,14 @@ private struct UIDebugPanel: View {
       choice(
         "Selection", Binding(get: { options.tree }, set: { options.select($0) }),
         ["jam", "Coordinator"] + UIDebugOptions.trees + ["release"])
-      Toggle("Branch name", isOn: $options.branch)
-      Toggle("Long name", isOn: $options.longName)
-      Toggle("Coordinator", isOn: $options.coordinator).onChange(of: options.coordinator) {
+      toggle("Branch name", isOn: $options.branch)
+      toggle("Long name", isOn: $options.longName)
+      toggle("Coordinator", isOn: $options.coordinator).onChange(of: options.coordinator) {
         if !options.coordinator && options.tree == "Coordinator" { options.select("jam") }
       }
-      Toggle("Busy spinner", isOn: $options.operation)
+      toggle("Busy spinner", isOn: $options.operation)
       choice("Review", $options.review, ["None", "GitHub", "GitLab"])
-      Toggle("Git changes", isOn: $options.changes)
+      toggle("Git changes", isOn: $options.changes)
       number("Lines added", $options.added, max: 9_999_999).disabled(!options.changes)
       number("Lines removed", $options.removed, max: 9_999_999).disabled(!options.changes)
     case "Panes":
@@ -725,10 +807,10 @@ private struct UIDebugPanel: View {
         .disabled(!options.running || options.progress == "Hidden")
       number("Preview links", $options.links, max: UIDebugOptions.links.count)
         .disabled(!options.running)
-      Toggle("Split pane", isOn: $options.split).disabled(options.tree == "Coordinator")
-      Toggle("Stack vertically", isOn: $options.vertical).disabled(!options.split)
-      Button("Progress details") { debug.present(.progress) }
-      Button("Show all preview links") { options.links = UIDebugOptions.links.count }
+      toggle("Split pane", isOn: $options.split).disabled(options.tree == "Coordinator")
+      toggle("Stack vertically", isOn: $options.vertical).disabled(!options.split)
+      action("Progress details") { debug.present(.progress) }
+      action("Preview links") { debug.present(.links) }
     case "Dialogs":
       choice(
         "Settings state", Binding(get: { options.settingsState }, set: debug.settings),
@@ -736,9 +818,21 @@ private struct UIDebugPanel: View {
           "Normal", "Loading", "Saving", "Conflict", "Save error", "Invalid template",
           "Models loading", "Models failed", "No agents",
         ])
-      Button("Settings") { debug.dialog = .settings }
-      Button("Dismiss dialog") { debug.dialog = nil }
-      TextField("Filter dialogs", text: $query)
+      action("Settings") { debug.dialog = .settings }
+      action("Dismiss dialog") { debug.dialog = nil }
+      HStack {
+        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+        TextField("Filter dialogs", text: $query).textFieldStyle(.plain).focused($filtering)
+        Button {
+          query = ""
+          filtering = true
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+        }.buttonStyle(.plain).accessibilityLabel("Clear filter")
+          .disabled(query.isEmpty).opacity(query.isEmpty ? 0 : 1)
+      }
+      .padding(.horizontal, 8).frame(height: 28)
+      .modifier(JamFieldSurface(focused: filtering))
       ForEach(UIDebugDialog.groups, id: \.title) { group in
         let matches = group.items.filter {
           query.isEmpty || (group.title + " " + $0.rawValue).localizedCaseInsensitiveContains(query)
@@ -746,26 +840,14 @@ private struct UIDebugPanel: View {
         if !matches.isEmpty {
           Text(group.title).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
           ForEach(matches, id: \.self) { item in
-            Button {
-              debug.present(item)
-            } label: {
-              Text(item.rawValue).frame(maxWidth: .infinity)
-            }
+            action(item.rawValue) { debug.present(item) }
           }
         }
       }
     case "Upgrades":
       slider("Download %", $options.download, range: 0...100)
       ForEach(UIDebugControls.stages, id: \.self) { stage in
-        Button {
-          debug.upgrade(stage)
-        } label: {
-          HStack {
-            Text(stage)
-            Spacer()
-            if options.stage == stage { Image(systemName: "checkmark") }
-          }
-        }
+        action(stage, selected: options.stage == stage) { debug.upgrade(stage) }
       }
     default:
       slider("Sidebar width", $options.width, range: 196...420)
@@ -781,7 +863,7 @@ private struct UIDebugPanel: View {
       .onChange(of: options.remote) {
         if options.remote == "Hidden" && options.tree == "release" { options.select("search") }
       }
-      Button("Server details") { debug.present(.inspect) }
+      action("Server details") { debug.present(.inspect) }
       choice("Provider", $options.provider, ["Claude", "Codex", "Both"])
       choice(
         "Usage", $options.usage,
@@ -791,28 +873,64 @@ private struct UIDebugPanel: View {
         ])
       slider("5h usage", $options.limit, range: 0...100).disabled(!options.hasMeters)
       slider("7d usage", $options.weekly, range: 0...100).disabled(!options.hasMeters)
-      Toggle("Extra usage", isOn: $options.extra).disabled(!options.hasMeters)
-      Button("Usage details") {
+      toggle("Extra usage", isOn: $options.extra).disabled(!options.hasMeters)
+      action("Usage details") {
         debug.usageProvider = options.provider == "Codex" ? "Codex" : "Claude"
         debug.present(.usage)
       }
-      Button("Show connection warning", action: warn)
-      Button("Show copy confirmation", action: confirm)
+      action("Show connection warning", perform: warn)
+      action("Show copy confirmation", perform: confirm)
     }
   }
 
+  private func action(_ title: String, selected: Bool = false, perform: @escaping () -> Void)
+    -> some View
+  {
+    Button(action: perform) {
+      Text(title).frame(maxWidth: .infinity, minHeight: 22)
+        .overlay(alignment: .trailing) {
+          if selected { Image(systemName: "checkmark") }
+        }
+    }
+    .controlSize(.regular)
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  private struct Row<Control: View>: View {
+    @Environment(\.isEnabled) private var enabled
+    let name: String
+    let control: Control
+
+    init(_ name: String, @ViewBuilder control: () -> Control) {
+      self.name = name
+      self.control = control()
+    }
+
+    var body: some View {
+      HStack(spacing: 8) {
+        Text(name).foregroundStyle(enabled ? .primary : .secondary)
+        Spacer(minLength: 4)
+        control.opacity(enabled ? 1 : 0.45)
+      }.frame(minHeight: 26)
+    }
+  }
+
+  private func toggle(_ name: String, isOn: Binding<Bool>) -> some View {
+    Row(name) { Toggle(name, isOn: isOn).labelsHidden().fixedSize() }
+  }
+
   private func choice(_ name: String, _ value: Binding<String>, _ values: [String]) -> some View {
-    LabeledContent(name) {
+    Row(name) {
       Picker(name, selection: value) {
         ForEach(values, id: \.self) { Text($0) }
-      }.labelsHidden().frame(width: 154)
+      }.labelsHidden().fixedSize()
     }
   }
 
   private func slider(_ name: String, _ value: Binding<Int>, range: ClosedRange<Double>)
     -> some View
   {
-    LabeledContent(name) {
+    Row(name) {
       Slider(
         value: Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0) }),
         in: range, step: 1
@@ -822,7 +940,7 @@ private struct UIDebugPanel: View {
   }
 
   private func number(_ name: String, _ value: Binding<Int>, max: Int) -> some View {
-    LabeledContent(name) {
+    Row(name) {
       TextField(
         name,
         value: Binding(

@@ -82,6 +82,10 @@ struct DesignScene: Decodable {
           repository: repo + "/.git", branch: "main", createDisabledReason: nil)
         if let n = store.workspaces.firstIndex(where: { $0.id == "worktree" }) {
           store.workspaces[n].linkedCheckout = true
+          let checkout = store.workspaces[n].path
+          store.workspaces[n].context = RepositoryContext(
+            path: checkout, mainPath: repo, checkoutPath: checkout, ready: true,
+            repository: repo + "/.git", branch: "feature/terminal-search", createDisabledReason: nil)
         }
         store.availableAgents[""] = ["claude", "codex"]
         for action in scene.actions {
@@ -90,12 +94,11 @@ struct DesignScene: Decodable {
         // SwiftUI transitions and child sheets must finish before reading their frames.
         try await Task.sleep(for: .milliseconds(850))
         window.contentView?.layoutSubtreeIfNeeded()
-        if value("stopped") != nil {
-          // Replacing live panes with a recovered pane changes the IDs while
-          // preserving canvas dimensions. Publish the sizes for the new IDs
-          // after the tagged window has completed layout.
+        if value("stopped") != nil || value("layout") == "mixed" {
+          // Recovery and the nested split introduce new pane IDs without resizing
+          // the canvas. Publish their final sizes so split buttons reflect the layout.
           guard let canvas = store.paneCanvas, let tab = store.currentTab, tab.id == canvas.tab
-          else { throw DesignError("Stopped pane canvas is unavailable") }
+          else { throw DesignError("Pane canvas is unavailable") }
           let layout = PaneLayout(node: tab.root, size: canvas.size)
           store.paneSizes = Dictionary(
             uniqueKeysWithValues: layout.panes.map { ($0.id, $0.frame.size) })
