@@ -1,0 +1,4 @@
+title = "Close a project without open worktrees"
+actions = ["confirm project"]
+sheet = true
+note = "The heading reads “Close project?” and only the project appears in the list, even with a coordinator running."

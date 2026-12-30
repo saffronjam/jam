@@ -34,15 +34,16 @@ struct WorkspaceRemovalConfirmation: Identifiable {
     return false
   }
 
-  var title: String {
+  func title(hasOpenWorktrees: Bool) -> String {
     if let batch {
       return deleting
         ? "Delete \(batch.members.count) checkouts?" : "Close \(batch.members.count) workspaces?"
     }
     return switch target {
     case .coordinator: "Close coordinator?"
-    case .workspace(.close(let group)):
-      group ? "Close project and its open worktrees?" : "Close workspace?"
+    case .workspace(.close(group: true)):
+      hasOpenWorktrees ? "Close project and its open worktrees?" : "Close project?"
+    case .workspace(.close(group: false)): "Close workspace?"
     case .workspace(.delete(let force)): force ? "Force delete checkout?" : "Delete checkout?"
     }
   }
@@ -114,8 +115,9 @@ struct WorkspaceRemovalSheet: View {
   }
 
   var body: some View {
+    let worktrees = store.workspaces.filter { $0.parent == request.workspace.id }
     VStack(alignment: .leading, spacing: 14) {
-      Text(request.title).font(.title3.weight(.semibold))
+      Text(request.title(hasOpenWorktrees: !worktrees.isEmpty)).font(.title3.weight(.semibold))
         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
       if let batch = request.batch {
         workspaceDetails(batch.members)
@@ -124,10 +126,7 @@ struct WorkspaceRemovalSheet: View {
         case .coordinator:
           workspaceDetails([request.workspace])
         case .workspace(.close(let group)):
-          let affected =
-            [request.workspace]
-            + (group ? store.workspaces.filter { $0.parent == request.workspace.id } : [])
-          workspaceDetails(affected)
+          workspaceDetails([request.workspace] + (group ? worktrees : []))
         case .workspace(.delete(let force)):
           workspaceDetails([request.workspace])
           if force {

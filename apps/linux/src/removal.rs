@@ -16,17 +16,33 @@ enum Removal {
     Delete { force: bool },
 }
 
+pub(super) fn close_targets<'a>(
+    state: &'a State,
+    id: &str,
+    group: bool,
+) -> (&'static str, Vec<&'a Workspace>) {
+    let affected = state
+        .workspaces
+        .iter()
+        .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
+        .collect::<Vec<_>>();
+    let title = if !group {
+        "Close workspace?"
+    } else if affected.len() > 1 {
+        "Close project and its open worktrees?"
+    } else {
+        "Close project?"
+    };
+    (title, affected)
+}
+
 pub fn close(desktop: &Rc<Desktop>, id: &str) {
     let state = desktop.layout.borrow();
     let Some(workspace) = state.workspaces.iter().find(|w| w.id == id) else {
         return;
     };
     let group = workspace.parent.is_none();
-    let affected = state
-        .workspaces
-        .iter()
-        .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
-        .collect::<Vec<_>>();
+    let (title, affected) = close_targets(&state, id, group);
     let live = affected.iter().any(|w| {
         let mut ids = Vec::new();
         for tab in &w.tabs {
@@ -42,11 +58,6 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
     drop(state);
     let action = Removal::Close { group };
     if let Some(list) = list {
-        let title = if group {
-            "Close project and its open worktrees?"
-        } else {
-            "Close workspace?"
-        };
         confirm(
             desktop,
             id,

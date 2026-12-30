@@ -242,7 +242,9 @@ private enum OfflineReplies {
     case "confirm":
       let target: WorkspaceRemovalConfirmation.Target
       switch arg {
-      case "close": target = .workspace(.close(group: true))
+      case "close", "project":
+        if arg == "project" { s.workspaces.removeAll { $0.parent == "jam" } }
+        target = .workspace(.close(group: true))
       case "delete", "force": target = .workspace(.delete(force: arg == "force"))
       case "coordinator": target = .coordinator(pane: "preview-coordinator")
       default: throw DesignError("Unknown confirmation \(arg)")

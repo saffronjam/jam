@@ -780,19 +780,11 @@ impl Scene {
                     },
                     |w| w.id.as_str(),
                 );
-                let targets = state.workspaces.iter().filter(|w| {
-                    w.id == id || (dialog == CloseGroup && w.parent.as_deref() == Some(id))
-                });
+                let (title, targets) =
+                    crate::removal::close_targets(&state, id, dialog == CloseGroup);
                 line(crate::removal::CLOSE_DETAIL);
                 body.append(&crate::removal::target_list(&self.sidebar, targets));
-                (
-                    if dialog == CloseGroup {
-                        "Close project and its open worktrees?"
-                    } else {
-                        "Close workspace?"
-                    },
-                    "Close",
-                )
+                (title, "Close")
             }
             Delete | Force => {
                 destructive = true;

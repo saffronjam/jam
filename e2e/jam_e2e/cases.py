@@ -1326,6 +1326,10 @@ case(
     ("git_branch", "feature/existing"),
     ("run", "pwd"),
     ("output_repo",),
+    ("context", "Fixture", "row"),
+    ("click", "Close Workspace", "menu"),
+    ("visible", "Close project?"),
+    ("click", "Cancel", "button"),
     fixture="dirty-checkout",
 )
 for number, reenable in ((14, False), (15, True)):
@@ -1882,13 +1886,14 @@ case(
     ("count", "workspaces", 1),
     ("command", "Close Workspace"),
     ("count", "workspaces", 0),
-    ("absent", "Close project and its open worktrees?"),
+    ("absent", "Close project?"),
     ("settle_count", "workspaces", 0),
     ("file_text", "tracked.txt", "first\nsecond\n"),
 )
 
 for index, world in enumerate(("dirty-checkout", "single-coordinator"), 2):
     child = world == "dirty-checkout"
+    title = "Close project and its open worktrees?" if child else "Close project?"
     case(
         f"CLOSE-{index:03}",
         "A live worktree requires confirmation before closing an empty project"
@@ -1903,12 +1908,12 @@ for index, world in enumerate(("dirty-checkout", "single-coordinator"), 2):
         ("live_panes", 1),
         ("context", "Fixture", "row"),
         ("click", "Close Workspace", "menu"),
-        ("visible", "Close project and its open worktrees?"),
+        ("visible", title),
         ("click", "Cancel", "button"),
         ("same_pids",),
         ("context", "Fixture", "row"),
         ("click", "Close Workspace", "menu"),
-        ("visible", "Close project and its open worktrees?"),
+        ("visible", title),
         ("click", "Close", "button"),
         ("count", "workspaces", 0),
         ("settle_count", "workspaces", 0),

@@ -123,7 +123,9 @@ def prepare_scene(case):
     selected = ws
     remote = None
     if not native and layout_mode != "empty":
-        local["workspaces"] += [child, workspace("notes", "Playground", HOME_DIR / "Projects/Playground")]
+        if actions.get("confirm") != "project":
+            local["workspaces"].append(child)
+        local["workspaces"].append(workspace("notes", "Playground", HOME_DIR / "Projects/Playground"))
         machine = dict(id="build", name="Build server", destination="demo@build.example.invalid",
                        os=dict(platform="linux", distro="ubuntu", system="Linux", arch="x86_64"))
         (STATE / "remotes.json").write_text(json.dumps([machine]))
