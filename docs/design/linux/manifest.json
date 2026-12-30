@@ -1651,8 +1651,6 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1669,7 +1667,7 @@
       "title": "Remote machine / offline",
       "id": "machines.offline",
       "image": "machines/offline.png",
-      "sha256": "1e50ec1007e49dca2ffe4699659c093d17aec6a1811faff99dbd03dfc9d92e6b",
+      "sha256": "41ecc59f001924207ff7b77398425e0103c84639132c1226870f0a64da060095",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1681,11 +1679,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
-      "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
-      "driver_revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1702,7 +1700,7 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "ef9029ef6d1fe84d6d17e13d09f756664411129df4d9484ee486bb8ccfb62aa5",
+      "sha256": "c03e261dd9bd1a9ad103db56824bbeae09e8fc1ed781c8127e7be62be21f76d8",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1714,7 +1712,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
       "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
@@ -2799,6 +2799,8 @@
       }
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2827,11 +2829,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2860,11 +2862,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2893,9 +2895,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
       "source": "fixture",
@@ -2914,7 +2914,7 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "23265aed89ead45dbb7c27bca125e14e8ddd65d9da43c31e5afe5fabef600c59",
+      "sha256": "aa39190788091ca329ec2bcd794d8302dfd70b52f1d2c806b7e8be6a38d058e5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2927,10 +2927,12 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2959,11 +2961,11 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2992,9 +2994,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -3130,8 +3130,6 @@
       }
     },
     {
-      "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
-      "driver_revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -3148,7 +3146,7 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "e93386d2be36edd1f716771490a73d9e8a038522d069b66f5b45ebf76f144fca",
+      "sha256": "90517ba239edab965d1c350b153e0a2b1a1823dc45312c6e68c8f4309b4d5d1d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3160,7 +3158,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
       "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
@@ -3196,8 +3196,6 @@
       }
     },
     {
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -3214,7 +3212,7 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "c20a7ad2e12d63fe7dab831c6ecf48c6bda6afb61fca374a1918cad444d97827",
+      "sha256": "555fbebd42ec9936fec30ed35a4c01a494e1c21117506f182fdad66115767604",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3226,7 +3224,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
       "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
@@ -3262,8 +3262,6 @@
       }
     },
     {
-      "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
-      "driver_revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -3280,7 +3278,7 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "7ea23944060137b89e3894a705b7f8d5d458fb9df8e5fa5e0ad20984a2d15097",
+      "sha256": "dd15cd3581f29a028e242d91ceaff2d6524d420d2f06d2133fe1eb311fbe63bf",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3292,7 +3290,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
       "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
@@ -4388,6 +4388,8 @@
       }
     },
     {
+      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
+      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -4416,9 +4418,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979"
+      }
     },
     {
       "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
