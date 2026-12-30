@@ -1119,9 +1119,9 @@ impl Drawer {
                         .map_err(|reason| reason.to_string());
                     Some((label, "Formatted", result.err()))
                 };
+                let html = matches!(document, Some(Document::Html));
                 let modes = match document {
                     Some(Document::Html | Document::Markdown) => {
-                        let html = matches!(document, Some(Document::Html));
                         let web = crate::markdown::view(&source, &path, &self.pane, theme);
                         if html && let Ok(page) = &web {
                             let zoom = page.zoom_button();
@@ -1160,7 +1160,11 @@ impl Drawer {
                 };
                 if let Some((label, rendered, unavailable)) = modes {
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
-                    picker.set_homogeneous(true);
+                    // Leave room for the filename alongside the HTML zoom menu.
+                    picker.set_homogeneous(!html);
+                    if html {
+                        picker.add_css_class("jam-html-modes");
+                    }
                     picker.set_valign(gtk::Align::Center);
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
