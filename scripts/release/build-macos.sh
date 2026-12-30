@@ -54,9 +54,7 @@ if [[ $mode != package ]]; then
       -Xlinker -platform_version -Xlinker macos -Xlinker "$MACOSX_DEPLOYMENT_TARGET" \
       -Xlinker "$(xcrun --sdk "$SDKROOT" --show-sdk-version)" -o apps/macos/.build/release/Jam
   else
-    # SwiftPM does not track the external Rust static library.
-    touch apps/macos/Sources/CJam/shim.c
-    (cd apps/macos && swift build -c release)
+    python3 scripts/build_macos_swift.py -c release
   fi
   python3 scripts/release/notices.py
   if [[ $mode == compile || $(uname -m) == arm64 ]]; then
