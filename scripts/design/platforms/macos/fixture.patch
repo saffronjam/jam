@@ -81,7 +81,15 @@
          Button("Settings…") { store.execute("settings") }.keyboardShortcut(",", modifiers: .command)
 --- a/JamContextMenu.swift
 +++ b/JamContextMenu.swift
-@@ -368,3 +368,15 @@
+@@ -184,5 +184,6 @@
+       rootView: MenuSurface(
+         level: level, theme: theme,
+-        hover: { [weak self, weak level] i in if let level { self?.hover(i, in: level) } },
++        // Only designSubmenu selects a row. Ignore the user's pointer during a capture.
++        hover: { _ in },
+         choose: { [weak self, weak level] i in if let level { self?.choose(i, in: level) } }))
+     level.panel.setFrame(
+@@ -368,3 +369,15 @@
      view.theme = theme
    }
  }
