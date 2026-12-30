@@ -940,6 +940,7 @@ fn editor(
     let cancel = gtk::Button::with_label("Cancel");
     let save = gtk::Button::with_label("Save");
     save.add_css_class("suggested-action");
+    save.add_css_class("jam-selection-action");
     let footer = gtk::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(8)

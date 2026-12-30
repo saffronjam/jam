@@ -689,6 +689,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
         return;
     }
     let (dialog, fields, submit) = form("New Worktree", "Cancel", "Create");
+    submit.add_css_class("jam-selection-action");
     dialog.set_content_width(480);
     use jam_core::worktree::{Branch, BranchMode};
     let modes = gtk::Box::builder()

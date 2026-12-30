@@ -997,6 +997,9 @@ impl Scene {
                 confirm.add_css_class("destructive-action");
             } else if primary != "Done" && dialog != Trust {
                 confirm.add_css_class("suggested-action");
+                if dialog == Worktree {
+                    confirm.add_css_class("jam-selection-action");
+                }
             }
             actions.append(&confirm);
         }

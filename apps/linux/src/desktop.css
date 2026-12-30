@@ -220,6 +220,8 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   filter: none; /* Replace libadwaita's additional disabled opacity filter. */
   transition: opacity 100ms ease;
 }
+/* Settings Save and New Worktree Create use the selection tint on both desktops. */
+.jam-desktop button.jam-selection-action { background: @jam_selection; }
 .jam-desktop button.destructive-action { background: #c64541; }
 .jam-desktop button.suggested-action:active,
 .jam-desktop button.destructive-action:active {
