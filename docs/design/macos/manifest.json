@@ -1877,8 +1877,6 @@
       }
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1904,7 +1902,8 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Wait for WebKit to show the sorted row number and delimiter menu."
+      "revision": "c34577fec913d0028f8fdba45683c58cce83e754",
+      "driver_revision": "c34577fec913d0028f8fdba45683c58cce83e754"
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
@@ -1991,8 +1990,6 @@
       }
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2011,14 +2008,15 @@
       "title": "Find in a sorted table",
       "id": "previews.find",
       "image": "previews/find.png",
-      "sha256": "85712879c9d020c1d100c618e75f444bce754d453ed919563fae990b13b1c045",
+      "sha256": "e997176581f1d544670fc7a1e85f808e42164dd17a669d1646c901c1fa358a33",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Wait for WebKit to show the sorted row number and delimiter menu."
+      "revision": "c34577fec913d0028f8fdba45683c58cce83e754",
+      "driver_revision": "c34577fec913d0028f8fdba45683c58cce83e754"
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
