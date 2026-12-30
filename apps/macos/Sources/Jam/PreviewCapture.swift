@@ -53,7 +53,8 @@ enum PreviewCapture {
               try await Task.sleep(for: .milliseconds(100))
             }
             if let query = ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] {
-              store.finder.open()
+              // Focusing a moving field can round the placeholder baseline to either pixel.
+              store.finder.open(animated: false)
               store.finder.query = query
               store.finder.update()
               while !query.isEmpty && !store.finder.hasSettledResults {

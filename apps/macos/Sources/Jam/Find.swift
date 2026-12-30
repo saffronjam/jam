@@ -21,11 +21,11 @@ final class WorkspaceFinder: ObservableObject {
 
   init(store: Store) { self.store = store }
   func toggle() { if store?.showFind == true { close() } else { open() } }
-  func open() {
+  func open(animated: Bool = true) {
     guard let store, let pane = store.terminalViews.existing(store.focus) else { return }
     if view !== pane { query = "" }
     view = pane
-    withAnimation(Self.animation) { store.showFind = true }
+    withAnimation(animated ? Self.animation : nil) { store.showFind = true }
     timer?.invalidate()
     timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
       self?.poll()
