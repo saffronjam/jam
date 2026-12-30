@@ -151,6 +151,10 @@ class Adapter:
 def reference_case(case, revision=None):
     if case["id"].startswith("debug."):
         return dict(case, sheet=True)
+    if case["id"] == "menus.machine" and revision != RELEASE["commit"]:
+        # The menu opens down from the footer. Let the screen edge keep the
+        # entire panel inside the window, even on a taller display.
+        return dict(case, position="bottom")
     # The pinned macOS release presented preparation errors in a toast.
     if revision == RELEASE["commit"] and case["id"] == "upgrades.error":
         return dict(case, sheet=False)
