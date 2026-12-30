@@ -298,49 +298,20 @@ pub(super) fn form(
     dismiss: &str,
     primary: &str,
 ) -> (adw::Dialog, gtk::Box, gtk::Button) {
-    let (dialog, fields, accept, _) = form_with_footer(title, dismiss, primary, None);
+    let (dialog, fields, accept, _) =
+        form_with_footer(crate::sheet::Sheet::new(title), dismiss, primary);
     (dialog, fields, accept)
 }
 
 pub(super) fn form_with_footer(
-    title: &str,
+    sheet: crate::sheet::Sheet,
     dismiss: &str,
     primary: &str,
-    host: Option<&str>,
 ) -> (adw::Dialog, gtk::Box, gtk::Button, gtk::Box) {
-    let dialog = adw::Dialog::builder()
-        .title(title)
-        .content_width(440)
-        .build();
-    let view = adw::ToolbarView::new();
-    let header = adw::HeaderBar::new();
-    if let Some(host) = host {
-        let line = gtk::Box::new(Orientation::Horizontal, 8);
-        line.append(
-            &gtk::Label::builder()
-                .label(title)
-                .css_classes(["heading"])
-                .build(),
-        );
-        line.append(
-            &gtk::Label::builder()
-                .label(host)
-                .css_classes(["dim-label"])
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .build(),
-        );
-        header.set_title_widget(Some(&line));
-    }
-    view.add_top_bar(&header);
-    let content = gtk::Box::new(Orientation::Vertical, 10);
-    content.set_margin_top(12);
-    content.set_margin_bottom(20);
-    content.set_margin_start(20);
-    content.set_margin_end(20);
-    let fields = gtk::Box::new(Orientation::Vertical, 8);
-    content.append(&fields);
-    let actions = gtk::Box::new(Orientation::Horizontal, 8);
-    actions.set_halign(gtk::Align::End);
+    let dialog = adw::Dialog::builder().content_width(440).build();
+    sheet.install(&dialog);
+    let fields = sheet.body;
+    let actions = sheet.actions;
     let cancel = gtk::Button::with_label(dismiss);
     cancel.connect_clicked(glib::clone!(
         #[weak]
@@ -353,9 +324,6 @@ pub(super) fn form_with_footer(
     accept.add_css_class("suggested-action");
     actions.append(&cancel);
     actions.append(&accept);
-    content.append(&actions);
-    view.set_content(Some(&content));
-    dialog.set_child(Some(&view));
     dialog.set_default_widget(Some(&accept));
     (dialog, fields, accept, actions)
 }
@@ -371,24 +339,40 @@ pub(super) fn field(label: &str) -> gtk::Entry {
 
 pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     let local = endpoint.is_empty();
-    let host = (!local).then(|| {
-        desktop
+    let title = if local {
+        "Open Workspace"
+    } else {
+        "Open Remote Workspace"
+    };
+    let sheet = crate::sheet::Sheet::new(title);
+    if !local {
+        let host = desktop
             .sidebar
             .remote_name(&endpoint)
-            .unwrap_or_else(|| endpoint.clone())
-    });
-    let (dialog, fields, open, footer) = form_with_footer(
-        if endpoint.is_empty() {
-            "Open Workspace"
-        } else {
-            "Open Remote Workspace"
-        },
-        "Cancel",
-        "Open Workspace",
-        host.as_deref(),
-    );
+            .unwrap_or_else(|| endpoint.clone());
+        let icon = desktop
+            .sidebar
+            .machine(&endpoint)
+            .and_then(|m| m.icon_name());
+        let badge = gtk::Box::new(Orientation::Horizontal, 5);
+        badge.set_css_classes(&["caption", "dim-label"]);
+        badge.append(&gtk::Image::from_icon_name(
+            icon.as_deref().unwrap_or("computer-symbolic"),
+        ));
+        badge.append(
+            &gtk::Label::builder()
+                .label(&host)
+                .tooltip_text(&host)
+                .max_width_chars(28)
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .build(),
+        );
+        sheet.header.append(&badge);
+    }
+    let (dialog, fields, open, footer) = form_with_footer(sheet, "Cancel", "Open Workspace");
     dialog.set_content_width(540);
     let navigation = gtk::Box::new(Orientation::Horizontal, 6);
+    navigation.add_css_class("jam-folder-navigation");
     let parent = gtk::Button::from_icon_name("go-up-symbolic");
     parent.update_property(&[gtk::accessible::Property::Label("Parent folder")]);
     let path = field("Folder path");
@@ -408,15 +392,17 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
     fields.append(
         &gtk::ScrolledWindow::builder()
             .child(&folders)
-            .height_request(250)
+            .height_request(288)
+            .vexpand(true)
             .build(),
     );
-    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
+    let status = crate::sheet::status();
     fields.append(&status);
     let hidden = gtk::CheckButton::with_label("Show hidden folders");
     footer.set_halign(gtk::Align::Fill);
     hidden.set_hexpand(true);
     hidden.set_halign(gtk::Align::Start);
+    hidden.set_css_classes(&["caption", "dim-label"]);
     footer.prepend(&hidden);
     let resolved = Rc::new(RefCell::new(std::path::PathBuf::new()));
     let generation = Rc::new(std::cell::Cell::new(0_u64));
@@ -444,8 +430,11 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
                     .activatable(true)
                     .build();
                 row.set_widget_name(name);
-                row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
-                row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+                row.add_prefix(&gtk::Image::from_icon_name("jam-folder-symbolic"));
+                let arrow = gtk::Image::from_icon_name("go-next-symbolic");
+                arrow.add_css_class("dim-label");
+                arrow.set_pixel_size(11);
+                row.add_suffix(&arrow);
                 folders.append(&row);
             }
             status.set_label(if folders.first_child().is_some() {
@@ -700,6 +689,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
         return;
     }
     let (dialog, fields, submit) = form("New Worktree", "Cancel", "Create");
+    dialog.set_content_width(480);
     use jam_core::worktree::{Branch, BranchMode};
     let modes = gtk::Box::builder()
         .orientation(Orientation::Horizontal)
@@ -754,7 +744,7 @@ pub fn new_worktree(desktop: &Rc<Desktop>, workspace: String) {
     fields.append(&mode_fields);
     let destination = field("Checkout path (optional)");
     fields.append(&destination);
-    let status = gtk::Label::builder().wrap(true).xalign(0.).build();
+    let status = crate::sheet::status();
     fields.append(&status);
     submit.set_sensitive(false);
     let branches = Rc::new(RefCell::new(Vec::<Branch>::new()));
@@ -989,6 +979,7 @@ fn move_dialog(
     batch: Option<crate::sidebar::Batch>,
 ) {
     let (dialog, fields, submit) = form("Move to Workspace", "Cancel", "Move");
+    dialog.set_content_width(420);
     let state = desktop.layout.borrow();
     let list = move_choices(
         &fields,
@@ -1101,17 +1092,28 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
     if workspace.is_empty() {
         return;
     }
-    let (dialog, fields, open) = form("Open Worktree", "Cancel", "Open");
-    dialog.set_content_width(590);
+    let sheet = crate::sheet::Sheet::new("Open Worktree");
+    sheet.divider();
+    let count = gtk::Label::builder()
+        .css_classes(["caption", "dim-label"])
+        .build();
+    sheet.header.append(&count);
+    let repo_label = gtk::Label::builder()
+        .xalign(0.)
+        .ellipsize(gtk::pango::EllipsizeMode::Middle)
+        .css_classes(["caption", "dim-label"])
+        .build();
+    sheet.titles.append(&repo_label);
+    let (dialog, fields, open, _) = form_with_footer(sheet, "Cancel", "Open");
+    dialog.set_content_width(600);
     let filter = field("Filter by branch or path");
     let list = gtk::ListBox::new();
-    list.add_css_class("boxed-list");
+    list.add_css_class("jam-checkouts");
     let scroll = gtk::ScrolledWindow::builder()
-        .height_request(220)
+        .height_request(260)
+        .vexpand(true)
         .child(&list)
         .build();
-    let repo_label = gtk::Label::builder().xalign(0.).wrap(true).build();
-    fields.append(&repo_label);
     fields.append(&filter);
     fields.append(&scroll);
     let status = gtk::Label::new(Some("Loading worktrees…"));
@@ -1164,7 +1166,12 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
                 row.set_widget_name(&c.path);
                 let is_open = opened.contains(std::path::Path::new(&c.path));
                 if is_open {
-                    row.add_suffix(&gtk::Label::new(Some("Open")));
+                    row.add_suffix(
+                        &gtk::Label::builder()
+                            .label("Open")
+                            .css_classes(["caption"])
+                            .build(),
+                    );
                 }
                 row.set_sensitive(!is_open);
                 row.set_selectable(!is_open);
@@ -1236,11 +1243,12 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         .await;
         match result {
             Ok(Ok(Message::Worktrees(repo))) => {
-                repo_label.set_label(&format!(
-                    "{} · {} checkouts",
-                    crate::removal::display_path(&repo.main_path, home.as_deref()),
-                    repo.checkouts.len()
+                repo_label.set_label(&crate::removal::display_path(
+                    &repo.main_path,
+                    home.as_deref(),
                 ));
+                repo_label.set_tooltip_text(Some(&repo.main_path));
+                count.set_label(&format!("{} checkouts", repo.checkouts.len()));
                 choices.replace(repo.checkouts);
                 status.set_label("No matching worktrees");
                 rebuild(&filter.text());

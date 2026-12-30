@@ -598,9 +598,61 @@ impl Scene {
         o: Options,
         target: Option<&jam_core::Workspace>,
     ) -> gtk::Box {
+        use crate::machines::{ServerAction, ServerPrompt};
         use Dialog::*;
-        let (frame, title, body, actions) = crate::removal::sheet_layout();
-        frame.set_width_request(crate::removal::SHEET_BODY_WIDTH);
+        let server = match dialog {
+            Restart => Some(ServerAction::Restart),
+            ServerUpdate => Some(ServerAction::Update),
+            Takeover => Some(ServerAction::Takeover),
+            _ => Option::None,
+        };
+        if let Some(action) = server {
+            let (name, count) = if self.dialogs.local.get() {
+                ("Local", 1)
+            } else {
+                ("Build server", 2)
+            };
+            let prompt = ServerPrompt::new(action, name, count, Some("takeover_required"));
+            prompt.sheet.root.set_width_request(492);
+            for button in [Some(prompt.cancel), prompt.schedule].into_iter().flatten() {
+                button.connect_clicked(glib::clone!(
+                    #[weak(rename_to=scene)]
+                    self,
+                    move |_| scene.show(None)
+                ));
+            }
+            prompt.apply.set_sensitive(true);
+            prompt.apply.connect_clicked(glib::clone!(
+                #[weak(rename_to=scene)]
+                self,
+                move |_| {
+                    if !scene.dialogs.local.get() {
+                        scene.change(|o| {
+                            o.remote = match action {
+                                ServerAction::Restart => "Restarting…",
+                                ServerAction::Update => "Updating…",
+                                ServerAction::Takeover => "Connecting…",
+                            }
+                        });
+                    }
+                    scene.show(None);
+                }
+            ));
+            return prompt.sheet.root;
+        }
+        let (frame, title, body, actions) = match dialog {
+            Upgrade => crate::updates::upgrade_layout(),
+            CloseCoordinator | CloseWorkspace | CloseGroup | RemoveMachine | Delete | Force => {
+                crate::removal::sheet_layout()
+            }
+            _ => {
+                let sheet = crate::sheet::Sheet::new("");
+                (sheet.root, sheet.title, sheet.body, sheet.actions)
+            }
+        };
+        if dialog != Upgrade {
+            frame.set_width_request(crate::removal::SHEET_BODY_WIDTH);
+        }
         let line = |message: &str| body.append(&text(message));
         let field = |hint: &str, value: &str| {
             let input = gtk::Entry::builder()
@@ -668,27 +720,7 @@ impl Scene {
                 line("Sessions may stop when the last connection to Build server closes.");
                 ("Session persistence", "Done")
             }
-            Restart | ServerUpdate | Takeover => {
-                line(if self.dialogs.local.get() {
-                    "Local · 1 running terminal"
-                } else {
-                    "Build server · 2 running terminals"
-                });
-                line(
-                    "Running shell jobs may stop. Saved workspaces and agent conversations will be preserved.",
-                );
-                match dialog {
-                    Restart => ("Restart server?", "Restart"),
-                    ServerUpdate => {
-                        body.append(&gtk::CheckButton::with_label("Wait until all sessions end"));
-                        ("Update server?", "Update")
-                    }
-                    _ => {
-                        line("Another installation is managing this server.");
-                        ("Take over server?", "Take Over")
-                    }
-                }
-            }
+            Restart | ServerUpdate | Takeover => unreachable!(),
             RemoveMachine => {
                 destructive = true;
                 line(
@@ -876,7 +908,6 @@ impl Scene {
             },
         };
         title.set_label(heading);
-        title.set_visible(heading != crate::updates::APPLYING_TITLE);
         if primary != "Done" {
             let cancel = self.button("Cancel", move |s| {
                 if dialog == Upgrade {
@@ -903,17 +934,6 @@ impl Scene {
                 Reset => s.show(Resetting),
                 Recovery => {
                     s.change(|o| o.status = "Working");
-                    s.show(None);
-                }
-                ServerUpdate | Restart | Takeover if s.dialogs.local.get() => s.show(None),
-                ServerUpdate | Restart | Takeover => {
-                    s.change(|o| {
-                        o.remote = match dialog {
-                            Restart => "Restarting…",
-                            ServerUpdate => "Updating…",
-                            _ => "Connecting…",
-                        }
-                    });
                     s.show(None);
                 }
                 _ => s.show(next),

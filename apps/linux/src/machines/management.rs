@@ -28,10 +28,86 @@ impl Control {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Action {
+pub(crate) enum Action {
     Update,
     Restart,
     Takeover,
+}
+
+/// The debug scene uses the same content with simulated actions.
+pub(crate) struct ServerPrompt {
+    pub sheet: crate::sheet::Sheet,
+    pub cancel: gtk::Button,
+    pub apply: gtk::Button,
+    pub schedule: Option<gtk::Button>,
+}
+
+impl ServerPrompt {
+    pub fn new(kind: Action, name: &str, count: u64, state: Option<&str>) -> Self {
+        let verb = match kind {
+            Action::Update => "Update",
+            Action::Restart => "Restart",
+            Action::Takeover => "Take over",
+        };
+        let sheet = crate::sheet::Sheet::new(&format!("{verb} the server on {name}?"));
+        sheet.divider();
+        let recovery = state == Some("recovery_required");
+        let message = if kind == Action::Takeover && recovery {
+            "Finish the interrupted server operation and reconnect. Running terminals may stop. Saved workspaces and layouts will be preserved.".to_owned()
+        } else if kind == Action::Takeover {
+            let reason = if state == Some("takeover_required") {
+                "The server belongs to another Jam installation."
+            } else {
+                "The server uses an unsupported version."
+            };
+            format!(
+                "{reason} Replace it with this app’s server and reconnect. Running terminals will stop. Saved workspaces and layouts will be preserved."
+            )
+        } else {
+            let impact = match count {
+                0 => "No terminals are running.".to_owned(),
+                1 => "Restarting will close 1 running terminal.".to_owned(),
+                n => format!("Restarting will close {n} running terminals."),
+            };
+            format!(
+                "{impact} Workspace layout is preserved. Previous commands will not be replayed."
+            )
+        };
+        sheet.body.append(
+            &gtk::Label::builder()
+                .label(message)
+                .wrap(true)
+                .xalign(0.)
+                .selectable(true)
+                .build(),
+        );
+        let schedule = (kind == Action::Update && count > 0).then(|| {
+            let schedule = gtk::Button::with_label("Update When Sessions End");
+            sheet.actions.set_halign(gtk::Align::Fill);
+            schedule.set_hexpand(true);
+            schedule.set_halign(gtk::Align::Start);
+            sheet.actions.append(&schedule);
+            schedule
+        });
+        let cancel = gtk::Button::with_label("Cancel");
+        let apply = gtk::Button::with_label(match kind {
+            Action::Update if count > 0 => "Update and Restart",
+            Action::Update => "Update",
+            Action::Restart => "Restart Server",
+            Action::Takeover if recovery => "Recover and Reconnect",
+            Action::Takeover => "Take Over and Reconnect",
+        });
+        apply.add_css_class("destructive-action");
+        apply.set_sensitive(kind != Action::Takeover);
+        sheet.actions.append(&cancel);
+        sheet.actions.append(&apply);
+        Self {
+            sheet,
+            cancel,
+            apply,
+            schedule,
+        }
+    }
 }
 
 impl Machine {
@@ -292,11 +368,6 @@ impl Machine {
         {
             return;
         }
-        let title = match kind {
-            Action::Update => format!("Update Server — {}", self.name),
-            Action::Restart => format!("Restart Server — {}", self.name),
-            Action::Takeover => format!("Take over the server on {}?", self.name),
-        };
         let info = self.control.info.borrow().clone();
         let count = info["terminals"].as_u64().unwrap_or_else(|| {
             desktop
@@ -307,118 +378,89 @@ impl Machine {
                 .filter(|p| !p.exited && jam_client::endpoint::of(&p.id) == self.endpoint)
                 .count() as u64
         });
-        let button = match kind {
-            Action::Update if count > 0 => "Update and Restart",
-            Action::Update => "Update",
-            Action::Restart => "Restart Server",
-            Action::Takeover if info["state"] == "recovery_required" => "Recover and Reconnect",
-            Action::Takeover => "Take Over and Reconnect",
-        };
-        let message = if kind == Action::Takeover {
-            let reason = match info["state"].as_str() {
-                Some("recovery_required") => {
-                    "Finish the interrupted server operation and reconnect."
-                }
-                Some("takeover_required") => "The server belongs to another Jam installation.",
-                _ => "The server uses an unsupported version.",
-            };
-            format!(
-                "{reason} Running terminals will stop. This installation will replace the server. Saved workspaces and layouts will be preserved."
-            )
-        } else {
-            format!(
-                "Restarting closes {count} running terminal{}. The workspace layout is preserved. Previous commands will not be replayed.",
-                if count == 1 { "" } else { "s" }
-            )
-        };
-        if kind == Action::Update && count > 0 {
-            let (sheet, body, apply, footer) =
-                crate::creation::form_with_footer(&title, "Cancel", button, None);
-            sheet.set_content_width(548);
-            sheet.set_default_widget(None::<&gtk::Widget>);
-            body.append(
-                &gtk::Label::builder()
-                    .wrap(true)
-                    .xalign(0.)
-                    .label(&message)
-                    .build(),
-            );
-            apply.set_css_classes(&["destructive-action", "text-button"]);
-            let schedule = gtk::Button::with_label("Update When Sessions End");
-            footer.set_halign(gtk::Align::Fill);
-            schedule.set_hexpand(true);
-            schedule.set_halign(gtk::Align::Start);
-            footer.prepend(&schedule);
+        let ServerPrompt {
+            sheet,
+            cancel,
+            apply,
+            schedule,
+        } = ServerPrompt::new(kind, &self.name, count, info["state"].as_str());
+        let dialog = adw::Dialog::builder()
+            .accessible_role(gtk::AccessibleRole::AlertDialog)
+            .content_width(540)
+            .build();
+        sheet.install(&dialog);
+        dialog.set_default_widget(Some(&cancel));
+        dialog.set_focus(Some(&cancel));
+        cancel.connect_clicked(glib::clone!(
+            #[weak]
+            dialog,
+            move |_| {
+                dialog.close();
+            }
+        ));
+        if let Some(schedule) = schedule {
             schedule.connect_clicked(glib::clone!(
                 #[weak(rename_to=m)]
                 self,
                 #[weak]
-                sheet,
+                dialog,
                 move |_| {
                     m.control.scheduled.set(true);
                     m.inspection.take();
                     m.control.checked.set(None);
-                    sheet.close();
+                    dialog.close();
                 }
             ));
-            apply.connect_clicked(glib::clone!(
-                #[weak(rename_to=m)]
-                self,
-                #[weak]
-                desktop,
-                #[weak]
-                sheet,
-                move |_| {
-                    sheet.close();
-                    m.perform(&desktop, Action::Update, None, true);
-                }
-            ));
-            sheet.present(Some(&desktop.view));
-            return;
         }
-        let dialog = adw::AlertDialog::builder()
-            .heading(title)
-            .body(message)
-            .build();
-        dialog.add_response("cancel", "Cancel");
-        dialog.set_close_response("cancel");
-        dialog.set_default_response(Some("cancel"));
-        dialog.add_response("apply", button);
-        dialog.set_response_appearance("apply", adw::ResponseAppearance::Destructive);
         let token = Rc::new(RefCell::new(None));
         if kind == Action::Takeover {
-            dialog.set_response_enabled("apply", false);
+            let error = crate::sheet::status();
+            error.set_css_classes(&["error"]);
+            sheet.body.append(&error);
             let mut req = self.control_request(desktop, "prepare_takeover");
             req["askpass"] = json!(std::env::current_exe().ok());
             glib::spawn_future_local(glib::clone!(
                 #[weak]
-                dialog,
+                apply,
+                #[weak]
+                error,
                 #[strong]
                 token,
                 async move {
                     match gio::spawn_blocking(move || server_control::manage(&req)).await {
-                        Ok(Ok(value)) if value["token"].is_string() => {
-                            token.replace(value["token"].as_str().map(str::to_owned));
-                            dialog.set_response_enabled("apply", true);
+                        Ok(Ok(value)) => {
+                            if let Some(t) = value["token"].as_str().filter(|t| !t.is_empty()) {
+                                token.replace(Some(t.to_owned()));
+                                apply.set_sensitive(true);
+                            } else {
+                                error.set_label("Could not inspect the server.");
+                            }
                         }
-                        Ok(Err(e)) => dialog.set_body(&e.to_string()),
-                        _ => dialog.set_body("Could not inspect the server."),
+                        Ok(Err(e)) => error.set_label(&e.to_string()),
+                        Err(_) => error.set_label("Could not inspect the server."),
                     }
                 }
             ));
         }
-        dialog.connect_response(
-            Some("apply"),
-            glib::clone!(
-                #[weak(rename_to=m)]
-                self,
-                #[weak]
-                desktop,
-                move |_, _| {
-                    m.perform(&desktop, kind, token.take(), true);
+        apply.connect_clicked(glib::clone!(
+            #[weak(rename_to=m)]
+            self,
+            #[weak]
+            desktop,
+            #[weak]
+            dialog,
+            move |_| {
+                if kind == Action::Takeover
+                    && (token.borrow().is_none()
+                        || m.paused.get()
+                        || m.control.info.borrow()["can_takeover"] != true)
+                {
+                    return;
                 }
-            ),
-        );
+                dialog.close();
+                m.perform(&desktop, kind, token.take(), true);
+            }
+        ));
         dialog.present(Some(&desktop.view));
     }
 
@@ -506,9 +548,13 @@ impl Machine {
                         }
                     }
                     Err(e) => {
-                        let dialog = adw::AlertDialog::builder()
-                            .heading("Could not complete the server action.")
-                            .build();
+                        let sheet =
+                            crate::sheet::Sheet::new("Could not complete the server action.");
+                        sheet.divider();
+                        let (dialog, body, retry, _) =
+                            crate::creation::form_with_footer(sheet, "Cancel", "Try Again");
+                        dialog.set_content_width(540);
+                        dialog.set_default_widget(None::<&gtk::Widget>);
                         let detail = gtk::Expander::new(Some("Details"));
                         detail.set_halign(gtk::Align::Start);
                         detail.set_child(Some(
@@ -518,20 +564,19 @@ impl Machine {
                                 .wrap(true)
                                 .build(),
                         ));
-                        dialog.set_extra_child(Some(&detail));
-                        dialog.add_response("cancel", "Cancel");
-                        dialog.add_response("retry", "Try Again");
-                        dialog.set_close_response("cancel");
-                        dialog.connect_response(
-                            Some("retry"),
-                            glib::clone!(
-                                #[weak]
-                                m,
-                                #[weak]
-                                desktop,
-                                move |_, _| m.confirm(&desktop, kind)
-                            ),
-                        );
+                        body.append(&detail);
+                        retry.connect_clicked(glib::clone!(
+                            #[weak]
+                            m,
+                            #[weak]
+                            desktop,
+                            #[weak]
+                            dialog,
+                            move |_| {
+                                dialog.close();
+                                m.confirm(&desktop, kind);
+                            }
+                        ));
                         dialog.present(Some(&desktop.view));
                     }
                 }
@@ -634,4 +679,46 @@ fn open_menu_follows_the_local_daemon_through_startup() {
     drop(update);
     machine.show_server_status();
     assert!(machine.control.menu_actions.borrow().is_empty());
+}
+
+#[gtk::test]
+fn server_confirmation_keeps_cancel_and_authorized_actions_in_one_row() {
+    adw::init().unwrap();
+    let takeover = ServerPrompt::new(Action::Takeover, "Local", 2, Some("takeover_required"));
+    assert_eq!(
+        takeover.sheet.title.label(),
+        "Take over the server on Local?"
+    );
+    assert_eq!(takeover.sheet.title.xalign(), 0.);
+    assert_eq!(
+        takeover.sheet.actions.orientation(),
+        gtk::Orientation::Horizontal
+    );
+    assert_eq!(
+        takeover.cancel.next_sibling().as_ref(),
+        Some(takeover.apply.upcast_ref())
+    );
+    assert!(!takeover.apply.is_sensitive());
+    assert!(takeover.schedule.is_none());
+    let recovery = ServerPrompt::new(Action::Takeover, "Local", 0, Some("recovery_required"));
+    assert_eq!(
+        recovery.apply.label().as_deref(),
+        Some("Recover and Reconnect")
+    );
+    assert!(!recovery.apply.is_sensitive());
+    for (kind, count, deferred) in [
+        (Action::Update, 1, true),
+        (Action::Update, 0, false),
+        (Action::Restart, 2, false),
+    ] {
+        let prompt = ServerPrompt::new(kind, "Build server", count, None);
+        assert!(prompt.apply.is_sensitive());
+        assert_eq!(prompt.schedule.is_some(), deferred);
+        if let Some(schedule) = prompt.schedule {
+            assert_eq!(
+                schedule.next_sibling().as_ref(),
+                Some(prompt.cancel.upcast_ref())
+            );
+        }
+    }
 }

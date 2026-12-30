@@ -43,14 +43,13 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
     let endpoint = machine.map(|m| m.endpoint.as_str());
     let saved = endpoint.is_some();
     let (dialog, body, next, footer) = creation::form_with_footer(
-        if saved {
+        crate::sheet::Sheet::new(if saved {
             "Server Details"
         } else {
             "Add Machine"
-        },
+        }),
         "Cancel",
         "Continue",
-        None,
     );
     let name = creation::field("Name");
     let address = creation::field("SSH destination, e.g. dev@dev-server");
@@ -82,9 +81,13 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
     body.append(&name);
     body.append(&address);
     let facts = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let status = label("");
+    let status = crate::sheet::status();
     let choices = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     choices.set_halign(gtk::Align::End);
+    name.bind_property("visible", &facts, "visible")
+        .invert_boolean()
+        .sync_create()
+        .build();
     body.append(&facts);
     body.append(&status);
     footer.append(&choices);
@@ -163,6 +166,7 @@ impl Form {
         self.generation.set(self.generation.get().wrapping_add(1));
         self.clear();
         self.dialog.set_title("Add Machine");
+        self.dialog.set_content_width(440);
         self.snapshot.take();
         self.status.set_text("");
         self.name.set_visible(true);
@@ -317,10 +321,11 @@ impl Form {
             host["distro"].as_str().unwrap_or_default(),
         ));
         icon.set_pixel_size(42);
+        icon.set_opacity(0.85);
         heading.append(&icon);
         let identity = gtk::Box::new(gtk::Orientation::Vertical, 2);
         let name = label(self.name.text().trim());
-        name.add_css_class("title-3");
+        name.add_css_class("jam-server-name");
         identity.append(&name);
         let destination = label(self.address.text().trim());
         destination.add_css_class("dim-label");

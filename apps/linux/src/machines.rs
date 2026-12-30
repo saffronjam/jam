@@ -2,6 +2,7 @@ use crate::{session::Selection, sidebar::transition, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
+pub(crate) use management::{Action as ServerAction, ServerPrompt};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -203,6 +204,10 @@ pub struct Machine {
 }
 
 impl Machine {
+    pub(super) fn icon_name(&self) -> Option<glib::GString> {
+        self.icon.icon_name()
+    }
+
     pub fn new(endpoint: &str, name: &str) -> Rc<Self> {
         let row = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
@@ -885,8 +890,11 @@ impl Machine {
             dialog.present(Some(&desktop.view));
             return;
         }
-        let (dialog, content, retry) =
-            crate::creation::form(&format!("Server — {}", self.name), "Close", "Retry");
+        let sheet = crate::sheet::Sheet::new(&format!("Server — {}", self.name));
+        sheet.divider();
+        let (dialog, content, retry, _) =
+            crate::creation::form_with_footer(sheet, "Close", "Retry");
+        dialog.set_content_width(540);
         let facts = gtk::Grid::builder()
             .row_spacing(8)
             .column_spacing(22)
@@ -1052,8 +1060,8 @@ pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
         .wrap_mode(gtk::pango::WrapMode::WordChar)
         .selectable(true)
         .build();
-    let error = gtk::Label::builder().wrap(true).xalign(0.).build();
-    error.add_css_class("error");
+    let error = crate::sheet::status();
+    error.set_css_classes(&["error"]);
     name.set_text(&machine.name);
     let id = machine.endpoint.clone();
     match jam_core::remote::list() {

@@ -171,9 +171,73 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 /* Keep keyboard traversal and text carets without GTK's focus rectangles. */
 .jam-desktop :focus-visible:not(sheet):not(.jam-debug-sheet),
 .jam-desktop :focus-within:not(sheet):not(.jam-debug-sheet) { outline: none; }
-.jam-desktop .jam-folders row, .jam-desktop .jam-folders row > box.header { min-height: 34px; }
-.jam-branch-field { border-radius: 8px; background: @jam_surface; }
-.jam-desktop .jam-branch-field entry, .jam-branch-field menubutton > button { background: transparent; box-shadow: none; }
+/* Sheet hierarchy follows the Mac forms. Keep the primary text legible and
+ * put the machine, path, count and other secondary details one level below it. */
+.jam-form, .jam-confirmation-content, .jam-settings, .jam-palette-body { font-size: 13px; }
+.jam-form .heading { font-size: 13px; font-weight: 700; }
+.jam-form .jam-server-name { font-size: 15px; font-weight: 600; }
+.jam-form .caption, .jam-confirmation-content .caption,
+.jam-settings .caption { font-size: 11px; }
+.jam-form .jam-prompt { font-size: 12px; }
+.jam-form .caption image { -gtk-icon-size: 14px; }
+.jam-desktop .jam-form .jam-dialog-actions > button.text-button { font-size: 13px; }
+.jam-form .dim-label, .jam-confirmation-content .dim-label { opacity: .63; }
+.jam-confirmation-title { font-size: 15px; font-weight: 650; }
+.jam-upgrade-sheet .jam-confirmation-title { font-size: 14px; font-weight: 600; }
+.jam-form separator, .jam-upgrade-sheet separator { background: alpha(@window_fg_color, .11); }
+.jam-desktop .jam-form entry, .jam-form .jam-branch-field {
+  min-height: 22px; padding: 0 6px; border-radius: 5px;
+  background: @jam_surface; border: 1px solid @jam_border;
+}
+.jam-desktop .jam-form entry:focus-within,
+.jam-form .jam-branch-field:focus-within { border-color: @jam_accent; }
+.jam-form .jam-branch-field { padding: 0; }
+.jam-desktop .jam-form .jam-branch-field entry { border: none; background: transparent; }
+.jam-form .jam-branch-field menubutton > button,
+.jam-form .jam-folder-navigation button,
+.jam-form .jam-worktree-modes button {
+  min-height: 22px; min-width: 22px; padding: 0 9px; font-weight: 500;
+}
+.jam-form .jam-folder-navigation button image { -gtk-icon-size: 13px; }
+.jam-desktop .jam-palette-body entry {
+  min-height: 22px; padding: 0 6px; border-radius: 5px; border: 1px solid @jam_border;
+}
+.jam-palette-body .caption { font-size: 11px; }
+.jam-form .jam-folder-navigation button,
+.jam-desktop .jam-form button.text-button:not(.suggested-action):not(.destructive-action):not(.toggle),
+.jam-desktop .jam-settings .jam-dialog-actions button.text-button:not(.suggested-action),
+.jam-desktop .jam-upgrade-sheet button.text-button:not(.suggested-action) {
+  color: @jam_accent; background: alpha(@jam_accent, .065);
+}
+.jam-desktop .jam-form button.text-button:active:not(.suggested-action):not(.destructive-action):not(.toggle) {
+  background: alpha(@jam_accent, .15);
+}
+.jam-desktop .jam-form button.destructive-action,
+.jam-desktop .jam-confirmation-content button.destructive-action {
+  background: @destructive_bg_color; color: @destructive_fg_color; font-weight: 600;
+}
+.jam-desktop .jam-form button.destructive-action:disabled { opacity: .55; }
+.jam-form .jam-dialog-actions checkbutton { padding: 0; }
+.jam-form .jam-dialog-actions check {
+  min-width: 14px; min-height: 14px; padding: 0; border-radius: 4px;
+}
+.jam-form .jam-dialog-actions check:not(:checked) {
+  background: alpha(@window_fg_color, .14); box-shadow: none;
+}
+.jam-desktop .jam-folders {
+  border-radius: 7px; border: 1px solid @jam_border; box-shadow: none; padding: 4px;
+}
+.jam-desktop .jam-folders row, .jam-desktop .jam-folders row > box.header {
+  min-height: 33px; border: none; padding: 0; border-radius: 5px;
+}
+.jam-desktop .jam-folders row image { -gtk-icon-size: 14px; }
+.jam-desktop .jam-folders row image:not(.dim-label) { color: @jam_accent; }
+.jam-desktop list.jam-checkouts { background: transparent; }
+.jam-desktop list.jam-checkouts > row { border-radius: 7px; border: 0; }
+.jam-form .jam-checkouts row > box.header { min-height: 50px; }
+.jam-form .jam-checkouts row:disabled image { opacity: .48; }
+.jam-form .jam-checkouts .subtitle { font-size: 11px; }
+.jam-branch-field menubutton > button { background: transparent; box-shadow: none; }
 .jam-destinations { background: transparent; }
 .jam-desktop list.jam-destinations > row:selected { border-radius: 8px; background-color: alpha(@jam_accent, .20); color: @window_fg_color; }
 .jam-destinations row:not(:selected) .jam-destination-check { opacity: 0; }

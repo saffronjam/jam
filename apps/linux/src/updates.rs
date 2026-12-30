@@ -276,6 +276,30 @@ pub(super) fn applying_caption() -> gtk::Label {
         .build()
 }
 
+pub(super) const UPGRADE_BODY_WIDTH: i32 = 492;
+
+/// Keep transfer progress centered. Plans and errors read from the leading edge.
+pub(super) fn upgrade_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
+    let (content, heading, body, buttons) = crate::removal::sheet_layout();
+    content.add_css_class("jam-upgrade-sheet");
+    content.set_spacing(16);
+    content.set_margin_top(24);
+    content.set_margin_bottom(24);
+    content.set_margin_start(24);
+    content.set_margin_end(24);
+    content.set_width_request(UPGRADE_BODY_WIDTH);
+    content.insert_child_after(
+        &gtk::Separator::new(gtk::Orientation::Horizontal),
+        buttons.prev_sibling().as_ref(),
+    );
+    heading.connect_label_notify(|label| {
+        let transfer = label.label() == STAGING_TITLE;
+        label.set_xalign(if transfer { 0.5 } else { 0. });
+        label.set_visible(label.label() != APPLYING_TITLE);
+    });
+    (content, heading, body, buttons)
+}
+
 pub(super) fn completed(version: &str) -> String {
     format!("Upgraded to {version}")
 }
@@ -573,19 +597,12 @@ impl Updates {
             d.present(Some(parent));
             return None;
         }
-        let (content, heading, body, buttons) = crate::removal::sheet_layout();
-        // Following the content also makes Adwaita ignore content-width.
-        // Keep the normal confirmation width while the plan changes height.
-        content.set_width_request(crate::removal::SHEET_BODY_WIDTH);
+        let (content, heading, body, buttons) = upgrade_layout();
         let d = adw::Dialog::builder()
             .title(title)
             .follows_content_size(true)
             .css_classes(["jam-confirmation"])
             .child(&content)
-            .build();
-        d.bind_property("title", &heading, "visible")
-            .transform_to(|_, title: String| Some(title != APPLYING_TITLE))
-            .sync_create()
             .build();
         d.bind_property("title", &heading, "label")
             .sync_create()
@@ -993,7 +1010,7 @@ mod tests {
         };
         until(&|| progress.height() > 0);
         let width = body.width();
-        assert_eq!(width, crate::removal::SHEET_BODY_WIDTH);
+        assert_eq!(width, UPGRADE_BODY_WIDTH);
         body.remove(&progress);
         dialog.set_title(READY_TITLE);
         consent(&body, [("Local", 2)], &["Build server".into()]);

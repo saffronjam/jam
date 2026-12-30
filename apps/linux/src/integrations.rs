@@ -5,28 +5,21 @@ use jam_core::agents::{self, Action, Agent, AgentReport, Locations};
 pub fn open(parent: &impl IsA<gtk::Widget>) {
     let dialog = adw::Dialog::builder()
         .title("Agent Integrations")
-        .content_width(520)
-        .content_height(440)
+        .content_width(500)
+        .content_height(392)
         .build();
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
+    let sheet = crate::sheet::Sheet::new("Agent Integrations");
+    sheet.divider();
     let list = gtk::Box::new(Orientation::Vertical, 14);
-    list.set_margin_start(18);
-    list.set_margin_end(18);
-    list.set_margin_top(12);
-    list.set_margin_bottom(18);
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .child(&list)
         .build();
     scroll.set_vexpand(true);
-    let body = gtk::Box::new(Orientation::Vertical, 0);
-    body.append(&scroll);
+    sheet.body.append(&scroll);
     let done = gtk::Button::builder()
         .label("Done")
         .halign(gtk::Align::End)
-        .margin_end(18)
-        .margin_bottom(18)
         .build();
     done.connect_clicked(glib::clone!(
         #[weak]
@@ -35,9 +28,8 @@ pub fn open(parent: &impl IsA<gtk::Widget>) {
             dialog.close();
         }
     ));
-    body.append(&done);
-    view.set_content(Some(&body));
-    dialog.set_child(Some(&view));
+    sheet.actions.append(&done);
+    sheet.install(&dialog);
     dialog.set_focus(Some(&done));
     dialog.present(Some(parent));
     refresh(&list, Action::Status, None);
@@ -65,8 +57,12 @@ fn refresh(list: &gtk::Box, action: Action, agent: Option<Agent>) {
                 let explanation =
                     message("The skill provides Jam commands. The hook reports agent activity.");
                 explanation.set_selectable(false);
+                explanation.add_css_class("dim-label");
                 list.append(&explanation);
-                for report in reports {
+                for (i, report) in reports.into_iter().enumerate() {
+                    if i != 0 {
+                        list.append(&gtk::Separator::new(Orientation::Horizontal));
+                    }
                     row(&list, report);
                 }
                 if action != Action::Status {
@@ -106,7 +102,7 @@ fn row(list: &gtk::Box, report: AgentReport) {
     heading.append(
         &gtk::Label::builder()
             .label(name)
-            .css_classes(["heading"])
+            .css_classes(["heading", "caption"])
             .build(),
     );
     let state = gtk::Label::builder()

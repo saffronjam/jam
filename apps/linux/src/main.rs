@@ -28,6 +28,7 @@ mod removal;
 mod rename;
 mod session;
 mod settings;
+mod sheet;
 mod sidebar;
 mod source;
 mod syntax;

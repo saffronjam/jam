@@ -948,6 +948,7 @@ fn editor(
         .margin_bottom(16)
         .margin_end(22)
         .build();
+    footer.add_css_class("jam-dialog-actions");
     footer.append(&cancel);
     footer.append(&save);
     let error = adw::Banner::new("");

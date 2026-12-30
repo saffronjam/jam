@@ -1169,7 +1169,7 @@ case(
     ("context", "Fixture", "machine"),
     ("enabled", "Restart Server…", "menu"),
     ("click", "Restart Server…", "menu"),
-    ("visible", "Restart Server — Fixture"),
+    ("visible", "Restart the server on Fixture?"),
     ("visible", "1 running terminal"),
     ("click", "Cancel", "button"),
     ("remote_workspace_preserved",),

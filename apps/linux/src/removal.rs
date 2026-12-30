@@ -206,13 +206,14 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(14)
+        .css_classes(["jam-confirmation-content"])
         .margin_top(20)
         .margin_bottom(18)
         .margin_start(SHEET_MARGIN)
         .margin_end(SHEET_MARGIN)
         .build();
     let heading = gtk::Label::builder()
-        .css_classes(["title-4"])
+        .css_classes(["jam-confirmation-title"])
         .justify(gtk::Justification::Center)
         .wrap(true)
         .build();
