@@ -787,9 +787,8 @@ class Desktop:
             # receives the query can run the wrong command or open HOME.
             wait(lambda: field.get_attribute("value") == text, f"entered text in {name!r}")
 
-    def _reveal_control(self, name, role):
-        """Scroll a control into its viewport before physical input."""
-        root = ElementTree.fromstring(self.tree())
+    def _clipped_control(self, name, role):
+        root = ElementTree.fromstring(self.session.page_source)
         parents = {child: parent for parent in root.iter() for child in parent}
         if role == "button":
             tags = {"push_button", "button"}
@@ -825,14 +824,23 @@ class Desktop:
             viewport = scroller.rect
         assert viewport["width"] > 0 and viewport["height"] > 0, "The control's scroll view is hidden"
 
-        def inside():
-            bounds = target.rect
-            return (viewport["y"] <= bounds["y"] + bounds["height"] / 2
-                    <= viewport["y"] + viewport["height"] and target.is_displayed())
-
-        if inside():
-            return
         bounds = target.rect
+        if not self._inside_viewport(target, bounds, viewport):
+            return target, bounds, viewport
+
+    @staticmethod
+    def _inside_viewport(target, bounds, viewport):
+        return (viewport["y"] <= bounds["y"] + bounds["height"] / 2
+                <= viewport["y"] + viewport["height"] and target.is_displayed())
+
+    def _reveal_control(self, name, role):
+        """Scroll a control into its viewport before physical input."""
+        # A tab can move between reading the tree and resolving its path.
+        # Refresh both paths together before dispatching any input.
+        clipped = self._read_accessibles(lambda: self._clipped_control(name, role))
+        if clipped is None:
+            return
+        target, bounds, viewport = clipped
         center_y = viewport["y"] + viewport["height"] / 2
         distance = bounds["y"] + bounds["height"] / 2 - center_y
         center_x = viewport["x"] + viewport["width"] / 2
@@ -842,12 +850,12 @@ class Desktop:
         if self.platform == "macos":
             self.session.scroll(center_x, center_y, -distance)
         def reveal():
-            if inside():
+            current = target.rect
+            if self._inside_viewport(target, current, viewport):
                 return True
             if self.platform == "linux":
                 # KWin injects wheel-axis units. GTK determines their pixel
                 # distance from the viewport, so measure again after each step.
-                current = target.rect
                 offset = current["y"] + current["height"] / 2 - center_y
                 step = max(-30, min(30, round(offset / 4)))
                 actions = ActionBuilder(self.session)
