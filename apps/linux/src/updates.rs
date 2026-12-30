@@ -134,41 +134,77 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
     }
 }
 
-pub(super) fn download_bar(percent: u8) -> gtk::ProgressBar {
-    let bar = gtk::ProgressBar::builder()
-        .css_classes(["jam-upgrade-download"])
-        .valign(gtk::Align::Center)
-        .vexpand(true)
-        .build();
-    bar.update_property(&[gtk::accessible::Property::Label("Update download")]);
-    set_download_percent(&bar, percent);
-    bar
+pub(super) struct DownloadProgress {
+    pub(super) view: gtk::Box,
+    bar: gtk::ProgressBar,
+    caption: gtk::Label,
+    percent: Option<u8>,
+    tick: Option<gtk::TickCallbackId>,
 }
 
-pub(super) fn download_view(bar: &gtk::ProgressBar) -> gtk::Box {
-    let view = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    let caption = gtk::Label::builder()
-        .css_classes(["caption", "dim-label"])
-        .build();
-    bar.bind_property("fraction", &caption, "label")
-        .transform_to(|_, fraction: f64| {
-            Some(if fraction >= 1. {
-                "Verifying the update…".to_string()
-            } else {
-                format!("{:.0}%", fraction * 100.)
-            })
-        })
-        .sync_create()
-        .build();
-    view.append(bar);
-    view.append(&caption);
-    view
-}
+impl DownloadProgress {
+    pub(super) fn new(percent: u8) -> Self {
+        let view = gtk::Box::new(Orientation::Vertical, 8);
+        let bar = gtk::ProgressBar::builder()
+            .css_classes(["jam-upgrade-download"])
+            .valign(gtk::Align::Center)
+            .vexpand(true)
+            .build();
+        bar.update_property(&[gtk::accessible::Property::Label("Update download")]);
+        let caption = gtk::Label::builder()
+            .css_classes(["caption", "dim-label"])
+            .build();
+        view.append(&bar);
+        view.append(&caption);
+        let mut download = Self {
+            view,
+            bar,
+            caption,
+            percent: None,
+            tick: None,
+        };
+        download.update(percent);
+        download
+    }
 
-fn set_download_percent(bar: &gtk::ProgressBar, percent: u8) {
-    let fraction = f64::from(percent) / 100.;
-    if bar.fraction() != fraction {
-        bar.set_fraction(fraction);
+    fn update(&mut self, percent: u8) {
+        let previous = self.percent.replace(percent);
+        if previous == Some(percent) {
+            return;
+        }
+        let text = if percent == 100 {
+            "Verifying the update…".to_owned()
+        } else {
+            format!("{percent}%")
+        };
+        self.caption.set_label(&text);
+        self.bar
+            .update_property(&[gtk::accessible::Property::ValueText(&text)]);
+
+        if let Some(tick) = self.tick.take() {
+            tick.remove();
+        }
+        let target = f64::from(percent) / 100.;
+        if !self.bar.is_mapped() || previous.is_none_or(|last| percent <= last) {
+            self.bar.set_fraction(target);
+            return;
+        }
+        // Span the 100 ms polling interval. Start from the last painted frame
+        // so faster samples redirect the fill without queuing animations.
+        let from = self.bar.fraction();
+        self.tick = crate::motion::interpolate(
+            &self.bar,
+            120,
+            glib::clone!(
+                #[weak(rename_to=bar)]
+                self.bar,
+                move |p| bar.set_fraction(if p == 1. {
+                    target
+                } else {
+                    from + (target - from) * p
+                })
+            ),
+        );
     }
 }
 
@@ -676,23 +712,20 @@ impl Updates {
                 while let Some(child) = body.first_child() {
                     body.remove(&child);
                 }
-                let bar = download_bar(0);
-                let download = download_view(&bar);
+                let mut progress = DownloadProgress::new(0);
+                let download = progress.view.clone();
                 body.append(&download);
                 glib::spawn_future_local(glib::clone!(
                     #[strong]
                     prepared,
                     async move {
-                        let progress = glib::timeout_add_local(Duration::from_millis(100), {
-                            let bar = bar.clone();
-                            move || {
-                                set_download_percent(&bar, upgrade::download_percent());
-                                glib::ControlFlow::Continue
-                            }
+                        let poll = glib::timeout_add_local(Duration::from_millis(100), move || {
+                            progress.update(upgrade::download_percent());
+                            glib::ControlFlow::Continue
                         });
                         let result =
                             gio::spawn_blocking(move || Prepared::download(&release)).await;
-                        progress.remove();
+                        poll.remove();
                         if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
                             return;
                         }
@@ -975,16 +1008,66 @@ mod tests {
         assert!(!chip.gets_focus_on_click());
         assert!(chip.is_focusable());
 
-        let bar = download_bar(42);
-        assert_eq!(bar.fraction(), 0.42);
-        let view = download_view(&bar);
-        let caption = view.last_child().and_downcast::<gtk::Label>().unwrap();
-        assert_eq!(caption.label(), "42%");
-        set_download_percent(&bar, 100);
-        assert_eq!(caption.label(), "Verifying the update…");
-        set_download_percent(&bar, 0);
-        assert_eq!(bar.fraction(), 0.);
-        assert_eq!(caption.label(), "0%");
+        let mut progress = DownloadProgress::new(42);
+        assert_eq!(progress.bar.fraction(), 0.42);
+        assert_eq!(progress.caption.label(), "42%");
+        progress.update(100);
+        assert_eq!(progress.caption.label(), "Verifying the update…");
+        progress.update(0);
+        assert_eq!(progress.bar.fraction(), 0.);
+        assert_eq!(progress.caption.label(), "0%");
+    }
+
+    #[gtk::test]
+    fn download_fill_retargets_from_the_visible_fraction() {
+        adw::init().unwrap();
+        let mut progress = DownloadProgress::new(34);
+        let window = gtk::Window::builder()
+            .child(&progress.view)
+            .default_width(490)
+            .build();
+        window.present();
+        let settings = window.settings();
+        let animations = settings.is_gtk_enable_animations();
+        settings.set_gtk_enable_animations(true);
+        let clock = window.frame_clock().unwrap();
+        let context = glib::MainContext::default();
+        window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+        let until = |ready: &dyn Fn() -> bool| {
+            let start = clock.frame_counter();
+            while !ready() {
+                assert!(clock.frame_counter() - start < 120);
+                context.iteration(true);
+            }
+        };
+        until(&|| progress.bar.width() > 0);
+        progress.update(50);
+        assert_eq!(progress.bar.fraction(), 0.34);
+        assert_eq!(progress.caption.label(), "50%");
+        until(&|| progress.bar.fraction() > 0.34);
+        let mid = progress.bar.fraction();
+        assert!(mid < 0.50);
+        progress.update(82);
+        assert_eq!(progress.bar.fraction(), mid);
+        let mut last = mid;
+        let start = clock.frame_counter();
+        while last < 0.82 {
+            assert!(clock.frame_counter() - start < 120);
+            context.iteration(true);
+            progress.update(82);
+            let current = progress.bar.fraction();
+            assert!((last..=0.82).contains(&current));
+            last = current;
+        }
+        progress.update(100);
+        assert_eq!(progress.caption.label(), "Verifying the update…");
+        progress.update(0);
+        assert_eq!(progress.bar.fraction(), 0.);
+        settings.set_gtk_enable_animations(false);
+        progress.update(66);
+        assert_eq!(progress.bar.fraction(), 0.66);
+        settings.set_gtk_enable_animations(animations);
+        window.destroy();
     }
 
     #[gtk::test]
@@ -1001,7 +1084,7 @@ mod tests {
         let (dialog, body, _) = updates
             .sheet(STAGING_TITLE, "Upgrade and Restart", host.upcast_ref())
             .unwrap();
-        let progress = download_view(&download_bar(42));
+        let progress = DownloadProgress::new(42).view;
         body.append(&progress);
         let context = glib::MainContext::default();
         let until = |ready: &dyn Fn() -> bool| {

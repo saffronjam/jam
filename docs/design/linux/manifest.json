@@ -3326,7 +3326,8 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "stale": "Verify the download bar still rests at 42% after smoothing live updates."
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",

@@ -867,9 +867,7 @@ impl Scene {
                     } else {
                         o.download as u8
                     };
-                    body.append(&crate::updates::download_view(
-                        &crate::updates::download_bar(percent),
-                    ));
+                    body.append(&crate::updates::DownloadProgress::new(percent).view);
                     (crate::updates::STAGING_TITLE, "Upgrade and Restart")
                 }
                 "Ready" => {
