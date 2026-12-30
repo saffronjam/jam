@@ -580,11 +580,8 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
     (button, selected)
 }
 
-fn team(body: &gtk::Box, draft: &Draft) {
-    let group = &island(body, "Team");
-    let row = adw::ActionRow::builder().title("Maximum workers").build();
-    row.add_css_class("jam-settings-toggle");
-    let spin = gtk::SpinButton::with_range(1., 64., 1.);
+pub(super) fn stepper(min: i32, max: i32) -> gtk::SpinButton {
+    let spin = gtk::SpinButton::with_range(min.into(), max.into(), 1.);
     spin.add_css_class("jam-limit");
     spin.set_alignment(1.);
     // Keep GtkSpinButton's editing, auto-repeat, keyboard and accessibility behavior.
@@ -603,6 +600,14 @@ fn team(body: &gtk::Box, draft: &Draft) {
             });
         }
     }
+    spin
+}
+
+fn team(body: &gtk::Box, draft: &Draft) {
+    let group = &island(body, "Team");
+    let row = adw::ActionRow::builder().title("Maximum workers").build();
+    row.add_css_class("jam-settings-toggle");
+    let spin = stepper(1, 64);
     spin.update_property(&[gtk::accessible::Property::Label("Maximum workers")]);
     spin.set_value(draft.borrow().max_agents_per_coordinator as f64);
     spin.set_valign(gtk::Align::Center);
