@@ -242,6 +242,10 @@ fn document_context(
         let pane = pane.clone();
         let directory = directory.clone();
         async move {
+            if closed.load(Ordering::Relaxed) {
+                fail(&request, "Preview closed");
+                return;
+            }
             let (sized, size) = futures_channel::oneshot::channel();
             let url = uri.clone();
             let view = unsafe {
@@ -286,16 +290,23 @@ fn document_context(
                 };
                 let path = glib::Uri::unescape_string(&query.replace('+', " "), None)
                     .context("Invalid image path")?;
-                let resource =
-                    crate::markdown_image::load(&pane, &directory, &path, &closed, |size| {
+                let resource = crate::markdown_image::load(
+                    &pane,
+                    &directory,
+                    &path,
+                    width,
+                    &closed,
+                    |size| {
                         if width.is_none() {
                             let _ = sized.send(size);
                         }
-                    })?;
-                if let Some(width) = width {
-                    return Ok((resource.at_width(width).unwrap_or(resource), None));
-                }
-                let size = resource.responsive_size();
+                    },
+                )?;
+                let size = if width.is_none() {
+                    resource.responsive_size()
+                } else {
+                    None
+                };
                 Ok((resource, size))
             })
             .await;

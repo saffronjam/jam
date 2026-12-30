@@ -15,7 +15,14 @@ use std::{
     },
 };
 
-type Key = (String, PathBuf, String, String);
+#[derive(Clone, PartialEq, Eq)]
+struct Key {
+    pane: String,
+    path: PathBuf,
+    version: String,
+    extension: String,
+    width: Option<i32>,
+}
 #[derive(Clone)]
 pub(super) struct Resource {
     pub bytes: glib::Bytes,
@@ -47,7 +54,7 @@ impl Resource {
         self.size.filter(|_| still)
     }
 
-    pub fn at_width(&self, width: i32) -> Option<Self> {
+    fn at_width(&self, width: i32) -> Option<Self> {
         let (w, h) = self.responsive_size()?;
         if !(1..w).contains(&width) {
             return None;
@@ -104,6 +111,7 @@ pub(super) fn load(
     pane: &str,
     directory: &Path,
     relative: &str,
+    width: Option<i32>,
     closed: &AtomicBool,
     sized: impl FnOnce((i32, i32)),
 ) -> Result<Resource> {
@@ -147,20 +155,50 @@ pub(super) fn load(
         info.path.starts_with(directory) && (1..=8 * 1024 * 1024).contains(&info.size),
         "Image unavailable"
     );
-    let key = (
-        pane.to_owned(),
-        info.path.clone(),
-        info.version.clone(),
-        ext.clone(),
-    );
+    let key = Key {
+        pane: pane.to_owned(),
+        path: info.path.clone(),
+        version: info.version.clone(),
+        extension: ext.clone(),
+        width,
+    };
+    // Always check the canonical path and version before looking up a thumbnail.
+    // Share the original cache's byte limit across zoom levels and window sizes.
     if let Some(resource) = CACHE.lock().unwrap().get(&key) {
         if let Some(size) = resource.size {
             sized(size);
         }
         return Ok(resource);
     }
-    let sample = chunk(pane, &info, 0, info.size.min(16 * 1024))?;
-    let svg = ext == "svg";
+    if let Some(width) = width {
+        let original_key = Key {
+            width: None,
+            ..key.clone()
+        };
+        let cached = CACHE.lock().unwrap().get(&original_key);
+        let original = match cached {
+            Some(original) => original,
+            None => read_original(relative, &info, original_key, closed, |_| {})?,
+        };
+        ensure!(!closed.load(Ordering::Relaxed), "Preview closed");
+        if let Some(scaled) = original.at_width(width) {
+            CACHE.lock().unwrap().insert(key, scaled.clone());
+            return Ok(scaled);
+        }
+        return Ok(original);
+    }
+    read_original(relative, &info, key, closed, sized)
+}
+
+fn read_original(
+    relative: &Path,
+    info: &jam_core::file_preview::PreviewFile,
+    key: Key,
+    closed: &AtomicBool,
+    sized: impl FnOnce((i32, i32)),
+) -> Result<Resource> {
+    let sample = chunk(&key.pane, info, 0, info.size.min(16 * 1024))?;
+    let svg = key.extension == "svg";
     let mime = if svg {
         "image/svg+xml".into()
     } else {
@@ -177,7 +215,12 @@ pub(super) fn load(
     while (bytes.len() as u64) < info.size {
         ensure!(!closed.load(Ordering::Relaxed), "Preview closed");
         let offset = bytes.len() as u64;
-        bytes.extend(chunk(pane, &info, offset, CHUNK.min(info.size - offset))?);
+        bytes.extend(chunk(
+            &key.pane,
+            info,
+            offset,
+            CHUNK.min(info.size - offset),
+        )?);
     }
     if !svg && dimensions.is_none() {
         dimensions = Some(
@@ -191,4 +234,41 @@ pub(super) fn load(
     };
     CACHE.lock().unwrap().insert(key, resource.clone());
     Ok(resource)
+}
+
+#[test]
+fn thumbnails_share_the_image_budget_but_not_other_widths_or_versions() {
+    let mut cache = Cache::default();
+    let mut key = Key {
+        pane: "local".into(),
+        path: "report.png".into(),
+        version: "first".into(),
+        extension: "png".into(),
+        width: None,
+    };
+    let original = Resource {
+        bytes: glib::Bytes::from_static(b"original"),
+        mime: "image/png".into(),
+        size: Some((1024, 512)),
+    };
+    cache.insert(key.clone(), original.clone());
+    key.width = Some(512);
+    assert!(cache.get(&key).is_none());
+    cache.insert(
+        key.clone(),
+        Resource {
+            bytes: glib::Bytes::from_static(b"small"),
+            size: Some((512, 256)),
+            ..original
+        },
+    );
+    assert_eq!(cache.get(&key).unwrap().size, Some((512, 256)));
+    assert_eq!(cache.bytes, 13);
+    key.width = None;
+    assert_eq!(cache.get(&key).unwrap().size, Some((1024, 512)));
+    key.width = Some(320);
+    assert!(cache.get(&key).is_none());
+    key.width = Some(512);
+    key.version = "new".into();
+    assert!(cache.get(&key).is_none());
 }
