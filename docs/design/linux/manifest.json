@@ -3295,8 +3295,8 @@
       "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c"
     },
     {
-      "revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
-      "driver_revision": "56880104ff42f6d61bb2bc58c1be3b4be2ec5b7c",
+      "revision": "aa8083e96051ea061396b3d00dbc46d65bb220d4",
+      "driver_revision": "aa8083e96051ea061396b3d00dbc46d65bb220d4",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -3326,8 +3326,7 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      },
-      "stale": "Verify the download bar still rests at 42% after smoothing live updates."
+      }
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
