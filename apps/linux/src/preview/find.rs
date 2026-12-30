@@ -37,6 +37,15 @@ impl Surface {
             .is_some_and(|w| w == self.view || w.is_ancestor(&self.view))
     }
 
+    fn dismiss_find(&self) {
+        self.find.close(self);
+        // Keep Ctrl+F on this preview after hiding its entry. A container's
+        // grab_focus can delegate to the disappearing search controls.
+        if let Some(root) = self.view.root() {
+            root.set_focus(Some(&self.view));
+        }
+    }
+
     pub fn find_key(self: &Rc<Self>, key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
         let mods = state & gtk::accelerator_get_default_mod_mask();
         let open = key == gtk::gdk::Key::f && mods == gtk::gdk::ModifierType::CONTROL_MASK;
@@ -47,8 +56,7 @@ impl Surface {
             return false;
         }
         if self.find.panel.reveals_child() {
-            self.find.close(self);
-            self.view.grab_focus();
+            self.dismiss_find();
         } else {
             if !open
                 || (!self.web.borrow().iter().any(|d| d.view.is_mapped())
@@ -121,8 +129,7 @@ impl Bar {
                 d,
                 move |_| {
                     if step == 0 {
-                        d.find.close(&d);
-                        d.view.grab_focus();
+                        d.dismiss_find();
                     } else {
                         d.find.run(&d, step);
                     }

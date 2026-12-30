@@ -37,7 +37,7 @@ fn design_start(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
         d.select(Selection::Workspace(
             scene["selected"].as_str().unwrap().into(),
         ));
-        if !mode.starts_with("terminals.") && !mode.starts_with("workspaces.find") {
+        if !mode.starts_with("terminals.") && !mode.starts_with("workspaces.find") && !mode.starts_with("agents.stopped-") {
             // Demo transcripts follow the inset of the reference demo renderer.
             // Live VT search and native terminal references keep their actual cell inset.
             let css = gtk::CssProvider::new();

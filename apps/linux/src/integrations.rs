@@ -38,6 +38,7 @@ pub fn open(parent: &impl IsA<gtk::Widget>) {
     body.append(&done);
     view.set_content(Some(&body));
     dialog.set_child(Some(&view));
+    dialog.set_focus(Some(&done));
     dialog.present(Some(parent));
     refresh(&list, Action::Status, None);
 }

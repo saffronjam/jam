@@ -352,7 +352,7 @@ impl Machine {
         });
     }
 
-    pub fn group_heading(&self) -> gtk::Box {
+    pub fn group_heading(self: &Rc<Self>) -> gtk::Box {
         let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
         if !self.endpoint.is_empty() {
@@ -378,10 +378,18 @@ impl Machine {
         status.set_max_width_chars(20);
         line.append(&status_spinner(&self.status));
         status.set_single_line_mode(true);
-        self.status
-            .bind_property("label", &status, "label")
-            .sync_create()
-            .build();
+        status.set_label(&self.group_status());
+        self.status.connect_closure(
+            "notify::label",
+            false,
+            glib::closure_local!(
+                #[watch]
+                status,
+                #[weak(rename_to=machine)]
+                self,
+                move |_: gtk::Label, _: glib::ParamSpec| status.set_label(&machine.group_status())
+            ),
+        );
         line.append(&name);
         line.append(&status);
         line
@@ -447,15 +455,28 @@ impl Machine {
         );
     }
 
+    fn group_status(&self) -> glib::GString {
+        let text = self.status.text();
+        if self.retrying(&text) {
+            "Retrying soon".into()
+        } else {
+            text
+        }
+    }
+
+    fn retrying(&self, text: &str) -> bool {
+        !self.endpoint.is_empty()
+            && self.offline.get()
+            && !self.paused.get()
+            && !self.control.busy.get()
+            && matches!(text, "Server unavailable" | "Connection timed out")
+            && !self.last_error.borrow().is_empty()
+    }
+
     fn set_status(&self, text: &str, indicator: &str) {
         self.status.set_label(text);
         self.refresh_server_actions();
-        if self.offline.get()
-            && !self.paused.get()
-            && !self.control.busy.get()
-            && !connecting(text)
-            && !self.last_error.borrow().is_empty()
-        {
+        if self.retrying(text) {
             self.row.set_tooltip_text(Some(&format!(
                 "{}\nRetrying soon",
                 self.last_error.borrow()

@@ -480,7 +480,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         generation,
         move |requested: String, confirm: bool| {
             path.set_text(&requested);
-            path.set_position(-1);
+            path.select_region(-1, -1);
             let token = generation.get().wrapping_add(1);
             generation.set(token);
             open.set_sensitive(false);
@@ -547,7 +547,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
                                 resolved.replace(directory);
                                 names.replace(directories);
                                 path.set_text(&actual);
-                                path.set_position(-1);
+                                path.select_region(-1, -1);
                                 render();
                             }
                         }
@@ -642,7 +642,7 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
                 && matches!(key, Key::g | Key::G)
             {
                 path.grab_focus_without_selecting();
-                path.set_position(-1);
+                path.select_region(-1, -1);
             } else if key == Key::Up
                 && mods.contains(ModifierType::CONTROL_MASK)
                 && parent.is_sensitive()
@@ -676,6 +676,20 @@ pub fn open_directory(desktop: &Rc<Desktop>, endpoint: String) {
         dialog.add_controller(drop);
     }
     dialog.connect_closed(move |_| generation.set(generation.get().wrapping_add(1)));
+    // GTK selects the entire entry on first focus, sometimes after the
+    // directory response has already placed the caret.
+    let focus = gtk::EventControllerFocus::new();
+    let first = std::cell::Cell::new(true);
+    focus.connect_enter(glib::clone!(
+        #[weak]
+        path,
+        move |_| {
+            if first.replace(false) {
+                glib::idle_add_local_once(move || path.select_region(-1, -1));
+            }
+        }
+    ));
+    path.add_controller(focus);
     dialog.set_focus(Some(&path));
     dialog.present(Some(&desktop.view));
     go.emit_clicked();
@@ -1183,16 +1197,23 @@ pub fn open_worktree(desktop: &Rc<Desktop>, workspace: String) {
         desktop,
         #[weak]
         list,
+        #[strong]
+        choices,
         move |_| {
-            if let Some(row) = list.selected_row().and_downcast::<adw::ActionRow>() {
+            if let Some(row) = list.selected_row()
+                && let Some(checkout) = choices
+                    .borrow()
+                    .iter()
+                    .find(|c| c.path == row.widget_name().as_str())
+            {
                 dialog.close();
                 begin_on(
                     &desktop,
                     jam_client::endpoint::of(&source).to_owned(),
-                    &row.title(),
+                    &checkout.branch,
                     Request::WorktreeOpen {
                         workspace: Some(source.clone()),
-                        path: row.widget_name().into(),
+                        path: checkout.path.clone(),
                     },
                 );
             }

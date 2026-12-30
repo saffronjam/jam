@@ -145,7 +145,7 @@ def prepare_scene(case):
     for integration in services["agent_integrations"]:
         integration["changed"] = False
     replies = {k.removeprefix("request."): v for k, v in services.items() if k.startswith("request.")}
-    replies["Capabilities"]["Capabilities"] += ["file_preview", "file_preview_git", "worktree_branches"]
+    replies["Capabilities"]["Capabilities"] += ["file_preview", "file_preview_git", "worktree_branches", "worktree_branch_modes"]
     replies["Worktrees"]["Worktrees"].update(common_dir=str(PROJECT / ".git"), main_path=str(PROJECT))
     replies["WorktreeBranches"] = {"WorktreeBranches": [dict(name="main", reference="main", remote=False, checkout=str(PROJECT))]}
     replies["GitSummary"] = {"GitSummary": dict(added=0, removed=0)}

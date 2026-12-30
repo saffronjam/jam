@@ -84,7 +84,8 @@ class Resources {
   }
 }
 
-async function renderPdf(size, chunkSize) {
+async function renderPdf(size, chunkSize, horizontalPadding) {
+  if (horizontalPadding != null) $("pages").style.paddingInline = horizontalPadding + "px";
   try {
     const { PDFDataRangeTransport, GlobalWorkerOptions, getDocument } = pdfjsLib;
     const url = URL.createObjectURL(new Blob([window.pdfWorkerSource], {type: "text/javascript"}));
