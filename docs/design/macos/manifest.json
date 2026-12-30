@@ -1383,8 +1383,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1408,7 +1406,8 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1492,8 +1491,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1510,14 +1507,15 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "801ba50a4fa99227475108d648c84c54802cae8d74469a0f7ddf8e49a2dbf965",
+      "sha256": "0ba6390c5afbb36137dea08672b5a15726f05214e083fe3f93c6095658f98ff2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2437,8 +2435,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2455,14 +2451,15 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "661ff830f3e60f6cc09ab532209d21b740542ab8a02b0e79e19ef6d3ed8b3d5f",
+      "sha256": "1c24688fc924b36384209c8be60f373b7736c08481a29c34bfcf94a3f75d6feb",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2737,8 +2734,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2755,18 +2750,17 @@
       "title": "Usage details / claude",
       "id": "usage.claude",
       "image": "usage/claude.png",
-      "sha256": "360ba4ad39da22e22ef61254614f6542babb2c3a0ac113cd992b2035971c6431",
+      "sha256": "4b303bd01968ad6a8c957f53268b9d4ff7c4c5d8d3722539e682920d32f92abd",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Point the account popover at its own row and outline it with native chrome."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2783,18 +2777,17 @@
       "title": "Usage details / codex",
       "id": "usage.codex",
       "image": "usage/codex.png",
-      "sha256": "41f6218887a4c71286abbbaf4d343dd4b795dabf414314d765e0935a215fdc27",
+      "sha256": "66a351779eee563df379fa07392f8a017f6a9bf5d6799a291443695ba40151d0",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Point the account popover at its own row and outline it with native chrome."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2811,18 +2804,17 @@
       "title": "Usage details / keychain",
       "id": "usage.keychain",
       "image": "usage/keychain.png",
-      "sha256": "4919bdcc3d80772557bc17a00fa32338e82692578f4b2a01f0cf194d0033b77c",
+      "sha256": "d061a98ef6f8a7681d1cb47857e28afa59ebe526d30b3b3fd25eeab2f46b0f1e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Point the account popover at its own row and outline it with native chrome."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2840,18 +2832,17 @@
       "title": "Confirm a free usage reset",
       "id": "usage.reset-confirm",
       "image": "usage/reset-confirm.png",
-      "sha256": "5c59308f4288d9c1e142c87a9f493e5ade2e819f39cabb75a182c51b05f320e5",
+      "sha256": "161574b96d305921e8ad9907121a4820fffb6541ba08ddd1e94a30f807ba1190",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Point the account popover at its own row and outline it with native chrome."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2868,14 +2859,15 @@
       "title": "Usage details / stale",
       "id": "usage.stale",
       "image": "usage/stale.png",
-      "sha256": "c35053e3952956f248686cc02d3b7350d1830eca94fe29a4712d9fc3f67202b2",
+      "sha256": "08d4f3028fc9ae50d217a86cdf321266c4db5689b4705f296ba96fcb647db3bf",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Point the account popover at its own row and outline it with native chrome."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -3042,8 +3034,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -3067,7 +3057,8 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
