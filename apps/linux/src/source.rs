@@ -211,7 +211,7 @@ impl Window {
                         crate::preview::show_error(
                             &scroll,
                             &message,
-                            this.owner.upgrade().map(|d| d.reload_button()),
+                            this.owner.upgrade().as_ref(),
                         );
                     }
                     return;

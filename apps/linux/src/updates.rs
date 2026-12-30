@@ -577,6 +577,7 @@ impl Updates {
         let d = adw::Dialog::builder()
             .title(title)
             .content_width(crate::removal::SHEET_WIDTH)
+            .follows_content_size(true)
             .css_classes(["jam-confirmation"])
             .child(&content)
             .build();
@@ -957,6 +958,51 @@ mod tests {
         set_download_percent(&bar, 0);
         assert_eq!(bar.fraction(), 0.);
         assert_eq!(caption.label(), "0%");
+    }
+
+    #[gtk::test]
+    fn download_sheet_grows_to_include_offline_machines() {
+        adw::init().unwrap();
+        let host = gtk::Box::new(Orientation::Vertical, 0);
+        let window = adw::ApplicationWindow::builder()
+            .default_width(900)
+            .default_height(640)
+            .content(&host)
+            .build();
+        window.present();
+        let updates = Updates::new();
+        let (dialog, body, _) = updates
+            .sheet(STAGING_TITLE, "Upgrade and Restart", host.upcast_ref())
+            .unwrap();
+        let progress = download_view(&download_bar(42));
+        body.append(&progress);
+        let context = glib::MainContext::default();
+        let until = |ready: &dyn Fn() -> bool| {
+            let expired = Rc::new(Cell::new(false));
+            let timeout = glib::timeout_add_local_once(Duration::from_secs(3), {
+                let expired = expired.clone();
+                move || expired.set(true)
+            });
+            while !ready() {
+                assert!(!expired.get(), "upgrade details clipped");
+                context.iteration(true);
+            }
+            timeout.remove();
+        };
+        until(&|| progress.height() > 0);
+        body.remove(&progress);
+        dialog.set_title(READY_TITLE);
+        consent(&body, [("Local", 2)], &["Build server".into()]);
+        let grid = body.last_child().unwrap();
+        let scroll = body
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .unwrap();
+        until(&|| {
+            grid.height() > 0 && scroll.vadjustment().upper() <= scroll.vadjustment().page_size()
+        });
+        dialog.force_close();
+        window.destroy();
     }
 
     #[gtk::test]

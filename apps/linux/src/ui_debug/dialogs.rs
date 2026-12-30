@@ -948,8 +948,8 @@ impl Scene {
                         source,
                         &children,
                         &state.workspaces,
-                        Option::None,
-                        |_| false,
+                        &self.sidebar,
+                        |_| true,
                     );
                     let id = source.id.clone();
                     confirm.connect_clicked(glib::clone!(

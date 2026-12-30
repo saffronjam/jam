@@ -996,8 +996,11 @@ fn move_dialog(
         source,
         &children,
         &state.workspaces,
-        batch.as_ref().map(|batch| (desktop.as_ref(), batch)),
-        |id| desktop.removing.borrow().contains_key(id),
+        &desktop.sidebar,
+        |w| match &batch {
+            Some(batch) => batch.destination(desktop, w),
+            None => !desktop.removing.borrow().contains_key(&w.id),
+        },
     );
     let workspace = source.id.clone();
     let from = source.parent.clone();
@@ -1033,8 +1036,8 @@ pub(super) fn move_choices(
     source: &jam_core::Workspace,
     children: &[String],
     workspaces: &[jam_core::Workspace],
-    batch: Option<(&Desktop, &crate::sidebar::Batch)>,
-    removing: impl Fn(&str) -> bool,
+    sidebar: &crate::sidebar::Sidebar,
+    available: impl Fn(&jam_core::Workspace) -> bool,
 ) -> gtk::ListBox {
     for workspace in
         std::iter::once(source).chain(workspaces.iter().filter(|w| children.contains(&w.id)))
@@ -1049,18 +1052,17 @@ pub(super) fn move_choices(
     let list = gtk::ListBox::new();
     list.add_css_class("jam-destinations");
     for w in workspaces.iter().filter(|w| {
-        if let Some((desktop, batch)) = batch {
-            return batch.destination(desktop, w);
-        }
         w.parent.is_none()
             && w.id != source.id
             && source.parent.as_ref() != Some(&w.id)
             && jam_client::endpoint::of(&w.id) == jam_client::endpoint::of(&source.id)
-            && !removing(&w.id)
+            && available(w)
     }) {
+        let home = sidebar.home(jam_client::endpoint::of(&w.id));
         let row = adw::ActionRow::builder()
-            .title(glib::markup_escape_text(&w.name))
-            .subtitle(glib::markup_escape_text(&w.path))
+            .use_markup(false)
+            .title(&w.name)
+            .subtitle(crate::removal::display_path(&w.path, home.as_deref()))
             .build();
         row.add_prefix(&gtk::Image::from_icon_name("folder-symbolic"));
         let check = gtk::Image::from_icon_name("object-select-symbolic");

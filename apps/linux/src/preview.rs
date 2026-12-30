@@ -881,12 +881,12 @@ impl Drawer {
                 })
             {
                 let scroll = gtk::ScrolledWindow::builder().vexpand(true).build();
-                show_error(&scroll, &e.to_string(), Some(d.reload_button()));
+                show_error(&scroll, &e.to_string(), Some(&d));
                 d.body.append(&scroll);
             }
         });
     }
-    pub(super) fn reload_button(self: &Rc<Self>) -> gtk::Button {
+    fn reload_button(self: &Rc<Self>) -> gtk::Button {
         let retry = gtk::Button::with_label("Reload");
         retry.connect_clicked(glib::clone!(
             #[weak(rename_to=d)]
@@ -1327,15 +1327,21 @@ fn error_page(message: &str) -> gtk::ScrolledWindow {
     scroll
 }
 
-pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Option<gtk::Button>) {
+pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, owner: Option<&Rc<Drawer>>) {
     // The daemon sends a text diagnostic. Canonicalization can also fail for
     // other reasons, so only shorten the known missing-file diagnostic.
     let missing = message
         .strip_prefix("Cannot find ")
         .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"));
     let (heading, detail) = match missing {
-        Some(path) => ("File not found", path),
-        None => ("Preview unavailable", message),
+        Some(path) => {
+            let home = owner.and_then(|d| d.desktop.upgrade()?.sidebar.home(endpoint::of(&d.pane)));
+            (
+                "File not found",
+                crate::removal::display_path(path, home.as_deref()),
+            )
+        }
+        None => ("Preview unavailable", message.to_owned()),
     };
     let content = gtk::Box::builder()
         .orientation(Orientation::Vertical)
@@ -1380,7 +1386,8 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Opt
         detail.add_css_class("caption");
     }
     content.append(&detail);
-    if let Some(retry) = retry {
+    if let Some(drawer) = owner {
+        let retry = drawer.reload_button();
         retry.set_halign(gtk::Align::Center);
         content.append(&retry);
     }
