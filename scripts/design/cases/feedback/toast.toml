@@ -1,2 +1,3 @@
 title = "Copy confirmation"
 actions = ["toast"]
+motion = "The confirmation rises 48 points from below and fades in over 340 ms. It reverses on dismissal and stays still with Reduce Motion."

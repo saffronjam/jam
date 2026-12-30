@@ -266,10 +266,12 @@ impl PaneCard {
         body.add_css_class("jam-pane-body");
         body.set_vexpand(true);
         content.set_vexpand(true);
-        content.set_margin_start(2);
-        content.set_margin_end(2);
-        content.set_margin_top(2);
-        content.set_margin_bottom(2);
+        if !content.has_css_class("jam-stopped-page") {
+            content.set_margin_start(2);
+            content.set_margin_end(2);
+            content.set_margin_top(2);
+            content.set_margin_bottom(2);
+        }
         body.append(content);
         column.append(&body);
         // Anchor Find over the header, leaving the grid and its first match visible.

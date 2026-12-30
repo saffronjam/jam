@@ -136,7 +136,6 @@ pub(super) fn version_row(group: &adw::PreferencesGroup) -> VersionRow {
 
 pub(super) fn download_bar(percent: u8) -> gtk::ProgressBar {
     let bar = gtk::ProgressBar::builder()
-        .show_text(true)
         .css_classes(["jam-upgrade-download"])
         .valign(gtk::Align::Center)
         .vexpand(true)
@@ -146,11 +145,30 @@ pub(super) fn download_bar(percent: u8) -> gtk::ProgressBar {
     bar
 }
 
+pub(super) fn download_view(bar: &gtk::ProgressBar) -> gtk::Box {
+    let view = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let caption = gtk::Label::builder()
+        .css_classes(["caption", "dim-label"])
+        .build();
+    bar.bind_property("fraction", &caption, "label")
+        .transform_to(|_, fraction: f64| {
+            Some(if fraction >= 1. {
+                "Verifying the update…".to_string()
+            } else {
+                format!("{:.0}%", fraction * 100.)
+            })
+        })
+        .sync_create()
+        .build();
+    view.append(bar);
+    view.append(&caption);
+    view
+}
+
 fn set_download_percent(bar: &gtk::ProgressBar, percent: u8) {
     let fraction = f64::from(percent) / 100.;
     if bar.fraction() != fraction {
         bar.set_fraction(fraction);
-        bar.set_text((percent == 100).then_some("Verifying the update…"));
     }
 }
 
@@ -233,16 +251,54 @@ pub(super) fn failure_body(error: &str) -> gtk::Label {
     label
 }
 
-fn failed(dialog: &adw::Dialog, body: &gtk::Box, button: &gtk::Button, error: &str) {
+fn failed(
+    dialog: &adw::Dialog,
+    body: &gtk::Box,
+    button: &gtk::Button,
+    eligible: bool,
+    error: &str,
+) {
     dialog.set_title(FAILED_TITLE);
     body.append(&failure_body(error));
     button.set_label("Retry");
-    button.set_sensitive(true);
+    button.set_sensitive(eligible);
 }
 
 pub(super) const READY_TITLE: &str = "Upgrade finished";
 pub(super) const STAGING_TITLE: &str = "Downloading update…";
 pub(super) const APPLYING_TITLE: &str = "Installing the update and restarting Jam…";
+
+pub(super) fn applying_caption() -> gtk::Label {
+    gtk::Label::builder()
+        .label(APPLYING_TITLE)
+        .css_classes(["dim-label"])
+        .wrap(true)
+        .build()
+}
+
+pub(super) const UPGRADE_BODY_WIDTH: i32 = 492;
+
+/// Keep transfer progress centered. Plans and errors read from the leading edge.
+pub(super) fn upgrade_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
+    let (content, heading, body, buttons) = crate::removal::sheet_layout();
+    content.add_css_class("jam-upgrade-sheet");
+    content.set_spacing(16);
+    content.set_margin_top(24);
+    content.set_margin_bottom(24);
+    content.set_margin_start(24);
+    content.set_margin_end(24);
+    content.set_width_request(UPGRADE_BODY_WIDTH);
+    content.insert_child_after(
+        &gtk::Separator::new(gtk::Orientation::Horizontal),
+        buttons.prev_sibling().as_ref(),
+    );
+    heading.connect_label_notify(|label| {
+        let transfer = label.label() == STAGING_TITLE;
+        label.set_xalign(if transfer { 0.5 } else { 0. });
+        label.set_visible(label.label() != APPLYING_TITLE);
+    });
+    (content, heading, body, buttons)
+}
 
 pub(super) fn completed(version: &str) -> String {
     format!("Upgraded to {version}")
@@ -261,27 +317,30 @@ pub(super) fn consent<'a>(
         .column_spacing(24)
         .margin_top(6)
         .build();
-    for (row, (name, count)) in targets.into_iter().enumerate() {
+    let rows = targets
+        .into_iter()
+        .map(|(name, n)| (name, Some(n)))
+        .chain(offline.iter().map(|name| (name.as_str(), None)));
+    for (row, (name, count)) in rows.enumerate() {
         let machine = text(name);
         machine.set_max_width_chars(28);
         machine.set_wrap_mode(gtk::pango::WrapMode::WordChar);
         machine.add_css_class("dim-label");
-        let sessions = text(&format!(
-            "{count} session{}",
-            if count == 1 { "" } else { "s" }
-        ));
-        sessions.set_tooltip_text(Some("Running shell jobs may stop when Jam restarts."));
+        let sessions = if let Some(count) = count {
+            let item = text(&format!(
+                "{count} session{}",
+                if count == 1 { "" } else { "s" }
+            ));
+            item.set_tooltip_text(Some("Running shell jobs may stop when Jam restarts."));
+            item
+        } else {
+            text("Offline")
+        };
         grid.attach(&machine, 0, row as i32, 1, 1);
         grid.attach(&sessions, 1, row as i32, 1, 1);
     }
     if grid.first_child().is_some() {
         body.append(&grid);
-    }
-    if !offline.is_empty() {
-        body.append(&text(&format!(
-            "Offline machines require separate confirmation: {}",
-            offline.join(", ")
-        )));
     }
 }
 
@@ -538,10 +597,10 @@ impl Updates {
             d.present(Some(parent));
             return None;
         }
-        let (content, heading, body, buttons) = crate::removal::sheet_layout();
+        let (content, heading, body, buttons) = upgrade_layout();
         let d = adw::Dialog::builder()
             .title(title)
-            .content_width(crate::removal::SHEET_WIDTH)
+            .follows_content_size(true)
             .css_classes(["jam-confirmation"])
             .child(&content)
             .build();
@@ -573,13 +632,18 @@ impl Updates {
                 u.refresh();
             }
         ));
+        d.set_focus(Some(&cancel));
         self.dialog.replace(Some(d.clone()));
         self.refresh();
         d.present(Some(parent));
         Some((d, body, confirm))
     }
+    fn can_prepare(&self) -> bool {
+        self.managed && self.release.borrow().is_some() && !self.checking.get()
+    }
+
     fn prepare(self: &Rc<Self>) {
-        if !self.managed || self.release.borrow().is_none() {
+        if !self.can_prepare() {
             return;
         }
         let Some((dialog, body, confirm)) =
@@ -600,6 +664,9 @@ impl Updates {
             #[strong]
             prepared,
             move || {
+                if !u.can_prepare() {
+                    return;
+                }
                 let Some(release) = u.release.borrow().clone() else {
                     return;
                 };
@@ -610,7 +677,8 @@ impl Updates {
                     body.remove(&child);
                 }
                 let bar = download_bar(0);
-                body.append(&bar);
+                let download = download_view(&bar);
+                body.append(&download);
                 glib::spawn_future_local(glib::clone!(
                     #[strong]
                     prepared,
@@ -628,7 +696,7 @@ impl Updates {
                         if u.dialog.borrow().as_ref() != Some(&dialog) || !dialog.is_mapped() {
                             return;
                         }
-                        body.remove(&bar);
+                        body.remove(&download);
                         match result {
                             Ok(Ok(update)) => {
                                 dialog.set_title(READY_TITLE);
@@ -649,10 +717,16 @@ impl Updates {
                                     d.sidebar.local_takeover(&d);
                                 }
                             }
-                            Ok(Err(e)) => failed(&dialog, &body, &confirm, &format!("{e:#}")),
-                            Err(_) => {
-                                failed(&dialog, &body, &confirm, "Update preparation stopped.")
+                            Ok(Err(e)) => {
+                                failed(&dialog, &body, &confirm, u.can_prepare(), &format!("{e:#}"))
                             }
+                            Err(_) => failed(
+                                &dialog,
+                                &body,
+                                &confirm,
+                                u.can_prepare(),
+                                "Update preparation stopped.",
+                            ),
                         }
                     }
                 ));
@@ -667,6 +741,9 @@ impl Updates {
             #[weak]
             body,
             move |button| {
+                if !button.is_sensitive() {
+                    return;
+                }
                 let Some(update) = prepared.take() else {
                     stage();
                     return;
@@ -679,6 +756,8 @@ impl Updates {
                 }
                 let spinner = upgrade_spinner();
                 body.append(&spinner);
+                let caption = applying_caption();
+                body.append(&caption);
                 glib::spawn_future_local(glib::clone!(
                     #[strong]
                     button,
@@ -687,15 +766,22 @@ impl Updates {
                         let launched = gio::spawn_blocking(move || update.apply()).await;
                         dialog.set_can_close(true);
                         body.remove(&spinner);
+                        body.remove(&caption);
                         match launched {
                             Ok(Ok(journal)) => {
                                 dialog.close();
                                 u.launched(&journal, restarting);
                             }
-                            Ok(Err(e)) => failed(&dialog, &body, &button, &format!("{e:#}")),
-                            Err(_) => {
-                                failed(&dialog, &body, &button, "Could not start the upgrade.")
+                            Ok(Err(e)) => {
+                                failed(&dialog, &body, &button, u.can_prepare(), &format!("{e:#}"))
                             }
+                            Err(_) => failed(
+                                &dialog,
+                                &body,
+                                &button,
+                                u.can_prepare(),
+                                "Could not start the upgrade.",
+                            ),
                         }
                     }
                 ));
@@ -716,7 +802,15 @@ impl Updates {
             pending.version
         )));
         if let Some(reason) = pending.error.as_deref().filter(|s| !s.is_empty()) {
-            body.append(&text(reason));
+            let notice = gtk::Box::new(Orientation::Horizontal, 6);
+            notice.set_css_classes(&["caption", "dim-label"]);
+            let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+            icon.set_pixel_size(13);
+            notice.append(&icon);
+            let detail = text(reason);
+            detail.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            notice.append(&detail);
+            body.append(&notice);
         }
         confirm.connect_clicked(glib::clone!(
             #[weak(rename_to=u)]
@@ -883,12 +977,80 @@ mod tests {
 
         let bar = download_bar(42);
         assert_eq!(bar.fraction(), 0.42);
-        assert!(bar.shows_text());
+        let view = download_view(&bar);
+        let caption = view.last_child().and_downcast::<gtk::Label>().unwrap();
+        assert_eq!(caption.label(), "42%");
         set_download_percent(&bar, 100);
-        assert_eq!(bar.text().as_deref(), Some("Verifying the update…"));
+        assert_eq!(caption.label(), "Verifying the update…");
         set_download_percent(&bar, 0);
         assert_eq!(bar.fraction(), 0.);
-        assert!(bar.text().is_none());
+        assert_eq!(caption.label(), "0%");
+    }
+
+    #[gtk::test]
+    fn download_sheet_grows_to_include_offline_machines() {
+        adw::init().unwrap();
+        let host = gtk::Box::new(Orientation::Vertical, 0);
+        let window = adw::ApplicationWindow::builder()
+            .default_width(900)
+            .default_height(640)
+            .content(&host)
+            .build();
+        window.present();
+        let updates = Updates::new();
+        let (dialog, body, _) = updates
+            .sheet(STAGING_TITLE, "Upgrade and Restart", host.upcast_ref())
+            .unwrap();
+        let progress = download_view(&download_bar(42));
+        body.append(&progress);
+        let context = glib::MainContext::default();
+        let until = |ready: &dyn Fn() -> bool| {
+            let expired = Rc::new(Cell::new(false));
+            let timeout = glib::timeout_add_local_once(Duration::from_secs(3), {
+                let expired = expired.clone();
+                move || expired.set(true)
+            });
+            while !ready() {
+                assert!(!expired.get(), "upgrade details clipped");
+                context.iteration(true);
+            }
+            timeout.remove();
+        };
+        until(&|| progress.height() > 0);
+        let width = body.width();
+        assert_eq!(width, UPGRADE_BODY_WIDTH);
+        body.remove(&progress);
+        dialog.set_title(READY_TITLE);
+        consent(&body, [("Local", 2)], &["Build server".into()]);
+        let grid = body.last_child().unwrap();
+        let scroll = body
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .unwrap();
+        until(&|| {
+            grid.height() > 0 && scroll.vadjustment().upper() <= scroll.vadjustment().page_size()
+        });
+        assert_eq!(body.width(), width);
+        dialog.force_close();
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn mismatch_requires_a_remaining_update_for_retry() {
+        adw::init().unwrap();
+        let dialog = adw::Dialog::new();
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let retry = gtk::Button::new();
+        for eligible in [false, true] {
+            failed(
+                &dialog,
+                &body,
+                &retry,
+                eligible,
+                "Downloaded asset checksum differs from signed manifest",
+            );
+            assert_eq!(retry.is_sensitive(), eligible);
+        }
     }
 
     #[gtk::test]

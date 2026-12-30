@@ -70,15 +70,6 @@
      pub(super) busy: Cell<bool>,
      scheduled: Cell<bool>,
      checked: Cell<Option<Instant>>,
-@@ -26,7 +26,7 @@
- }
- 
- #[derive(Clone, Copy, PartialEq)]
--enum Action {
-+pub(crate) enum Action {
-     Update,
-     Restart,
-     Takeover,
 @@ -208,7 +208,7 @@
      pub(crate) fn confirm_takeover(self: &Rc<Self>, desktop: &Rc<Desktop>) {
          self.confirm(desktop, Action::Takeover);
@@ -94,9 +85,9 @@
                  async move {
 -                    match gio::spawn_blocking(move || server_control::manage(&req)).await {
 +                    match gio::spawn_blocking(move || if std::env::var_os("DESIGN_SCENE").is_some() { Ok(json!({"token":"fixture"})) } else { server_control::manage(&req) }).await {
-                         Ok(Ok(value)) if value["token"].is_string() => {
-                             token.replace(value["token"].as_str().map(str::to_owned));
-                             dialog.set_response_enabled("apply", true);
+                         Ok(Ok(value)) => {
+                             if let Some(t) = value["token"].as_str().filter(|t| !t.is_empty()) {
+                                 token.replace(Some(t.to_owned()));
 --- a/apps/linux/src/machines/inspection.rs
 +++ b/apps/linux/src/machines/inspection.rs
 @@ -126,6 +126,14 @@
@@ -200,7 +191,7 @@
                  fetch(&pane, &location, &token).map(Some)
              })
              .await;
-@@ -696,6 +697,14 @@
+@@ -993,6 +994,14 @@
                      .invert_boolean()
                      .sync_create()
                      .build();
@@ -213,8 +204,8 @@
 +                    std::fs::write("/tmp/video-ready", b"").unwrap();
 +                }
                  let controls = gtk::MediaControls::new(Some(&stream));
-                 controls.set_valign(gtk::Align::End);
-                 controls.set_margin_start(8);
+                 controls.set_hexpand(true);
+                 let transport = gtk::Box::builder()
 --- a/crates/jam-client/src/endpoint.rs
 +++ b/crates/jam-client/src/endpoint.rs
 @@ -15,6 +15,14 @@

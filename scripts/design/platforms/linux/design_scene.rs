@@ -37,7 +37,7 @@ fn design_start(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
         d.select(Selection::Workspace(
             scene["selected"].as_str().unwrap().into(),
         ));
-        if !mode.starts_with("terminals.") && !mode.starts_with("workspaces.find") {
+        if !mode.starts_with("terminals.") && !mode.starts_with("workspaces.find") && !mode.starts_with("agents.stopped-") {
             // Demo transcripts follow the inset of the reference demo renderer.
             // Live VT search and native terminal references keep their actual cell inset.
             let css = gtk::CssProvider::new();
@@ -103,7 +103,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 }
                 "confirm" => match arg {
                     "coordinator" => d.confirm_coordinator_close(owner.as_ref().unwrap(), scene["coord"].as_str().unwrap()),
-                    "close" => d.command("close_workspace"),
+                    "close" | "project" => d.command("close_workspace"),
                     "batch" => {
                         let targets = d.layout.borrow().workspaces.iter()
                             .filter(|w| w.id == ws || w.id == "worktree" || w.id == "build|docs")

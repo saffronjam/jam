@@ -1207,6 +1207,7 @@
       "scheme": "dark",
       "note": "",
       "title": "Copy confirmation",
+      "motion": "The confirmation rises 48 points from below and fades in over 340 ms. It reverses on dismissal and stays still with Reduce Motion.",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
       "sha256": "d4e8a340a0bb8e0cd30536f15e589de00428c4dc1557b020d9d7d6eb90084dde",
@@ -1215,7 +1216,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Copy confirmations now slide up and fade in with dialog timing. Check the resting position above the bottom edge."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2297,7 +2299,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Video previews now offer 0.25×, 0.5×, 1× and 2× playback. Check the speed control in the drawer and expanded player."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -3654,5 +3657,8 @@
         "sdk": "26.5"
       }
     }
-  ]
+  ],
+  "pending": {
+    "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
+  }
 }

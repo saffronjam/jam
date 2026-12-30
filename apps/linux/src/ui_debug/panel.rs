@@ -29,6 +29,7 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
         .build();
     let collapse = gtk::Button::builder()
         .icon_name("pan-up-symbolic")
+        .css_classes(["jam-toolbar-icon"])
         .has_frame(false)
         .build();
     header.append(&reset);
@@ -40,8 +41,12 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
         .transition_duration(140)
         .build();
     let content = gtk::Box::new(Orientation::Vertical, 10);
-    content.set_margin_top(10);
-    content.append(&gtk::StackSwitcher::builder().stack(&pages).build());
+    content.set_margin_top(12);
+    let tabs = gtk::StackSwitcher::builder().stack(&pages).build();
+    tabs.remove_css_class("linked");
+    tabs.add_css_class("jam-segments");
+    tabs.update_property(&[gtk::accessible::Property::Label("Controls")]);
+    content.append(&tabs);
     content.append(&pages);
     let reveal = gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideDown)
@@ -229,7 +234,6 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
             .label(heading)
             .xalign(0.)
             .css_classes(["heading"])
-            .margin_top(8)
             .build();
         form.body.append(&label);
         let buttons = items
@@ -262,18 +266,18 @@ pub(super) fn install(overlay: &gtk::Overlay, scene: &Rc<Scene>) {
     form.page(&pages, "Upgrades");
     form.slider("Download %", 0, 100, |o| &mut o.download);
     for stage in STAGES {
-        let button = gtk::Button::with_label(stage);
+        let row = gtk::Overlay::new();
+        row.set_child(Some(&gtk::Label::new(Some(stage))));
+        let check = gtk::Image::from_icon_name("object-select-symbolic");
+        check.set_halign(gtk::Align::End);
+        check.add_css_class("jam-stage-check");
+        row.add_overlay(&check);
+        let button = gtk::Button::builder().child(&row).build();
+        button.update_property(&[gtk::accessible::Property::Label(stage)]);
         let scene = scene.clone();
         button.connect_clicked(move |_| scene.upgrade(stage));
-        let weak = button.downgrade();
         scene_rule(form.scene, move |opts| {
-            if let Some(button) = weak.upgrade() {
-                if opts.stage == *stage {
-                    button.add_css_class("suggested-action");
-                } else {
-                    button.remove_css_class("suggested-action");
-                }
-            }
+            check.set_visible(opts.stage == *stage)
         });
         form.body.append(&button);
     }
@@ -354,7 +358,7 @@ fn movable(
         #[upgrade_or]
         None,
         move |overlay, panel| {
-            let width = panel.measure(Orientation::Horizontal, -1).0.max(424);
+            let width = panel.measure(Orientation::Horizontal, -1).0.max(400);
             let height = panel
                 .measure(Orientation::Vertical, width)
                 .1
@@ -447,21 +451,24 @@ impl<'a> Form<'a> {
     fn page(&mut self, stack: &gtk::Stack, name: &str) {
         self.body = gtk::Box::builder()
             .orientation(Orientation::Vertical)
-            .spacing(6)
+            .spacing(if name == "Dialogs" { 5 } else { 7 })
+            .css_classes(["jam-debug-controls"])
+            .margin_top(4)
             .margin_start(4)
-            .margin_end(4)
+            .margin_end(8)
             .margin_bottom(4)
             .build();
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
-            .max_content_height(468)
+            .overlay_scrolling(false)
+            .max_content_height(448)
             .child(&self.body)
             .build();
         stack.add_titled(&scroll, Some(name), name);
     }
     fn row(&self, title: &str, widget: &impl IsA<gtk::Widget>) {
-        let row = gtk::Box::builder().spacing(8).height_request(32).build();
+        let row = gtk::Box::builder().spacing(8).height_request(26).build();
         let label = gtk::Label::builder()
             .label(title)
             .xalign(0.)
@@ -552,7 +559,8 @@ impl<'a> Form<'a> {
     }
     fn number(&mut self, title: &str, min: i32, max: i32, field: fn(&mut Options) -> &mut i32) {
         let initial = f64::from(*field(&mut Options::default()));
-        let input = gtk::SpinButton::with_range(min.into(), max.into(), 1.);
+        let input = crate::settings::stepper(min, max);
+        input.set_width_chars(8);
         input.set_value(initial);
         input.set_numeric(true);
         let scene = self.scene.clone();
@@ -570,7 +578,7 @@ impl<'a> Form<'a> {
         let slider = gtk::Scale::with_range(Orientation::Horizontal, min.into(), max.into(), 1.);
         slider.set_draw_value(true);
         slider.set_value_pos(gtk::PositionType::Right);
-        slider.set_width_request(168);
+        slider.set_width_request(162);
         slider.set_value(initial);
         let scene = self.scene.clone();
         slider.connect_value_changed(move |s| scene.change(|o| *field(o) = s.value() as i32));

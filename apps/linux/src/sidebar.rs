@@ -193,12 +193,10 @@ impl Sidebar {
         let Some(host) = title.parent().and_downcast::<gtk::Overlay>() else {
             return;
         };
-        let Some(label) = title.first_child().and_downcast::<gtk::Label>() else {
-            return;
-        };
+        let label = title.name_label();
         crate::rename::edit(
             &host,
-            &title,
+            label,
             crate::rename::Target::Workspace,
             &label.text(),
             move |name, _| {
@@ -342,7 +340,7 @@ impl Sidebar {
             crate::rename::begin(
                 desktop,
                 &host,
-                &title,
+                title.name_label(),
                 crate::rename::Target::Workspace,
                 id,
                 &name,
@@ -410,12 +408,6 @@ impl Sidebar {
     }
     pub fn remote_name(&self, endpoint: &str) -> Option<String> {
         self.remotes.borrow().get(endpoint).map(|m| m.name.clone())
-    }
-    pub fn connection_message(&self, endpoint: &str) -> Option<String> {
-        self.remotes
-            .borrow()
-            .get(endpoint)
-            .map(|m| m.connection_message())
     }
     pub fn connected(&self, endpoint: &str) -> bool {
         endpoint.is_empty()

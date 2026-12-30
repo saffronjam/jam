@@ -79,11 +79,11 @@ impl Progress {
             .build();
         button.set_cursor_from_name(Some("pointer"));
         button.update_property(&[gtk::accessible::Property::Label("Task progress")]);
-        let rows = gtk::Box::new(Orientation::Vertical, 8);
-        rows.set_margin_top(12);
-        rows.set_margin_bottom(12);
-        rows.set_margin_start(12);
-        rows.set_margin_end(12);
+        let rows = gtk::Box::new(Orientation::Vertical, 4);
+        rows.set_margin_top(6);
+        rows.set_margin_bottom(6);
+        rows.set_margin_start(6);
+        rows.set_margin_end(6);
         let desktop = Rc::new(RefCell::new(Weak::<crate::window::Desktop>::new()));
         let popover = Rc::new(glib::WeakRef::<gtk::Popover>::new());
         button.connect_clicked(glib::clone!(

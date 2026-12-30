@@ -133,7 +133,7 @@ def package(prefix, fixture_services=False, servers=None, release_dir=None, preb
     shutil.copytree(root / "assets/file-preview", prefix / "share/jam/file-preview", dirs_exist_ok=True)
     icons = prefix / "share/icons/hicolor/scalable/apps"
     icons.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(root / "assets/jam.svg", icons / "dev.saffronjam.Jam.svg")
+    shutil.copyfile(root / "assets/jam-logo.svg", icons / "dev.saffronjam.Jam.svg")
     symbols = prefix / "share/icons/hicolor/scalable/actions"
     symbols.mkdir(parents=True, exist_ok=True)
     for symbol in (root / "assets").glob("jam-*-symbolic.svg"):

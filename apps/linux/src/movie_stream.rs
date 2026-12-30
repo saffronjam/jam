@@ -17,13 +17,14 @@ struct Movie {
     pane: String,
     file: PreviewFile,
     closed: Arc<AtomicBool>,
+    source: glib::WeakRef<Source>,
 }
 static MOVIES: LazyLock<Mutex<HashMap<String, Arc<Movie>>>> = LazyLock::new(Default::default);
 
-pub struct Registration(String);
+pub struct Registration(Arc<Movie>);
 impl Drop for Registration {
     fn drop(&mut self) {
-        MOVIES.lock().unwrap().remove(&self.0);
+        MOVIES.lock().unwrap().remove(&self.0.uri);
     }
 }
 
@@ -81,14 +82,16 @@ pub fn open(
         pane,
         file,
         closed,
+        source: glib::WeakRef::new(),
     });
-    MOVIES.lock().unwrap().insert(uri.clone(), movie);
+    MOVIES.lock().unwrap().insert(uri.clone(), movie.clone());
     Ok((
         gtk::MediaFile::for_file(&gio::File::for_uri(&uri)),
-        Registration(uri),
+        Registration(movie),
     ))
 }
 
+mod speed;
 mod imp {
     use super::*;
     #[derive(Default)]
@@ -149,6 +152,7 @@ mod imp {
             let movie = MOVIES.lock().unwrap().get(uri).cloned().ok_or_else(|| {
                 glib::Error::new(gst::URIError::BadUri, "Movie preview has closed")
             })?;
+            movie.source.set(Some(&self.obj()));
             *self.movie.lock().unwrap() = Some(movie);
             Ok(())
         }

@@ -242,6 +242,10 @@ fn document_context(
         let pane = pane.clone();
         let directory = directory.clone();
         async move {
+            if closed.load(Ordering::Relaxed) {
+                fail(&request, "Preview closed");
+                return;
+            }
             let (sized, size) = futures_channel::oneshot::channel();
             let url = uri.clone();
             let view = unsafe {
@@ -286,16 +290,23 @@ fn document_context(
                 };
                 let path = glib::Uri::unescape_string(&query.replace('+', " "), None)
                     .context("Invalid image path")?;
-                let resource =
-                    crate::markdown_image::load(&pane, &directory, &path, &closed, |size| {
+                let resource = crate::markdown_image::load(
+                    &pane,
+                    &directory,
+                    &path,
+                    width,
+                    &closed,
+                    |size| {
                         if width.is_none() {
                             let _ = sized.send(size);
                         }
-                    })?;
-                if let Some(width) = width {
-                    return Ok((resource.at_width(width).unwrap_or(resource), None));
-                }
-                let size = resource.responsive_size();
+                    },
+                )?;
+                let size = if width.is_none() {
+                    resource.responsive_size()
+                } else {
+                    None
+                };
                 Ok((resource, size))
             })
             .await;
@@ -368,6 +379,77 @@ fn evaluate(kit: &WebKit, web: &gtk::Widget, script: &str) {
 }
 
 impl Document {
+    /// Keep zoom on this WebKit view so Back restores it and an expanded
+    /// document can reflow independently of the drawer.
+    pub fn zoom_button(&self) -> gtk::MenuButton {
+        const LEVELS: [u32; 12] = [25, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 300];
+        let menu = gio::Menu::new();
+        for percent in LEVELS {
+            let item = gio::MenuItem::new(Some(&format!("{percent}%")), None);
+            item.set_action_and_target_value(
+                Some("html.zoom"),
+                Some(&(f64::from(percent) / 100.).to_variant()),
+            );
+            menu.append_item(&item);
+        }
+        let group = gio::SimpleActionGroup::new();
+        group.add_action(&gio::PropertyAction::new("zoom", &self.web, "zoom-level"));
+        let label = gtk::Label::new(None);
+        self.web
+            .bind_property("zoom-level", &label, "label")
+            .transform_to(|_, zoom: f64| Some(format!("{:.0}%", zoom * 100.)))
+            .sync_create()
+            .build();
+        let popover = gtk::PopoverMenu::from_model(Some(&menu));
+        popover.set_has_arrow(false);
+        popover.connect_map(|p| crate::menu::configure_menu_items(p.upcast_ref()));
+        let button = gtk::MenuButton::builder()
+            .child(&label)
+            .valign(gtk::Align::Center)
+            .css_classes(["jam-preview-zoom"])
+            .tooltip_text("Page zoom")
+            .popover(&popover)
+            .build();
+        button.insert_action_group("html", Some(&group));
+        button.update_property(&[gtk::accessible::Property::Label("Page zoom")]);
+
+        let keys = gtk::EventControllerKey::new();
+        keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+        keys.connect_key_pressed(glib::clone!(
+            #[weak(rename_to=web)]
+            self.web,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_, key, _, state| {
+                use gtk::gdk::{Key, ModifierType};
+                let mut mods = state & gtk::accelerator_get_default_mod_mask();
+                if key == Key::plus {
+                    mods.remove(ModifierType::SHIFT_MASK);
+                }
+                if mods != ModifierType::CONTROL_MASK {
+                    return glib::Propagation::Proceed;
+                }
+                let current = (web.property::<f64>("zoom-level") * 100.).round() as u32;
+                let next = match key {
+                    Key::plus | Key::equal | Key::KP_Add => {
+                        LEVELS.into_iter().find(|&v| v > current)
+                    }
+                    Key::minus | Key::KP_Subtract => {
+                        LEVELS.into_iter().rev().find(|&v| v < current)
+                    }
+                    Key::_0 | Key::KP_0 => Some(100),
+                    _ => return glib::Propagation::Proceed,
+                };
+                if let Some(percent) = next {
+                    web.set_property("zoom-level", f64::from(percent) / 100.);
+                }
+                glib::Propagation::Stop
+            }
+        ));
+        self.view.add_controller(keys);
+        button
+    }
+
     pub fn find(&self, query: &str, step: i32, reply: impl Fn(&str) + 'static) {
         let Ok(kit) = WebKit::get() else { return };
         let script = format!(
@@ -496,7 +578,7 @@ pub fn comparison(
 
 pub fn pdf(info: PreviewFile, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
     let path = info.path.clone();
-    let script = format!("renderPdf({}, {})", info.size, crate::preview::CHUNK);
+    let script = format!("renderPdf({}, {}, 8)", info.size, crate::preview::CHUNK);
     page(&path, pane, "pdf.html", script, theme, Some(info))
 }
 

@@ -34,6 +34,7 @@ pub fn handle() -> Result<Option<bool>> {
             let window = adw::ApplicationWindow::builder()
                 .application(app)
                 .title("SSH Authentication")
+                .modal(true)
                 .default_width(440)
                 .resizable(false)
                 .build();
@@ -48,15 +49,23 @@ pub fn handle() -> Result<Option<bool>> {
                 gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
             );
             crate::settings::saved_theme().apply(&window, &provider);
-            let view = adw::ToolbarView::new();
-            view.add_top_bar(&adw::HeaderBar::new());
-            let body = gtk::Box::new(gtk::Orientation::Vertical, 16);
-            body.set_margin_top(16);
-            body.set_margin_bottom(18);
-            body.set_margin_start(20);
-            body.set_margin_end(20);
+            let sheet = crate::sheet::Sheet::new(if confirm {
+                "Verify SSH host"
+            } else {
+                "SSH Authentication"
+            });
+            sheet
+                .header
+                .prepend(&gtk::Image::from_icon_name(if confirm {
+                    "security-high-symbolic"
+                } else {
+                    "changes-prevent-symbolic"
+                }));
+            let body = &sheet.body;
             let question = gtk::Label::builder()
                 .label(&prompt)
+                .css_classes(["monospace", "jam-prompt"])
+                .wrap_mode(gtk::pango::WrapMode::WordChar)
                 .wrap(true)
                 .selectable(true)
                 .xalign(0.)
@@ -71,9 +80,7 @@ pub fn handle() -> Result<Option<bool>> {
                 password.set_placeholder_text(Some("Password or passphrase"));
                 body.append(&password);
             }
-            let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            actions.add_css_class("jam-dialog-actions");
-            actions.set_halign(gtk::Align::End);
+            let actions = &sheet.actions;
             let cancel = gtk::Button::with_label("Cancel");
             let accept = gtk::Button::with_label(if confirm { "Trust Host" } else { "Continue" });
             if confirm {
@@ -122,9 +129,15 @@ pub fn handle() -> Result<Option<bool>> {
             window.add_controller(keys);
             actions.append(&cancel);
             actions.append(&accept);
-            body.append(&actions);
-            view.set_content(Some(&body));
-            window.set_content(Some(&view));
+            window.set_content(Some(&sheet.root));
+            gtk::prelude::GtkWindowExt::set_focus(
+                &window,
+                Some(if confirm {
+                    cancel.upcast_ref::<gtk::Widget>()
+                } else {
+                    password.upcast_ref()
+                }),
+            );
             window.present();
             if confirm {
                 cancel.grab_focus();

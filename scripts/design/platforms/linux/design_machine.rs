@@ -7,7 +7,7 @@ impl Machine {
         let remote = !self.endpoint.is_empty();
         let status = match (remote, data["id"].as_str().unwrap()) {
             (true, "machines.connecting") => "Connecting…",
-            (true, "machines.offline") => "Connection timed out",
+            (true, "machines.offline" | "upgrades.consent" | "upgrades.recover" | "upgrades.interrupted") => "Connection timed out",
             (true, _) => "Connected",
             _ => "",
         };
@@ -15,7 +15,6 @@ impl Machine {
         self.offline.set(offline);
         if status == "Connection timed out" { self.last_error.replace(status.into()); }
         self.home.replace("/home/demo".into());
-        self.set_status(status, if offline { "offline" } else { "connected" });
         self.capabilities.replace(
             ["move_tab", "worktree_regroup", "worktree_branches", "coordination_v1"]
                 .map(String::from)
@@ -25,5 +24,12 @@ impl Machine {
             "state": if data["id"] == "machines.server-takeover" { "takeover_required" } else { "connected" },
             "compatible": true, "terminals": 2, "update_available": true, "can_takeover": data["id"] == "machines.server-takeover"
         }));
+        if remote {
+            self.set_status(status, if offline { "offline" } else { "connected" });
+        } else if data["id"] == "machines.server-takeover" {
+            self.show_server_status();
+        } else {
+            self.set_status("", "connected");
+        }
     }
 }

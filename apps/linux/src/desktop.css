@@ -6,8 +6,9 @@ tooltip { opacity: 0; }
 .jam-pane { border-radius: 10px; border: 1px solid @jam_border; background: @jam_surface; box-shadow: 0 4px 10px alpha(black, .07); }
 .jam-pane.selected { border-color: @jam_focused_border; }
 .jam-stopped-icon { min-width: 28px; min-height: 28px; border: 2px solid currentColor; border-radius: 50%; }
-.jam-stopped-title { font-size: 17px; font-weight: bold; }
-.jam-stopped-controls button { min-height: 24px; padding: 0 10px; font-size: 13px; font-weight: 500; }
+.jam-stopped-title { font-size: 16px; font-weight: 600; opacity: .76; }
+.jam-stopped-icon { opacity: .45; }
+.jam-stopped-controls button { min-height: 28px; padding: 0 14px; font-size: 13px; font-weight: 500; }
 .jam-stopped-controls button:not(:disabled) { color: @jam_accent; }
 .jam-pane-header { min-height: 32px; background-color: mix(@jam_bg, @jam_accent, .09); border-bottom: 1px solid alpha(currentColor, .07); font: 11px monospace; }
 .jam-desktop.warm .jam-pane-header { background-color: mix(@jam_bg, @window_fg_color, .035); }
@@ -16,6 +17,7 @@ tooltip { opacity: 0; }
 .jam-pane-header button.jam-preview-close { min-width: 22px; min-height: 26px; }
 .jam-pane-header button.jam-pane-close image,
 .jam-pane-header button.jam-preview-close image { -gtk-icon-size: 16px; }
+.jam-pane-header menubutton.jam-preview-zoom > button,
 .jam-pane-header button.jam-preview-zoom {
   min-width: 31px; min-height: 18px; padding: 1px 5px; border-radius: 4px;
   font: 500 12px sans-serif; font-variant-numeric: tabular-nums;
@@ -24,7 +26,13 @@ tooltip { opacity: 0; }
 paned.jam-split > separator { background: transparent; box-shadow: none; }
 paned.jam-split.horizontal > separator { min-width: 4px; }
 paned.jam-split.vertical > separator { min-height: 4px; }
-.jam-review-link, .jam-git-count { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.jam-desktop .jam-git-count.success { color: #116834; }
+.jam-desktop .jam-git-count.error { color: #ac291d; }
+.jam-desktop button.jam-review-link { color: #1452aa; }
+.jam-desktop.dark .jam-git-count.success { color: #87efa6; }
+.jam-desktop.dark .jam-git-count.error { color: #ff958c; }
+.jam-desktop.dark button.jam-review-link { color: #9dcaff; }
+.jam-review-link, .jam-git-count { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 button.jam-changes { min-height: 16px; min-width: 32px; padding: 0 3px; border-radius: 4px; }
 .jam-pane-header.jam-changes-header { min-height: 40px; padding-left: 12px; font: 13px sans-serif; }
 .jam-changes-header .jam-changes-workspace { font-weight: 600; font-size: 14px; }
@@ -105,14 +113,18 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop popover.jam-usage-popover > arrow { background: transparent; border-color: transparent; }
 .jam-desktop dialog bottom-sheet > sheet { border-radius: 24px 24px 0 0; }
 
-.jam-dialog-background { transition: filter 340ms ease-in-out; }
-.jam-dialog-background.obscured { filter: blur(2px); }
-.jam-desktop dialog dimming, .jam-debug-shade { background: alpha(black, .46); }
+/* Use the menu's finished edge color even over a dimmed workspace. */
+@define-color jam_menu_bg mix(@jam_bg, @window_fg_color, .075);
+@define-color jam_popup_edge mix(@jam_menu_bg, @window_fg_color, .24);
+
+.jam-desktop dialog dimming, .jam-debug-shade { background: alpha(black, .38); }
 .jam-desktop dialog floating-sheet > sheet,
 .jam-desktop dialog bottom-sheet > sheet,
 .jam-debug-sheet.modal {
   background-color: @jam_bg;
-  box-shadow: 0 0 0 1px alpha(@window_fg_color, .20), 0 12px 32px alpha(black, .42);
+  outline: 1px solid @jam_popup_edge;
+  outline-offset: 0;
+  box-shadow: 0 12px 32px alpha(black, .42);
 }
 .jam-desktop.dark dialog sheet,
 .jam-desktop.dark dialog toolbarview,
@@ -120,7 +132,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop.dark .jam-debug-sheet.modal {
   background-color: mix(@jam_bg, black, .15);
 }
-.jam-desktop dialog floating-sheet > sheet { border-radius: 18px; outline: none; }
+.jam-desktop dialog floating-sheet > sheet { border-radius: 18px; }
 .jam-desktop dialog.jam-expanded-preview floating-sheet > sheet { border-radius: 14px; }
 .jam-desktop dialog.jam-expanded-preview bottom-sheet > sheet { border-radius: 14px 14px 0 0; }
 
@@ -151,13 +163,106 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-debug-sheet.modal:not(.open) { animation: jam-debug-leave 340ms ease-in-out forwards; }
 
 .jam-desktop .navigation-sidebar > row:selected,
-.jam-desktop list > row:selected,
-.jam-desktop button.suggested-action {
+.jam-desktop list > row:selected {
   color: white;
   background-color: @jam_selection;
 }
 /* Keep keyboard traversal and text carets without GTK's focus rectangles. */
-.jam-desktop :focus-visible, .jam-desktop :focus-within { outline: none; }
+.jam-desktop :focus-visible:not(sheet):not(.jam-debug-sheet),
+.jam-desktop :focus-within:not(sheet):not(.jam-debug-sheet) { outline: none; }
+/* Sheet hierarchy follows the Mac forms. Keep the primary text legible and
+ * put the machine, path, count and other secondary details one level below it. */
+.jam-form, .jam-confirmation-content, .jam-settings, .jam-palette-body { font-size: 13px; }
+.jam-form .heading { font-size: 13px; font-weight: 700; }
+.jam-form .jam-server-name { font-size: 15px; font-weight: 600; }
+.jam-form .caption, .jam-confirmation-content .caption,
+.jam-settings .caption { font-size: 11px; }
+.jam-form .jam-prompt { font-size: 12px; }
+.jam-form .caption image { -gtk-icon-size: 14px; }
+.jam-desktop .jam-form .jam-dialog-actions > button.text-button { font-size: 13px; }
+.jam-form .dim-label, .jam-confirmation-content .dim-label { opacity: .63; }
+.jam-confirmation-title { font-size: 15px; font-weight: 650; }
+.jam-upgrade-sheet .jam-confirmation-title { font-size: 14px; font-weight: 600; }
+.jam-form separator, .jam-upgrade-sheet separator { background: alpha(@window_fg_color, .11); }
+.jam-desktop .jam-form entry, .jam-form .jam-branch-field {
+  min-height: 22px; padding: 0 6px; border-radius: 5px;
+  background: @jam_surface; border: 1px solid @jam_border;
+}
+.jam-desktop .jam-form entry:focus-within,
+.jam-form .jam-branch-field:focus-within { border-color: @jam_accent; }
+.jam-form .jam-branch-field { padding: 0; }
+.jam-desktop .jam-form .jam-branch-field entry { border: none; background: transparent; }
+.jam-form .jam-branch-field menubutton > button,
+.jam-form .jam-folder-navigation button,
+.jam-form .jam-worktree-modes button {
+  min-height: 22px; min-width: 22px; padding: 0 9px; font-weight: 500;
+}
+.jam-form .jam-folder-navigation button image { -gtk-icon-size: 13px; }
+.jam-desktop .jam-palette-body entry {
+  min-height: 22px; padding: 0 6px; border-radius: 5px; border: 1px solid @jam_border;
+}
+.jam-palette-body .caption { font-size: 11px; }
+.jam-palette-body list > row { min-height: 34px; padding: 0; }
+.jam-form .jam-folder-navigation button,
+.jam-desktop .jam-form button.text-button:not(.suggested-action):not(.destructive-action):not(.toggle),
+.jam-desktop .jam-settings .jam-dialog-actions button.text-button:not(.suggested-action),
+.jam-desktop .jam-upgrade-sheet button.text-button:not(.suggested-action) {
+  color: @jam_accent; background: alpha(@jam_accent, .065);
+}
+.jam-desktop .jam-form button.text-button:active:not(.suggested-action):not(.destructive-action):not(.toggle) {
+  background: alpha(@jam_accent, .15);
+}
+/* JamActionStyle uses the same contrast adjustment as raised tabs. The red
+ * matches the enabled Mac restart/close buttons. Dim the whole button once. */
+.jam-desktop button.suggested-action,
+.jam-desktop button.destructive-action {
+  color: white; background: @jam_action; box-shadow: none;
+  filter: none; /* Replace libadwaita's additional disabled opacity filter. */
+  transition: opacity 100ms ease;
+}
+/* Settings Save and New Worktree Create use the selection tint on both desktops. */
+.jam-desktop button.jam-selection-action { background: @jam_selection; }
+.jam-desktop button.destructive-action { background: #c64541; }
+.jam-desktop button.suggested-action:active,
+.jam-desktop button.destructive-action:active {
+  opacity: .75; transition-duration: 40ms;
+}
+.jam-desktop button.suggested-action:disabled,
+.jam-desktop button.destructive-action:disabled { opacity: .5; }
+/* A form awaiting input uses a neutral default button. */
+.jam-desktop .jam-form button.suggested-action:disabled {
+  background: alpha(@window_fg_color, .09); color: alpha(@window_fg_color, .65);
+}
+.jam-desktop .jam-confirmation-content:not(.jam-upgrade-sheet) .jam-dialog-actions > button:not(.destructive-action) {
+  color: @jam_bg; background: alpha(@window_fg_color, .75);
+}
+.jam-desktop .jam-confirmation-content:not(.jam-upgrade-sheet) .jam-dialog-actions > button:active:not(.destructive-action) {
+  opacity: .75;
+}
+.jam-form .jam-dialog-actions checkbutton { padding: 0; }
+.jam-form .jam-dialog-actions check {
+  min-width: 14px; min-height: 14px; padding: 0; border-radius: 4px;
+}
+.jam-form .jam-dialog-actions check:not(:checked) {
+  background: alpha(@window_fg_color, .14); box-shadow: none;
+}
+.jam-desktop .jam-folders {
+  border-radius: 7px; border: 1px solid @jam_border; box-shadow: none; padding: 4px;
+}
+.jam-desktop .jam-folders row, .jam-desktop .jam-folders row > box.header {
+  min-height: 33px; border: none; padding: 0; border-radius: 5px;
+}
+.jam-desktop .jam-folders row image { -gtk-icon-size: 14px; }
+.jam-desktop .jam-folders row image:not(.dim-label) { color: @jam_accent; }
+.jam-desktop list.jam-checkouts { background: transparent; }
+.jam-desktop list.jam-checkouts > row { border-radius: 7px; border: 0; }
+.jam-form .jam-checkouts row > box.header { min-height: 50px; }
+.jam-form .jam-checkouts row:disabled image { opacity: .48; }
+.jam-form .jam-checkouts .subtitle { font-size: 11px; }
+.jam-branch-field menubutton > button { background: transparent; box-shadow: none; }
+.jam-destinations { background: transparent; }
+.jam-desktop list.jam-destinations > row:selected { border-radius: 8px; background-color: alpha(@jam_accent, .20); color: @window_fg_color; }
+.jam-destinations row:not(:selected) .jam-destination-check { opacity: 0; }
 .jam-worktree-modes { background: @jam_surface; border: 1px solid @jam_border; border-radius: 8px; }
 .jam-worktree-modes > button { border-radius: 0; background: transparent; }
 .jam-worktree-modes > button + button { border-left: 1px solid @jam_border; }
@@ -183,6 +288,8 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-usage-meter trough, .jam-usage-meter progress { min-height: 4px; border-radius: 99px; border: 0; }
 .jam-usage-meter.detailed trough, .jam-usage-meter.detailed progress { min-height: 8px; }
 .jam-usage-meter trough { background: alpha(@jam_accent, .22); }
+.jam-desktop.warm .jam-usage-meter trough { background: alpha(@window_fg_color, .16); }
+.jam-desktop:not(.dark) .jam-machine-row .caption { color: alpha(@window_fg_color, .70); }
 .jam-usage-meter progress { background: #252830; }
 .jam-desktop.dark .jam-usage-meter progress { background: #fff; }
 .jam-usage-meter .warning progress { background: #866810; }
@@ -235,7 +342,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .30), inset 0 0 0 40px alpha(@window_fg_color, .055);
 }
 .jam-tab-backdrop { background: @jam_bg; border-radius: 999px; }
-.jam-grabbed-tab { border-radius: 999px; }
+.jam-grabbed-tab { border-radius: 999px; outline: 1px solid alpha(@window_fg_color, .55); outline-offset: -1px; }
 /* Reserve the last pixel inside the row for a gap between adjacent highlights. */
 .jam-workspace-content { min-height: 22px; padding: 7px 8px 6px; margin-bottom: 1px; border-radius: 7px; }
 .jam-group-start .jam-workspace-band { border-top-left-radius: 7px; border-top-right-radius: 7px; }
@@ -281,7 +388,7 @@ button.jam-preview-chip:hover {
 }
 /* Blur the painted track once. GTK box shadows can leave a seam at the rounded ends. */
 .jam-progress-summary:hover .jam-progress-track {
-  filter: drop-shadow(0 0 2px alpha(@window_fg_color, .10));
+  filter: drop-shadow(0 0 2px alpha(@window_fg_color, .20));
 }
 .jam-progress-track trough { min-width: 0; }
 .jam-progress-track trough { background: alpha(currentColor,.20); }
@@ -299,7 +406,7 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   border: 1px solid alpha(currentColor, .12);
   box-shadow: 0 4px 12px alpha(black, .18);
 }
-.jam-status-card { background-color: @jam_surface; padding: 14px; border-radius: 12px; }
+.jam-status-card { background-color: @jam_menu_bg; padding: 12px; border-radius: 12px; border-color: @jam_popup_edge; }
 .jam-status-card button { min-height: 26px; padding: 0 10px; }
 .jam-status-card button.jam-status-close { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-status-close image { -gtk-icon-size: 16px; }
@@ -307,12 +414,12 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-copy-toast image { -gtk-icon-size: 14px; }
 
 .jam-find-bar {
-  padding: 5px 8px; border: 1px solid @jam_border; border-radius: 10px;
+  padding: 3px 7px; border: 1px solid @jam_border; border-radius: 10px;
   background-color: @jam_bg; box-shadow: 0 4px 12px alpha(black, .24);
 }
 .jam-find-bar button { min-width: 24px; min-height: 24px; padding: 0; }
-.jam-terminal-find { padding: 3px 8px; }
-.jam-terminal-find entry { min-height: 24px; padding-top: 0; padding-bottom: 0; }
+.jam-desktop .jam-find-bar entry { min-height: 24px; padding: 1px 3px; background: transparent; }
+.jam-desktop textview.jam-source { font-size: 13px; }
 
 .jam-settings-nav, .jam-desktop .jam-settings .boxed-list {
   border-radius: 10px; background-color: mix(@jam_bg, @window_fg_color, .045);
@@ -339,11 +446,11 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-settings row button { min-height: 24px; padding: 2px 8px; }
 .jam-settings row entry { min-height: 24px; padding: 1px 5px; }
 .jam-settings .boxed-list > row.jam-settings-picker > box.header { min-height: 48px; }
-.jam-settings .jam-segments {
+.jam-desktop .jam-segments {
   background: alpha(@window_fg_color, .09);
   border-radius: 7px;
 }
-.jam-settings .jam-segments > button {
+.jam-desktop .jam-segments > button {
   background: transparent;
   border-radius: 7px;
   min-height: 22px;
@@ -352,33 +459,33 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   font-weight: 400;
   box-shadow: none;
 }
-.jam-settings .jam-segments > button:not(:checked) + button:not(:checked) {
+.jam-desktop .jam-segments > button:not(:checked) + button:not(:checked) {
   background-image: linear-gradient(@jam_border, @jam_border);
   background-repeat: no-repeat;
   background-size: 1px 55%;
   background-position: left center;
 }
-.jam-settings .jam-segments > button:hover { background-color: alpha(@window_fg_color, .06); }
-.jam-settings .jam-segments > button:checked { background: @jam_selection; color: white; }
+.jam-desktop .jam-segments > button:hover { background-color: alpha(@window_fg_color, .06); }
+.jam-desktop .jam-segments > button:checked { background: @jam_selection; color: white; }
 
-.jam-settings spinbutton.jam-limit {
+.jam-desktop spinbutton.jam-limit {
   background: transparent; min-height: 26px; padding: 0; font-variant-numeric: tabular-nums;
 }
-.jam-settings spinbutton.jam-limit > text { min-width: 24px; padding: 0 8px 0 3px; }
-.jam-settings spinbutton.jam-limit > button {
+.jam-desktop spinbutton.jam-limit > text { min-width: 24px; padding: 0 8px 0 3px; }
+.jam-desktop spinbutton.jam-limit > button {
   border: 0; padding: 0; min-height: 13px; min-width: 22px;
   background: alpha(currentColor, .08); box-shadow: none;
 }
-.jam-settings spinbutton.jam-limit > button:hover { background: alpha(currentColor, .16); }
-.jam-settings spinbutton.jam-limit > button:active { background: alpha(currentColor, .24); }
-.jam-settings spinbutton.jam-limit > button > image { -gtk-icon-size: 12px; }
+.jam-desktop spinbutton.jam-limit > button:hover { background: alpha(currentColor, .16); }
+.jam-desktop spinbutton.jam-limit > button:active { background: alpha(currentColor, .24); }
+.jam-desktop spinbutton.jam-limit > button > image { -gtk-icon-size: 12px; }
 /* Share one column between the top- and bottom-aligned native step buttons. */
-.jam-settings spinbutton.jam-limit > button.down { border-radius: 0 0 5px 5px; }
-.jam-settings spinbutton.jam-limit > button.up { border-radius: 5px 5px 0 0; }
-.jam-settings spinbutton.jam-limit > button.down:dir(ltr),
-.jam-settings spinbutton.jam-limit > button.up:dir(rtl) { margin-right: -11px; }
-.jam-settings spinbutton.jam-limit > button.up:dir(ltr),
-.jam-settings spinbutton.jam-limit > button.down:dir(rtl) { margin-left: -11px; }
+.jam-desktop spinbutton.jam-limit > button.down { border-radius: 0 0 5px 5px; }
+.jam-desktop spinbutton.jam-limit > button.up { border-radius: 5px 5px 0 0; }
+.jam-desktop spinbutton.jam-limit > button.down:dir(ltr),
+.jam-desktop spinbutton.jam-limit > button.up:dir(rtl) { margin-right: -11px; }
+.jam-desktop spinbutton.jam-limit > button.up:dir(ltr),
+.jam-desktop spinbutton.jam-limit > button.down:dir(rtl) { margin-left: -11px; }
 
 .jam-settings .jam-model-row { min-height: 49px; padding: 0 14px; }
 .jam-settings .jam-model-row entry { font-family: monospace; font-size: .96em; min-height: 20px; }
@@ -424,18 +531,31 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-desktop .jam-pane-header button.flat { color: alpha(@window_fg_color, .66); }
 .jam-usage-meter.detailed .jam-percentage { font-weight: 600; }
 .jam-desktop .jam-video { background: black; }
+.jam-transport { background: #19191b; border-radius: 14px; color: white; padding: 0 3px; }
+.jam-transport button { min-width: 22px; min-height: 26px; padding: 0 1px; color: white; }
+.jam-transport button image { -gtk-icon-size: 13px; }
+.jam-transport label { font-size: 11px; font-variant-numeric: tabular-nums; }
+.jam-transport mediacontrols { background: transparent; }
+.jam-playback-speed > button {
+  min-width: 34px; min-height: 28px; padding: 0 2px; margin-right: 2px;
+  background: transparent; box-shadow: none; color: white;
+  font: 600 12px sans-serif; font-variant-numeric: tabular-nums;
+}
+.jam-playback-speed > button label { transition: opacity 100ms ease-out; }
+.jam-playback-speed > button:active label { opacity: .6; transition-duration: 40ms; }
 .jam-preview-modes { background: alpha(@window_fg_color, .08); border-radius: 5px; }
 .jam-preview-modes button {
   min-width: 62px; min-height: 20px; padding: 0 6px; border-radius: 5px;
   font: 500 11px sans-serif; background: transparent; box-shadow: none;
 }
+.jam-preview-modes.jam-html-modes button { min-width: 24px; padding: 0 5px; }
 .jam-preview-modes button:hover { background: alpha(@window_fg_color, .06); }
 .jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }
 
 .jam-desktop button.jam-upgrade-chip {
-  min-height: 26px; padding: 0 12px; border: none; border-radius: 999px;
+  min-height: 21px; padding: 0 10px; border: none; border-radius: 999px;
   background: #1c71d8; color: white; box-shadow: none;
-  font-size: 13px; font-weight: 600; transition: opacity 100ms ease-out;
+  font-size: 11px; font-weight: 600; transition: opacity 100ms ease-out;
 }
 .jam-desktop button.jam-upgrade-chip:active { opacity: .72; transition-duration: 40ms; }
 
@@ -443,22 +563,96 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   /* The menu's inner box already supplies the 6px gutter. */
   padding: 0;
   border-radius: 9px;
-  background-color: mix(@jam_bg, @window_fg_color, .075);
-  border: 1px solid alpha(@window_fg_color, .24);
+  background-color: @jam_menu_bg;
+  border: 1px solid @jam_popup_edge;
   box-shadow: 0 6px 20px alpha(black, .32);
 }
 .jam-desktop popover.menu modelbutton { min-height: 28px; padding: 3px 18px; border-radius: 5px; }
 .jam-desktop popover.menu modelbutton radio:not(:checked) { opacity: 0; }
-.jam-desktop popover.menu modelbutton radio:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
+.jam-desktop popover.menu modelbutton radio:checked { box-shadow: none; background: transparent; border: 0; color: @window_fg_color; -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); }
 
 .jam-debug-panel {
-  background: @jam_surface;
-  border: 1px solid @jam_border;
+  background: @jam_bg;
+  border: 1px solid alpha(@window_fg_color, .14);
   border-radius: 16px;
-  padding: 12px;
-  box-shadow: 0 8px 26px alpha(black, .32);
+  padding: 11px;
+  box-shadow: 0 6px 24px alpha(black, .28);
+  font-size: 13px;
 }
-.jam-debug-panel stackswitcher button { padding: 4px 8px; min-width: 0; }
+.jam-debug-panel > box button.flat {
+  min-height: 28px; min-width: 16px; padding: 0 4px; background: transparent;
+  font-weight: normal;
+}
+.jam-debug-panel > box button.flat.text-button:active { opacity: .6; }
+.jam-debug-panel > box button.flat image { -gtk-icon-size: 12px; }
+.jam-debug-panel stackswitcher.jam-segments > button {
+  min-width: 0; min-height: 24px; padding: 0 5px;
+  border: 0; border-radius: 5px; font-size: 12px; font-weight: 500;
+}
+.jam-debug-controls > button,
+.jam-debug-panel dropdown > button {
+  background: alpha(@jam_accent, .06); color: @jam_accent;
+  font-weight: normal; border-radius: 6px; box-shadow: none;
+  padding: 0 10px; min-height: 30px;
+}
+.jam-debug-controls > button:hover,
+.jam-debug-panel dropdown > button:hover { background: alpha(@jam_accent, .12); }
+.jam-debug-controls > button:active,
+.jam-debug-panel dropdown > button:checked { background: alpha(@jam_accent, .18); }
+.jam-debug-panel .jam-stage-check { -gtk-icon-size: 14px; }
+.jam-debug-panel dropdown > button {
+  font-size: 11px; min-height: 20px; border-radius: 5px; padding: 0 8px 0 10px;
+}
+.jam-debug-panel dropdown > button arrow {
+  min-width: 12px; min-height: 12px; -gtk-icon-size: 12px;
+  -gtk-icon-source: -gtk-icontheme("jam-picker-symbolic");
+}
+.jam-debug-panel dropdown popover > contents {
+  background: @jam_menu_bg; border: 1px solid @jam_popup_edge; border-radius: 9px; padding: 5px;
+}
+.jam-debug-panel dropdown listview { background: transparent; }
+.jam-debug-panel dropdown listview row {
+  min-height: 26px; padding: 0 8px; border-radius: 5px;
+}
+.jam-debug-panel dropdown listview row:hover { background: @jam_selection; color: white; }
+.jam-debug-panel switch {
+  min-width: 40px; min-height: 16px; padding: 2px; margin: 0;
+  background: alpha(@window_fg_color, .10); border: none;
+}
+.jam-debug-panel switch:checked { background: @jam_accent; }
+.jam-debug-panel switch slider {
+  min-width: 26px; min-height: 16px; margin: 0 -6px 0 0; border-radius: 9px; background: white; box-shadow: 0 1px 2px alpha(black, .16);
+}
+.jam-debug-panel switch:checked slider { margin: 0 0 0 -6px; }
+.jam-debug-panel spinbutton.jam-limit > text {
+  background: @jam_surface; border: 1px solid alpha(@window_fg_color, .06);
+  border-radius: 5px; padding: 0 6px; min-width: 74px; margin-right: 6px;
+}
+.jam-debug-panel scale { padding: 0; min-height: 24px; }
+.jam-debug-panel scale value {
+  min-width: 32px; margin-left: 8px; opacity: 1; color: @window_fg_color; font-variant-numeric: tabular-nums;
+}
+.jam-debug-panel scale trough,
+.jam-debug-panel scale highlight { min-height: 4px; border-radius: 4px; }
+.jam-debug-panel scale highlight { background: @jam_accent; }
+.jam-debug-panel scale slider {
+  background: white; min-width: 10px; min-height: 18px; margin: -7px -5px;
+  border-radius: 6px; box-shadow: 0 1px 3px alpha(black, .25);
+}
+.jam-debug-panel entry.search {
+  min-height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid @jam_border;
+  background: @jam_surface;
+}
+.jam-debug-panel entry.search image { -gtk-icon-size: 13px; }
+.jam-debug-panel scrollbar.vertical,
+.jam-debug-panel scrollbar.vertical range,
+.jam-debug-panel scrollbar.vertical trough,
+.jam-debug-panel scrollbar.vertical slider {
+  min-width: 4px; background: transparent; border: none; margin: 0; padding: 0;
+}
+.jam-debug-panel scrollbar.vertical slider {
+  min-height: 20px; background: alpha(@window_fg_color, .34);
+}
 .jam-sample-terminal { padding: 14px; }
 
 .jam-debug-shade { padding: 12px; }

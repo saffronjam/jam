@@ -84,7 +84,8 @@ class Resources {
   }
 }
 
-async function renderPdf(size, chunkSize) {
+async function renderPdf(size, chunkSize, horizontalPadding) {
+  if (horizontalPadding != null) $("pages").style.paddingInline = horizontalPadding + "px";
   try {
     const { PDFDataRangeTransport, GlobalWorkerOptions, getDocument } = pdfjsLib;
     const url = URL.createObjectURL(new Blob([window.pdfWorkerSource], {type: "text/javascript"}));
@@ -260,14 +261,15 @@ function renderText(sheet) {
 function layout(changedView = false) {
   if (!main.clientWidth) return;
   const {zoom} = view;
-  const width = Math.max(1, Math.min(16384, Math.round(zoom ? normalWidth * zoom : main.clientWidth - 24)));
+  const inset = parseFloat(getComputedStyle($("pages")).paddingLeft) * 2;
+  const width = Math.max(1, Math.min(16384, Math.round(zoom ? normalWidth * zoom : main.clientWidth - inset)));
   $("fit").setAttribute("aria-pressed", String(!zoom));
   if (!changedView && width === pageWidth && $("pages").style.width) return;
   const sheet = $("pages").children[current - 1];
   const fraction = Math.max(0, (main.scrollTop + 12 - sheet.offsetTop) / sheet.offsetHeight);
   const center = changedView ? 0.5 : (main.scrollLeft + main.clientWidth / 2) / pageWidth;
   pageWidth = width;
-  $("pages").style.width = (width + 24) + "px";
+  $("pages").style.width = (width + inset) + "px";
   position(sheet.offsetTop + fraction * sheet.offsetHeight - 12);
   main.scrollLeft = center * width - main.clientWidth / 2;
   $("scale").textContent = Math.round(100 * width / normalWidth) + "%";

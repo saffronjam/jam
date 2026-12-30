@@ -24,6 +24,7 @@ struct Form {
     status: gtk::Label,
     choices: gtk::Box,
     next: gtk::Button,
+    cancel: gtk::Widget,
     generation: Cell<u64>,
     snapshot: RefCell<Value>,
     id: String,
@@ -43,11 +44,11 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
     let endpoint = machine.map(|m| m.endpoint.as_str());
     let saved = endpoint.is_some();
     let (dialog, body, next, footer) = creation::form_with_footer(
-        if saved {
+        crate::sheet::Sheet::new(if saved {
             "Server Details"
         } else {
             "Add Machine"
-        },
+        }),
         "Cancel",
         "Continue",
     );
@@ -72,18 +73,23 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
             }
         }
     }
-    if let Some(cancel) = footer.first_child() {
-        dialog
-            .bind_property("can-close", &cancel, "sensitive")
-            .sync_create()
-            .build();
-    }
+    let cancel = footer
+        .first_child()
+        .expect("machine form has a cancel button");
+    dialog
+        .bind_property("can-close", &cancel, "sensitive")
+        .sync_create()
+        .build();
     body.append(&name);
     body.append(&address);
     let facts = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    let status = label("");
+    let status = crate::sheet::status();
     let choices = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     choices.set_halign(gtk::Align::End);
+    name.bind_property("visible", &facts, "visible")
+        .invert_boolean()
+        .sync_create()
+        .build();
     body.append(&facts);
     body.append(&status);
     footer.append(&choices);
@@ -97,6 +103,7 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
         status,
         choices,
         next: next.clone(),
+        cancel,
         generation: Cell::new(0),
         snapshot: Default::default(),
         id,
@@ -152,6 +159,8 @@ impl Form {
         );
     }
     fn clear(&self) {
+        self.cancel.remove_css_class("suggested-action");
+        self.dialog.set_default_widget(None::<&gtk::Widget>);
         for container in [&self.facts, &self.choices] {
             while let Some(child) = container.first_child() {
                 container.remove(&child);
@@ -162,6 +171,7 @@ impl Form {
         self.generation.set(self.generation.get().wrapping_add(1));
         self.clear();
         self.dialog.set_title("Add Machine");
+        self.dialog.set_content_width(440);
         self.snapshot.take();
         self.status.set_text("");
         self.name.set_visible(true);
@@ -316,10 +326,11 @@ impl Form {
             host["distro"].as_str().unwrap_or_default(),
         ));
         icon.set_pixel_size(42);
+        icon.set_opacity(0.85);
         heading.append(&icon);
         let identity = gtk::Box::new(gtk::Orientation::Vertical, 2);
         let name = label(self.name.text().trim());
-        name.add_css_class("title-3");
+        name.add_css_class("jam-server-name");
         identity.append(&name);
         let destination = label(self.address.text().trim());
         destination.add_css_class("dim-label");
@@ -335,7 +346,7 @@ impl Form {
         let mut facts = vec![(
             "System",
             format!(
-                "{} · {}",
+                "{} ({})",
                 host["system"].as_str().unwrap_or("Unknown"),
                 host["arch"].as_str().unwrap_or("Unknown")
             ),
@@ -356,26 +367,26 @@ impl Form {
             }
             release.to_owned()
         };
-        let server = if host["running"] == true {
-            format!(
-                "{} · Running",
-                version(installed, host["info"]["build"].as_str())
-            )
+        let running = host["running"] == true;
+        let server = if running {
+            "Running"
         } else if host["installed"] == true {
-            let build = &host["installed_info"];
-            format!(
-                "{} · Stopped",
-                version(
-                    installed,
-                    build["server_build"].as_str().or(build["build"].as_str())
-                )
-            )
+            "Stopped"
         } else if host["installed"] == false && host["running"] == false {
-            "Not installed".into()
+            "Not installed"
         } else {
-            "Unknown".into()
+            "Unknown"
         };
-        facts.push(("Jam server", server));
+        facts.push(("Jam server", server.into()));
+        if running || host["installed"] == true {
+            let build = &host["installed_info"];
+            let id = if running {
+                host["info"]["build"].as_str()
+            } else {
+                build["server_build"].as_str().or(build["build"].as_str())
+            };
+            facts.push(("Version", version(installed, id)));
+        }
         if let Some(client) = host["client_version"].as_str() {
             facts.push(("Your client", client.to_owned()));
         }
@@ -394,15 +405,13 @@ impl Form {
         {
             facts.push(("Replacing", path.into()));
         }
-        if let (Some(w), Some(t)) = (host["workspaces"].as_u64(), host["terminals"].as_u64()) {
-            facts.push((
-                "Sessions",
-                format!(
-                    "{w} workspace{} · {t} running terminal{}",
-                    if w == 1 { "" } else { "s" },
-                    if t == 1 { "" } else { "s" }
-                ),
-            ));
+        for (label, key) in [
+            ("Workspaces", "workspaces"),
+            ("Running terminals", "terminals"),
+        ] {
+            if let Some(count) = host[key].as_u64() {
+                facts.push((label, count.to_string()));
+            }
         }
         let grid = gtk::Grid::builder()
             .column_spacing(18)
@@ -416,6 +425,19 @@ impl Form {
         }
         self.facts.append(&grid);
         let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
+        // As on Mac, make Cancel the default when the first option interrupts sessions.
+        if choices.first().is_some_and(|c| interrupts(c)) {
+            self.cancel.add_css_class("suggested-action");
+            self.dialog.set_default_widget(Some(&self.cancel));
+        }
+        if choices.iter().any(|c| interrupts(c))
+            && let Some(n) = host["terminals"].as_u64().filter(|n| *n > 0)
+        {
+            self.facts.append(&label(&format!(
+                "Restarting ends {n} running terminal{}.",
+                if n == 1 { "" } else { "s" }
+            )));
+        }
         if let Some(problem) = host["problem"].as_str() {
             self.status.set_text(problem);
         }

@@ -37,7 +37,16 @@ impl Surface {
             .is_some_and(|w| w == self.view || w.is_ancestor(&self.view))
     }
 
-    pub fn find_key(&self, key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
+    fn dismiss_find(&self) {
+        self.find.close(self);
+        // Keep Ctrl+F on this preview after hiding its entry. A container's
+        // grab_focus can delegate to the disappearing search controls.
+        if let Some(root) = self.view.root() {
+            root.set_focus(Some(&self.view));
+        }
+    }
+
+    pub fn find_key(self: &Rc<Self>, key: gtk::gdk::Key, state: gtk::gdk::ModifierType) -> bool {
         let mods = state & gtk::accelerator_get_default_mod_mask();
         let open = key == gtk::gdk::Key::f && mods == gtk::gdk::ModifierType::CONTROL_MASK;
         if !open && !(key == gtk::gdk::Key::Escape && mods.is_empty()) {
@@ -47,8 +56,7 @@ impl Surface {
             return false;
         }
         if self.find.panel.reveals_child() {
-            self.find.close(self);
-            self.view.grab_focus();
+            self.dismiss_find();
         } else {
             if !open
                 || (!self.web.borrow().iter().any(|d| d.view.is_mapped())
@@ -59,6 +67,9 @@ impl Surface {
             self.find.panel.set_reveal_child(true);
             self.find.entry.grab_focus();
             self.find.entry.select_region(0, -1);
+            if !self.find.entry.text().is_empty() {
+                self.find.run(self, 0);
+            }
         }
         true
     }
@@ -70,13 +81,14 @@ impl Bar {
             .placeholder_text("Find in preview…")
             .hexpand(true)
             .width_chars(3)
-            .max_width_chars(21)
+            .max_width_chars(17)
             .max_length(1024)
             .build();
         entry.update_property(&[gtk::accessible::Property::Label("Find in preview")]);
         let status = gtk::Label::new(None);
         status.add_css_class("dim-label");
         status.add_css_class("caption");
+        status.set_width_chars(7);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         row.add_css_class("jam-find-bar");
@@ -117,8 +129,7 @@ impl Bar {
                 d,
                 move |_| {
                     if step == 0 {
-                        d.find.close(&d);
-                        d.view.grab_focus();
+                        d.dismiss_find();
                     } else {
                         d.find.run(&d, step);
                     }
@@ -160,7 +171,6 @@ impl Bar {
         }
         self.panel.set_reveal_child(false);
         self.cancel.borrow().store(true, Ordering::Relaxed);
-        self.entry.set_text("");
         self.status.set_text("");
         for doc in d.web.borrow().iter() {
             doc.find("", 0, |_| {});

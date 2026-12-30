@@ -52,7 +52,7 @@ pub(super) struct Desktop {
     pub(super) daemon: PathBuf,
     launch_directory: Option<PathBuf>,
     theme_css: gtk::CssProvider,
-    pub(super) theme_layers: RefCell<Vec<crate::motion::ThemeLayer>>,
+    pub(super) theme_layers: RefCell<Vec<crate::motion::SnapshotFade>>,
     applied_theme: Cell<Option<(crate::theme::Theme, bool)>>,
     pub(super) tints: crate::tint::Tints,
     preview: RefCell<Option<(crate::theme::Theme, String)>>,
@@ -79,7 +79,6 @@ pub(super) struct Desktop {
     pub(super) view: adw::ToolbarView,
     pub(super) pages: gtk::Stack,
     pub(super) creations: crate::creation::Creations,
-    tabs: gtk::Stack,
     strip: RefCell<crate::tabs::Strip>,
     pub(super) notifications: crate::notifications::Notifications,
     config_error: adw::Banner,
@@ -93,17 +92,6 @@ pub(super) struct Desktop {
     tab: RefCell<String>,
     focus: RefCell<HashMap<String, String>>,
     panes: RefCell<HashMap<String, TerminalPane>>,
-}
-
-fn discard_inactive_strips(stack: &gtk::Stack) {
-    let current = stack.visible_child();
-    let mut child = stack.first_child();
-    while let Some(widget) = child {
-        child = widget.next_sibling();
-        if Some(&widget) != current.as_ref() {
-            stack.remove(&widget);
-        }
-    }
 }
 
 pub(super) fn toolbar_button(icon: &str, name: &str, action: &str) -> gtk::Button {
@@ -137,24 +125,10 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let sidebar = crate::sidebar::Sidebar::new();
     let header = workspace_header(&sidebar.toggle);
     let updates = crate::updates::Updates::new();
-    header.pack_end(&updates.view);
     let view = adw::ToolbarView::new();
     window.add_css_class("jam-desktop");
     view.add_top_bar(&header);
-    let tabs = gtk::Stack::builder()
-        .hhomogeneous(true)
-        .vhomogeneous(false)
-        .transition_type(gtk::StackTransitionType::Crossfade)
-        .transition_duration(120)
-        .build();
     let strip = crate::tabs::Strip::new();
-    tabs.add_child(&strip.page);
-    tabs.connect_transition_running_notify(|stack| {
-        if !stack.is_transition_running() {
-            discard_inactive_strips(stack);
-        }
-    });
-
     let config_error = adw::Banner::new("Could not load settings");
     view.add_top_bar(&config_error);
     let sidebar_host = gtk::Overlay::new();
@@ -248,7 +222,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     });
     columns.add_controller(drag);
     sidebar.bind_toggle(&columns);
-    header.pack_start(&tabs);
+    header.pack_start(&strip.page);
     // Collapse to an overlay on small windows; keep the terminal reachable.
     let breakpoint =
         adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 620sp").unwrap());
@@ -302,7 +276,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         tab_buttons: Default::default(),
         view,
         pages,
-        tabs,
         strip: RefCell::new(strip),
         notifications,
         config_error,
@@ -336,6 +309,7 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     let settings = toolbar_button("jam-settings-symbolic", "Settings", "win.settings");
     settings.update_property(&[gtk::accessible::Property::Description("settings.open")]);
     header.pack_end(&settings);
+    header.pack_end(&desktop.updates.view);
     let focus = gio::SimpleAction::new("focus-pane", Some(glib::VariantTy::STRING));
     focus.connect_activate(glib::clone!(
         #[weak]
@@ -1173,13 +1147,14 @@ impl Desktop {
             return;
         }
         let pane = pane.to_owned();
-        let body = format!("This closes the coordinator session in “{}”.", owner.name);
+        let targets = crate::removal::target_list(&self.sidebar, [owner]);
         let owner = owner.id.clone();
         let dialog =
             crate::removal::confirmation(
                 "Close coordinator?",
-                &body,
+                "The coordinator session will stop.",
                 "Close",
+                Some(&targets),
                 None,
                 glib::clone!(
                     #[weak(rename_to=desktop)]
@@ -1352,7 +1327,7 @@ impl Desktop {
         button.set_can_target(false);
         button.set_focusable(false);
         self.pending_tab.replace(Some(button));
-        self.tabs.set_visible(true);
+        strip.page.set_visible(true);
         strip.add.set_visible(true);
     }
 
@@ -1560,28 +1535,16 @@ impl Desktop {
                     );
                 });
             } else if self.sidebar.known_endpoint(&endpoint) {
-                let message = self.sidebar.connection_message(&endpoint);
                 if self.sidebar.connected(&endpoint) {
                     self.empty_state(
                         "No workspaces",
-                        message.as_deref(),
+                        Some("Connected"),
                         "New Workspace",
                         true,
                         |d| d.command("new_workspace"),
                     );
-                } else {
-                    let name = self
-                        .sidebar
-                        .remote_name(&endpoint)
-                        .unwrap_or_else(|| endpoint.clone());
-                    let connecting = message.as_deref() == Some("Connecting…");
-                    self.empty_state(
-                        &name,
-                        message.as_deref(),
-                        if connecting { "" } else { "Reconnect" },
-                        !connecting,
-                        move |d| d.sidebar.connect_remote(&endpoint),
-                    );
+                } else if let Some(machine) = self.sidebar.machine(&endpoint) {
+                    self.view.set_content(Some(machine.unavailable()));
                 }
             } else {
                 self.empty_state("No workspace selected", None, "", false, |_| {});
@@ -1812,11 +1775,6 @@ impl Desktop {
         empty.set_halign(gtk::Align::Center);
         empty.set_valign(gtk::Align::Center);
         empty.set_widget_name(&name);
-        if message == Some("Connecting…") {
-            let spinner = gtk::Spinner::new();
-            spinner.start();
-            empty.append(&spinner);
-        }
         if !title.is_empty() {
             let label = gtk::Label::new(Some(title));
             label.add_css_class("title-2");
@@ -1880,10 +1838,9 @@ impl Desktop {
         let next_workspace = workspace.map_or("", |w| w.id.as_str());
         let same_workspace = self.strip_workspace.borrow().as_str() == next_workspace;
         if !same_workspace {
-            let strip = crate::tabs::Strip::new();
+            let mut strip = self.strip.borrow_mut();
+            strip.prepare_workspace();
             self.watch_tab_scroll(&strip.scroll);
-            self.tabs.add_child(&strip.page);
-            self.strip.replace(strip);
             buttons.clear();
         }
         let strip = self.strip.borrow();
@@ -1895,7 +1852,7 @@ impl Desktop {
             workspace.and_then(crate::coordinator::pane) == Some(self.tab.borrow().as_str());
         // Preserve the outgoing slot through the last close. A retained empty
         // tab still has a chip even though it has no toolbar plus button.
-        self.tabs.set_visible(
+        strip.page.set_visible(
             !coordinator_selected
                 && (!tabs.is_empty() || (same_workspace && row.first_child().is_some())),
         );
@@ -1978,12 +1935,6 @@ impl Desktop {
                 }
             }
         }
-        if !same_workspace {
-            self.tabs.set_visible_child(&strip.page);
-            if !self.tabs.is_transition_running() {
-                discard_inactive_strips(&self.tabs);
-            }
-        }
         let selected = self.tab.borrow();
         for ((id, name, button), tab) in buttons.iter_mut().zip(tabs) {
             self.tints.apply(button, tab.tint.as_deref());
@@ -2001,6 +1952,11 @@ impl Desktop {
                     .filter(|id| tab.root.contains(id))
                     .or_else(|| workspace.and_then(|w| w.active_pane.as_deref())),
             );
+        }
+        if !same_workspace {
+            // Map the row only once the initial activity, provider and selection
+            // are in place. Otherwise their own transitions run inside the fade.
+            strip.show_workspace();
         }
     }
 

@@ -4,17 +4,17 @@ use gtk::{glib, graphene, gsk};
 use std::{cell::Cell, rc::Rc};
 
 pub(super) const SHEET_MS: i64 = 340;
-const THEME_MS: i64 = 200;
-const TRAVEL: f64 = 48.;
+const FADE_MS: i64 = 200;
+pub(super) const SHEET_TRAVEL: f64 = 48.;
 
 /// Keep the last painted frame available even when a click invalidates layout.
-/// The workspace and Settings fade separately so the sheet is free to move.
-pub(super) struct ThemeLayer {
+/// A non-interactive snapshot covers the live UI during a crossfade.
+pub(super) struct SnapshotFade {
     frame: gtk::WidgetPaintable,
     active: glib::WeakRef<gtk::Picture>,
 }
 
-impl ThemeLayer {
+impl SnapshotFade {
     pub(super) fn new(host: &gtk::Overlay) -> Self {
         Self {
             frame: gtk::WidgetPaintable::new(Some(host)),
@@ -23,6 +23,10 @@ impl ThemeLayer {
     }
 
     pub(super) fn fade(&self) {
+        self.fade_when(0, || true);
+    }
+
+    pub(super) fn fade_when(&self, max_hold_ms: i64, ready: impl Fn() -> bool + 'static) {
         let Some(host) = self.frame.widget().and_downcast::<gtk::Overlay>() else {
             return;
         };
@@ -31,7 +35,10 @@ impl ThemeLayer {
         if let Some(old) = self.active.upgrade().filter(|old| old.parent().is_some()) {
             host.remove_overlay(&old);
         }
-        if !host.is_mapped() || !host.settings().is_gtk_enable_animations() {
+        if !host.is_mapped()
+            || (max_hold_ms == 0 && !host.settings().is_gtk_enable_animations())
+            || frame.intrinsic_width() <= 0
+        {
             return;
         }
         let layer = gtk::Picture::for_paintable(&frame);
@@ -40,8 +47,9 @@ impl ThemeLayer {
         self.active.set(Some(&layer));
         host.add_overlay(&layer);
 
-        // Start on the first frame, giving the terminal renderer that frame
-        // to present the new palette beneath the still-opaque snapshot.
+        // Let fast replacements paint their content before revealing it. A
+        // slower read still gets its normal loading and cancellation controls.
+        let deadline = glib::monotonic_time() + max_hold_ms * 1000;
         let start = std::cell::OnceCell::new();
         let size = (host.width(), host.height());
         layer.add_tick_callback(move |layer, clock| {
@@ -49,11 +57,15 @@ impl ThemeLayer {
                 return glib::ControlFlow::Break;
             };
             let time = clock.frame_time();
-            let progress = (time - start.get_or_init(|| time)) as f64 / (THEME_MS * 1000) as f64;
-            if progress >= 1.
-                || (host.width(), host.height()) != size
-                || !host.settings().is_gtk_enable_animations()
-            {
+            if (host.width(), host.height()) != size {
+                host.remove_overlay(layer);
+                return glib::ControlFlow::Break;
+            }
+            if start.get().is_none() && time < deadline && !ready() {
+                return glib::ControlFlow::Continue;
+            }
+            let progress = (time - start.get_or_init(|| time)) as f64 / (FADE_MS * 1000) as f64;
+            if progress >= 1. || !host.settings().is_gtk_enable_animations() {
                 host.remove_overlay(layer);
                 return glib::ControlFlow::Break;
             }
@@ -63,26 +75,49 @@ impl ThemeLayer {
     }
 }
 
-fn sheet_progress(t: f64) -> f64 {
+fn freeze_preview(
+    frame: gtk::Snapshot,
+    renderer: &gsk::Renderer,
+    scale: f32,
+) -> Option<gtk::Snapshot> {
+    let node = frame.to_node()?;
+    let scaled = gtk::Snapshot::new();
+    scaled.scale(scale, scale);
+    scaled.append_node(&node);
+    let scaled = scaled.to_node()?;
+    let rect = scaled.bounds().round_extents();
+    let result = gtk::Snapshot::new();
+    if rect.width().max(rect.height()) <= 8192.
+        && (1.0..=16_777_216.).contains(&(rect.width() * rect.height()))
+    {
+        let texture = renderer.render_texture(&scaled, Some(&rect));
+        result.append_texture(
+            &texture,
+            &graphene::Rect::new(
+                rect.x() / scale,
+                rect.y() / scale,
+                rect.width() / scale,
+                rect.height() / scale,
+            ),
+        );
+    } else {
+        result.append_node(&node);
+    }
+    Some(result)
+}
+
+pub(super) fn sheet_progress(t: f64) -> f64 {
     adw::Easing::EaseInOutSine.ease(t)
 }
 
 pub(super) fn install_dialog_motion(window: &adw::ApplicationWindow, overlay: &gtk::Overlay) {
-    // Only the workspace is filtered. Native sheets and the closing snapshot
-    // are separate siblings, so neither the text nor the motion layer blurs.
-    let workspace = overlay.child().expect("dialog host needs its workspace");
-    workspace.add_css_class("jam-dialog-background");
     window.connect_visible_dialog_notify(glib::clone!(
         #[weak]
         overlay,
-        #[weak]
-        workspace,
         move |window| {
             let Some(dialog) = window.visible_dialog() else {
-                workspace.remove_css_class("obscured");
                 return;
             };
-            workspace.add_css_class("obscured");
             let Some(sheet) = floating_sheet(dialog.upcast_ref()) else {
                 return;
             };
@@ -162,7 +197,7 @@ impl SheetMotion {
                 }
                 let origin = graphene::Point::new(
                     ((parent.width() - w) as f32 / 2.).round(),
-                    ((parent.height() - h) as f32 / 2.).round() - (TRAVEL * (1. - p)) as f32,
+                    ((parent.height() - h) as f32 / 2.).round() - (SHEET_TRAVEL * (1. - p)) as f32,
                 );
                 sheet.allocate(w, h, -1, Some(gsk::Transform::new().translate(&origin)));
             }
@@ -217,6 +252,9 @@ impl SheetMotion {
         layer.set_can_target(false);
         // Breakpoint bins can invalidate allocation as focus leaves the dialog.
         // Use the last painted nodes instead of snapshotting dirty children.
+        let preview = parent
+            .ancestor(adw::Dialog::static_type())
+            .is_some_and(|dialog| dialog.has_css_class("jam-expanded-preview"));
         let freeze = |paintable: &gtk::WidgetPaintable| {
             let frame = paintable.current_image();
             let bounds = paintable.widget()?.compute_bounds(parent)?;
@@ -227,6 +265,16 @@ impl SheetMotion {
                 f64::from(bounds.width()),
                 f64::from(bounds.height()),
             );
+            // WebKit can leave many clipped layers in the closing frame. Reuse
+            // one display-resolution texture, with a bounded allocation on HiDPI.
+            let snapshot = if preview
+                && *paintable == self.image
+                && let Some(renderer) = parent.native().and_then(|n| n.renderer())
+            {
+                freeze_preview(snapshot, &renderer, parent.scale_factor() as f32)?
+            } else {
+                snapshot
+            };
             let size = graphene::Size::new(parent.width() as f32, parent.height() as f32);
             let picture = gtk::Picture::for_paintable(&snapshot.to_paintable(Some(&size))?);
             picture.set_size_request(parent.width(), parent.height());
@@ -255,7 +303,7 @@ impl SheetMotion {
                         dim.set_opacity(p / from);
                     }
                     image.set_opacity(p / from);
-                    layer.move_(&image, 0., TRAVEL * (p - from));
+                    layer.move_(&image, 0., SHEET_TRAVEL * (p - from));
                     if t == 1. {
                         overlay.remove_overlay(&layer);
                     }
@@ -341,11 +389,50 @@ pub(super) fn reorder_index(others: &[f64], mut index: usize, center: f64) -> us
 }
 
 #[gtk::test]
+fn preview_fade_waits_for_content_and_releases_slow_loads() {
+    let host = gtk::Overlay::new();
+    host.set_child(Some(&gtk::Label::new(Some("old.png"))));
+    let fade = SnapshotFade::new(&host);
+    let window = gtk::Window::builder()
+        .child(&host)
+        .default_width(360)
+        .build();
+    window.present();
+    let clock = window.frame_clock().unwrap();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    let context = glib::MainContext::default();
+    let until = |ready: &dyn Fn() -> bool| {
+        let start = clock.frame_counter();
+        while !ready() {
+            assert!(clock.frame_counter() - start < 120);
+            context.iteration(true);
+        }
+    };
+    until(&|| fade.frame.current_image().intrinsic_width() > 0);
+    let loaded = Rc::new(Cell::new(false));
+    let ready = loaded.clone();
+    fade.fade_when(5000, move || ready.get());
+    let old = fade.active.upgrade().unwrap();
+    host.set_child(Some(&gtk::Spinner::new()));
+    let first = clock.frame_counter();
+    until(&|| clock.frame_counter() >= first + 3);
+    assert_eq!(old.opacity(), 1.);
+    assert!(!old.can_target());
+    host.set_child(Some(&gtk::Label::new(Some("new.png"))));
+    loaded.set(true);
+    until(&|| old.parent().is_none());
+    fade.fade_when(1, || false);
+    let slow = fade.active.upgrade().unwrap();
+    until(&|| slow.parent().is_none());
+    window.destroy();
+}
+
+#[gtk::test]
 fn theme_fade_replaces_the_previous_frame_without_blocking_input() {
     let host = gtk::Overlay::new();
     let button = gtk::Button::with_label("Theme");
     host.set_child(Some(&button));
-    let fade = ThemeLayer::new(&host);
+    let fade = SnapshotFade::new(&host);
     let window = gtk::Window::builder().child(&host).build();
     window.present();
     let context = glib::MainContext::default();
@@ -393,12 +480,13 @@ fn sheet_holds_its_size_and_reverses_on_close() {
     let wait = |ms| context.block_on(glib::timeout_future(std::time::Duration::from_millis(ms)));
     wait(60);
     let dialog = adw::Dialog::builder()
+        .css_classes(["jam-expanded-preview"])
         .content_width(400)
         .content_height(220)
         .child(&gtk::Entry::new())
         .build();
     dialog.present(Some(&window));
-    assert!(overlay.child().unwrap().has_css_class("obscured"));
+    assert_eq!(window.visible_dialog().as_ref(), Some(&dialog));
     let sheet = floating_sheet(dialog.upcast_ref()).unwrap();
     let parent = sheet.parent().unwrap();
     let samples = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -432,7 +520,7 @@ fn sheet_holds_its_size_and_reverses_on_close() {
         wait(300);
         assert!(layer.parent().is_none());
     }
-    assert!(!overlay.child().unwrap().has_css_class("obscured"));
+    assert!(window.visible_dialog().is_none());
     window.destroy();
     let sizes = samples.borrow();
     assert!(!sizes.is_empty());

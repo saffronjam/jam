@@ -186,6 +186,8 @@ impl Drop for Lift {
 pub(super) struct PreviewPane {
     pub(super) navigation: Rc<Navigation>,
     frame: CardFrame,
+    host: gtk::Overlay,
+    fade: motion::SnapshotFade,
     // The path to the neighbouring subtree. An empty path spans the tab.
     path: Rc<RefCell<Vec<bool>>>,
     side: PanePlacement,
@@ -345,17 +347,24 @@ impl Desktop {
                     previous.dismiss_expanded();
                     drawer.follow_expanded();
                 }
-                if p.navigation.view.parent().as_ref() == Some(p.frame.upcast_ref()) {
-                    p.navigation.view.unparent();
-                }
+                // Keep the last complete header and image until the new file
+                // is ready, but show normal loading feedback on slower reads.
+                let incoming = Rc::downgrade(&drawer);
+                p.fade.fade_when(150, move || {
+                    incoming.upgrade().is_none_or(|d| !d.is_loading())
+                });
                 p.navigation = navigation.clone();
             })
             .or_insert_with(|| {
                 let frame = CardFrame::new();
                 pane_card::install_target(&frame, item.clone(), self);
+                let host = gtk::Overlay::new();
+                host.set_parent(&frame);
                 let preview = PreviewPane {
                     navigation: navigation.clone(),
                     frame,
+                    fade: motion::SnapshotFade::new(&host),
+                    host,
                     path: Default::default(),
                     side: PanePlacement::Right,
                     ratio: Default::default(),
@@ -364,7 +373,7 @@ impl Desktop {
                 preview
             });
         pane_card::install_drag(&drawer.handle, &preview.frame, item, self);
-        navigation.view.set_parent(&preview.frame);
+        preview.host.set_child(Some(&navigation.view));
         drop(drawers);
         self.restore_focus();
     }

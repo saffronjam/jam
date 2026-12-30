@@ -15,7 +15,7 @@ def execute(jam, step, memory):
     ui, profile = jam.ui, jam.profile
     if op == "worktree_progress":
         op, branch = args
-        args = [f"Creating {branch}…" if ui.platform == "macos" else "Opening workspace"]
+        args = [f"Creating {branch}…"]
         if op == "visible" and ui.platform == "linux":
             ui.expect(branch)
     # Workspace selection can precede AppKit's transfer of keyboard focus.
@@ -311,6 +311,10 @@ done
         ui.input_source(*args)
     elif op == "restore_input_source":
         ui.restore_input_source()
+    elif op == "usage_stale":
+        # GTK labels the clock, while SwiftUI includes it in the account's value.
+        marker = "Offline usage" if ui.platform == "linux" else "Last known usage"
+        execute(jam, ("visible" if args[0] else "absent", marker), memory)
     elif op == "usage_login":
         provider, machine = args
         details = f"Show {provider} usage details"
@@ -681,7 +685,9 @@ done
             row = ui.element(name, role).rect
             assert row["x"] >= window["x"] + 4, f"{role} reaches the outer window edge"
             assert row["y"] + row["height"] <= window["y"] + window["height"]
-            box = screen_target(ui, status, prefix=f"visual-sidebar-{role}", bounds=True,
+            # The Linux group heading shows the retry state above the machine's error.
+            label = "Retrying soon" if ui.platform == "linux" and role == "row" else status
+            box = screen_target(ui, label, prefix=f"visual-sidebar-{role}", bounds=True,
                                 region=lambda: ui.element(name, role).rect)
             assert box["x"] + box["width"] <= row["x"] + row["width"] - 2
             evidence[role] = {"bounds": row, "status": box}

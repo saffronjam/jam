@@ -108,6 +108,12 @@ private struct MovieControls: NSViewRepresentable {
   func makeNSView(context: Context) -> AVPlayerView {
     let view = AVPlayerView()
     view.controlsStyle = .inline
+    view.speeds = [
+      AVPlaybackSpeed(rate: 0.25, localizedName: "0.25×"),
+      AVPlaybackSpeed(rate: 0.5, localizedName: "0.5×"),
+      AVPlaybackSpeed(rate: 1, localizedName: "1×"),
+      AVPlaybackSpeed(rate: 2, localizedName: "2×"),
+    ]
     view.videoGravity = .resizeAspect
     view.player = player
     return view

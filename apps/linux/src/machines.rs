@@ -2,6 +2,7 @@ use crate::{session::Selection, sidebar::transition, window::Desktop};
 use adw::prelude::*;
 use gtk::{Orientation, gio, glib};
 use jam_core::{Message, Request, input};
+pub(crate) use management::{Action as ServerAction, ServerPrompt};
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
@@ -16,13 +17,56 @@ pub(super) enum MenuAction {
     Disconnect,
     Edit,
     Remove,
-    Add,
     Inspect,
     Update,
     Restart,
     Takeover,
     UpdateJam,
     CancelUpdate,
+}
+
+#[gtk::test]
+fn narrow_sidebar_truncates_the_machine_name_before_its_status() {
+    adw::init().unwrap();
+    let machine = Machine::new(
+        "remote",
+        "Fixture diagnostics with a name that exceeds the narrow sidebar",
+    );
+    machine.last_error.replace("Connection lost".into());
+    machine.preview_status("Server unavailable");
+    let heading = machine.group_heading();
+    let retry = heading.last_child().and_downcast::<gtk::Label>().unwrap();
+    assert_eq!(retry.text().as_str(), "Retrying soon");
+    for (row, label) in [(&machine.row, &machine.status), (&heading, &retry)] {
+        row.allocate(196, 32, -1, None);
+        assert!(label.width() > 0);
+        assert!(!label.layout().is_ellipsized(), "{}", label.text());
+    }
+}
+
+#[gtk::test]
+fn reconnect_tracks_machine_state_in_an_open_menu() {
+    adw::init().unwrap();
+    let machine = Machine::new("remote", "Long remote machine name");
+    let reconnect = gio::SimpleAction::new("reconnect", None);
+    let disconnect = gio::SimpleAction::new("disconnect", None);
+    machine.bind_connection_action(&reconnect, true);
+    machine.bind_connection_action(&disconnect, false);
+    let page = machine.unavailable();
+    let spinner = page.first_child().and_downcast::<gtk::Spinner>().unwrap();
+    assert!(spinner.is_spinning());
+    for (state, can_connect, can_disconnect) in [
+        ("Connected", false, true),
+        ("Updating…", false, false),
+        ("Offline", true, false),
+    ] {
+        machine.preview_status(state);
+        assert_eq!(reconnect.is_enabled(), can_connect);
+        assert_eq!(disconnect.is_enabled(), can_disconnect);
+    }
+    machine.reconnect();
+    assert!(spinner.is_spinning());
+    assert!(!reconnect.is_enabled());
 }
 
 fn os_icon(platform: &str, distro: &str) -> String {
@@ -49,6 +93,8 @@ pub(super) struct Unavailable {
     pub view: gtk::Box,
     icon: gtk::Image,
     title: gtk::Label,
+    machine: gtk::Label,
+    spinner: gtk::Spinner,
     reconnect: gtk::Button,
     action: gtk::Revealer,
 }
@@ -70,6 +116,7 @@ impl Unavailable {
         let title = gtk::Label::builder().css_classes(["title-2"]).build();
         let machine = gtk::Label::builder()
             .label(name)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
             .css_classes(["dim-label"])
             .build();
         let reconnect = gtk::Button::builder()
@@ -82,6 +129,8 @@ impl Unavailable {
             .transition_duration(180)
             .child(&reconnect)
             .build();
+        let spinner = gtk::Spinner::new();
+        view.append(&spinner);
         view.append(&icon);
         view.append(&title);
         view.append(&machine);
@@ -90,6 +139,8 @@ impl Unavailable {
             view,
             icon,
             title,
+            machine,
+            spinner,
             reconnect,
             action,
         }
@@ -98,14 +149,25 @@ impl Unavailable {
         self.reconnect.connect_clicked(move |_| callback());
     }
     pub fn update(&self, status: &str) {
+        let connecting = connecting(status);
+        self.spinner.set_spinning(connecting);
+        self.spinner.set_visible(connecting);
+        self.machine.set_visible(!connecting);
+        self.icon.set_visible(!connecting);
+        self.title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        if connecting {
+            self.title
+                .set_label(&format!("Connecting to {}…", self.machine.text()));
+            self.title.set_css_classes(&["dim-label"]);
+            self.action.set_reveal_child(false);
+            return;
+        }
+        self.title.set_css_classes(&["title-2"]);
         let (title, icon) = match status {
-            "Server unavailable" | "Offline" | "Connected" | "" => {
+            "Server unavailable" | "Connection timed out" | "Offline" | "Connected" | "" => {
                 ("Offline", "network-offline-symbolic")
             }
             "Disconnected" => (status, "network-offline-symbolic"),
-            "Connecting…" | "Reconnecting…" | "Retrying…" => {
-                (status, "network-transmit-receive-symbolic")
-            }
             s if s.ends_with('…') => (s, "software-update-available-symbolic"),
             _ => (status, "dialog-warning-symbolic"),
         };
@@ -116,6 +178,24 @@ impl Unavailable {
             "Offline" | "Disconnected" | "Inspection failed"
         ));
     }
+}
+
+fn connecting(status: &str) -> bool {
+    matches!(status, "Connecting…" | "Reconnecting…" | "Retrying…")
+}
+
+fn status_spinner(status: &gtk::Label) -> gtk::Spinner {
+    let spinner = gtk::Spinner::new();
+    status
+        .bind_property("label", &spinner, "spinning")
+        .transform_to(|_, s: String| Some(connecting(&s)))
+        .sync_create()
+        .build();
+    spinner
+        .bind_property("spinning", &spinner, "visible")
+        .sync_create()
+        .build();
+    spinner
 }
 
 pub struct Machine {
@@ -143,6 +223,10 @@ pub struct Machine {
 }
 
 impl Machine {
+    pub(super) fn icon_name(&self) -> Option<glib::GString> {
+        self.icon.icon_name()
+    }
+
     pub fn new(endpoint: &str, name: &str) -> Rc<Self> {
         let row = gtk::Box::builder()
             .orientation(Orientation::Horizontal)
@@ -173,6 +257,13 @@ impl Machine {
         content.append(&label);
         let status = gtk::Label::new(None);
         status.add_css_class("caption");
+        let spinner = status_spinner(&status);
+        spinner
+            .bind_property("visible", &indicator, "visible")
+            .invert_boolean()
+            .sync_create()
+            .build();
+        content.prepend(&spinner);
         status
             .bind_property("label", &status, "visible")
             .transform_to(|_, label: String| Some(!label.is_empty()))
@@ -283,7 +374,7 @@ impl Machine {
         });
     }
 
-    pub fn group_heading(&self) -> gtk::Box {
+    pub fn group_heading(self: &Rc<Self>) -> gtk::Box {
         let line = gtk::Box::new(Orientation::Horizontal, 8);
         line.add_css_class("jam-machine-heading");
         if !self.endpoint.is_empty() {
@@ -305,11 +396,20 @@ impl Machine {
             .build();
         let status = gtk::Label::new(None);
         status.add_css_class("jam-machine-detail");
+        line.append(&status_spinner(&self.status));
         status.set_single_line_mode(true);
-        self.status
-            .bind_property("label", &status, "label")
-            .sync_create()
-            .build();
+        status.set_label(&self.group_status());
+        self.status.connect_closure(
+            "notify::label",
+            false,
+            glib::closure_local!(
+                #[watch]
+                status,
+                #[weak(rename_to=machine)]
+                self,
+                move |_: gtk::Label, _: glib::ParamSpec| status.set_label(&machine.group_status())
+            ),
+        );
         line.append(&name);
         line.append(&status);
         line
@@ -358,19 +458,6 @@ impl Machine {
         !self.offline.get()
     }
 
-    pub fn connection_message(&self) -> String {
-        if self.connected() {
-            "Connected".into()
-        } else if !self.paused.get()
-            && !self.control.busy.get()
-            && !self.last_error.borrow().is_empty()
-        {
-            format!("{}\nRetrying soon", self.last_error.borrow())
-        } else {
-            self.status.text().into()
-        }
-    }
-
     pub fn bind_available(self: &Rc<Self>, action: &gio::SimpleAction) {
         action.set_enabled(self.connected());
         self.status.connect_closure(
@@ -388,9 +475,35 @@ impl Machine {
         );
     }
 
+    fn group_status(&self) -> glib::GString {
+        let text = self.status.text();
+        if self.retrying(&text) {
+            "Retrying soon".into()
+        } else {
+            text
+        }
+    }
+
+    fn retrying(&self, text: &str) -> bool {
+        !self.endpoint.is_empty()
+            && self.offline.get()
+            && !self.paused.get()
+            && !self.control.busy.get()
+            && matches!(text, "Server unavailable" | "Connection timed out")
+            && !self.last_error.borrow().is_empty()
+    }
+
     fn set_status(&self, text: &str, indicator: &str) {
-        self.refresh_server_actions();
         self.status.set_label(text);
+        self.refresh_server_actions();
+        if self.retrying(text) {
+            self.row.set_tooltip_text(Some(&format!(
+                "{}\nRetrying soon",
+                self.last_error.borrow()
+            )));
+        } else {
+            self.row.set_tooltip_text(None);
+        }
         self.indicator
             .set_css_classes(&["jam-machine-dot", indicator]);
         let description = if text.is_empty() { "Connected" } else { text };
@@ -443,6 +556,9 @@ impl Machine {
     }
 
     pub fn reconnect(&self) {
+        if self.control.busy.get() || self.interactive.get() {
+            return;
+        }
         self.invalidate();
         self.paused.set(false);
         self.interactive.set(true);
@@ -738,7 +854,6 @@ impl Machine {
                                         }
                                         Err(e) => desktop.error(&e.to_string()),
                                     },
-                                    Add => editor(&desktop, None),
                                     other => machine.server_action(&desktop, other),
                                 }
                             }
@@ -770,14 +885,12 @@ impl Machine {
             offline.set_enabled(false);
             connection.push(("Offline", offline));
         }
-        if self.endpoint.is_empty() {
-            connection.push(("Add Remote…", action("add_remote", Add)));
-        } else {
-            let reconnect = action("reconnect", Reconnect);
-            reconnect.set_enabled(self.offline.get());
-            connection.push(("Reconnect", reconnect));
+        let reconnect = action("reconnect", Reconnect);
+        self.bind_connection_action(&reconnect, true);
+        connection.push(("Reconnect", reconnect));
+        if !self.endpoint.is_empty() {
             let disconnect = action("disconnect", Disconnect);
-            disconnect.set_enabled(!self.offline.get());
+            self.bind_connection_action(&disconnect, false);
             connection.push(("Disconnect", disconnect));
             connection.push(("Edit Remote…", action("edit", Edit)));
             removal.push(("Remove Remote", action("remove", Remove)));
@@ -792,21 +905,25 @@ impl Machine {
             dialog.present(Some(&desktop.view));
             return;
         }
-        let (dialog, content, retry) =
-            crate::creation::form(&format!("Server — {}", self.name), "Close", "Retry");
-        let description = gtk::Label::builder()
-            .label("Inspect this server without stopping running sessions.")
-            .wrap(true)
-            .xalign(0.)
+        let sheet = crate::sheet::Sheet::new(&format!("Server — {}", self.name));
+        sheet.divider();
+        let (dialog, content, retry, _) =
+            crate::creation::form_with_footer(sheet, "Close", "Retry");
+        dialog.set_content_width(540);
+        let facts = gtk::Grid::builder()
+            .row_spacing(8)
+            .column_spacing(22)
             .build();
+        facts.set_visible(false);
         let status = gtk::Label::builder()
             .wrap(true)
             .wrap_mode(gtk::pango::WrapMode::WordChar)
             .selectable(true)
             .xalign(0.)
             .build();
-        content.append(&description);
+        content.append(&facts);
         content.append(&status);
+        dialog.set_focus(Some(&retry));
         let load = glib::clone!(
             #[weak(rename_to=machine)]
             self,
@@ -814,12 +931,22 @@ impl Machine {
             desktop,
             #[weak]
             status,
+            #[weak]
+            facts,
+            #[weak]
+            retry,
             move || {
+                facts.set_visible(false);
+                status.set_visible(true);
+                status.set_label("Inspecting this server without stopping running sessions…");
                 if !machine.endpoint.is_empty() && machine.offline.get() {
                     if machine.interactive.get() || machine.last_error.borrow().is_empty() {
                         status.set_label("Connecting…");
                     } else {
-                        status.set_label(&machine.last_error.borrow());
+                        status.set_label(&format!(
+                            "Inspect this server without stopping running sessions.\n{}",
+                            machine.last_error.borrow()
+                        ));
                     }
                     return;
                 }
@@ -827,26 +954,63 @@ impl Machine {
                 let name = machine.name.clone();
                 let offline = machine.offline.get();
                 let status = status.clone();
+                let facts = facts.clone();
+                retry.set_sensitive(false);
                 glib::spawn_future_local(async move {
                     let info =
                         gio::spawn_blocking(move || jam_core::server_control::manage(&request))
                             .await;
+                    retry.set_sensitive(true);
                     let message = match info {
                         Ok(Ok(info)) if info["compatible"] == true => {
-                            let mut facts = vec![info["release_version"].as_str().map_or_else(
-                                || "Jam server".into(),
-                                |v| format!("Jam server {v}"),
-                            )];
-                            if let Some(count) = info["terminals"].as_u64() {
-                                facts.push(format!(
-                                    "{count} running terminal{}",
-                                    if count == 1 { "" } else { "s" }
-                                ));
+                            while let Some(child) = facts.first_child() {
+                                facts.remove(&child);
                             }
-                            if let Some(protocol) = info["protocol"].as_str() {
-                                facts.push(format!("Protocol {protocol}"));
+                            for (i, (key, value)) in [
+                                ("Status", "Server running".to_string()),
+                                (
+                                    "Version",
+                                    info["release_version"]
+                                        .as_str()
+                                        .unwrap_or("Unknown")
+                                        .to_owned(),
+                                ),
+                                (
+                                    "Running terminals",
+                                    info["terminals"]
+                                        .as_u64()
+                                        .map_or_else(|| "Unknown".into(), |n| n.to_string()),
+                                ),
+                            ]
+                            .into_iter()
+                            .enumerate()
+                            {
+                                facts.attach(
+                                    &gtk::Label::builder()
+                                        .label(key)
+                                        .xalign(0.)
+                                        .css_classes(["dim-label"])
+                                        .build(),
+                                    0,
+                                    i as i32,
+                                    1,
+                                    1,
+                                );
+                                facts.attach(
+                                    &gtk::Label::builder()
+                                        .label(value)
+                                        .selectable(true)
+                                        .xalign(0.)
+                                        .build(),
+                                    1,
+                                    i as i32,
+                                    1,
+                                    1,
+                                );
                             }
-                            facts.join("\n")
+                            facts.set_visible(true);
+                            status.set_visible(false);
+                            return;
                         }
                         _ if offline => format!("{name} server is not responding"),
                         Ok(Ok(info)) => info["error"]
@@ -856,7 +1020,9 @@ impl Machine {
                         Ok(Err(e)) => e.to_string(),
                         Err(_) => String::from("Could not inspect server"),
                     };
-                    status.set_label(&message);
+                    status.set_label(&format!(
+                        "Inspect this server without stopping running sessions.\n{message}"
+                    ));
                 });
             }
         );
@@ -902,9 +1068,15 @@ pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
     };
     let (dialog, body, save) = crate::creation::form("Edit Machine", "Cancel", "Save");
     let name = crate::creation::field("Name");
-    let address = crate::creation::field("SSH destination");
-    let error = gtk::Label::builder().wrap(true).xalign(0.).build();
-    error.add_css_class("error");
+    let address = gtk::Label::builder()
+        .css_classes(["monospace"])
+        .xalign(0.)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .selectable(true)
+        .build();
+    let error = crate::sheet::status();
+    error.set_css_classes(&["error"]);
     name.set_text(&machine.name);
     let id = machine.endpoint.clone();
     match jam_core::remote::list() {
@@ -919,8 +1091,14 @@ pub fn editor(desktop: &Rc<Desktop>, machine: Option<&Machine>) {
             return;
         }
     }
-    address.set_sensitive(false);
     body.append(&name);
+    body.append(
+        &gtk::Label::builder()
+            .label("SSH destination")
+            .xalign(0.)
+            .css_classes(["caption", "dim-label"])
+            .build(),
+    );
     body.append(&address);
     body.append(&error);
     dialog.set_focus(Some(&name));

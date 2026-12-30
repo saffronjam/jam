@@ -125,6 +125,30 @@ def test_machine_removal_rechecks_the_desktop_and_registry(tmp_path):
     profile.call.assert_called_once_with("remote", "list")
 
 
+def test_linux_rechecks_tab_paths_after_a_stale_viewport_lookup():
+    ui = Desktop("linux", "unused", Mock(), Mock())
+    ui.session = Mock()
+    type(ui.session).page_source = PropertyMock(side_effect=[
+        f'<application><scroll_pane path="{path}" states="SHOWING">'
+        f'<push_button path="{path} 1" name="Tab 1"/></scroll_pane></application>'
+        for path in ("0", "2")
+    ])
+    tab = Mock(rect={"x": 30, "y": 45, "width": 60, "height": 24})
+    scroller = Mock(rect={"x": 20, "y": 30, "width": 200, "height": 100})
+    ui.session.find_element.side_effect = [
+        WebDriverException("atspi_error: Object does not exist at path /dev/jam/a11y/1"),
+        tab, scroller,
+    ]
+    ui.element = Mock(return_value=tab)
+    ui._click_element = Mock()
+
+    ui.click("Tab 1", "button")
+
+    paths = [call.args[1] for call in ui.session.find_element.call_args_list]
+    assert paths == ["//*[@path='0 1']", "//*[@path='2 1']", "//*[@path='2']"]
+    ui._click_element.assert_called_once_with(tab)
+
+
 def test_linux_reveals_a_clipped_button_before_the_pointer_click(monkeypatch):
     ui = Desktop("linux", "unused", Mock(), Mock())
     ui.session = Mock(page_source="""<application><scroll_pane path="0" states="SHOWING">

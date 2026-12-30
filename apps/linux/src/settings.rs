@@ -580,11 +580,8 @@ fn model_hosts(desktop: &crate::window::Desktop) -> (gtk::MenuButton, gtk::Singl
     (button, selected)
 }
 
-fn team(body: &gtk::Box, draft: &Draft) {
-    let group = &island(body, "Team");
-    let row = adw::ActionRow::builder().title("Maximum workers").build();
-    row.add_css_class("jam-settings-toggle");
-    let spin = gtk::SpinButton::with_range(1., 64., 1.);
+pub(super) fn stepper(min: i32, max: i32) -> gtk::SpinButton {
+    let spin = gtk::SpinButton::with_range(min.into(), max.into(), 1.);
     spin.add_css_class("jam-limit");
     spin.set_alignment(1.);
     // Keep GtkSpinButton's editing, auto-repeat, keyboard and accessibility behavior.
@@ -603,6 +600,14 @@ fn team(body: &gtk::Box, draft: &Draft) {
             });
         }
     }
+    spin
+}
+
+fn team(body: &gtk::Box, draft: &Draft) {
+    let group = &island(body, "Team");
+    let row = adw::ActionRow::builder().title("Maximum workers").build();
+    row.add_css_class("jam-settings-toggle");
+    let spin = stepper(1, 64);
     spin.update_property(&[gtk::accessible::Property::Label("Maximum workers")]);
     spin.set_value(draft.borrow().max_agents_per_coordinator as f64);
     spin.set_valign(gtk::Align::Center);
@@ -935,6 +940,7 @@ fn editor(
     let cancel = gtk::Button::with_label("Cancel");
     let save = gtk::Button::with_label("Save");
     save.add_css_class("suggested-action");
+    save.add_css_class("jam-selection-action");
     let footer = gtk::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(8)
@@ -943,6 +949,7 @@ fn editor(
         .margin_bottom(16)
         .margin_end(22)
         .build();
+    footer.add_css_class("jam-dialog-actions");
     footer.append(&cancel);
     footer.append(&save);
     let error = adw::Banner::new("");
@@ -1115,7 +1122,7 @@ pub fn open(
             .and_downcast::<gtk::Overlay>()
             .iter()
             .chain([&overlay])
-            .map(crate::motion::ThemeLayer::new)
+            .map(crate::motion::SnapshotFade::new)
             .collect(),
     );
     let file = nav_button("Settings File", "text-x-generic-symbolic");
@@ -1263,6 +1270,26 @@ fn settings_rows_do_not_activate_their_switches() {
     assert!(row.activatable_widget().is_none());
     adw::prelude::ActionRowExt::activate(&row);
     assert!(enabled.get());
+}
+
+#[test]
+fn shortcut_display_tracks_dispatch_and_respects_conflicts() {
+    use crate::terminal::{bound_action, effective_bindings};
+    let mut config = Config::default();
+    assert_eq!(effective_bindings(&config, "find_previous"), "ctrl+alt+g");
+    assert_eq!(
+        bound_action(&config, "ctrl+shift+g").as_deref(),
+        Some("open_worktree")
+    );
+    let keys = ["ctrl+g", "ctrl+alt+g"];
+    config
+        .bindings
+        .insert("find_next".into(), keys.map(String::from).to_vec());
+    assert_eq!(effective_bindings(&config, "find_next"), keys.join(", "));
+    assert_eq!(effective_bindings(&config, "find_previous"), "");
+    for chord in keys {
+        assert_eq!(bound_action(&config, chord).as_deref(), Some("find_next"));
+    }
 }
 
 #[gtk::test]

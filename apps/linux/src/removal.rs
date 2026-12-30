@@ -8,12 +8,34 @@ use std::{rc::Rc, time::Duration};
 
 pub(super) const CLOSE_DETAIL: &str =
     "Running terminals will stop. Files and branches will be preserved.";
-pub(super) const SHEET_WIDTH: i32 = 484;
+const SHEET_MARGIN: i32 = 20;
+pub(super) const SHEET_BODY_WIDTH: i32 = 444;
+const SHEET_WIDTH: i32 = SHEET_BODY_WIDTH + 2 * SHEET_MARGIN;
 
 #[derive(Clone, Copy)]
 enum Removal {
     Close { group: bool },
     Delete { force: bool },
+}
+
+pub(super) fn close_targets<'a>(
+    state: &'a State,
+    id: &str,
+    group: bool,
+) -> (&'static str, Vec<&'a Workspace>) {
+    let affected = state
+        .workspaces
+        .iter()
+        .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
+        .collect::<Vec<_>>();
+    let title = if !group {
+        "Close workspace?"
+    } else if affected.len() > 1 {
+        "Close project and its open worktrees?"
+    } else {
+        "Close project?"
+    };
+    (title, affected)
 }
 
 pub fn close(desktop: &Rc<Desktop>, id: &str) {
@@ -22,11 +44,7 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
         return;
     };
     let group = workspace.parent.is_none();
-    let affected = state
-        .workspaces
-        .iter()
-        .filter(|w| w.id == id || (group && w.parent.as_deref() == Some(id)))
-        .collect::<Vec<_>>();
+    let (title, affected) = close_targets(&state, id, group);
     let live = affected.iter().any(|w| {
         let mut ids = Vec::new();
         for tab in &w.tabs {
@@ -42,11 +60,6 @@ pub fn close(desktop: &Rc<Desktop>, id: &str) {
     drop(state);
     let action = Removal::Close { group };
     if let Some(list) = list {
-        let title = if group {
-            "Close project and its open worktrees?"
-        } else {
-            "Close workspace?"
-        };
         confirm(
             desktop,
             id,
@@ -73,12 +86,10 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
     else {
         return;
     };
-    let mut body = format!(
-        "{}\n\nThis stops its terminals and deletes checkout files. Branches are preserved.",
-        w.path
-    );
+    let list = target_list(&desktop.sidebar, [w]);
+    let body =
+        "Running terminals will stop and checkout files will be deleted. Branches are preserved.";
     let (title, button) = if force {
-        body.push_str("\n\nUncommitted and untracked files will be permanently lost.");
         ("Force delete checkout?", "Force Delete")
     } else {
         ("Delete checkout?", "Delete")
@@ -88,9 +99,9 @@ pub fn delete(desktop: &Rc<Desktop>, id: &str, force: bool) {
         id,
         Removal::Delete { force },
         title,
-        &body,
+        body,
         button,
-        None,
+        Some(&list),
     );
 }
 
@@ -109,6 +120,7 @@ fn confirm(
         body,
         button,
         targets,
+        matches!(action, Removal::Delete { force: true }).then(force_warning),
         glib::clone!(
             #[weak]
             desktop,
@@ -120,6 +132,30 @@ fn confirm(
         ),
     )
     .present(Some(&desktop.view));
+}
+
+pub(super) fn display_path(path: &str, home: Option<&std::path::Path>) -> String {
+    let Some(relative) = home
+        .filter(|h| h.is_absolute())
+        .and_then(|h| std::path::Path::new(path).strip_prefix(h).ok())
+    else {
+        return path.into();
+    };
+    std::path::Path::new("~")
+        .join(relative)
+        .display()
+        .to_string()
+        .trim_end_matches('/')
+        .to_owned()
+}
+
+#[test]
+fn checkout_paths_use_the_owning_machines_home() {
+    let home = Some(std::path::Path::new("/home/demo"));
+    assert_eq!(display_path("/home/demo", home), "~");
+    assert_eq!(display_path("/home/demo/jam", home), "~/jam");
+    assert_eq!(display_path("/home/demo2/jam", home), "/home/demo2/jam");
+    assert_eq!(display_path("/home/demo/jam", None), "/home/demo/jam");
 }
 
 pub(super) fn target_list<'a>(
@@ -152,7 +188,9 @@ pub(super) fn target_list<'a>(
         let name = label(&w.name);
         name.add_css_class("heading");
         workspace.append(&name);
-        let path = label(&w.path);
+        let home = sidebar.home(jam_client::endpoint::of(&w.id));
+        let path = label(&display_path(&w.path, home.as_deref()));
+        path.set_tooltip_text(Some(&w.path));
         path.set_css_classes(&["caption", "dim-label"]);
         path.set_selectable(true);
         workspace.append(&path);
@@ -167,13 +205,14 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(14)
+        .css_classes(["jam-confirmation-content"])
         .margin_top(20)
         .margin_bottom(18)
-        .margin_start(20)
-        .margin_end(20)
+        .margin_start(SHEET_MARGIN)
+        .margin_end(SHEET_MARGIN)
         .build();
     let heading = gtk::Label::builder()
-        .css_classes(["title-4"])
+        .css_classes(["jam-confirmation-title"])
         .justify(gtk::Justification::Center)
         .wrap(true)
         .build();
@@ -189,9 +228,16 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
             .build(),
     );
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.add_css_class("jam-dialog-actions");
     actions.set_halign(gtk::Align::End);
     content.append(&actions);
     (content, heading, details, actions)
+}
+
+pub(super) fn force_warning() -> gtk::Label {
+    let warning = crate::usage::text("Uncommitted and untracked files will be permanently lost.");
+    warning.add_css_class("heading");
+    warning
 }
 
 pub(super) fn confirmation(
@@ -199,22 +245,19 @@ pub(super) fn confirmation(
     body: &str,
     button: &str,
     targets: Option<&gtk::Grid>,
+    warning: Option<gtk::Label>,
     respond: impl Fn(bool) + 'static,
 ) -> adw::Dialog {
     let (content, heading, details, actions) = sheet_layout();
     heading.set_label(title);
-    for paragraph in body.split("\n\n") {
-        details.append(
-            &gtk::Label::builder()
-                .label(paragraph)
-                .xalign(0.)
-                .wrap(true)
-                .wrap_mode(gtk::pango::WrapMode::WordChar)
-                .build(),
-        );
-    }
+    let summary = crate::usage::text(body);
+    summary.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    details.append(&summary);
     if let Some(targets) = targets {
         details.append(targets);
+    }
+    if let Some(warning) = warning {
+        details.append(&warning);
     }
     let cancel = gtk::Button::with_label("Cancel");
     let accept = gtk::Button::with_label(button);
@@ -278,6 +321,7 @@ pub fn confirm_batch(desktop: &Rc<Desktop>, mut batch: crate::sidebar::Batch, de
         detail,
         label,
         Some(&list),
+        None,
         glib::clone!(
             #[weak]
             desktop,

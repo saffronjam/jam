@@ -97,6 +97,18 @@ The [Linux checklist](linux.md) covers the other platform. The 133 Mac captures 
 - [x] **Usage · One machine** (`usage-machine`, Linux). Use a single shared demo identity for both providers. Hide navigation with only one page. Keep it for genuinely separate accounts, even on a single machine.
   Cases — `terminals.unicode`, `terminals.stacked`.
 
+## Mac verification after integrating the Linux branch
+
+The checks above cover the original Mac revision. Refresh these three cases on a Mac after integrating the branch.
+
+- [ ] **Copy feedback** (`feedback.toast`). Copy twice in quick succession. Verify the toast slides up and fades from the bottom, reverses on dismissal and respects Reduce Motion.
+- [ ] **Inline video speed** (`previews.video`). Keep the inline controls chosen in `preview-video`. Check the four playback speeds from 0.25× through 2×, seeking and pausing in the drawer and expanded player.
+- [ ] **Close project** (`workspaces.close-project`). Verify “Close project?” with no open worktree, including a project with a live coordinator. Compare with `workspaces.close-group` and cancel both without stopping sessions.
+
+## New Linux feature for the next Mac pass
+
+- [ ] **HTML zoom** (`previews.html`). Follow the [Linux percentage menu](../../../linux/previews/html.png) from `9fdf685` for formatted HTML. Support 25% through 300% and focused Command-plus, Command-minus and Command-0. Hide the menu in Raw. Follow an image link and go back at 125%, then expand, zoom to 150% and close. Check that the drawer stays at 125%. Refresh the Mac case after implementing it.
+
 ## Keep each platform as it is
 
 - **Workspace · Sidebar space** (`sidebar`). On Linux, the workspace tree starts at the top. Build server fits beside Connected. On macOS, the tree starts below the sidebar toggle. Server and branch names cut off sooner.

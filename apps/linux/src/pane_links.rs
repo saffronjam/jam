@@ -289,7 +289,7 @@ fn change(desktop: &Desktop, pane: &str, action: LinkAction) {
 }
 fn rename(desktop: &Rc<Desktop>, pane: &str, link: &PaneLink) {
     let (dialog, fields, accept) = crate::creation::form("Rename preview link", "Cancel", "Rename");
-    dialog.set_content_width(330);
+    dialog.set_content_width(300);
     let entry = crate::creation::field("Name");
     entry.set_text(&link.name);
     fields.append(&entry);

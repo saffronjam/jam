@@ -60,7 +60,8 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 
 #[derive(Clone)]
 enum Document {
-    Web(&'static str),
+    Html,
+    Markdown,
     Table(&'static str),
     Svg(Result<crate::preview_image::Image, String>),
     TooLarge(&'static str),
@@ -227,10 +228,10 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
     } else {
         // Warm the cache off the GTK thread before presenting the drawer.
         let _ = crate::preview_renderer::check(false);
-        Some(Document::Web(match ext.as_str() {
-            "htm" | "html" => "HTML view",
-            _ => "Markdown view",
-        }))
+        Some(match ext.as_str() {
+            "htm" | "html" => Document::Html,
+            _ => Document::Markdown,
+        })
     };
     Ok((
         f.path.clone(),
@@ -316,7 +317,11 @@ impl Navigation {
         if let Some(dialog) = current.owner_dialog.upgrade() {
             next.owner_dialog.set(Some(&dialog));
             next.expand.set_visible(false);
-        } else if let Some(frame) = self.view.parent().and_downcast::<CardFrame>() {
+        } else if let Some(frame) = self
+            .view
+            .ancestor(CardFrame::static_type())
+            .and_downcast::<CardFrame>()
+        {
             pane_card::install_drag(
                 &next.handle,
                 &frame,
@@ -352,6 +357,7 @@ pub struct Drawer {
     expanded: RefCell<Option<adw::Dialog>>,
     pub(super) handle: gtk::Box,
     content: RefCell<Option<Rc<Content>>>,
+    loading: Cell<bool>,
     child: RefCell<Weak<Navigation>>,
     refresh_after_edit: Cell<bool>,
     expand_on_load: Cell<bool>,
@@ -495,6 +501,7 @@ impl Drawer {
             expanded: Default::default(),
             handle,
             content: Default::default(),
+            loading: Cell::new(false),
             child: Default::default(),
             refresh_after_edit: Default::default(),
             expand_on_load: Default::default(),
@@ -555,10 +562,13 @@ impl Drawer {
     pub fn is_expanded(&self) -> bool {
         self.expanded.borrow().is_some()
     }
+    pub fn is_loading(&self) -> bool {
+        self.loading.get()
+    }
     pub(super) fn resize_expanded(&self, width: i32, height: i32) {
         if let Some(dialog) = self.expanded.borrow().as_ref() {
-            dialog.set_content_width((width * 9 / 10).max(300));
-            dialog.set_content_height((height * 9 / 10).max(220));
+            dialog.set_content_width((width * 86 / 100).max(300));
+            dialog.set_content_height((height * 85 / 100).max(220));
         }
     }
     pub fn follow_expanded(&self) {
@@ -804,6 +814,7 @@ impl Drawer {
         let pane = self.pane.clone();
         let location = self.location.clone();
         if !if_changed {
+            self.loading.set(true);
             self.clear();
             self.body.append(&loading_spinner());
         }
@@ -834,6 +845,7 @@ impl Drawer {
             let Some(d) = weak.upgrade() else {
                 return;
             };
+            d.loading.set(false);
             d.clear();
             if let Some(picker) = d.modes.first_child() {
                 d.modes.remove(&picker);
@@ -870,12 +882,12 @@ impl Drawer {
                 })
             {
                 let scroll = gtk::ScrolledWindow::builder().vexpand(true).build();
-                show_error(&scroll, &e.to_string(), Some(d.reload_button()));
+                show_error(&scroll, &e.to_string(), Some(&d));
                 d.body.append(&scroll);
             }
         });
     }
-    pub(super) fn reload_button(self: &Rc<Self>) -> gtk::Button {
+    fn reload_button(self: &Rc<Self>) -> gtk::Button {
         let retry = gtk::Button::with_label("Reload");
         retry.connect_clicked(glib::clone!(
             #[weak(rename_to=d)]
@@ -924,6 +936,7 @@ impl Drawer {
                     info,
                     self.cancel.borrow().clone(),
                 )?;
+                let speed = registration.speed_button(&stream);
                 self.movie.replace(Some(registration));
                 let picture = gtk::Picture::for_paintable(&stream);
                 picture.set_vexpand(true);
@@ -962,6 +975,11 @@ impl Drawer {
                             #[weak]
                             picture,
                             move || {
+                                // Moving the player into the sheet can unmap it
+                                // until the dialog's first frame.
+                                if picture.ancestor(adw::Dialog::static_type()).is_some() {
+                                    return;
+                                }
                                 // A collapsed drag source is temporarily unmapped
                                 // while its split remains in the active tab.
                                 let in_active_split = picture
@@ -988,32 +1006,40 @@ impl Drawer {
                     .sync_create()
                     .build();
                 let controls = gtk::MediaControls::new(Some(&stream));
-                controls.set_valign(gtk::Align::End);
-                controls.set_margin_start(8);
-                controls.set_margin_end(8);
-                controls.set_margin_bottom(8);
-                movie.add_overlay(&controls);
-                // Place the transport at the picture's edge, including when letterboxed.
-                let frame = gtk::AspectFrame::builder()
-                    .child(&movie)
-                    .vexpand(true)
-                    .obey_child(false)
-                    .ratio(16. / 9.)
-                    .css_classes(["jam-video"])
+                controls.set_hexpand(true);
+                let transport = gtk::Box::builder()
+                    .valign(gtk::Align::End)
+                    .margin_start(8)
+                    .margin_end(8)
+                    .margin_bottom(8)
+                    .css_classes(["jam-transport"])
                     .build();
-                let resize = glib::clone!(
-                    #[weak]
-                    frame,
-                    move |stream: &gtk::MediaFile| {
-                        let ratio = stream.intrinsic_aspect_ratio();
-                        if ratio.is_finite() && ratio > 0. {
-                            frame.set_ratio(ratio as f32);
+                transport.append(&controls);
+                for (symbol, label, seconds) in [
+                    ("media-seek-backward-symbolic", "Back 10 seconds", -10),
+                    ("media-seek-forward-symbolic", "Forward 10 seconds", 10),
+                ] {
+                    let skip = icon(symbol, label);
+                    stream
+                        .bind_property("seekable", &skip, "sensitive")
+                        .sync_create()
+                        .build();
+                    skip.connect_clicked(glib::clone!(
+                        #[weak]
+                        stream,
+                        move |_| {
+                            let end = stream.duration();
+                            if stream.is_seekable() && end > 0 {
+                                stream
+                                    .seek((stream.timestamp() + seconds * 1_000_000).clamp(0, end));
+                            }
                         }
-                    }
-                );
-                resize(&stream);
-                stream.connect_invalidate_size(resize);
-                self.body.append(&frame);
+                    ));
+                    transport.append(&skip);
+                }
+                transport.append(&speed);
+                self.body.append(&movie);
+                self.body.append(&transport);
                 let show_error = glib::clone!(
                     #[weak(rename_to = drawer)]
                     self,
@@ -1043,6 +1069,9 @@ impl Drawer {
                 let view = gtk::TextView::builder()
                     .editable(false)
                     .monospace(true)
+                    .top_margin(8)
+                    .bottom_margin(8)
+                    .css_classes(["jam-source"])
                     .left_margin(8)
                     .right_margin(8)
                     .wrap_mode(gtk::WrapMode::WordChar)
@@ -1090,11 +1119,22 @@ impl Drawer {
                         .map_err(|reason| reason.to_string());
                     Some((label, "Formatted", result.err()))
                 };
+                let html = matches!(document, Some(Document::Html));
                 let modes = match document {
-                    Some(Document::Web(label)) => formatted(
-                        label,
-                        crate::markdown::view(&source, &path, &self.pane, theme),
-                    ),
+                    Some(Document::Html | Document::Markdown) => {
+                        let web = crate::markdown::view(&source, &path, &self.pane, theme);
+                        if html && let Ok(page) = &web {
+                            let zoom = page.zoom_button();
+                            self.actions.prepend(&zoom);
+                            zoom.set_visible(false);
+                            pages.connect_visible_child_name_notify(move |stack| {
+                                zoom.set_visible(
+                                    stack.visible_child_name().as_deref() == Some("formatted"),
+                                );
+                            });
+                        }
+                        formatted(if html { "HTML view" } else { "Markdown view" }, web)
+                    }
                     Some(Document::Table(format)) => formatted(
                         "Table view",
                         crate::markdown::table(info.clone(), &self.pane, theme, format),
@@ -1120,7 +1160,11 @@ impl Drawer {
                 };
                 if let Some((label, rendered, unavailable)) = modes {
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
-                    picker.set_homogeneous(true);
+                    // Leave room for the filename alongside the HTML zoom menu.
+                    picker.set_homogeneous(!html);
+                    if html {
+                        picker.add_css_class("jam-html-modes");
+                    }
                     picker.set_valign(gtk::Align::Center);
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);
@@ -1299,15 +1343,22 @@ fn error_page(message: &str) -> gtk::ScrolledWindow {
     scroll
 }
 
-pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Option<gtk::Button>) {
+pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, owner: Option<&Rc<Drawer>>) {
     // The daemon sends a text diagnostic. Canonicalization can also fail for
     // other reasons, so only shorten the known missing-file diagnostic.
-    let (heading, detail) = message
+    let missing = message
         .strip_prefix("Cannot find ")
-        .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"))
-        .map_or(("Preview unavailable", message), |path| {
-            ("File not found", path)
-        });
+        .and_then(|rest| rest.strip_suffix(": No such file or directory (os error 2)"));
+    let (heading, detail) = match missing {
+        Some(path) => {
+            let home = owner.and_then(|d| d.desktop.upgrade()?.sidebar.home(endpoint::of(&d.pane)));
+            (
+                "File not found",
+                crate::removal::display_path(path, home.as_deref()),
+            )
+        }
+        None => ("Preview unavailable", message.to_owned()),
+    };
     let content = gtk::Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(6)
@@ -1317,15 +1368,17 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Opt
         .margin_start(16)
         .margin_end(16)
         .build();
-    content.append(
-        &gtk::Image::builder()
-            .icon_name("dialog-warning-symbolic")
-            .pixel_size(32)
-            .margin_bottom(6)
-            .css_classes(["dim-label"])
-            .accessible_role(gtk::AccessibleRole::Presentation)
-            .build(),
-    );
+    if missing.is_none() {
+        content.append(
+            &gtk::Image::builder()
+                .icon_name("dialog-warning-symbolic")
+                .pixel_size(32)
+                .margin_bottom(6)
+                .css_classes(["dim-label"])
+                .accessible_role(gtk::AccessibleRole::Presentation)
+                .build(),
+        );
+    }
     content.append(
         &gtk::Label::builder()
             .label(heading)
@@ -1341,8 +1394,16 @@ pub(super) fn show_error(scroll: &gtk::ScrolledWindow, message: &str, retry: Opt
         .selectable(true)
         .css_classes(["dim-label"])
         .build();
+    if missing.is_some() {
+        detail.set_wrap(false);
+        detail.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+        detail.set_max_width_chars(40);
+        detail.set_tooltip_text(missing);
+        detail.add_css_class("caption");
+    }
     content.append(&detail);
-    if let Some(retry) = retry {
+    if let Some(drawer) = owner {
+        let retry = drawer.reload_button();
         retry.set_halign(gtk::Align::Center);
         content.append(&retry);
     }

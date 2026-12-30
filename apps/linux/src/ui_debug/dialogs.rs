@@ -108,50 +108,50 @@ impl Dialog {
                 &[
                     ("Local menu", Local),
                     ("Build server menu", Machine),
-                    ("Add machine", AddMachine),
-                    ("Edit machine", EditMachine),
-                    ("SSH inspection", Inspect),
-                    ("Trust host key", Trust),
+                    ("Add Machine", AddMachine),
+                    ("Edit Machine", EditMachine),
+                    ("Server Details", Inspect),
+                    ("Trust SSH host key?", Trust),
                     ("SSH password", Password),
-                    ("Persistence warning", Persistence),
-                    ("Update server", ServerUpdate),
-                    ("Restart server", Restart),
-                    ("Take over server", Takeover),
-                    ("Remove machine", RemoveMachine),
+                    ("Session persistence", Persistence),
+                    ("Update server?", ServerUpdate),
+                    ("Restart server?", Restart),
+                    ("Take over server?", Takeover),
+                    ("Remove machine?", RemoveMachine),
                 ],
             ),
             (
                 "Agents",
                 &[
-                    ("Agent integrations", Integrations),
+                    ("Agent Integrations", Integrations),
                     ("Coordinator recovery", Recovery),
-                    ("Close coordinator", CloseCoordinator),
+                    ("Close coordinator?", CloseCoordinator),
                 ],
             ),
             (
                 "Workspaces",
                 &[
-                    ("New workspace", Workspace),
-                    ("Open folder", Folder),
-                    ("New worktree", Worktree),
-                    ("Open worktree", OpenTree),
-                    ("Move worktree", Move),
-                    ("Creation failed", CreationError),
-                    ("Choose tint", Tint),
-                    ("Close workspace", CloseWorkspace),
-                    ("Close project", CloseGroup),
-                    ("Delete checkout", Delete),
-                    ("Force delete checkout", Force),
+                    ("New Workspace", Workspace),
+                    ("Open Workspace", Folder),
+                    ("New Worktree", Worktree),
+                    ("Open Worktree", OpenTree),
+                    ("Move Worktree", Move),
+                    ("Could not create workspace", CreationError),
+                    ("Workspace tint", Tint),
+                    ("Close workspace?", CloseWorkspace),
+                    ("Close project and its open worktrees?", CloseGroup),
+                    ("Delete checkout?", Delete),
+                    ("Force delete checkout?", Force),
                 ],
             ),
             (
                 "Tools",
                 &[
-                    ("Command palette", Palette),
-                    ("Find in history", Find),
-                    ("Progress details", Progress),
+                    ("Command Palette", Palette),
+                    ("Find in Pane History", Find),
+                    ("Task progress", Progress),
                     ("Preview links", Links),
-                    ("Rename link", RenameLink),
+                    ("Rename Preview Link", RenameLink),
                     ("File preview", File),
                 ],
             ),
@@ -373,7 +373,6 @@ impl Scene {
                     Disconnect => scene.change(|o| o.remote = "Disconnected"),
                     Edit => scene.show(Dialog::EditMachine),
                     Remove => scene.show(Dialog::RemoveMachine),
-                    Add => scene.show(Dialog::AddMachine),
                     Inspect => scene.show(Dialog::Inspect),
                     Update => scene.show(Dialog::ServerUpdate),
                     Restart => scene.show(Dialog::Restart),
@@ -415,13 +414,11 @@ impl Scene {
         s.tip.queue_draw();
         let modal = dialog != None && !dialog.popover();
         if modal {
-            self.columns.add_css_class("obscured");
             s.card.add_css_class("modal");
             s.card.add_css_class("open");
             s.reveal
                 .set_transition_duration(crate::motion::SHEET_MS as u32);
         } else {
-            self.columns.remove_css_class("obscured");
             s.card.remove_css_class("open");
             if dialog != None {
                 s.card.remove_css_class("modal");
@@ -601,9 +598,61 @@ impl Scene {
         o: Options,
         target: Option<&jam_core::Workspace>,
     ) -> gtk::Box {
+        use crate::machines::{ServerAction, ServerPrompt};
         use Dialog::*;
-        let (frame, title, body, actions) = crate::removal::sheet_layout();
-        frame.set_width_request(444);
+        let server = match dialog {
+            Restart => Some(ServerAction::Restart),
+            ServerUpdate => Some(ServerAction::Update),
+            Takeover => Some(ServerAction::Takeover),
+            _ => Option::None,
+        };
+        if let Some(action) = server {
+            let (name, count) = if self.dialogs.local.get() {
+                ("Local", 1)
+            } else {
+                ("Build server", 2)
+            };
+            let prompt = ServerPrompt::new(action, name, count, Some("takeover_required"));
+            prompt.sheet.root.set_width_request(492);
+            for button in [Some(prompt.cancel), prompt.schedule].into_iter().flatten() {
+                button.connect_clicked(glib::clone!(
+                    #[weak(rename_to=scene)]
+                    self,
+                    move |_| scene.show(None)
+                ));
+            }
+            prompt.apply.set_sensitive(true);
+            prompt.apply.connect_clicked(glib::clone!(
+                #[weak(rename_to=scene)]
+                self,
+                move |_| {
+                    if !scene.dialogs.local.get() {
+                        scene.change(|o| {
+                            o.remote = match action {
+                                ServerAction::Restart => "Restarting…",
+                                ServerAction::Update => "Updating…",
+                                ServerAction::Takeover => "Connecting…",
+                            }
+                        });
+                    }
+                    scene.show(None);
+                }
+            ));
+            return prompt.sheet.root;
+        }
+        let (frame, title, body, actions) = match dialog {
+            Upgrade => crate::updates::upgrade_layout(),
+            CloseCoordinator | CloseWorkspace | CloseGroup | RemoveMachine | Delete | Force => {
+                crate::removal::sheet_layout()
+            }
+            _ => {
+                let sheet = crate::sheet::Sheet::new("");
+                (sheet.root, sheet.title, sheet.body, sheet.actions)
+            }
+        };
+        if dialog != Upgrade {
+            frame.set_width_request(crate::removal::SHEET_BODY_WIDTH);
+        }
         let line = |message: &str| body.append(&text(message));
         let field = |hint: &str, value: &str| {
             let input = gtk::Entry::builder()
@@ -671,27 +720,7 @@ impl Scene {
                 line("Sessions may stop when the last connection to Build server closes.");
                 ("Session persistence", "Done")
             }
-            Restart | ServerUpdate | Takeover => {
-                line(if self.dialogs.local.get() {
-                    "Local · 1 running terminal"
-                } else {
-                    "Build server · 2 running terminals"
-                });
-                line(
-                    "Running shell jobs may stop. Saved workspaces and agent conversations will be preserved.",
-                );
-                match dialog {
-                    Restart => ("Restart server?", "Restart"),
-                    ServerUpdate => {
-                        body.append(&gtk::CheckButton::with_label("Wait until all sessions end"));
-                        ("Update server?", "Update")
-                    }
-                    _ => {
-                        line("Another installation is managing this server.");
-                        ("Take over server?", "Take Over")
-                    }
-                }
-            }
+            Restart | ServerUpdate | Takeover => unreachable!(),
             RemoveMachine => {
                 destructive = true;
                 line(
@@ -750,7 +779,7 @@ impl Scene {
                     if dialog == Folder { "Open" } else { "Create" },
                 )
             }
-            Move => ("Move to Workspace", "Move"),
+            Move => ("Move Worktree", "Move"),
             OpenTree => {
                 for tree in super::TREES {
                     body.append(&self.button(tree, move |s| {
@@ -780,19 +809,11 @@ impl Scene {
                     },
                     |w| w.id.as_str(),
                 );
-                let targets = state.workspaces.iter().filter(|w| {
-                    w.id == id || (dialog == CloseGroup && w.parent.as_deref() == Some(id))
-                });
+                let (title, targets) =
+                    crate::removal::close_targets(&state, id, dialog == CloseGroup);
                 line(crate::removal::CLOSE_DETAIL);
                 body.append(&crate::removal::target_list(&self.sidebar, targets));
-                (
-                    if dialog == CloseGroup {
-                        "Close project and its open worktrees?"
-                    } else {
-                        "Close workspace?"
-                    },
-                    "Close",
-                )
+                (title, "Close")
             }
             Delete | Force => {
                 destructive = true;
@@ -801,7 +822,7 @@ impl Scene {
                     "This stops its terminals and deletes checkout files. Branches are preserved.",
                 );
                 if dialog == Force {
-                    line("Uncommitted and untracked files will be permanently lost.");
+                    body.append(&crate::removal::force_warning());
                     ("Force delete checkout?", "Force Delete")
                 } else {
                     ("Delete checkout?", "Delete")
@@ -846,7 +867,9 @@ impl Scene {
                     } else {
                         o.download as u8
                     };
-                    body.append(&crate::updates::download_bar(percent));
+                    body.append(&crate::updates::download_view(
+                        &crate::updates::download_bar(percent),
+                    ));
                     (crate::updates::STAGING_TITLE, "Upgrade and Restart")
                 }
                 "Ready" => {
@@ -862,6 +885,7 @@ impl Scene {
                 }
                 "Applying" => {
                     spinner();
+                    body.append(&crate::updates::applying_caption());
                     (crate::updates::APPLYING_TITLE, "Upgrade and Restart")
                 }
                 "Recovery" => {
@@ -894,6 +918,9 @@ impl Scene {
             });
             cancel
                 .set_sensitive(dialog != Upgrade || !matches!(o.stage, "Applying" | "Recovering"));
+            if dialog == Trust {
+                cancel.add_css_class("suggested-action");
+            }
             actions.append(&cancel);
         }
         if !primary.is_empty() {
@@ -912,24 +939,13 @@ impl Scene {
                     s.change(|o| o.status = "Working");
                     s.show(None);
                 }
-                ServerUpdate | Restart | Takeover if s.dialogs.local.get() => s.show(None),
-                ServerUpdate | Restart | Takeover => {
-                    s.change(|o| {
-                        o.remote = match dialog {
-                            Restart => "Restarting…",
-                            ServerUpdate => "Updating…",
-                            _ => "Connecting…",
-                        }
-                    });
-                    s.show(None);
-                }
                 _ => s.show(next),
             });
             confirm.set_sensitive(
                 dialog != Upgrade
                     || !matches!(
                         o.stage,
-                        "Downloading" | "Verifying" | "Staging" | "Applying"
+                        "Downloading" | "Verifying" | "Staging" | "Applying" | "Error"
                     ),
             );
             if dialog == Move {
@@ -955,8 +971,8 @@ impl Scene {
                         source,
                         &children,
                         &state.workspaces,
-                        Option::None,
-                        |_| false,
+                        &self.sidebar,
+                        |_| true,
                     );
                     let id = source.id.clone();
                     confirm.connect_clicked(glib::clone!(
@@ -979,8 +995,11 @@ impl Scene {
             }
             if destructive {
                 confirm.add_css_class("destructive-action");
-            } else if primary != "Done" {
+            } else if primary != "Done" && dialog != Trust {
                 confirm.add_css_class("suggested-action");
+                if dialog == Worktree {
+                    confirm.add_css_class("jam-selection-action");
+                }
             }
             actions.append(&confirm);
         }

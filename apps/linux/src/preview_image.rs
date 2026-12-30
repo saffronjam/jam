@@ -264,7 +264,7 @@ mod imp {
             let scale = if self.actual.get() {
                 1. / pixels
             } else {
-                (w / iw as f32).min(h / ih as f32)
+                (w / iw as f32).min(h / ih as f32).min(1. / pixels)
             };
             let (fw, fh) = (iw as f32 * scale, ih as f32 * scale);
             let center = |extra: f32| (extra * 0.5 * pixels).round() / pixels;
@@ -373,7 +373,7 @@ fn panning_keeps_the_grabbed_pixel_under_the_pointer() {
 }
 
 #[gtk::test]
-fn svg_fit_and_actual_pixels_use_different_bounds() {
+fn fit_shrinks_large_images_and_never_enlarges_small_ones() {
     let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><rect width="160" height="90"/></svg>"#;
     let image = Image::decode(svg.to_vec(), "image/svg+xml".into()).unwrap();
     assert_eq!(image.size, (160, 90));
@@ -385,13 +385,17 @@ fn svg_fit_and_actual_pixels_use_different_bounds() {
         snapshot.to_node().unwrap().bounds()
     };
     let fit = bounds();
-    assert_eq!((fit.width(), fit.height()), (400., 225.));
+    assert_eq!(fit.width() * canvas.pixel_scale(), 160.);
+    assert_eq!(fit.height() * canvas.pixel_scale(), 90.);
+    canvas.allocate(40, 30, -1, None);
+    assert_eq!((bounds().width(), bounds().height()), (40., 22.5));
     zoom.emit_clicked();
     assert_eq!(zoom.label().as_deref(), Some("Fit"));
     let actual = bounds();
     assert_eq!(actual.width() * canvas.pixel_scale(), 160.);
     assert_eq!(actual.height() * canvas.pixel_scale(), 90.);
     zoom.emit_clicked();
+    canvas.allocate(400, 300, -1, None);
     assert_eq!(bounds(), fit);
     assert!(Image::decode(b"<svg>".to_vec(), "image/svg+xml".into()).is_err());
 }

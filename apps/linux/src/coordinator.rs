@@ -151,6 +151,7 @@ pub(super) fn stopped_page(title: &str) -> (gtk::ScrolledWindow, gtk::Label, gtk
     let controls = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     controls.set_halign(gtk::Align::Center);
     controls.add_css_class("jam-stopped-controls");
+    controls.set_margin_top(12);
     body.append(&controls);
     let clamp = adw::Clamp::builder().maximum_size(520).child(&body).build();
     let page = gtk::ScrolledWindow::builder()
@@ -264,20 +265,18 @@ fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
         .title("Recover Coordinator")
         .content_width(550)
         .build();
-    let view = adw::ToolbarView::new();
-    view.add_top_bar(&adw::HeaderBar::new());
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    body.set_margin_top(18);
-    body.set_margin_bottom(18);
-    body.set_margin_start(20);
-    body.set_margin_end(20);
+    let sheet = crate::sheet::Sheet::new("Recover Coordinator");
+    sheet.install(&dialog);
+    sheet.divider();
+    let body = sheet.body;
     let label = gtk::Label::new(Some(
         "Choose a saved conversation from this folder, or start a new one. Existing conversation history is kept.",
     ));
     label.set_wrap(true);
     label.set_xalign(0.);
+    label.add_css_class("dim-label");
     body.append(&label);
-    let info = gtk::Label::builder().wrap(true).xalign(0.).build();
+    let info = crate::sheet::status();
     let list = gtk::ListBox::new();
     list.add_css_class("boxed-list");
     let selected = gtk::Button::with_label("Resume Selected");
@@ -328,8 +327,7 @@ fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
         ));
     }
     body.append(&info);
-    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    buttons.set_halign(gtk::Align::End);
+    let buttons = sheet.actions;
     let new = gtk::Button::with_label("Start New Conversation");
     let cancel = gtk::Button::with_label("Cancel");
     buttons.append(&cancel);
@@ -385,8 +383,5 @@ fn recovery(desktop: &Rc<Desktop>, agent: &str, provider: Option<&str>) {
             }
         ));
     }
-    body.append(&buttons);
-    view.set_content(Some(&body));
-    dialog.set_child(Some(&view));
     dialog.present(Some(&desktop.view));
 }
