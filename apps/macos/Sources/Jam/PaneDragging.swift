@@ -164,8 +164,8 @@ final class PaneDragController {
                 store.previewDocks[tab.id] == previous
               else { return }
               store.previewDocks[tab.id] = previewDestination
-            }
-          ) { [weak self] in self?.cleanup(restore: false) }
+            },
+            completion: { [weak self] in self?.cleanup(restore: false) })
         } else {
           store.previewDocks[tab.id] = previewDestination
           cleanup(restore: false)
