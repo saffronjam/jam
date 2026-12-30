@@ -1207,6 +1207,7 @@
       "scheme": "dark",
       "note": "",
       "title": "Copy confirmation",
+      "motion": "The confirmation rises 48 points from below and fades in over 340 ms. It reverses on dismissal and stays still with Reduce Motion.",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
       "sha256": "d4e8a340a0bb8e0cd30536f15e589de00428c4dc1557b020d9d7d6eb90084dde",
