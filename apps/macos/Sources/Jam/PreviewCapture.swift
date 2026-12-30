@@ -139,14 +139,21 @@ extension PreviewCapture {
         let selected = store.workspaces.first(where: { $0.id == workspace }),
         let tab = selected.tabs.first
       else { throw NSError(domain: "Documentation workspace has no terminal tab", code: 1) }
-      store.select(workspace, tab: tab.id, pane: tab.root.ids.first)
+      // Pane-local Find must search the transcript selected by the fixture.
+      // Other native references keep the first pane focused regardless of split order.
+      let capturingFind = ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil
+      let pane = capturingFind ? selected.activePane : tab.root.ids.first
+      store.select(workspace, tab: tab.id, pane: pane)
+      if capturingFind && store.focus != selected.activePane {
+        throw NSError(domain: "The requested Find pane is missing from the capture tab", code: 1)
+      }
       if let diffs = value["git_summaries"] as? [String: [String: Int]] {
         for (id, diff) in diffs {
           store.gitSummaries[id] = GitSummary(
             added: diff["added"] ?? 0, removed: diff["removed"] ?? 0)
         }
       }
-      if ProcessInfo.processInfo.environment["JAM_DESIGN_FIND_QUERY"] != nil {
+      if capturingFind {
         store.workspaces.append(
           Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []))
         store.configureDemoSidebar(for: workspace)
