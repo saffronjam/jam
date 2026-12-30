@@ -116,7 +116,7 @@ final class AppUpgradeController: ObservableObject {
       return
     }
     configured = true
-    DispatchQueue.global(qos: .utility).async {
+    DispatchQueue.global(qos: .utility).async { [self] in
       let valid = (try? self.engine(["action": "eligibility"])) != nil
       DispatchQueue.main.async {
         self.managed = valid
@@ -449,7 +449,7 @@ final class AppUpgradeController: ObservableObject {
       !pendingRecoveries.contains(where: { $0.journal == path })
     else { return }
     polling = true
-    DispatchQueue.global(qos: .utility).async {
+    DispatchQueue.global(qos: .utility).async { [self] in
       let reply = Result {
         try JSONSerialization.jsonObject(with: self.engine(["action": "status", "journal": path]))
           as? [String: Any]

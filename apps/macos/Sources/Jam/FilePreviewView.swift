@@ -155,7 +155,7 @@ private struct PreviewImageViewport: NSViewRepresentable {
     let canvas = Canvas(frame: .zero)
     scroll.documentView = canvas
     let saved = model.imageOrigin
-    DispatchQueue.main.async {
+    DispatchQueue.main.async { [weak model, expanded] in
       let clip = scroll.contentView
       clip.scroll(
         to: clip.constrainBoundsRect(CGRect(origin: saved, size: clip.bounds.size)).origin)

@@ -1903,7 +1903,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Wait for WebKit to show the sorted row number and delimiter menu."
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
@@ -2016,7 +2017,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Wait for WebKit to show the sorted row number and delimiter menu."
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
@@ -3143,6 +3145,8 @@
       }
     },
     {
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find build"
@@ -3165,11 +3169,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
+      }
     },
     {
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find"
@@ -3192,11 +3196,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
+      }
     },
     {
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find unmatched"
@@ -3219,9 +3223,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
+      }
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
@@ -3278,6 +3280,8 @@
       }
     },
     {
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3300,9 +3304,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
+      }
     },
     {
       "revision": "fddf16e8787a61904e8b99e663f464a18746961b",

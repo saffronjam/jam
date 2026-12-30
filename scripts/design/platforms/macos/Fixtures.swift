@@ -270,12 +270,12 @@ private enum OfflineReplies {
       if parts.first == "preview-delimiter" {
         _ = try await web.callAsyncJavaScript(
           "document.getElementById('separator').click(); return true",
-          arguments: [:], in: nil, in: .page)
+          arguments: [:], contentWorld: .page)
         break
       }
       _ = try await web.callAsyncJavaScript(
         "await load(0, {sort: {column: 0, direction: 1}}); return true",
-        arguments: [:], in: nil, in: .page)
+        arguments: [:], contentWorld: .page)
       finder.open = true
       finder.query = arg
       finder.run(0)

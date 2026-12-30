@@ -4714,7 +4714,7 @@ extension TerminalSwitchTests {
   {
     func child<T: NSView>(_ type: T.Type, in root: NSView?) -> T? {
       guard let root, !root.isHidden else { return nil }
-      if let match = root as? T { return match }
+      if let match = root as? T, (match as? NSTextView)?.isFieldEditor != true { return match }
       for view in root.subviews { if let match = child(type, in: view) { return match } }
       return nil
     }
@@ -4935,6 +4935,26 @@ extension TerminalSwitchTests {
         }
       }
       return missing.isEmpty
+    }
+    try MainActor.assumeIsolated {
+      guard let finder = model.drawerFinder else { throw PreviewFailure("Missing preview finder") }
+      let shortcut = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, characters: "f", charactersIgnoringModifiers: "f", isARepeat: false,
+        keyCode: 3)!
+      assert(finder.shortcut(shortcut, flags: .command))
+      try wait("preview Find opens") {
+        textField(in: window.contentView)?.placeholderString == "Find in preview…"
+      }
+      for (query, expected) in [("Markdown fixture", "1/1"), ("absent phrase", "No match")] {
+        finder.query = query
+        try wait("WebKit Find returns \(expected)", details: finder.status) {
+          finder.status == expected
+        }
+      }
+      assert(finder.shortcut(shortcut, flags: .command))
+      assert(!finder.open && finder.query.isEmpty && finder.status.isEmpty)
     }
     model.documentMode = .raw
     store.expandedPreview = model
