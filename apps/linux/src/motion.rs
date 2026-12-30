@@ -75,6 +75,37 @@ impl SnapshotFade {
     }
 }
 
+fn freeze_preview(
+    frame: gtk::Snapshot,
+    renderer: &gsk::Renderer,
+    scale: f32,
+) -> Option<gtk::Snapshot> {
+    let node = frame.to_node()?;
+    let scaled = gtk::Snapshot::new();
+    scaled.scale(scale, scale);
+    scaled.append_node(&node);
+    let scaled = scaled.to_node()?;
+    let rect = scaled.bounds().round_extents();
+    let result = gtk::Snapshot::new();
+    if rect.width().max(rect.height()) <= 8192.
+        && (1.0..=16_777_216.).contains(&(rect.width() * rect.height()))
+    {
+        let texture = renderer.render_texture(&scaled, Some(&rect));
+        result.append_texture(
+            &texture,
+            &graphene::Rect::new(
+                rect.x() / scale,
+                rect.y() / scale,
+                rect.width() / scale,
+                rect.height() / scale,
+            ),
+        );
+    } else {
+        result.append_node(&node);
+    }
+    Some(result)
+}
+
 pub(super) fn sheet_progress(t: f64) -> f64 {
     adw::Easing::EaseInOutSine.ease(t)
 }
@@ -221,6 +252,9 @@ impl SheetMotion {
         layer.set_can_target(false);
         // Breakpoint bins can invalidate allocation as focus leaves the dialog.
         // Use the last painted nodes instead of snapshotting dirty children.
+        let preview = parent
+            .ancestor(adw::Dialog::static_type())
+            .is_some_and(|dialog| dialog.has_css_class("jam-expanded-preview"));
         let freeze = |paintable: &gtk::WidgetPaintable| {
             let frame = paintable.current_image();
             let bounds = paintable.widget()?.compute_bounds(parent)?;
@@ -231,6 +265,16 @@ impl SheetMotion {
                 f64::from(bounds.width()),
                 f64::from(bounds.height()),
             );
+            // WebKit can leave many clipped layers in the closing frame. Reuse
+            // one display-resolution texture, with a bounded allocation on HiDPI.
+            let snapshot = if preview
+                && *paintable == self.image
+                && let Some(renderer) = parent.native().and_then(|n| n.renderer())
+            {
+                freeze_preview(snapshot, &renderer, parent.scale_factor() as f32)?
+            } else {
+                snapshot
+            };
             let size = graphene::Size::new(parent.width() as f32, parent.height() as f32);
             let picture = gtk::Picture::for_paintable(&snapshot.to_paintable(Some(&size))?);
             picture.set_size_request(parent.width(), parent.height());
@@ -436,6 +480,7 @@ fn sheet_holds_its_size_and_reverses_on_close() {
     let wait = |ms| context.block_on(glib::timeout_future(std::time::Duration::from_millis(ms)));
     wait(60);
     let dialog = adw::Dialog::builder()
+        .css_classes(["jam-expanded-preview"])
         .content_width(400)
         .content_height(220)
         .child(&gtk::Entry::new())

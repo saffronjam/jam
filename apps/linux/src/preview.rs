@@ -60,7 +60,8 @@ pub(super) fn chunk(pane: &str, info: &PreviewFile, offset: u64, length: u64) ->
 
 #[derive(Clone)]
 enum Document {
-    Web(&'static str),
+    Html,
+    Markdown,
     Table(&'static str),
     Svg(Result<crate::preview_image::Image, String>),
     TooLarge(&'static str),
@@ -227,10 +228,10 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
     } else {
         // Warm the cache off the GTK thread before presenting the drawer.
         let _ = crate::preview_renderer::check(false);
-        Some(Document::Web(match ext.as_str() {
-            "htm" | "html" => "HTML view",
-            _ => "Markdown view",
-        }))
+        Some(match ext.as_str() {
+            "htm" | "html" => Document::Html,
+            _ => Document::Markdown,
+        })
     };
     Ok((
         f.path.clone(),
@@ -1119,10 +1120,21 @@ impl Drawer {
                     Some((label, "Formatted", result.err()))
                 };
                 let modes = match document {
-                    Some(Document::Web(label)) => formatted(
-                        label,
-                        crate::markdown::view(&source, &path, &self.pane, theme),
-                    ),
+                    Some(Document::Html | Document::Markdown) => {
+                        let html = matches!(document, Some(Document::Html));
+                        let web = crate::markdown::view(&source, &path, &self.pane, theme);
+                        if html && let Ok(page) = &web {
+                            let zoom = page.zoom_button();
+                            self.actions.prepend(&zoom);
+                            zoom.set_visible(false);
+                            pages.connect_visible_child_name_notify(move |stack| {
+                                zoom.set_visible(
+                                    stack.visible_child_name().as_deref() == Some("formatted"),
+                                );
+                            });
+                        }
+                        formatted(if html { "HTML view" } else { "Markdown view" }, web)
+                    }
                     Some(Document::Table(format)) => formatted(
                         "Table view",
                         crate::markdown::table(info.clone(), &self.pane, theme, format),

@@ -274,7 +274,13 @@ def check_html_modes(jam):
         wait(lambda: not ui.has(source), "HTML opens formatted")
         ui.click("Formatted", "preview_mode")
         find_preview(ui, "gallery heading", "1/1")
+        if ui.platform == "linux":
+            ui.click("Page zoom")
+            ui.click("125%")
+            ui.expect("125%")
         ui.click("Raw", "preview_mode")
+        if ui.platform == "linux":
+            wait(lambda: not ui.has("Page zoom"), "hide HTML zoom in Raw")
     else:
         check_raw_only(ui)
     ui.expect(source)
@@ -288,14 +294,23 @@ def check_html_modes(jam):
         ui.element("100%", "button")
         ui.click("Back", "button")
         ui.expect("Gallery heading")
+        if ui.platform == "linux":
+            ui.expect("125%")
         ui.click("Expand preview", "button")
         ui.expect_single_sheet("Close preview")
+        if ui.platform == "linux":
+            ui.expect_single_sheet("100%")
+            ui.click("Page zoom")
+            ui.click("150%")
+            ui.expect_single_sheet("150%")
         preview_pixels(jam, "magenta", click=True)
         ui.expect_single_sheet("Back")
         ui.element("100%", "button")
         ui.click("Close preview", "button")
         ui.element("Expand preview", "button", enabled=True)
         ui.expect("Gallery heading")
+        if ui.platform == "linux":
+            ui.expect("125%")
 
 
 def check_table(ui):

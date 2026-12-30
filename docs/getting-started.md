@@ -59,6 +59,8 @@ Scroll through long text files in either direction. Jam fetches more text as you
 
 Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` and `.htm`) open as static pages with inline styles. Jam skips page scripts and external resources. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
 
+On Linux, use the percentage menu to zoom a formatted HTML page from 25% to 300%. With the page focused, use **Ctrl++** and **Ctrl+−** to zoom or **Ctrl+0** to reset. The drawer and expanded preview keep separate zoom levels.
+
 CSV, TSV (`.tsv` or `.tab`) and pipe-separated (`.psv`) files open as tables. The first row stays visible as a header. Use the arrows to page through up to 250 rows at a time. Jam reads more data as needed, even for files over 2 MiB. If the columns look wrong, choose Comma, Semicolon, Tab or Pipe from the footer.
 
 Click a column heading to sort the whole table in ascending order. Click again for descending order, then once more to restore file order. Sorting reads the selected column in the background. The index supports up to two million data rows and 16 million characters of sort keys. Larger files still support paging and Find.

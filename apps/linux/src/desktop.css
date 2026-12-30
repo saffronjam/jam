@@ -17,6 +17,7 @@ tooltip { opacity: 0; }
 .jam-pane-header button.jam-preview-close { min-width: 22px; min-height: 26px; }
 .jam-pane-header button.jam-pane-close image,
 .jam-pane-header button.jam-preview-close image { -gtk-icon-size: 16px; }
+.jam-pane-header menubutton.jam-preview-zoom > button,
 .jam-pane-header button.jam-preview-zoom {
   min-width: 31px; min-height: 18px; padding: 1px 5px; border-radius: 4px;
   font: 500 12px sans-serif; font-variant-numeric: tabular-nums;
