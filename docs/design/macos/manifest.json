@@ -7,8 +7,6 @@
   "scale": 2,
   "cases": [
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -26,18 +24,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.blocked",
       "image": "agents/blocked.png",
-      "sha256": "8d5012fb6b8718dc596589381d655b181d243144a499117a96758077c96e68a5",
+      "sha256": "98c267e3a9e5426e5bc3994d0e8ece13f616f479a97d8bf947d748cbd249d40a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -54,18 +51,17 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "61d9c69c0112e2f0fea2235f53d3898f515c2d21d5b2a9404cedb76c70898038",
+      "sha256": "733178bbbfd3668b550fff83ad3b27baae91f966fc42105229b4fde648f0f012",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -82,18 +78,17 @@
       "title": "Coordinator workspace",
       "id": "agents.coordinator",
       "image": "agents/coordinator.png",
-      "sha256": "986a78076134419643d3cb6ad54d59d30af41e04ac5bf912840f6aa8cf0ccabe",
+      "sha256": "02dad73bbe28593163abb1031c84986380775623430f5d7aafec3838080608b2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -111,18 +106,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.done",
       "image": "agents/done.png",
-      "sha256": "b8cbf20ee057be7c1bf8f1c7975be860c727d725047fe4fce7ad33f11849bb8e",
+      "sha256": "7a1394e4456bfd339c1caf605a221a277f169b6fc0b2dc839380bc6d94947e2e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -140,18 +134,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.error",
       "image": "agents/error.png",
-      "sha256": "6d601755755b3828155ec7099e5b7c5bb9e665125277d8daae3d54caea7361db",
+      "sha256": "c33b50881be2879ac154f92f2f159a2850350dbf6dc80806f6f05503fd015eb9",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -169,18 +162,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.idle",
       "image": "agents/idle.png",
-      "sha256": "a7042efc3087837d6ceaf079a763a35100accb4683bbf8c7646410db69b1fd6a",
+      "sha256": "90397b2d0346fb8b501786a133bddb9cf70a7a17b63ae666a63e58496d20c459",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -197,18 +189,17 @@
       "title": "Provider skill and hook status",
       "id": "agents.integration-manager",
       "image": "agents/integration-manager.png",
-      "sha256": "17e2bbda1cf4d5ba35b0f03158338008f6f8dc375d8b00d1b7a6f256509c6e68",
+      "sha256": "2c18d45f2ce7380be79ba0d93e6a9806385e75e72b424d1492225d5efa90c11d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -228,18 +219,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress",
       "image": "agents/progress.png",
-      "sha256": "8a4a2cc88c2be1d7fec410d08f35ab2ce6661d7c2c5f2b9d98822dc85bc48994",
+      "sha256": "bd8c958572b3430c7468c09ee84d8baf01968526b95dfcf6349f268e4156e754",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -260,18 +250,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-details",
       "image": "agents/progress-details.png",
-      "sha256": "2dcd5bfb8bb812ca155dca26e06574c280b313c7508c9a65843d31ea86577685",
+      "sha256": "fadac6c44a798ada8f2c290985851342b29bf42ac85565cf7cbd58dbd8f35f76",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -292,18 +281,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-hover",
       "image": "agents/progress-hover.png",
-      "sha256": "b0cac2a382e719c3147d58fbe9f3f15e2218d4f9c916ba27eada13f39146abdb",
+      "sha256": "aefb8c31bcd37cd9f4797a0f294e2e63edb03b1c9e6adfff06fc247cecdb052f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -320,18 +308,17 @@
       "title": "Coordinator recovery",
       "id": "agents.recovery",
       "image": "agents/recovery.png",
-      "sha256": "09a0b42bcabe50a57198ca72691464870d1ce65bcf5b0f3947e1bc10b4986267",
+      "sha256": "28eb9effd5bc5c5c97bab699e902f2810035bcb93aff8545e74fcc4e0712f78b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -348,18 +335,17 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "ba8ffd7919deda316e2340a766a1b62caaaed266a923b6e05d2f07564c07e1cd",
+      "sha256": "849f0b43a6465d4b5d5186e794e295df64750c1196b268845cd79c7588a32227",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -376,18 +362,17 @@
       "title": "Stopped manual",
       "id": "agents.stopped-manual",
       "image": "agents/stopped-manual.png",
-      "sha256": "bd9e3cbbfabe21e38b163675f0b4ebdd9d2a119d09c3462b6fa152156370ed58",
+      "sha256": "7b2ff58f63ea001c7b67e811b5f2a64815aac247d54c6611b2b5ffa80b3107ea",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -404,18 +389,17 @@
       "title": "Stopped shell",
       "id": "agents.stopped-shell",
       "image": "agents/stopped-shell.png",
-      "sha256": "58adad4606405a89151df00aa6546409c83fd4ab29b08f8015188df7b4516b97",
+      "sha256": "399820ed88f5be9b52c81b5ced93ef9bf627e8ad23010430bedf8ab64c1886e0",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -433,18 +417,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.working",
       "image": "agents/working.png",
-      "sha256": "5ed428697ae51ac30356037aa952239cfefcb1f88e0614f7519160481f411f74",
+      "sha256": "0ec36eced65641fbdcefdcd728663f0926af960b446c59c8e855bdd31529a659",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -459,18 +442,17 @@
       "title": "afterglow / dark",
       "id": "appearance.afterglow-dark",
       "image": "appearance/afterglow-dark.png",
-      "sha256": "1f52f0dae41dd908e78b815e9096de26466edd2d7cd6207168cc3d7d7868080e",
+      "sha256": "f48cc510d91f97f23c82eb18a64db28dc027268c7e2bc9a249e88dfabea5f5b0",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -485,18 +467,17 @@
       "title": "afterglow / light",
       "id": "appearance.afterglow-light",
       "image": "appearance/afterglow-light.png",
-      "sha256": "4d27faa04d604674563d1490f79f7409a85615a1c49957bc96f1e50043066d93",
+      "sha256": "dd14787c1f67c1ee5a55d97fdbbb562ee0a50dac5bd75390247f36c782af4480",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -511,18 +492,17 @@
       "title": "midnight / dark",
       "id": "appearance.midnight-dark",
       "image": "appearance/midnight-dark.png",
-      "sha256": "87d736bb245171b59e0a954bae7f83b664a17e7986672e80fdada2a97e83154c",
+      "sha256": "29c2ba05e5baab2d6b014153433a924e2ea93d5dd44112f724f373a736cb057b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -537,18 +517,17 @@
       "title": "midnight / light",
       "id": "appearance.midnight-light",
       "image": "appearance/midnight-light.png",
-      "sha256": "efc71b2b256b187121574effe2a166487a11ab4247698b14765c493cd2dca5d9",
+      "sha256": "3c3b0534f9f97115ed1cb5500667c2961b02834f8fbec9ba25fd62ed9931694a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -563,18 +542,17 @@
       "title": "Window at 800 points",
       "id": "appearance.narrow",
       "image": "appearance/narrow.png",
-      "sha256": "f3c64cb4e61b9293db0aab2497814dab22540af446b80ebf37f2453d0145bf77",
+      "sha256": "9d308cae376cd4261f66139b91a452795e17d1213e44c660fc3ec1d6b6e7e103",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -589,18 +567,17 @@
       "title": "night-owl / dark",
       "id": "appearance.night-owl-dark",
       "image": "appearance/night-owl-dark.png",
-      "sha256": "18105ab8720595c984b7db0b6f43122a8c0ba37da3095934b4d90a3571cd405a",
+      "sha256": "5424cbd152f1d0a048ed6fb7f52edfd69c05d3b99b8d1218962aeb5fe77abd7e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -615,18 +592,17 @@
       "title": "night-owl / light",
       "id": "appearance.night-owl-light",
       "image": "appearance/night-owl-light.png",
-      "sha256": "09a1957796bd8b3ec6a9f6d4233501cea79600fd57e590c409364b074f077aef",
+      "sha256": "504010f499adbf845ef01bf2b8daa2878be68fbd1988abc06ccb202c2cff8c86",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -641,18 +617,17 @@
       "title": "warm / dark",
       "id": "appearance.warm-dark",
       "image": "appearance/warm-dark.png",
-      "sha256": "26e487996df558efb08236945560b0ea3228292426088c95c1efdf2322b05f52",
+      "sha256": "39044a2d92a3777193f89542154ea1398ce8c7b043751e07c0d0ab9690ec9cae",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -667,18 +642,17 @@
       "title": "warm / light",
       "id": "appearance.warm-light",
       "image": "appearance/warm-light.png",
-      "sha256": "42b6e92d4fdeeda8916b687400c3a8331720e722d28cde210ea909c2bb057fcc",
+      "sha256": "7e9aff81036a2280c8a8c9bd291d8cd2fd9ca6d4b859a0e4e61ec64914961a70",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -693,18 +667,17 @@
       "title": "Window at 1400 points",
       "id": "appearance.wide",
       "image": "appearance/wide.png",
-      "sha256": "d4468b34130172fe491f699279c8b964c530820cc2e92a16d370528c37364d50",
+      "sha256": "f2fe492f41466d0702468c44493849b8019c78ad081ef0c392a6ce9c804d6d13",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -721,18 +694,17 @@
       "title": "More links than fit in the pane",
       "id": "chips.overflow",
       "image": "chips/overflow.png",
-      "sha256": "b385b7be2607f278e410e3c5fb1b52b428586d8f2ca04e661af89a93bb011c23",
+      "sha256": "5962d1b256da96416dd89adff7f5263059f1b7274d4e866aebfae5a632ce7803",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -750,18 +722,17 @@
       "title": "Hidden preview links",
       "id": "chips.overflow-list",
       "image": "chips/overflow-list.png",
-      "sha256": "48abd535aa1553d7fa94eb174efbc89db8d8d10abd2d8a4c97ad01f749307f75",
+      "sha256": "76fa33846c15bf332018ed9202729d4d4efd8adc3fd3d8850b49dcf71fd6cd5e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -779,18 +750,17 @@
       "title": "Rename hosted link",
       "id": "chips.rename",
       "image": "chips/rename.png",
-      "sha256": "abfb2ddea7950ea85fd7bf869261331d8e6bff2c320e49843d6bee1cd380d885",
+      "sha256": "1d786a63e0c13e5bbfd78cd8cc37292f8251d428d490490b5539f78f34fe4797",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -807,18 +777,17 @@
       "title": "Hosted preview",
       "id": "chips.single",
       "image": "chips/single.png",
-      "sha256": "cdfe7269a789b1b7504eeadc20c7818ad79c8abf4c3d58d744b93b06eb412b27",
+      "sha256": "2639806d987282789da372938e448492f0a2eb6cac3a759698fdf3f4c09959a7",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Worktrees",
@@ -827,7 +796,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -837,18 +806,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.collapsed",
       "image": "debug/collapsed.png",
-      "sha256": "49115c409d4e5ca20b1a0979ca911ed1a6f10aabf489166ec434d9723f9d39b9",
+      "sha256": "ba2eceb24ced2223b3d278314faeab15d2585094216a100d84d28c0ce84d2937",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs"
@@ -856,7 +824,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -866,18 +834,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs",
       "image": "debug/dialogs.png",
-      "sha256": "5aa27b1b48b753f7366fa7e6845b4a913526c61d84dbf6e170c69c6b6e177831",
+      "sha256": "76265c32e223c484a355f7bc759e180625d3c66c1cc0e67949cc798601fe981f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -886,7 +853,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -896,18 +863,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-agents",
       "image": "debug/dialogs-agents.png",
-      "sha256": "44de98688a76db2ec157e5465df6c2d58169b65a45f7e33d8e30c70545383a53",
+      "sha256": "5138fb80071908204b523eb33e47026e643bfdd159a887f597cbb8b123603524",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -916,7 +882,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -926,18 +892,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-machines",
       "image": "debug/dialogs-machines.png",
-      "sha256": "4be755d0d60ba8900db1bfd23ca295ab246695868309a876da324facb4eeeb9c",
+      "sha256": "03bff642308492777cb5be51d7eff1686b8c07f1f956b6a5b09878a40381c425",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -947,7 +912,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -957,18 +922,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-machines-end",
       "image": "debug/dialogs-machines-end.png",
-      "sha256": "6f14959369dc9c0f7621d26b07104d541f75dc048d53d05eeacbcc912ec6f258",
+      "sha256": "a5e046803f2f36eec705167d5d55284d938b9df19e813f420487dd6608ef4ee1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -977,7 +941,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -987,18 +951,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-tools",
       "image": "debug/dialogs-tools.png",
-      "sha256": "c89a63df2645e10827031083f19c3aef0bf40aaff66eedce123637711d3df028",
+      "sha256": "4bf674134f853f83f0f321058093c31f2d2a20184d3394f998363d1e3166dcaa",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1007,7 +970,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1017,18 +980,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-usage",
       "image": "debug/dialogs-usage.png",
-      "sha256": "aa786b445e54dcb288b889781a72dedda3d7d2e2455366903dcb3858d5803e93",
+      "sha256": "73e6e511cb9010eb952f2cf6b9db437acba909afb0e3a3b4df5af63dc6bae906",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1037,7 +999,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1047,18 +1009,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-workspaces",
       "image": "debug/dialogs-workspaces.png",
-      "sha256": "45346c68bb264ec154185f10736c202026136297fe35b109f2f9f2a58922e270",
+      "sha256": "2fbc9c9e72063593376a46090677829d62b38ecb6fe20a96b32082ebba5ac5df",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1068,7 +1029,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1078,18 +1039,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.dialogs-workspaces-end",
       "image": "debug/dialogs-workspaces-end.png",
-      "sha256": "93f48a55795a31e6f50ca6f2c0e35581d4c3edd5e10086807a4afd0d3cdc97a3",
+      "sha256": "6450bfcca066ed23e2d5674c0662f5bcc1da03addf3673afb287623e52c155c4",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Panes"
@@ -1097,7 +1057,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1107,18 +1067,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.panes",
       "image": "debug/panes.png",
-      "sha256": "610cdbe50f4172f905d837ac9340cb0bdba66da408a8da8f88124dfa286a6e0c",
+      "sha256": "90cdb21f5ef4e6267c09fa4b9c52838b64107329ccbd4e1dd635736c28553544",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Upgrades"
@@ -1126,7 +1085,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1136,18 +1095,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.upgrades",
       "image": "debug/upgrades.png",
-      "sha256": "979885b7c70b01546c98c7d5e1e113b8b835d41918f18a462c39bf5e102018bf",
+      "sha256": "63badf6fc18af77bc65c947b87d8d18e6acd01aba136be1bfd16e38077eed075",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Upgrades",
@@ -1156,7 +1114,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1166,18 +1124,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.upgrades-end",
       "image": "debug/upgrades-end.png",
-      "sha256": "c7090c329c72dba1e7df7e0d0f726a433aeae9ae6c025974a620f9ba1cc1187c",
+      "sha256": "fa0f125f8b91ce022e12c8b2ebf002bcefc6f6d663afdb22713154a7cbb63391",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Window"
@@ -1185,7 +1142,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1195,18 +1152,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.window",
       "image": "debug/window.png",
-      "sha256": "a7ba4a8eeeaace1a1960f8e09abb6702186b539e7fd375d371c72275c18a6634",
+      "sha256": "2de4291b7dfc133e09b0a9234a65678d13d2d9599e78ca7b5d5c7bee8b0f40f8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "debug Worktrees"
@@ -1214,7 +1170,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": true,
+      "sheet": false,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -1224,18 +1180,17 @@
       "motion": "The sample agent activity indicators rotate in the workspace.",
       "id": "debug.worktrees",
       "image": "debug/worktrees.png",
-      "sha256": "ce05da8168a8a5513bdf339efbcd4a76cf68c424164040f2746f5ac19e6a4d9b",
+      "sha256": "8ee7e25da6445d9639cf5eb76f05a7c3f25961343666b969f05f57cddda14bff",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "toast"
@@ -1252,18 +1207,17 @@
       "title": "Copy confirmation",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "f4416579fd792d38a2c87bd9c61d88e7b6337d035d83d5c77baa414cccf3dee1",
+      "sha256": "d4e8a340a0bb8e0cd30536f15e589de00428c4dc1557b020d9d7d6eb90084dde",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "warning"
@@ -1280,18 +1234,17 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "521ab4467cd202a43640cfef8b336001de883b45b4cdd8591b4fea09b5fa5d7e",
+      "sha256": "2dc40a27735e783e5d5c96e4bc049a5bd1ef6a026e9f27995f8875becabe4937",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1310,18 +1263,17 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "5ad5065687913c7cb09c64b1370d405fd970c21fb92b6d6f40756b3ddb18a24f",
+      "sha256": "03954a7a3b78899453c64b6fd138b89ac9af8721193a4ee84c655ed0e9d9d1dd",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1338,18 +1290,17 @@
       "title": "Remote machine / add",
       "id": "machines.add",
       "image": "machines/add.png",
-      "sha256": "6bd7df31552f3fcfa7afe7ef3a23bf4f6c54402e24062029c8251b52e23136e1",
+      "sha256": "7688508e6dcb01a14e966ca15b168a96be70f3f94fe9cbac6aeed0d7525bc0b7",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1374,11 +1325,10 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1395,18 +1345,17 @@
       "title": "Remote machine / edit",
       "id": "machines.edit",
       "image": "machines/edit.png",
-      "sha256": "2ceacfe89a77bad0a5bfa169963ed026256360d4c172e49dbb021eecd22df3af",
+      "sha256": "cc40e1a17ead816a21b4ea873cc96d46d6a4811f07c07aeaa35fc0fa3622fb85",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1430,11 +1379,10 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1451,18 +1399,17 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "dad0c2e24017963128c79bf7cc61221607a37fe0f1aac0d5aa406ea2dd5de117",
+      "sha256": "2c16e9c0b7f21819efbfec35deaf4913262e240963c41529cadf76701d935ac9",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1479,18 +1426,17 @@
       "title": "Server / restart",
       "id": "machines.server-restart",
       "image": "machines/server-restart.png",
-      "sha256": "0faaf81b2a44332c32655e135d9048ddb5e966fed0d5bb1ed658e465ce4ab989",
+      "sha256": "78d8e625d8d8704813143be4c2bd8ea0e045fa6d9fd037c63611fa9132e0a675",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1507,18 +1453,17 @@
       "title": "Server / takeover",
       "id": "machines.server-takeover",
       "image": "machines/server-takeover.png",
-      "sha256": "f535a21b7e6dce9f8bb0dfe28b0b87a1f72db78d11ee93202be8a825f24af188",
+      "sha256": "95c8854bd84ba18dd8637972cc5cad0db109c02981666bd7c679fd64094bc197",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1535,18 +1480,17 @@
       "title": "Server / update",
       "id": "machines.server-update",
       "image": "machines/server-update.png",
-      "sha256": "353350788b1b8305b7bfda1cf8aac3852cf9cdd72c7c519d40b017400304d87b",
+      "sha256": "88b1962b6f6bf1cbdb4aaa41784cfe2a1fbfd310db71f4de7303545a09310ee6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1563,18 +1507,17 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "53893dab8b7ae72023d94fa9f4ef3e7a6a64b2b0b4a5500a20d20f661f17cfd4",
+      "sha256": "801ba50a4fa99227475108d648c84c54802cae8d74469a0f7ddf8e49a2dbf965",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1591,18 +1534,17 @@
       "title": "SSH password prompt",
       "id": "machines.ssh-password",
       "image": "machines/ssh-password.png",
-      "sha256": "cc139c995cfc1450ba3f4b92494a55c03ba946c269f9ce3ff5af4469365ce2d5",
+      "sha256": "9d6f34e5c4abc215d36561c9125f5c63722a053f931a0dd483706cc3113ee769",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1619,18 +1561,17 @@
       "title": "Trust an SSH host key",
       "id": "machines.ssh-trust",
       "image": "machines/ssh-trust.png",
-      "sha256": "bab01812731cd386edf5c64d09c34b028ce49e9b886af3d04817487ccc521d26",
+      "sha256": "d36f65441d705dbd3f96181c6a146f9e032d0d489dbe12dde0b087093dd5a606",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1649,18 +1590,17 @@
       "title": "Choose a coordinator provider",
       "id": "menus.add-coordinator",
       "image": "menus/add-coordinator.png",
-      "sha256": "56da719946e399f7f6373f9301484169f19f09423d09b4ead15a76088b095cb5",
+      "sha256": "e8e502e1e062126b98ba61265f463b054f7b7b8eabc0f60b0967cd60f4419096",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1678,18 +1618,17 @@
       "title": "Preview chip menu",
       "id": "menus.chip",
       "image": "menus/chip.png",
-      "sha256": "c1afd7de7ecd3b6dad529fbb08ece2000a505995b7f12343d20627a1d8dd5786",
+      "sha256": "6c044203bb9031424a70e9b5b3525f84aa96b47902292a0d189cfcde367ab312",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1706,18 +1645,17 @@
       "title": "Context menu for coordinator",
       "id": "menus.coordinator",
       "image": "menus/coordinator.png",
-      "sha256": "110b0f689d69a0a4a4ee14129c27fc41709ac4f545fbb57abfd194865acbc1e2",
+      "sha256": "35b60086b53b942614f224cfceaae3a7533a73951e33708a3f3afdd920ec1d32",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1734,18 +1672,17 @@
       "title": "Context menu for background",
       "id": "menus.empty-sidebar",
       "image": "menus/empty-sidebar.png",
-      "sha256": "cb8c575046b03ae295f2ad8f30bf6fd1eafbcedaf62ab2f573c03f69f4582c30",
+      "sha256": "fea9f070458f1c5302190da96a52824435f33904dcf15ec857721192dd28296d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1762,18 +1699,17 @@
       "title": "Context menu for machine",
       "id": "menus.machine",
       "image": "menus/machine.png",
-      "sha256": "1dc63c437619122f1f57c652666429e92a88c505fbe12eb18361edde7cdb4cff",
+      "sha256": "f57badaa0ac0af3095bbbbdda01208f97a4ec8272ee91bb0e576002518343bf8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1791,18 +1727,17 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "774c63b271633b2e391411f7f493acce68943e7a73d115664d38141161fb254a",
+      "sha256": "cc8520ea54b4ce4f7c45ff8c7d5486b6d91ba2f206f7cfdf37c90be6ff1784e2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1820,18 +1755,17 @@
       "title": "Tint with Default selected",
       "id": "menus.tint-default",
       "image": "menus/tint-default.png",
-      "sha256": "02262d7e00d9977bc99dc568ba6601c5db9908d41475251dfbc6ace5638e3d27",
+      "sha256": "e4e7963604d0cdee0d7ea8ff0da94601463b5059d0480d08e3a7ae57e9c9d15f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1850,18 +1784,17 @@
       "title": "Tint with Orange selected",
       "id": "menus.tint-selected",
       "image": "menus/tint-selected.png",
-      "sha256": "dc06babefefab905e729c7f20f9c246132fac5824455f9cd356371b077f1e275",
+      "sha256": "ee05beea837d04c18aed5ad1b7f9fb8c898b2375b44d54b549bb6d9f7c09f608",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1878,18 +1811,17 @@
       "title": "Context menu for jam",
       "id": "menus.workspace",
       "image": "menus/workspace.png",
-      "sha256": "d4dfa57e2f78a6d8bf7694e1808af829efec640bed5df1a6a4cc2780770536b0",
+      "sha256": "1882796a1a50ebd2c4a4ed01f5217d41eaf3c3b91391b173bf4dc95c50d6e161",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
-      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1906,18 +1838,17 @@
       "title": "Context menu for worktree",
       "id": "menus.worktree",
       "image": "menus/worktree.png",
-      "sha256": "e74f40d0e7f72db70629b1350644ab176c63f85f9c738a67b3f817bf0b56896d",
+      "sha256": "06307f08c9f0112bb88467e704de27f0da5ad0e089298f6b971a5cb631164e51",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1935,18 +1866,17 @@
       "title": "Formatted CSV",
       "id": "previews.csv",
       "image": "previews/csv.png",
-      "sha256": "3a8170f0094e939506174a93827ea4e43c78cb6f471df0819034ff434cbb55f6",
+      "sha256": "f1e6ef764df1ffb903c5ba19896354a6f63d571196604c3bab323aa0efaa893e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "c34577fec913d0028f8fdba45683c58cce83e754",
-      "driver_revision": "c34577fec913d0028f8fdba45683c58cce83e754",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1965,18 +1895,17 @@
       "title": "Table delimiter menu",
       "id": "previews.delimiter",
       "image": "previews/delimiter.png",
-      "sha256": "dc364f19906bd78fc7ae53b9c1db37742acd849b7384f1fb65b29b2550bee8f3",
+      "sha256": "69b256ba0a484c72be7c1f2bef9c80f4e41659e32b61a66ae35ed6074c5d3009",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1994,18 +1923,17 @@
       "title": "Split Git comparison",
       "id": "previews.diff",
       "image": "previews/diff.png",
-      "sha256": "6eb029c485899a0775d6c8c22178beb9632319a8055a23b610c492226be9fd00",
+      "sha256": "3e9c02a95e06a2fdbf0a388fc5d3ff12b8eb74cfddc235cdfe5fc495789d01c6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2023,18 +1951,17 @@
       "title": "File preview / error",
       "id": "previews.error",
       "image": "previews/error.png",
-      "sha256": "9cc99f0e99b603298adf53bd04a93be2720726c9f1e7bc673a792feba7e22c8c",
+      "sha256": "7b22dac6a2a97c984bef9b877b413713be2849c8b64abff97e81ad162c0f2721",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2052,18 +1979,17 @@
       "title": "Expanded source",
       "id": "previews.expanded",
       "image": "previews/expanded.png",
-      "sha256": "cb43a5819fcb49b2a00ef0e583d002b3e571ff15974af0ad8193b6a8cd308d9f",
+      "sha256": "817c6f216cbb1d6fa63cb1554ea025efcb604087aaa4bd9f5055d88079100343",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "c34577fec913d0028f8fdba45683c58cce83e754",
-      "driver_revision": "c34577fec913d0028f8fdba45683c58cce83e754",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2082,18 +2008,17 @@
       "title": "Find in a sorted table",
       "id": "previews.find",
       "image": "previews/find.png",
-      "sha256": "e997176581f1d544670fc7a1e85f808e42164dd17a669d1646c901c1fa358a33",
+      "sha256": "eb8b9ec11c17700003464dedc3eb76f70e6999658b61e0156798f1e92975303c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2111,18 +2036,17 @@
       "title": "Rendered HTML",
       "id": "previews.html",
       "image": "previews/html.png",
-      "sha256": "5b7c7700f0b71d5d90a2f0aefd6c1a6cef11ffd6b1122cd3c197431a43c03626",
+      "sha256": "f6a78707402a3f7b2ce7b5533df7eae849612484f0da64b0ea3e78d540128993",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2140,18 +2064,17 @@
       "title": "File preview / image",
       "id": "previews.image",
       "image": "previews/image.png",
-      "sha256": "e7fc81edfa2ff055bd1cde74be54dd4d9d8d839dcb6a3c4db92341630679e5d2",
+      "sha256": "f95e98b4373f1e98f8b00e5b55afe5d90d358135040f7ae48f9f68a37e7889ab",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2169,18 +2092,17 @@
       "title": "Image at actual size",
       "id": "previews.image-actual-size",
       "image": "previews/image-actual-size.png",
-      "sha256": "273b4389a4dd544c8bea3023bd1ba3c7bb28e8510cfa2110430a68805f0ab4f4",
+      "sha256": "52ea7ba9032f7afa36dfc562dbe2b90ae04d14b900cddfe1ca7b913b5553fd8c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2199,18 +2121,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "previews.loading",
       "image": "previews/loading.png",
-      "sha256": "e83e128ad1f242798b06138ed08dd77818901d78befb09ab4dc4ce5e64455f7a",
+      "sha256": "9023789b98bd2b1c071677bc33fc48661bd65426b7d018c66a450a0ae721d207",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2228,18 +2149,17 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "d41ffdff393c438b221a0a62e171468e7dd61ed25a929ec4e3377e016c07bb51",
+      "sha256": "89d63ec20a4161b68e205700f3dbabad517909950b76b6a24ea48cc9aeeed98e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2257,18 +2177,17 @@
       "title": "Rendered PDF",
       "id": "previews.pdf",
       "image": "previews/pdf.png",
-      "sha256": "d2c660fb5f1f1f32aeef4ad18a641fd185db6cb3ee2aea919bf3432842f1e8c6",
+      "sha256": "c4d1106997cc2f4e666ab7fb1858a136b73b06125e946c5af393a3259b74d6f1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2286,18 +2205,17 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "07f6d2d9db210398718ff6d0d642220bcaca56781e3d852230bceae7f3f50806",
+      "sha256": "dca02ab49b55dbd83a23740452aafc0fc199a155edd5c92762783340aff51ac2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2315,18 +2233,17 @@
       "title": "Source file",
       "id": "previews.text",
       "image": "previews/text.png",
-      "sha256": "1a5c935f1eebec2cf5bb4bc658ac77f410e94e967094012374e4dfbcf1ee782f",
+      "sha256": "0c1159d9bdd06b48b80dea06e245bdb5f5e3c5429ce6b1872ed61722220677fd",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2344,18 +2261,17 @@
       "title": "Unsupported attachment",
       "id": "previews.unsupported",
       "image": "previews/unsupported.png",
-      "sha256": "c27f6779c650f6a6b6876951fffd1cb221bc602c1a4abba3a9ae9dcf3ad13ee7",
+      "sha256": "ca7192936abcbe23e5a2b06d241c408be58044236be117acfbe1b73b59938f9d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2373,18 +2289,17 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "685a70d633e70e66f7ee6c2676d7259562b1de5c2c76b42313007242c2991aa2",
+      "sha256": "ef2f1affb8daf68750a2891bcf5ed5d4b380d1ff7ab62e62441bb696d10450d8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2401,18 +2316,17 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "5ebb20b50e03150907414162262f9968e37fcaab4e5f1f1e3150546f940930c8",
+      "sha256": "4696844eb962443b63da0cb71a9ffc051c3eb6f4d160b62d735dc8424db319b2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2429,18 +2343,17 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "3f3f7907294ce62245aaa96d65bbe4d0a66089f2b21bed74248feb1f2a934175",
+      "sha256": "a9ffdc8edf123100382d2c6a8cf404aaa9b1033e1b3979026539b2c6ecffd58b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2457,18 +2370,17 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "f4e9d49334121ce50a7bc4110eb5f95f68411ca4e84d53bc668b6a6a173f9337",
+      "sha256": "1f039b8fc3d2f2dc544730a46a293f049a9c08a8b99995644b207b47254a2b2d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2485,18 +2397,17 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "43d9ec3befc3e834025b258374829f62bd8f3fcb751f02d62ece7ecb50395caf",
+      "sha256": "c3c39ed4d342c2ca3085e348dd185ffa17e639bc3e4802aa0ac172eca83acadc",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2513,18 +2424,17 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "a55132c595f113db84a849db8e2c29920e994eba1017724ab8df09c6e939066f",
+      "sha256": "6f584046a48bb17fb66ebd18f2c60480a8bada2c7b4958535857a06a2deb41a2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2541,18 +2451,17 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "b6538e4b7329fb1dc26d052e0e24be79d1f3d054c22a4201b758ab3743ce7fd8",
+      "sha256": "661ff830f3e60f6cc09ab532209d21b740542ab8a02b0e79e19ef6d3ed8b3d5f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2569,18 +2478,17 @@
       "title": "Stacked native terminals",
       "id": "terminals.stacked",
       "image": "terminals/stacked.png",
-      "sha256": "16512a2713f23dc69e40aac804973aa0dea487712e2613f2a07e5e0db6b59229",
+      "sha256": "dc5a91c5971381af961b9ec0694f1709b9316ee6ba22c52f0a0a35754ddc42cb",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "native",
       "actions": [
         "layout single"
@@ -2597,18 +2505,17 @@
       "title": "Native terminal, ANSI colors and Unicode shade blocks",
       "id": "terminals.unicode",
       "image": "terminals/unicode.png",
-      "sha256": "118177895a28846120324590019ffec61889730224edfe2b4aa30dd18369d9e5",
+      "sha256": "88d3359ada6fb893fa86179d8524bad7d88a24b2357aa86e177195677807f562",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2626,18 +2533,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "b2c09888af3c55a057cbee8e9eb792aae6415aed536ac05a533f694d05f61467",
+      "sha256": "698c473daf7f564cc3a52ad8d53adaea0b64db1b55279d7b89192bfd54d3d0fb",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2654,18 +2560,17 @@
       "title": "Jam update / available",
       "id": "upgrades.available",
       "image": "upgrades/available.png",
-      "sha256": "9f6629601f64462c63a462dd7e3d458c2dbaf8ba7939d273239c04ec0a5ace15",
+      "sha256": "832f4a43ced16e1997766a41aa454e543e4eeed22b6e6ce28d6c7bddd7d8c24d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2682,18 +2587,17 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "36a8560b1e9ada313c93e1a80d7f3ede728fdae3d31bf0e7ae64852b54611339",
+      "sha256": "7339d10aa98c96fc24e6182d400686113de2c9b14b025e2dd20e578b9c7b827b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2710,18 +2614,17 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "863ce3c7cc8645921047fae052aec36d26456be7810be12986252fdb750b0d3a",
+      "sha256": "57d4dcc5d3eec79c08a4b166729a7041270a4514911d08afe1ebe34c0d6aacea",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2738,18 +2641,17 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "56eba893407f6115aad1c4a6c2f06321bb9f6f633df2b3e1e3ff386f3a410a73",
+      "sha256": "2ff197e19f2c151000962ee00d4583a99956d2f400bc8316b828136d3b7c2968",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2766,18 +2668,17 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "0393be3a17ec07a08d76aa924309a4bf5b49f00626f7aecb91888b595cbd598f",
+      "sha256": "cd034d5638d9792e224aed6f412507a63c1306e2adc0a42a9e9fb5ce6aab9880",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2794,18 +2695,17 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "0a308addf2a1a580d3829cafbe26443a6ef88dfdf9a7fedd5ffa8848b1979041",
+      "sha256": "620d93d2d31f26fc8fc41336d2a4ed7d8589a6d85a5839bbacac9d4fcccb2e2b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2823,18 +2723,17 @@
       "motion": "The bar follows the download. The fixture holds it at 42%.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "11a0200b92e52601da3df0670ebe444fe26dc283411ebdd15b5111d9f96cddb6",
+      "sha256": "1adf571b933311bfbbd6cb76371a63e20baad6093a9710919539fe8c6f86c139",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2851,18 +2750,17 @@
       "title": "Usage details / claude",
       "id": "usage.claude",
       "image": "usage/claude.png",
-      "sha256": "ebc6b95e50cc5103535238caa62c87fa74cd60f7a97828f0849582f7a000f8e1",
+      "sha256": "360ba4ad39da22e22ef61254614f6542babb2c3a0ac113cd992b2035971c6431",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2879,18 +2777,17 @@
       "title": "Usage details / codex",
       "id": "usage.codex",
       "image": "usage/codex.png",
-      "sha256": "ee83abb00a89ce3b791167540701465466ac143914f378427fbb7a342e4e90f5",
+      "sha256": "41f6218887a4c71286abbbaf4d343dd4b795dabf414314d765e0935a215fdc27",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2907,18 +2804,17 @@
       "title": "Usage details / keychain",
       "id": "usage.keychain",
       "image": "usage/keychain.png",
-      "sha256": "41d27283b5b306046437347215b4465700b5912a5b07233bf71ff4f86178a1b8",
+      "sha256": "4919bdcc3d80772557bc17a00fa32338e82692578f4b2a01f0cf194d0033b77c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2936,18 +2832,17 @@
       "title": "Confirm a free usage reset",
       "id": "usage.reset-confirm",
       "image": "usage/reset-confirm.png",
-      "sha256": "45b813f32ac1bb665127b5a17acd458e3d4b95e9bc5d25193d9a61d71a8aa938",
+      "sha256": "5c59308f4288d9c1e142c87a9f493e5ade2e819f39cabb75a182c51b05f320e5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2964,18 +2859,17 @@
       "title": "Usage details / stale",
       "id": "usage.stale",
       "image": "usage/stale.png",
-      "sha256": "3ca3091927765fc039da9450c7d4c175db4e2b3b630892d110dd161f0cd0a526",
+      "sha256": "c35053e3952956f248686cc02d3b7350d1830eca94fe29a4712d9fc3f67202b2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "git",
@@ -2993,18 +2887,17 @@
       "title": "Workspace changes",
       "id": "workspaces.changes",
       "image": "workspaces/changes.png",
-      "sha256": "5d0cbe418fbf202ae6dec32fc7465e11444555a72ba0453cc664fae78510b840",
+      "sha256": "2931d22a8aa919df79720dc569054fe41e21dc58eb7e990eef9546c4c4988a3a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm batch"
@@ -3021,18 +2914,17 @@
       "title": "Close multiple workspaces",
       "id": "workspaces.close-batch",
       "image": "workspaces/close-batch.png",
-      "sha256": "4af40ae7274d1500061d24478cff46e1f2b5831215fabe295017c792a97b7bd1",
+      "sha256": "917ba10de9619c90300943140e5f15d45515f429efa601a0890bfd4d10cecc5d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -3049,18 +2941,17 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "60d1a0dc70f818f710e991b600a8ba7b0d7eb630ea386053dcc4640d8b6235af",
+      "sha256": "e69512c4e5bfb38c34e0c989d0e9f7cf5bb79b39751e5d4e01d1a46c729229c2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -3078,18 +2969,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "workspaces.creating",
       "image": "workspaces/creating.png",
-      "sha256": "a1b11ee96193ac9c083cefd26aee7b6f3ccf5026e196f50fc40e1db692fd2745",
+      "sha256": "917b97ace02113ee9d1fa3bb898171c1bcdcc091f339042c98e5eca8d99713fe",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -3113,11 +3003,10 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -3134,18 +3023,17 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "a349d41f2840ac9a4b1bbe01682070dd945bc7323e1a24320a225748418f7fee",
+      "sha256": "a63fe5b4b7b683966d9de6ac32044a17061a4f45f031f0a405de163c7f0954e6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -3162,18 +3050,17 @@
       "title": "Lifted pane and drop target",
       "id": "workspaces.drag-pane",
       "image": "workspaces/drag-pane.png",
-      "sha256": "0d657c4e251b31f492346f7f2245fdc40bd6fb04e039503604014a387c53d8a3",
+      "sha256": "b1827abd45f371956e953ec5d84c54f1481a35f4f98176476dc31db22a681e4b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3191,18 +3078,17 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "eef6ed8b68b4c56be0f2a53074a5677fe97c6af60b197129180bcf732d196eee",
+      "sha256": "a8a84b0ea7f8153e69b5f90403f2d400b01fb812511a98157efd462f6fa02039",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -3226,11 +3112,10 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -3254,11 +3139,10 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find build"
@@ -3275,18 +3159,17 @@
       "title": "Workspace Find",
       "id": "workspaces.find",
       "image": "workspaces/find.png",
-      "sha256": "1f8fc024f9c07366b068ae2a9ef04ba6e4c3b07ce34d36a58fa66019aa55408d",
+      "sha256": "ba8cf2fd36697e1a28090205c11435d243a02328da62605f1883ea66e3ca9661",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find"
@@ -3303,18 +3186,17 @@
       "title": "Open Find field",
       "id": "workspaces.find-empty",
       "image": "workspaces/find-empty.png",
-      "sha256": "b8883d98c73a775b0c1cffd9986086928ff68119d18ac866b9aae9d1570a91bf",
+      "sha256": "5bb12204272b44f247e64855f9b02ae8f3cabe6906d483f43b6b593d7e9cee7f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "native",
       "actions": [
         "find unmatched"
@@ -3331,18 +3213,17 @@
       "title": "Find without matches",
       "id": "workspaces.find-no-results",
       "image": "workspaces/find-no-results.png",
-      "sha256": "001df504d44529b1fcfceaf5f9c616e6cec593533a42f17bf5facbaef54ccf5c",
+      "sha256": "17528c109940f93e4438636961f5f4d62e0e3493e4dd366bb9bde5dbac031f1d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3359,18 +3240,17 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "015d01531af9b94aabe57bdb5828e8b2aa67ff3f018b8da838f50d4d6be43749",
+      "sha256": "afb27e401bffbd3638f6912edc96dec4e5e77925df59368cba1ce6fdbd69cfcd",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "git"
@@ -3387,18 +3267,17 @@
       "title": "Git change counts and pull request",
       "id": "workspaces.git-review",
       "image": "workspaces/git-review.png",
-      "sha256": "621cd9e688c78cdfd962c58cab08acabf57631cb7209a86234a8f904abf0b0f6",
+      "sha256": "5be67c721bd5fc09bed65d5288e3f5a00c5bbdc880f04fb4bcc62f09600fac0a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
-      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3415,18 +3294,17 @@
       "title": "Nested split layout",
       "id": "workspaces.mixed-splits",
       "image": "workspaces/mixed-splits.png",
-      "sha256": "baf8321b9a90a76811e5ee077ef148782c0f79b471ae47da944eeabfb29d4a51",
+      "sha256": "eabbe13250c5375f0e24c35a0f4d71d79c1cd5cfe1d2f1e52247b2ec2d92b9be",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3443,18 +3321,17 @@
       "title": "Remote folder picker",
       "id": "workspaces.open-folder",
       "image": "workspaces/open-folder.png",
-      "sha256": "11c59c121cee3ca914b1924b7e3b4011f9e654db8ec10fc6886fedce2e545d95",
+      "sha256": "08556a0d2ac13239ef65eaaf80a3008c55519fa8f7150844312546d52dbbc873",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "shipped",
       "actions": [],
       "width": 1200,
@@ -3469,18 +3346,17 @@
       "title": "Workspace sidebar and split terminals",
       "id": "workspaces.overview",
       "image": "workspaces/overview.png",
-      "sha256": "9ff3a0d2b9a68db5589cabdbfbfc9560bf41d20d3163d493213d37ffe2ca413f",
+      "sha256": "5a2ec9df9d10a59c74d63fe4d4093da860a242775b2f0a8b8ff3aebc5366992b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3497,18 +3373,17 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "61fc76cbc9fa8802ecaab7ed27d7718013f232d8b3141b972984407c8812fc1c",
+      "sha256": "71d1e3d0f96b94987e450e94d3e39baa78bc697f9d86dbe59081b40b7dc5082f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3525,18 +3400,17 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "8bc03bfd7fe78665576d734fd1d69aaed7af86182beebafd9b14a18846819853",
+      "sha256": "05e420e6c0030ec0f41b80d3b1b1ae5889c3d06747be1c9d390f814e75fac339",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3554,18 +3428,17 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "c435df3a8bb0fd026735a1eaac3a25c197e2fabd70e7767455aef9975554cb47",
+      "sha256": "adf9cef08b31dce3499d34f25be1430371b8983552708d8891f190524e184d70",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -3582,18 +3455,17 @@
       "title": "Rename a workspace",
       "id": "workspaces.rename-workspace",
       "image": "workspaces/rename-workspace.png",
-      "sha256": "f126ce2c1e9e0bc5d353daab1055d5de8ffd2b1e988951598cc11324fc7241b2",
+      "sha256": "9ea337eed60fb77c8ae518d7ff37987fc6420164a08362ba6827f75453b06972",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -3610,18 +3482,17 @@
       "title": "Focused terminal",
       "id": "workspaces.single",
       "image": "workspaces/single.png",
-      "sha256": "ba2709314967fc7d888b7957ec3393ae29d75f7c2bd4fa6df75197d04a59717a",
+      "sha256": "064015de3c5b803e478e0064cce247155302e0e00649348c6ca245801913908d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -3638,18 +3509,17 @@
       "title": "Top and bottom panes",
       "id": "workspaces.stacked",
       "image": "workspaces/stacked.png",
-      "sha256": "68174bf0831062284e84a5b6768e0c7b46746bf9e3139761c4d68c6011a2705a",
+      "sha256": "0a12d5157b6f04a40eecb268c9e9bcf41b8d9073dd4b9180bd5fa67ae073d354",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3666,18 +3536,17 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "bcd065c81cf588da07ef0652a01a116e110f6c012ec3dc758536708173837411",
+      "sha256": "f93b6c911954c814e914c0c6e991d5dbe18519a6ad953def1340764e075afc96",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3694,18 +3563,17 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "18cdb20b71521a9595481cd1ffd97550aaae4531bb08107495bbfd7d5d70b5d5",
+      "sha256": "c29c20752f19bc4d3ce3fc8f664995c248d942623637b77e8c9a3b863961e4d5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3722,18 +3590,17 @@
       "title": "New worktree",
       "id": "workspaces.worktree-create",
       "image": "workspaces/worktree-create.png",
-      "sha256": "027a406d33dcad6fb7baaa5934a30510cb6e0ac49e26d0824ff2ee907407d1c1",
+      "sha256": "74e34a9c67f2017175ddde2e7f835563a046f4ab2d979a5344eb871d47c8848e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3750,18 +3617,17 @@
       "title": "Move worktree",
       "id": "workspaces.worktree-move",
       "image": "workspaces/worktree-move.png",
-      "sha256": "6288a331b5346de89cf2ef8411ddab64c79f5ed9f68d8b725029105f65956c56",
+      "sha256": "6873e520ad6d2783e1450acae7976647d257d02c85156ebdd703b0544fea9f96",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     },
     {
-      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
-      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3778,14 +3644,15 @@
       "title": "Open worktree",
       "id": "workspaces.worktree-open",
       "image": "workspaces/worktree-open.png",
-      "sha256": "bb5ce0c3c218bbbcb94d5b2a77d4d78d79d5d150c52e9080684f594fc6c86f4f",
+      "sha256": "3acb33ff7ef212577294884458cb4361fc63b5634390c79583013e9a9c413e93",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Apply the December review across pane headers, UI Debug, file previews, sheets, menus and desktop states."
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
     }
   ]
 }
