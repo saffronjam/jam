@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jam · Desktop parity · 30 December 2026</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.45 system-ui, sans-serif; background: #10141d; color: #edf2fb; }
+    body { margin: 0 auto; max-width: 1960px; padding: 2vw; }
+    header, nav, section, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+    header, section, footer { justify-content: space-between; }
+    h1 { font-size: clamp(20px, 2vw, 30px); margin: .4rem 0; }
+    a { color: #a7cafe; text-underline-offset: .18em; }
+    small, footer, p, output { color: #adbcd1; font-variant-numeric: tabular-nums; }
+    nav { padding: .8rem 0 1.2rem; }
+    button, select { font: inherit; max-width: 100%; padding: .52rem .9rem; border: 1px solid #39465f;
+      border-radius: 8px; background: #1d2737; color: inherit; cursor: pointer; }
+    button:hover, select:hover { background: #2e415f; }
+    select { flex: 1 1 18rem; min-width: 0; }
+    input { accent-color: #93bcf5; vertical-align: middle; width: min(45vw, 24rem); }
+    section { margin: .6rem 0; }
+    section a { font-weight: 650; }
+    main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; position: relative; }
+    img { display: block; width: 100%; height: auto; }
+    main.wipe { display: block; width: min(100%, 1160px); margin: auto; }
+    .wipe #linux { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--split)); }
+    .wipe::after { content: ""; position: absolute; pointer-events: none; inset: 0 auto 0 var(--split);
+      width: 2px; background: white; box-shadow: 0 0 5px #000b; }
+    article { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin-top: 1.15rem; }
+    h2 { font-size: .92rem; margin: 0 0 .35rem; color: #a7cafe; }
+    article p { color: #e4e9f2; font-size: .98rem; margin: 0; max-width: 84ch; }
+    footer { padding: .9rem 0; border-top: 1px solid #354258; margin-top: 1rem; font-size: .9rem; }
+    p { margin: .3rem 0; font-size: .9rem; }
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+      nav select { flex-basis: 100%; order: -1; }
+      section label { order: 2; flex-basis: 100%; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div><small>Jam &nbsp; / &nbsp; Desktop parity &nbsp; / &nbsp; 30 December 2026</small><h1 id="title"></h1></div>
+    <a href="desktop-parity-2026-12-30.md">Read the full review</a>
+  </header>
+  <nav aria-label="Screenshot pairs">
+    <button id="previous" type="button">← Previous</button>
+    <select aria-label="Case" id="cases"></select>
+    <button id="next" type="button">Next →</button>
+    <output id="count" aria-live="polite"></output>
+    <button id="mode" type="button" aria-pressed="false">Overlay</button>
+  </nav>
+  <section aria-label="Original images">
+    <a id="openMac">macOS ↗</a>
+    <label hidden id="handle">Mac <input type="range" min="0" max="100" value="50" aria-label="Mac share"> Linux</label>
+    <a id="openLinux">Linux ↗</a>
+  </section>
+  <main><img id="mac" alt=""><img id="linux" alt=""></main>
+  <article aria-live="polite">
+    <div><h2 id="since">Since the earlier galleries</h2><p id="changes"></p></div>
+    <div><h2>macOS and Linux today</h2><p id="comparison"></p></div>
+  </article>
+  <footer>
+    <span id="counts"></span>
+    <span>Use ← and → to browse. Open either original above to inspect it at 2×.</span>
+  </footer>
+  <p>Counts compare each desktop with its earlier gallery, including window controls and motion. The images use this checkout’s gallery files. A change exceeds 12 in at least one sRGB channel.</p>
+  <script>
+    // The notes, case order and pixel counts describe the December 30 review. The PNG links follow the live galleries.
+    const pairs = [
+      ["debug.collapsed", "UI debug mode / Collapsed panel", null, null, "Panel reduced to its title, Reset and disclosure.", "Mac uses a three-line handle. Linux uses six dots. Both stay clear of the transcript at the upper right."],
+      ["debug.worktrees", "UI debug mode / Worktrees", null, null, "Controls for selection, branch, names, coordinator, activity, review and change counts.", "Both select search, GitHub, 128 and 24. Branch, Coordinator and Git changes are on. Mac stacks arrows beside the numbers. Linux uses separate − and +."],
+      ["debug.panes", "UI debug mode / Panes", null, null, "Codex, Working, Single, Tests at 45, one preview link and split off.", "Both dim Stack vertically. Mac reads “Show all preview links”. Linux reads “Preview links”. Slider thumbs, steppers and switches differ."],
+      ["debug.window", "UI debug mode / Window", null, null, "Sidebar width 300, Connected server, Claude meters, 64 and 18, extra usage on.", "Both offer server and usage details, warning and copy feedback. Mac has narrow white slider thumbs and arrow pairs. Linux has circular thumbs and down chevrons. The 300-point sidebars start at their respective left edges."],
+      ["debug.dialogs", "UI debug mode / Dialogs", null, null, "Normal settings state, Settings, Dismiss dialog and the full filter list.", "Mac reaches Reset complete. Linux fits through Reset already used and the Machines heading."],
+      ["debug.dialogs-agents", "UI debug mode / Dialogs / Agents", null, null, "Agents filter.", "Both show integrations, recovery and close, in order. Only Mac punctuates “Close coordinator?” as a question."],
+      ["debug.dialogs-machines", "UI debug mode / Dialogs / Machines", null, null, "Machines filter, start of the list.", "Mac ends with “Trust SSH host key?” and capitalizes Machine in Add and Edit. Linux says “Trust host key” and reaches SSH password."],
+      ["debug.dialogs-machines-end", "UI debug mode / Dialogs / Machine actions", null, null, "Machines filter, end of the list.", "Both reach Remove machine. Mac starts with part of Build server menu and says “Session persistence”. Linux shows a scrollbar, both menu actions and “Persistence warning”. Both scroll the filter away. Server and removal actions omit question marks on Linux."],
+      ["debug.dialogs-tools", "UI debug mode / Dialogs / Tools", null, null, "Tools filter.", "Mac offers five actions, including Find in Pane History, Task progress and Rename Preview Link. Linux says Find in history, Progress details and Rename link, and adds a sixth action, Preview links."],
+      ["debug.dialogs-usage", "UI debug mode / Dialogs / Usage", null, null, "Usage filter.", "Mac shows Keychain access after Usage details and four reset states. Linux omits Keychain and fits all five reset states, including Reset already used."],
+      ["debug.dialogs-workspaces", "UI debug mode / Dialogs / Workspaces", null, null, "Workspaces filter, start of the list.", "Mac reaches Could not create workspace. Linux stops at Choose tint. Labels differ for Open Workspace / Open folder, Could not create workspace / Creation failed and Workspace tint / Choose tint."],
+      ["debug.dialogs-workspaces-end", "UI debug mode / Dialogs / Workspace actions", null, null, "Workspaces filter, end of the list.", "Mac starts with part of New Workspace. Linux starts at the heading. Mac spells out closing the project and open worktrees. Linux says Close project. Both end with force deletion."],
+      ["debug.upgrades", "UI debug mode / Upgrades", null, null, "Download at 36%, Idle selected.", "Both center the labels. Mac shows a check at the right of Idle and part of Applying at the bottom. Linux fills Idle blue and reaches part of Complete."],
+      ["debug.upgrades-end", "UI debug mode / Upgrade recovery states", null, null, "Scrolled to Recovered.", "Mac starts with part of Staging. Linux starts at Required. Both include Error, Interrupted, Recovery, Recovering and Recovered in order."],
+      ["workspaces.overview", "Workspace sidebar and split terminals", 4236, 105675, "The Mac tree gains the remote OS and connection status. Linux moved the sidebar button into the tab strip and raised the tree. See the shared frame above.", "Development, the focused zsh pane, Build, the commands, branch and working-tree status agree. The left pane is slightly wider than the right on both."],
+      ["workspaces.single", "Focused terminal", 4236, 105563, "The frame changed around the same full-width shell. Linux’s terminal body below the header matches its previous capture.", "Both retain the blue focus border and the same output. Linux’s text ends lower."],
+      ["workspaces.stacked", "Top and bottom panes", 4236, 105675, "Linux’s lower pane close glyph grew, as did the upper one. The two transcripts stay put.", "zsh above Build on both, with a little more height for zsh. The Linux horizontal seam sits a few points lower."],
+      ["workspaces.mixed-splits", "Nested split layout", 14597, 105787, "Mac now runs cargo test in Tests instead of repeating the Build transcript. Linux enlarged the close symbol in that lower pane.", "The vertical split is slightly farther right on Mac. Both keep zsh full height, Build above Tests, and the same output order. Before the capture fix the two Tests split buttons sometimes rendered dimmer on Mac."],
+      ["workspaces.tabs", "Multiple tabs", 1506, 114772, "Linux’s selected tab now has lighter text weight. The new sidebar button pushes all four tabs right.", "Both show Development and Terminal 1 through 3 with a trailing plus. Mac pills are shallower and adjacent symbols dimmer. Linux’s icon and text sit closer together."],
+      ["workspaces.tab-overflow", "Overflowing tab strip", 2722, 111298, "The new Linux toggle uses up room at 800 points. Its last visible tab used to be part of Terminal 3.", "Mac fits three numbered tabs and the start of a fourth. Linux fits one and part of the second. Both preserve the plus, Settings and the split. Linux wraps “working tree clean.” sooner."],
+      ["workspaces.drag-tab", "Tab insertion position", 4525, 138619, "Linux now shows the lifted Development tab in the insertion gap. Mac gives it a light outline and dims the label and icon.", "Both place it between Terminal 2 and 3, slightly overlapping 3. Mac’s lifted pill has a clearer edge. The Linux pill is taller."],
+      ["workspaces.drag-pane", "Lifted pane and drop target", 44482, 923536, "Mac now leaves a dim zsh in its original slot with Build to the right. Linux now expands Build into the freed space and shows a smaller drag thumbnail.", "Different drop previews. Mac shades the left half of Build amber. Linux shades the right half of the entire area blue. A clipped zsh thumbnail is visible at the Linux right edge."],
+      ["workspaces.rename-tab", "Rename a tab", 1506, 113892, "Linux dropped the inner blue edit outline. Mac retains its thin outer stroke. Both hide the icon during editing.", "Development is selected. Mac uses black on pale blue. Linux uses white on deeper blue. The other two tabs stay in place."],
+      ["workspaces.rename-workspace", "Rename a workspace", 10981, 92928, "The thick gold Mac focus ring and bright blue Linux ring are gone.", "Both select jam above main. Mac uses a light gray inset on the row. Linux uses a wider, near-black capsule. Neither field obscures the branch."],
+      ["workspaces.git-review", "Git change counts and pull request", 7654, 104928, "Both moved #42 under +142 and −28, added counts to the child worktree and shortened its two labels to fit. The Mac PR is now blue and underlined.", "Counts, link and row hierarchy agree. Mac uses brighter green and red and a heavier weight. Linux fits more of the child branch."],
+      ["workspaces.empty", "First launch", 776, 7077, "The blank area and single action survive. Linux moved the sidebar control to the far side of the divider.", "Open Terminal is centered in the content area. Linux uses a larger gray button and bold white text. Mac uses a compact blue label."],
+      ["workspaces.empty-workspace", "Workspace without tabs", 4236, 81053, "The changes are in the frame and the tree around Playground.", "Both show No terminals and New Tab without a tab strip. Linux has a larger, bolder title and taller button."],
+      ["workspaces.creating", "Workspace creation in progress", 7889, 85954, "Mac added “Creating Atlas…” beneath the spinner. Linux kept its two-line opening message.", "Mac uses gray spokes and one quiet caption. Linux uses a bright ring, large Opening workspace heading and separate Atlas label. Both show a busy selected row."],
+      ["workspaces.creation-error", "Retry workspace creation", 15797, 85919, "Mac now names Atlas in the heading above the checkout error.", "Both offer Dismiss then Retry. Mac uses a tiny inline outline triangle, compact text and two dark buttons. Linux uses a large solid warning, generous spacing and a filled blue Retry."],
+      ["workspaces.find", "Workspace Find", 83851, 177388, "Find is now pane-specific. Linux moved it up from over the first lines of output. Mac previously showed 1/3 without a visible match.", "Both highlight “build” in “cargo build” and show 1/1 above the transcript. Mac selects the query and covers the directory after Build. Linux leaves a caret and part of the directory visible. The split and close controls in the other pane stay exposed."],
+      ["workspaces.find-empty", "Open Find field", 80480, 174285, "Both changed “Find in all panes…” to “Find in pane…”.", "Both omit the count and dim the two arrows. Mac uses a gray rounded bar. Linux uses a dark field inside a fine blue outline and a brighter close symbol. The old Mac capture animation sometimes moved the placeholder by one physical pixel."],
+      ["workspaces.find-no-results", "Find without matches", 83337, 177751, "The “unmatched” query is scoped to the pane. Linux no longer covers the transcript.", "Both report 0/0 with muted arrows. Mac selects the text. Linux leaves a caret after it."],
+      ["workspaces.palette", "Command palette", 14119, 174912, "Both renamed Find in Tab History to Find in Pane History. Mac added a right-aligned shortcut column, including alternatives. Linux removed the bright focus border.", "Mac fits ten rows including Find Next and Previous and Open Worktree. Linux follows Find with New Tab and the splits, then Close Pane. Add Remote and a dim New Worktree are visible lower down. Mac is wider."],
+      ["workspaces.palette-filtered", "Filter available commands", 6059, 173133, "Mac now lists both Control and Command combinations for the two results. Linux retains the Control combinations.", "Split Right stays selected above Split Down. Mac selects the query and uses a thin focus outline. Linux shows a caret and a taller result block. Both preserve the blank panel below."],
+      ["workspaces.open-folder", "Remote folder picker", 3578, 183708, "Mac replaced the monitor by an Ubuntu symbol next to Build server. Linux shrank Go and the footer buttons and removed the field outline.", "The path, atlas, documentation, jam and unchecked hidden-folder option agree. Mac puts the machine beside the title, uses a narrow up arrow, shorter rows and an outlined list. Linux puts it on a separate line and selects the path."],
+      ["workspaces.worktree-create", "New worktree", 3038, 218896, "Linux removed the bright field ring, reduced the actions and outlined the dialog.", "Both show an empty branch, HEAD, optional path and dim Create. Mac keeps Start from and HEAD on one line. Linux stacks them, adds a dropdown arrow and has a top-right ×."],
+      ["workspaces.worktree-open", "Open worktree", 3038, 251077, "Linux reduced the footer button sizes and dropped the blue filter ring. Mac retains the wide chooser.", "Both show three checkouts, two open, quick-open selected. Mac separates path and count, adds folder and branch icons, puts Main beside main, and highlights in brown. Linux combines path and count, aligns Main with Open and selects in blue."],
+      ["workspaces.worktree-move", "Move worktree", 75819, 227663, "Mac now selects Playground, shows a checkmark and lights up Move. Linux’s selection is unchanged.", "Both target Playground for terminal-search. Mac has a folder and gray inset row with a shortened lowercase path. Linux fills the row blue, capitalizes Playground in the full path and adds ×."],
+      ["workspaces.changes", "Workspace changes", null, null, "The file list beside a HEAD and Working Tree comparison shows three files under src.", "Both select settings.swift above editor.swift and window.swift. Mac gives the list about 340 points, shows a focus ring and gray selection, and wraps more source. Linux gives it about 240 points and adds a magnifier and blue selection. The red deletion, green additions and line numbers agree."],
+      ["workspaces.close-group", "Close workspace group", 49182, 280754, "Both replaced a bare list with the preservation warning first, followed by machine, name and path for jam then terminal-search. Mac centered the title and dropped “Checkout” before “files”.", "Both name Local twice. Mac abbreviates home, highlights Cancel and uses a blue Close label. Linux spells out the paths, uses a neutral Cancel and red Close. The buttons now sit together at the right on Linux."],
+      ["workspaces.close-batch", "Close multiple workspaces", null, null, "Close 3 workspaces? lists terminal-search, jam and documentation under two machines, with the same warning as group close.", "The name and path columns line up. Mac uses abbreviated home paths and Projects/docs for the remote. Linux uses absolute local paths and /srv/documentation. The button styling follows group close."],
+      ["workspaces.delete-checkout", "Delete checkout", 33909, 329447, "Mac now shows the terminal-search worktree instead of the parent project. Linux moved the text left, reduced the buttons and widened the sheet.", "The warning and branch preservation match. Mac shortens home and highlights Cancel. Linux shows the full path and a red Delete. The last line wraps differently."],
+      ["workspaces.force-delete", "Force delete with local changes", 44131, 441365, "Same path correction. Linux changed a narrow sheet with two large stacked actions into a wide sheet with a single trailing action row.", "Both add the permanent-loss warning for uncommitted and untracked files. Cancel is first and Force Delete second. Only Linux gives the destructive label a red tint."],
+      ["agents.blocked", "Worker and reviewer / blocked", 8224, 109084, "Both now show the agent icons next to the orange signal at all three levels.", "Orange worker, tab and workspace dots agree. The Reviewer still has a blue activity ring."],
+      ["agents.close", "Close coordinator confirmation", 24516, 244202, "Mac centered the heading. Linux widened the confirmation and moved the smaller actions to the lower right.", "Both name jam. Mac emphasizes Cancel in blue and uses blue Close text. Linux uses neutral Cancel and red Close text, with more vertical space."],
+      ["agents.coordinator", "Coordinator workspace", 6438, 74910, "“Claude · Coordinator” shortened to the symbol and Coordinator on both.", "Both select the child, omit tabs and split buttons, and keep ×. Mac shows a build waiting for changes. Linux shows three tests passing."],
+      ["agents.done", "Worker and reviewer / done", 8426, 109133, "The compact worker heading keeps its green completion dot.", "Both show a green worker and blue Reviewer. The tab and workspace follow the still-active Reviewer."],
+      ["agents.error", "Worker error", 8229, 109084, "Both retain the red failure signal beside the new agent icons.", "The same three red markers appear. Mac uses saturated red, Linux a lighter salmon. Reviewer stays blue."],
+      ["agents.idle", "Worker and reviewer / idle", 8413, 109133, "The hollow worker circle now sits beside the icon and directory alone.", "Both retain blue activity on the Reviewer, tab and parent. Linux’s empty circle has a brighter rim."],
+      ["agents.working", "Worker and reviewer / working", 8505, 109133, "Both active panes lost the repeated provider names.", "Blue rings appear on the two panes, tab and workspace. Their rotation angles vary."],
+      ["agents.integration-manager", "Provider skill and hook status", 3038, 169563, "Linux reduced button weight and size and outlined the panel. The Mac form is largely unchanged.", "Both offer Remove for Claude Code and Install for Codex. Mac gives startup-hook context, plain paths, right-aligned status, dividers and Done. Linux labels Skill and Hook, adds Detected cards and a corner ×."],
+      ["agents.progress", "Agent task progress", 10632, 111563, "Both moved the roughly 64-point track from the pane controls to a 128-point track after the directory.", "Both fill 55% in white. Mac starts slightly farther right, with a darker track."],
+      ["agents.progress-hover", "Task progress on hover", null, null, "Warm theme with the pointer state forced on the progress track.", "Mac shows a clear white halo and lighter unfilled track. Linux has rounded ends but little visible glow."],
+      ["agents.progress-details", "Progress breakdown", 30599, 133655, "The breakdown moved from the upper right to below the relocated track.", "Inspect, Implement and Verify match at 100%, 65% and 0%. Linux has a wider, taller popover, larger labels and lighter empty bars. Both cover part of the transcript."],
+      ["agents.recovery", "Coordinator recovery", 3038, 231319, "Linux reduced the footer button sizes. Mac retains its compact pair.", "Both explain that history is kept and offer Cancel and Start New Conversation. Neither shows a saved conversation. Mac left-aligns the heading. Linux centers it and adds ×."],
+      ["agents.stopped-managed", "Stopped managed", 5988, 106897, "Both show Codex in the workspace and tab even while stopped.", "The pause mark, saved conversation explanation and Resume agree. Linux has an inset body and rounder button."],
+      ["agents.stopped-manual", "Stopped manual", 9290, 106897, "Mac dropped the sample session ID from the command for missing launch permissions.", "Both show codex resume and the new-terminal instruction. Neither shows a Resume button. Linux spaces the lines farther apart."],
+      ["agents.stopped-shell", "Stopped shell", 5437, 105563, "Mac changed the pane title from Terminal to zsh, matching Linux.", "Mac dims the pause mark and heading, enlarges the explanation and leaves a larger gap before Start Shell. Linux gives the heading more weight."],
+      ["previews.csv", "Formatted CSV", null, null, "Formatted 19-row table with a fixed heading, four columns, row numbers, delimiter and paging.", "Both preserve “Paris, West” in one cell and right-align the values. Mac shows the full filename and heavier table text. Linux clips the middle of the name and has a visible bottom inset. Both show Rows 1–19 with muted arrows."],
+      ["previews.delimiter", "Table delimiter menu", null, null, "Open separator menu above the Comma button.", "Both fit Comma, Semicolon, Tab and Pipe with a check at Comma. Only Mac fills the selected row blue-gray. Both cover the last few station names."],
+      ["previews.find", "Find in a sorted table", null, null, "Ascending station order with the “paris” query.", "Both highlight Paris, West in gold at row 14. Only Linux displays Row 14 in the Find bar. Mac selects the query text. Linux shows an insertion caret and a taller dark outlined field. Both bars obscure the header and overlap the first result rows."],
+      ["previews.html", "Rendered HTML", null, null, "Formatted local build report with inline styles.", "Both show green All tests passed, rules and right-aligned 104 and 23 passed. Mac’s text is brighter and heavier. Linux has wider lettering and a slightly narrower table."],
+      ["previews.pdf", "Rendered PDF", null, null, "Three-page report at fit width, with a chart, table and the start of page two.", "Both show page 1 of 3 with navigation, zoom and fit controls. Mac shows 48%, Linux 47% with a visible scrollbar. Chart fills appear more saturated on Linux."],
+      ["previews.diff", "Split Git comparison", 2761, 328416, "Linux’s larger comparison window now uses an icon and monospaced filename. Both line up the HEAD and Working Tree headings with their columns.", "Deleted and added lines and numbers agree. Linux shows a comparison control next to edit and close. Mac shows only edit and close. Mac leaves more space above the first line and wraps the two halves in a shorter sheet."],
+      ["previews.expanded", "Expanded source", 2761, 245705, "Linux moved the expanded panel closer to the top and bottom edges and added a toolbar band.", "Both center the same Swift sample with edit and close. Mac has more top padding before the code. Linux uses wider glyphs and blurs the underlying drawer."],
+      ["previews.text", "Source file", 4236, 192166, "Linux added the file icon and aligned the header with the pane. Mac retains its compact syntax view.", "The complete Swift sample fits on both. Linux starts closer to the toolbar and takes more width and height. String, keyword and numeral colors are similar."],
+      ["previews.markdown", "Formatted Markdown", 4236, 199105, "Linux reduced the former full-height mode switch and added a file icon.", "Both render the same headings, list, bold Development and code block. Mac headings are brighter and tighter. Linux’s second heading and list sit slightly lower."],
+      ["previews.raw", "Raw Markdown", 4236, 197120, "The slimmer Linux control now has Raw selected. Mac still shows Markdown delimiters and syntax color.", "The heading, three steps, bold markers and code fences agree. Linux has more line spacing and the last fence falls lower."],
+      ["previews.image", "File preview / image", 19892, 360872, "Linux now enlarges the small test pattern to fill the drawer. Mac added a background to 100%, deepened the header by four points and moved the picture down by two.", "Fit sizing differs. Mac leaves wide side margins and shows the same size as its actual-size case. Linux reaches both sides. The Linux still is more saturated."],
+      ["previews.image-actual-size", "Image at actual size", 18428, 191571, "Linux reduced the Fit button. Mac added a button fill and the same two-point shift.", "Both center the image at about 240 × 135 points with ample space around it. The Mac color bars look less saturated. Both offer Fit."],
+      ["previews.video", "File preview / video", 4236, 239076, "Linux’s new inset frame reduces the usable picture width. Transport placement remains distinct.", "Mac places skip, play, scrubber and a 00:01 endpoint in the black area below the bars. Linux overlays play, 0:00, scrubber, −0:02 and volume across their bottom."],
+      ["previews.loading", "File preview / loading", 4236, 168683, "The Linux toolbar changed while the body remained empty apart from progress.", "Mac shows gray spokes and a bright expand icon without edit. Linux uses a small bright ring and dims edit and expand. Both leave × visible."],
+      ["previews.error", "File preview / error", 13309, 182120, "Mac replaced the generic unavailable message with the missing file’s name, File not found, a path and Reload.", "Linux adds a warning triangle, bold title and full home path. Mac abbreviates home, uses small path text and a blue Reload label. Their toolbar affordances differ as in loading."],
+      ["previews.unsupported", "Unsupported attachment", 4236, 171840, "The permanent-error explanation survives the toolbar redesign.", "Both state that this binary file has no preview, without Reload. Mac keeps expand bright. Linux dims both edit and expand."],
+      ["machines.add", "Remote machine / add", 41873, 279748, "Both removed the SSH configuration and agent sentence and shortened the form. Linux dropped the blue input border.", "Name and the SSH destination example agree. Mac outlines both inputs, focuses Name and dims Continue to gray. Linux shows a caret, darker recessed fields and a muted blue Continue."],
+      ["machines.edit", "Remote machine / edit", 33307, 217295, "Mac replaced the disabled destination field with readable text and now uses the same sample host as Linux.", "Both select Build server and show Save. Mac displays a bright address. Linux leaves it subdued in a second field and leaves more space before Save."],
+      ["machines.connecting", "Remote machine / connecting", 6831, 29747, "Mac added “Connecting to Build server…” under the spinner, replacing a spinner alone.", "Mac uses large spokes and repeats spinners in both sidebar lists, shortening the name twice. Linux uses a small ring, a bold full name, a separate status and text-only progress in the sidebar."],
+      ["machines.offline", "Remote machine / offline", 11910, 30259, "Mac replaced No terminals and New Tab with a crossed globe, Offline, Build server and Reconnect. Linux now fits the full timeout message in the tree.", "Mac omits the timeout cause. Its two sidebar rows say Retrying soon. Linux shows the timeout and retry together in the center, keeps the cause in the sidebar and truncates the name there."],
+      ["machines.server-inspect", "Server / inspect", 3038, 238202, "Linux’s sample now reports 0.0.22. The Mac fixture still supplies v0.0.17.", "Mac says This Mac, two running terminals and Cancel. Linux says Local, three terminals, explains inspection, selects the version and protocol text and offers Close. Both have Retry."],
+      ["machines.server-restart", "Server / restart", 3038, 382361, "Linux moved from stacked actions to a wider panel with two equal-width buttons.", "Both warn about two terminals, preserved layout and no command replay. Mac left-aligns the message above a rule and highlights Restart Server blue. Linux centers it and uses red."],
+      ["machines.server-takeover", "Server / takeover", 3038, 312473, "Linux condensed its stacked actions. The Mac footer still flags Takeover required.", "Mac’s Take Over and Reconnect looks unavailable beside Cancel. Linux presents a red action above Cancel, explicitly mentions no replay and shows a green local status behind the panel."],
+      ["machines.server-update", "Server / update", 3038, 370559, "Linux kept three stacked choices but shrank their height and type.", "Mac separates deferral on the left from Cancel and Update and Restart on the right, with an update glyph by Local. Linux leads with red immediate restart, then deferral, then Cancel."],
+      ["machines.ssh-inspection", "SSH machine inspection", 85484, 239256, "Mac now decodes the response instead of showing the missing-data error. Both render the Ubuntu badge and five rows.", "Linux x86_64, running 0.0.16, client and available 0.0.17, one workspace and two terminals agree. Only Mac explains the cost of restarting and mentions connecting to current sessions. Linux colors Upgrade & Connect red."],
+      ["machines.ssh-password", "SSH password prompt", 4236, 128342, "Linux removed the bright field outline and reduced button height. Both retain the password or passphrase hint.", "Mac places the prompt high with a blue field ring. Linux centers a separate window with minimize and close, selected host text and a visible caret."],
+      ["machines.ssh-trust", "Trust an SSH host key", 33524, 122131, "Mac added the full SHA256 fingerprint under the ED25519 question. Linux reduced the actions.", "Fingerprint and blue Cancel emphasis agree. Linux selects the two prompt lines and has separate window controls. Mac leaves the text unselected."],
+      ["upgrades.available", "Jam update / available", 13961, 121570, "Both replaced a gold-outlined dropdown with a single solid blue Upgrade available button. The chevron is gone.", "Mac uses a smaller pill before Settings. Linux places a larger pill between Settings and the window controls."],
+      ["upgrades.staging", "Jam update / staging", 35121, 242255, "Both replaced “Downloading and verifying the update…” and a spinner with “Downloading update…”, a white bar and 42%.", "Mac places the percentage below the bar and separates the footer with a rule. Linux puts it above, with a larger heading. Cancel looks active and restart subdued on both."],
+      ["upgrades.consent", "Jam update / consent", 70590, 327339, "Both changed the version heading to Upgrade finished and replaced the job warning with “All work is preserved.” Mac now shows two Local sessions instead of one terminal and a bright restart button.", "Both offer Cancel and Upgrade and Restart. Only Mac still mentions a separate confirmation for the offline Build server. Linux omits that row and the dividers. These are sample upgrade plans."],
+      ["upgrades.applying", "Jam update / applying", 3181, 227987, "Linux enlarged and centered the activity ring and reduced button size. The installation text remains.", "Mac places spokes above a small muted sentence. Linux puts a large bold sentence above the ring. Both actions look unavailable."],
+      ["upgrades.error", "Jam update / error", 203886, 1078490, "Both moved a verification failure from a corner warning to a Failed to upgrade sheet, explaining that the download differs from the signed release.", "Retry looks disabled on Mac and enabled on Linux. Linux selects the error text. Mac uses a left-aligned title and a footer rule."],
+      ["upgrades.interrupted", "Jam update / interrupted", 4236, 105675, "The recovery prompt retained its wording and corner placement.", "Mac has a lighter, smaller card with blue text actions. Linux’s outlined card is wider and taller, wraps later, and has bolder Later and Recover buttons."],
+      ["upgrades.recover", "Jam update / recover", 3038, 317376, "Linux removed the offline Build server line and shrank the actions.", "Both mention repair, possible relaunch, running servers and retained conversations. Mac keeps a warning triangle and offline message with a ruled footer. Linux centers the title."],
+      ["upgrades.notice", "Jam update / notice", 53839, 108398, "Mac added a version and Open Release Notes to its short notice. Linux changed from current-version feedback to a completed upgrade.", "Mac says “0.0.17 is up to date.” Linux says “Upgraded to 0.0.18”. Both offer release notes and ×. The samples describe different events."],
+      ["settings.general", "General", 5687, 506542, "Mac advances from 0.0.17 to 0.0.23. Linux drops the Jam prefix, now reads 0.0.22, and makes Check for Updates smaller.", "Mac’s update switch sits beside the label and is on. Linux aligns it right and shows off. Other switch states match. Linux fits the path template, two insertion chips and example. Mac stops at the field’s top border."],
+      ["settings.agents", "Agents", 5326, 395183, "Linux wraps each detection message into two lines beside the switch. Mac retains its one-line status.", "Both enable Claude and Codex. Mac reports Detected for each. Linux reports Not found on this machine. These are sample detection results."],
+      ["settings.coordination", "Coordination", 17436, 694329, "Linux moved scope guidance below Team, switched −/+ to stacked arrows, moved the provider row above Models and shortened role labels. Mac’s server warning is gone.", "Both show 8 workers, auto-resume, Claude and Local. Mac has four “demo” values and a focus ring on Coordinator. Linux shows four “Provider default” fields and a larger refresh icon."],
+      ["settings.integrations", "Integrations", 33339, 401651, "Both added PDF. Linux added WebM, moved Local beside Machine and replaced Check again and Available text with icons. Mac changed Machine unavailable to Update the Jam server.", "Mac lists PDF before Mermaid and shows seven upgrade messages. Linux puts PDF after Mermaid, ends with WebM and shows eight green checks. The simulated capabilities differ."],
+      ["settings.appearance", "Appearance", 5326, 484214, "Linux reduced the height and weight of the segmented options. The same four themes and three schemes remain.", "Both select Midnight. Mac selects System and shows small separators. Linux selects Dark, with wider spacing. Both rendered dark in this run."],
+      ["settings.keyboard", "Keyboard", 30909, 778671, "Both renamed Find in Tab History to Find in Pane History. Mac populated the formerly Unassigned fields. Linux reordered the workspace actions and reduced button emphasis.", "Mac selects “cmd+f, ctrl+f”, uses cmd+g and cmd+shift+g and shows several alternate chords. Linux shows ctrl+f, ctrl+g and Unassigned for Previous. Mac reaches Split Down and part of New Worktree. Linux fits through Close Pane."],
+      ["usage.claude", "Usage details / claude", 25342, 204982, "The starburst now identifies Claude. The free reset offer stays below the bars.", "Mac’s account text and meter labels are smaller, its percentages larger. Linux gives Extra usage more width and adds prominent horizontal rules."],
+      ["usage.codex", "Usage details / codex", 25331, 204822, "The Codex mark replaces a text-only heading on both.", "The provider name changes in the rail and header. Both show the same account, reset offer, Use reset and Done."],
+      ["usage.reset-confirm", "Confirm a free usage reset", 9510, 222948, "Both retain inline confirmation and Linux reduced the height of Cancel and Use free reset.", "The prompt names the same account. Mac uses a light blue label for confirmation. Linux groups white labels on a darker pair. Done stays separate below."],
+      ["usage.keychain", "Usage / login required", 83865, 201347, "Linux replaced the sign-in popover and Check again action with a yellow Login required warning beside a shortened account name.", "Different scenarios. Linux keeps cached meters in the sidebar with no open panel. Mac shows a Keychain warning, dim sidebar meters, Allow Keychain Access in two places and a reset offer in the popover."],
+      ["usage.stale", "Usage details / stale", 110103, 202506, "Mac now keeps the last report in the rail, adds a clock, dims its meters and replaces Use reset with reconnect guidance.", "Both show last known usage and Reconnect to check availability. Mac says This Mac in subdued text. Linux says Local, keeps bright sidebar bars and separates the two messages with a rule."],
+      ["menus.add-coordinator", "Choose a coordinator provider", 35818, 252031, "The parent now includes a hollow tint symbol on Mac. Linux expanded both panels.", "Both show Claude then Codex with provider icons. The Mac submenu opens level with the selected item. Linux starts slightly lower. The coordinator child is absent in this scene."],
+      ["menus.chip", "Preview chip menu", 33607, 193418, "The Mac menu moved from the tree to the Preview chip.", "Copy URL, Rename, Remove Chip and Close Preview match, including the divider. Mac overlaps the lower part of Preview. Linux opens below it."],
+      ["menus.coordinator", "Context menu for coordinator", 24443, 170582, "Mac moved the menu down to the Coordinator child and added the hollow swatch.", "Both dim Resume, allow Tint and separate Close Coordinator. The parent workspace keeps its selection. Linux has no parent swatch."],
+      ["menus.empty-sidebar", "Workspace group context menu", 23413, 126339, "Mac now opens below the last workspace. Linux follows its group heading farther up.", "New Workspace and Open Workspace agree. The fixtures use different context targets, so the vertical gap is expected."],
+      ["menus.machine", "Context menu for machine", 27837, 181254, "The Mac menu moved to the Local footer row. The capture now uses the bottom screen edge so the full panel fits.", "Different commands. Mac shows dim Update Server, active Restart Server and dim Reconnect. Linux shows Add Remote, Update Server and Restart Server, all bright. Linux opens upward over the usage meters."],
+      ["menus.tab", "Context menu for tab", 9450, 176234, "Mac added a hollow Tint indicator. The Linux menu moved right with the tab and gained height.", "Rename, Tint and Close Tab appear in the same order. Mac overlaps Development more. Linux’s chevron and separator are larger."],
+      ["menus.tint-default", "Tint with Default selected", 60398, 421445, "Both added a hollow Default swatch and reserved space for the check. Mac also shows a hollow circle in the parent.", "Both align Default, eight colors and Custom. Mac uses a plain check, Linux a circled check. Linux omits a parent swatch in the default state."],
+      ["menus.tint-selected", "Tint with Orange selected", 60741, 422148, "Orange no longer shifts the checked Mac row. Both now show the hollow Default above it.", "Both show an orange parent dot, orange tree glyphs and a brown selected row. Linux also shades the group behind the children. The Linux parent arrow sits immediately after Tint, the Mac arrow at the right edge."],
+      ["menus.workspace", "Context menu for jam", 27022, 210342, "Both increased menu height. Mac added a hollow Tint indicator.", "Rename, disabled Add Coordinator, Tint, New Worktree, Open Worktree and Close Workspace agree. The disabled submenu still has an arrow on Mac."],
+      ["menus.worktree", "Context menu for worktree", 57489, 358039, "The Mac menu moved from the project to the child. Linux’s taller panel starts higher with the tree.", "Eligibility differs. Mac dims New Worktree and shows Checking repository. Linux offers New Worktree directly. Both dim Add Coordinator and offer Open, Move, Convert, Close and Delete Checkout."],
+      ["chips.single", "Hosted preview", 4236, 105675, "The single Preview chip stays beside the split controls as Linux enlarges ×.", "Mac uses a slightly taller pill and heavier label. Linux places it slightly farther left. Both show zsh and jam."],
+      ["chips.overflow", "More links than fit in the pane", 13963, 105675, "Mac added a chevron to +4, losing the visible zsh title to an ellipsis.", "Both fit Preview and Reports 1–3. Linux still fits zsh, uses a heavier chevron and puts the first chip farther left."],
+      ["chips.overflow-list", "Hidden preview links", 21148, 128357, "Mac added the disclosure. Linux enlarged the report buttons and gave them squarer corners.", "Both show Reports 4–7 in full. Mac centers little pills in a wide popover. Linux highlights +4 and uses narrower outer margins and larger rows."],
+      ["chips.rename", "Rename hosted link", 3038, 192338, "Linux shrank the actions and lost the bright outline on the selected input.", "Both select all of Preview. Mac shows a tighter, left-titled sheet, a blue field ring and brighter Rename. Linux centers the title and adds ×."],
+      ["terminals.unicode", "Native terminal, ANSI colors and Unicode shade blocks", 1506, 84335, "The native Atlas transcript remains stable. Linux moved the tree upward and lightened the active tab’s type.", "Both render bold, underline, ANSI colors, 67% coverage, box, shades, arrow and Ready. Mac’s default and solid block are brighter. Linux shows the main branch under Atlas. Mac has account arrows and USAGE (Local)."],
+      ["terminals.stacked", "Stacked native terminals", 1506, 84447, "Linux enlarged both close symbols. The two native transcripts remain intact.", "Both focus the upper Shell and repeat the sample below. Linux starts the first terminal slightly lower. Both live transcripts start nearer the left border than the offline demo text."],
+      ["appearance.afterglow-dark", "afterglow / dark", 4199, 105653, "Violet selection and deep purple body preserved.", "Header at (441,65) is #241e39 / #26223d. Body at (470,520) differs by one red step. Linux’s terminal glyph is brighter."],
+      ["appearance.afterglow-light", "afterglow / light", 4228, 105434, "The lavender canvas and purple tab survive the toolbar move.", "Header #e8dff4 / #e3def2, body #fbf9ff on both. Linux has darker header controls."],
+      ["appearance.midnight-dark", "midnight / dark", 4236, 105675, "No new palette shift in the default view.", "Header #151921 / #1b2230 over the same #0b0e15 body. The Linux header is closer to its selected workspace fill."],
+      ["appearance.midnight-light", "midnight / light", 4248, 105557, "Both keep a blue tab and pale selection.", "Header #ebedf4 / #dee6f4. Linux is bluer. Body #f8faff on both."],
+      ["appearance.night-owl-dark", "night-owl / dark", 4221, 105469, "Both retain a monochrome tab, tree and focus border.", "Header #1b1b1b / #202020, body #080808 on both. The Linux header nearly matches its selected row."],
+      ["appearance.night-owl-light", "night-owl / light", 4198, 105265, "The white terminal and gray row remain.", "Header #e8e8e8 / #e3e3e3, body #fcfcfc and selection #e1e1e1 on both."],
+      ["appearance.warm-dark", "warm / dark", 4184, 105642, "Orange focus and a neutral working surface remain.", "Header #222222 / #272727, body #1a1a1a / #1b1b1b. Linux has a slightly lighter rail too."],
+      ["appearance.warm-light", "warm / light", 4255, 105189, "Both retain the darker gray terminal beneath the near-white header.", "Header #f9f9f9 / #f8f8f8, body #e6e6e6 and white rail on both. Linux’s active tab looks more saturated."],
+      ["appearance.narrow", "Window at 800 points", 5118, 105675, "At 800 points Mac now compresses Build to “B…d”. Both still dim split-right.", "Mac wraps before “tree clean.” Linux breaks inside “tree” and leaves “e clean.” on the next line. Linux fits Build in full."],
+      ["appearance.wide", "Window at 1400 points", 4236, 105675, "At 1400 points the additional width still goes to both panes. The sidebar stays fixed.", "Both preserve a larger left pane and single-line Git output. Even here the Mac remote name is shortened."],
+      ["feedback.toast", "Copy confirmation", 4236, 105675, "No change to the message or content-relative centering.", "Mac has a filled circular check and a shorter gray pill. Linux uses a plain check, larger copy and a dark outlined pill."],
+      ["feedback.warning", "Connection warning", 1506, 106662, "Linux moved the yellow triangle down to the middle of the two text lines. Mac retains its recent compact warning.", "Mac uses an orange triangle, a wide thin × and blue Details and Copy. Linux has a thicker small ×, larger white labels and a wider, lower card. The first line fits one more word."],
+      ["feedback.warning-details", "Connection warning with details", 2167, 106662, "The same Linux icon shift is visible when expanded. Mac’s diagnostic glyphs differ slightly in brightness. Both keep the lower edge fixed.", "Both reveal the port, timeout and closed connection with Less and Copy. Mac leaves more room below the card. Linux gives the three diagnostic lines more vertical space."]
+    ];
+    const get = id => document.getElementById(id);
+    const cases = get('cases');
+    const stage = document.querySelector('main');
+    const slider = document.querySelector('input');
+    for (const [id] of pairs) cases.add(new Option(id, id));
+    function show() {
+      const row = pairs.find(([id]) => id === (location.hash.slice(1) || 'debug.worktrees')) || pairs[0];
+      const [id, title, mac, linux, changes, comparison] = row;
+      get('since').textContent = mac === null ? 'New case' : 'Since the earlier galleries';
+      get('changes').textContent = changes;
+      get('comparison').textContent = comparison;
+      cases.value = id;
+      get('title').textContent = title;
+      get('count').textContent = (cases.selectedIndex + 1) + ' / ' + pairs.length;
+      const path = id.replace('.', '/') + '.png';
+      get('mac').src = get('openMac').href = 'macos/' + path;
+      get('linux').src = get('openLinux').href = 'linux/' + path;
+      get('mac').alt = 'macOS · ' + title;
+      get('linux').alt = 'Linux · ' + title;
+      get('counts').textContent = mac === null ? 'First appearance in the comparison' :
+        'Changed pixels   ·   macOS ' + mac.toLocaleString('en') + '   ·   Linux ' + linux.toLocaleString('en');
+    }
+    function move(step) {
+      location.hash = pairs[(cases.selectedIndex + step + pairs.length) % pairs.length][0];
+    }
+    get('previous').onclick = () => move(-1);
+    get('next').onclick = () => move(1);
+    cases.onchange = () => location.hash = cases.value;
+    get('mode').onclick = () => {
+      const overlay = stage.classList.toggle('wipe');
+      get('handle').hidden = !overlay;
+      get('mode').setAttribute('aria-pressed', String(overlay));
+      get('mode').textContent = overlay ? 'Side by side' : 'Overlay';
+    };
+    slider.oninput = () => stage.style.setProperty('--split', slider.value + '%');
+    slider.oninput();
+    window.addEventListener('keydown', event => {
+      if (event.altKey || event.metaKey || event.ctrlKey || event.target.matches('input, select')) return;
+      if (event.key === 'ArrowLeft') move(-1);
+      if (event.key === 'ArrowRight') move(1);
+    });
+    window.addEventListener('hashchange', show);
+    show();
+  </script>
+</body>
+</html>

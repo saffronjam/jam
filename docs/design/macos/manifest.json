@@ -7,8 +7,8 @@
   "scale": 2,
   "cases": [
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -26,18 +26,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.blocked",
       "image": "agents/blocked.png",
-      "sha256": "24b6c37d934977e3e80a662ac93df4e05627114afdc36235c083c3413f326500",
+      "sha256": "8d5012fb6b8718dc596589381d655b181d243144a499117a96758077c96e68a5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -54,18 +53,17 @@
       "title": "Close coordinator confirmation",
       "id": "agents.close",
       "image": "agents/close.png",
-      "sha256": "70ccb0dec4d13ca14a3176bb90274435893fdb0972ff6b2eb7e2ebb58c1891d9",
+      "sha256": "61d9c69c0112e2f0fea2235f53d3898f515c2d21d5b2a9404cedb76c70898038",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered heading and aligned workspace names and paths"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -82,18 +80,17 @@
       "title": "Coordinator workspace",
       "id": "agents.coordinator",
       "image": "agents/coordinator.png",
-      "sha256": "ecb7f7ee374c81438e74ae070341687dd630d67c4a570e948cbb7357c2f5d195",
+      "sha256": "986a78076134419643d3cb6ad54d59d30af41e04ac5bf912840f6aa8cf0ccabe",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -111,18 +108,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.done",
       "image": "agents/done.png",
-      "sha256": "31848cf6ed0730c4b73eb5fd6f0259326716b67ca71ca8d253ccb325cd3da56f",
+      "sha256": "b8cbf20ee057be7c1bf8f1c7975be860c727d725047fe4fce7ad33f11849bb8e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -140,18 +136,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.error",
       "image": "agents/error.png",
-      "sha256": "20d65a2ba2794c5e9b4d0a7c4010835b820825fe47e06c42e9fc81d0b17a0a30",
+      "sha256": "6d601755755b3828155ec7099e5b7c5bb9e665125277d8daae3d54caea7361db",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -169,18 +164,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.idle",
       "image": "agents/idle.png",
-      "sha256": "ae588580acd079c98ab86148d32f329c9e89be5ed9378ec071560842e802a433",
+      "sha256": "a7042efc3087837d6ceaf079a763a35100accb4683bbf8c7646410db69b1fd6a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -197,18 +191,17 @@
       "title": "Provider skill and hook status",
       "id": "agents.integration-manager",
       "image": "agents/integration-manager.png",
-      "sha256": "38ed74f19292c276cf5e5701c1ff8084875aaae170ff136c3ce93db80fabe3cf",
+      "sha256": "17e2bbda1cf4d5ba35b0f03158338008f6f8dc375d8b00d1b7a6f256509c6e68",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -228,18 +221,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress",
       "image": "agents/progress.png",
-      "sha256": "f4347aab20dff8f1f3aa2535a6e0a8f873c85ce634eeedd387c2d272a4bfca47",
+      "sha256": "8a4a2cc88c2be1d7fec410d08f35ab2ce6661d7c2c5f2b9d98822dc85bc48994",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -260,18 +252,48 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.progress-details",
       "image": "agents/progress-details.png",
-      "sha256": "bd9a8a504e41c52499327c0a860a69ef6774f615215dc75aae89cf5c7d76fe92",
+      "sha256": "2dcd5bfb8bb812ca155dca26e06574c280b313c7508c9a65843d31ea86577685",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the wider task progress track beside the pane title, including the step breakdown.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "agents working",
+        "progress",
+        "hover progress"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "warm",
+      "scheme": "dark",
+      "note": "Check that the track has a subtle glow and clean rounded ends.",
+      "title": "Task progress on hover",
+      "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
+      "id": "agents.progress-hover",
+      "image": "agents/progress-hover.png",
+      "sha256": "b0cac2a382e719c3147d58fbe9f3f15e2218d4f9c916ba27eada13f39146abdb",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -288,18 +310,17 @@
       "title": "Coordinator recovery",
       "id": "agents.recovery",
       "image": "agents/recovery.png",
-      "sha256": "3c16dbd79c54dd2f6e4eee1294eb0f03b17d6d37cef297d927672ddaaa73ca19",
+      "sha256": "09a0b42bcabe50a57198ca72691464870d1ce65bcf5b0f3947e1bc10b4986267",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -316,18 +337,17 @@
       "title": "Stopped managed",
       "id": "agents.stopped-managed",
       "image": "agents/stopped-managed.png",
-      "sha256": "d7a68e377c7b388da2a7a025e5974beed01cca3d6ea420a17aa8b54f17372d17",
+      "sha256": "ba8ffd7919deda316e2340a766a1b62caaaed266a923b6e05d2f07564c07e1cd",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -344,18 +364,17 @@
       "title": "Stopped manual",
       "id": "agents.stopped-manual",
       "image": "agents/stopped-manual.png",
-      "sha256": "edf339990134a9400a6d3d6831f29ef5b19c9d62db61ef1b05ee1efc51eadf8f",
+      "sha256": "bd9e3cbbfabe21e38b163675f0b4ebdd9d2a119d09c3462b6fa152156370ed58",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the stopped session name and the manual resume command.\nCheck the session title and that a missing conversation ID leaves a usable manual resume command.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -372,18 +391,17 @@
       "title": "Stopped shell",
       "id": "agents.stopped-shell",
       "image": "agents/stopped-shell.png",
-      "sha256": "38c103cd42cc36e79355da06eb9c6732663200e91d27417fbaba7914b9dcebb6",
+      "sha256": "58adad4606405a89151df00aa6546409c83fd4ab29b08f8015188df7b4516b97",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the stopped session name and the manual resume command.\nCheck that the header names the shell and Start Shell remains visible beside the explanation.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -401,18 +419,17 @@
       "motion": "Active agent indicators rotate in the sidebar, tab and pane headers.",
       "id": "agents.working",
       "image": "agents/working.png",
-      "sha256": "0d44a3529bc415ae86e98e975ce426e84c70f45be1b0096fc45c9f18f13bc135",
+      "sha256": "5ed428697ae51ac30356037aa952239cfefcb1f88e0614f7519160481f411f74",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the active agent icon on the top-level workspace."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -427,18 +444,17 @@
       "title": "afterglow / dark",
       "id": "appearance.afterglow-dark",
       "image": "appearance/afterglow-dark.png",
-      "sha256": "c79df913a4d90c3b4cc6c35d38973c3d37401234712e7970b8178f447a5ed067",
+      "sha256": "1f52f0dae41dd908e78b815e9096de26466edd2d7cd6207168cc3d7d7868080e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -453,18 +469,17 @@
       "title": "afterglow / light",
       "id": "appearance.afterglow-light",
       "image": "appearance/afterglow-light.png",
-      "sha256": "5ea218f2018f97078cdf8ea4d8cd211e761bae3f0bf735a4735f59dc599b5d74",
+      "sha256": "4d27faa04d604674563d1490f79f7409a85615a1c49957bc96f1e50043066d93",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -479,18 +494,17 @@
       "title": "midnight / dark",
       "id": "appearance.midnight-dark",
       "image": "appearance/midnight-dark.png",
-      "sha256": "3b020c0f8dec524416582b2770e9a437b04a3e6573f9c185c47beefa7768ea2d",
+      "sha256": "87d736bb245171b59e0a954bae7f83b664a17e7986672e80fdada2a97e83154c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -505,18 +519,17 @@
       "title": "midnight / light",
       "id": "appearance.midnight-light",
       "image": "appearance/midnight-light.png",
-      "sha256": "e43ede021fcddcf73bda2ef6bce9bf434fa7bf753cd37b1ba1953be0208bcf68",
+      "sha256": "efc71b2b256b187121574effe2a166487a11ab4247698b14765c493cd2dca5d9",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -531,18 +544,17 @@
       "title": "Window at 800 points",
       "id": "appearance.narrow",
       "image": "appearance/narrow.png",
-      "sha256": "0f837066c137e96c74048ac66ed129056820e5a0ad291c01b0d39b8f6f1d292e",
+      "sha256": "f3c64cb4e61b9293db0aab2497814dab22540af446b80ebf37f2453d0145bf77",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -557,18 +569,17 @@
       "title": "night-owl / dark",
       "id": "appearance.night-owl-dark",
       "image": "appearance/night-owl-dark.png",
-      "sha256": "0517e50a332585b881e1712a7e27df22bd00771915dedf07ed597efb0b09a319",
+      "sha256": "18105ab8720595c984b7db0b6f43122a8c0ba37da3095934b4d90a3571cd405a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -583,18 +594,17 @@
       "title": "night-owl / light",
       "id": "appearance.night-owl-light",
       "image": "appearance/night-owl-light.png",
-      "sha256": "72c490115ced75462bc89a45ed907cc30b19563418f95f2297920a18f6428b02",
+      "sha256": "09a1957796bd8b3ec6a9f6d4233501cea79600fd57e590c409364b074f077aef",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -609,18 +619,17 @@
       "title": "warm / dark",
       "id": "appearance.warm-dark",
       "image": "appearance/warm-dark.png",
-      "sha256": "f220f759a8043131a0151acb7ffbfab4f5fe62ab2ea216eb3eb2e9d323490ab7",
+      "sha256": "26e487996df558efb08236945560b0ea3228292426088c95c1efdf2322b05f52",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -635,18 +644,17 @@
       "title": "warm / light",
       "id": "appearance.warm-light",
       "image": "appearance/warm-light.png",
-      "sha256": "ad5c1b6247548ba0ff85446a6442cf7257c8c05067207323bd867b81acd1653f",
+      "sha256": "42b6e92d4fdeeda8916b687400c3a8331720e722d28cde210ea909c2bb057fcc",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -661,18 +669,17 @@
       "title": "Window at 1400 points",
       "id": "appearance.wide",
       "image": "appearance/wide.png",
-      "sha256": "b502cea627ddd44f9b317111826a37816d3aa73de23cb47e3554eaa45461e1b8",
+      "sha256": "d4468b34130172fe491f699279c8b964c530820cc2e92a16d370528c37364d50",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -689,18 +696,17 @@
       "title": "More links than fit in the pane",
       "id": "chips.overflow",
       "image": "chips/overflow.png",
-      "sha256": "965da66b06776cddab28cf3a9764067890d68ad8246fb95747c0d5eb4d159c8c",
+      "sha256": "b385b7be2607f278e410e3c5fb1b52b428586d8f2ca04e661af89a93bb011c23",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck that the count and chevron fit alongside the pane actions.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -718,18 +724,17 @@
       "title": "Hidden preview links",
       "id": "chips.overflow-list",
       "image": "chips/overflow-list.png",
-      "sha256": "23859aaa0c8f370d277b829285d417f162b56115def9b280a1cfbf0420e5b50f",
+      "sha256": "48abd535aa1553d7fa94eb174efbc89db8d8d10abd2d8a4c97ad01f749307f75",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nOpen the disclosure and check that all four remaining report names fit.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -747,18 +752,17 @@
       "title": "Rename hosted link",
       "id": "chips.rename",
       "image": "chips/rename.png",
-      "sha256": "5595d337225f92b4d80ab19f4480c056632d238439b483c9c8f0f6ea462a2c69",
+      "sha256": "abfb2ddea7950ea85fd7bf869261331d8e6bff2c320e49843d6bee1cd380d885",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the invoking chip, the sheet size and the selected current name.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -775,18 +779,420 @@
       "title": "Hosted preview",
       "id": "chips.single",
       "image": "chips/single.png",
-      "sha256": "2a92e74361d05177d41683e91b7548e7a33d1dcbfbb2f98e4a49813ff6aff853",
+      "sha256": "cdfe7269a789b1b7504eeadc20c7818ad79c8abf4c3d58d744b93b06eb412b27",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify overflow disclosure and that chip names and pane actions fit.\nCheck the available width of the chip and its neighboring pane actions.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Worktrees",
+        "collapse-panel"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Collapsed panel",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.collapsed",
+      "image": "debug/collapsed.png",
+      "sha256": "49115c409d4e5ca20b1a0979ca911ed1a6f10aabf489166ec434d9723f9d39b9",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs",
+      "image": "debug/dialogs.png",
+      "sha256": "5aa27b1b48b753f7366fa7e6845b4a913526c61d84dbf6e170c69c6b6e177831",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Agents"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Agents",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-agents",
+      "image": "debug/dialogs-agents.png",
+      "sha256": "44de98688a76db2ec157e5465df6c2d58169b65a45f7e33d8e30c70545383a53",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Machines"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Machines",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-machines",
+      "image": "debug/dialogs-machines.png",
+      "sha256": "4be755d0d60ba8900db1bfd23ca295ab246695868309a876da324facb4eeeb9c",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Machines",
+        "scroll-panel"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Machine actions",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-machines-end",
+      "image": "debug/dialogs-machines-end.png",
+      "sha256": "6f14959369dc9c0f7621d26b07104d541f75dc048d53d05eeacbcc912ec6f258",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Tools"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Tools",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-tools",
+      "image": "debug/dialogs-tools.png",
+      "sha256": "c89a63df2645e10827031083f19c3aef0bf40aaff66eedce123637711d3df028",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Usage"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Usage",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-usage",
+      "image": "debug/dialogs-usage.png",
+      "sha256": "aa786b445e54dcb288b889781a72dedda3d7d2e2455366903dcb3858d5803e93",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Workspaces"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Workspaces",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-workspaces",
+      "image": "debug/dialogs-workspaces.png",
+      "sha256": "45346c68bb264ec154185f10736c202026136297fe35b109f2f9f2a58922e270",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Dialogs",
+        "filter-dialogs Workspaces",
+        "scroll-panel"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Dialogs / Workspace actions",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.dialogs-workspaces-end",
+      "image": "debug/dialogs-workspaces-end.png",
+      "sha256": "93f48a55795a31e6f50ca6f2c0e35581d4c3edd5e10086807a4afd0d3cdc97a3",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Panes"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Panes",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.panes",
+      "image": "debug/panes.png",
+      "sha256": "610cdbe50f4172f905d837ac9340cb0bdba66da408a8da8f88124dfa286a6e0c",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Upgrades"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Upgrades",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.upgrades",
+      "image": "debug/upgrades.png",
+      "sha256": "979885b7c70b01546c98c7d5e1e113b8b835d41918f18a462c39bf5e102018bf",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Upgrades",
+        "scroll-panel"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Upgrade recovery states",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.upgrades-end",
+      "image": "debug/upgrades-end.png",
+      "sha256": "c7090c329c72dba1e7df7e0d0f726a433aeae9ae6c025974a620f9ba1cc1187c",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Window"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Window",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.window",
+      "image": "debug/window.png",
+      "sha256": "a7ba4a8eeeaace1a1960f8e09abb6702186b539e7fd375d371c72275c18a6634",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "debug Worktrees"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "",
+      "title": "UI debug mode / Worktrees",
+      "motion": "The sample agent activity indicators rotate in the workspace.",
+      "id": "debug.worktrees",
+      "image": "debug/worktrees.png",
+      "sha256": "ce05da8168a8a5513bdf339efbcd4a76cf68c424164040f2746f5ac19e6a4d9b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "toast"
@@ -803,18 +1209,17 @@
       "title": "Copy confirmation",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "346d849b02b850ba0cf9a12c18e41ae2a79daa203512642ca39faa8105614afd",
+      "sha256": "f4416579fd792d38a2c87bd9c61d88e7b6337d035d83d5c77baa414cccf3dee1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "warning"
@@ -831,18 +1236,17 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "0e48050382fbd073a22be12530feeec0e3bd161dd888e38cebeaa77174e274f2",
+      "sha256": "521ab4467cd202a43640cfef8b336001de883b45b4cdd8591b4fea09b5fa5d7e",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "warning",
@@ -861,18 +1265,17 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "a42fb21d1d75e09e6fb4ea775c20493cc8e48f8f022eae9d13b6e27b20c77a90",
+      "sha256": "5ad5065687913c7cb09c64b1370d405fd970c21fb92b6d6f40756b3ddb18a24f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -889,18 +1292,17 @@
       "title": "Remote machine / add",
       "id": "machines.add",
       "image": "machines/add.png",
-      "sha256": "5e4cc2ea1494c1db508049e563228ac782ddf78ceb3c7bec0aca8f0e4713b0ce",
+      "sha256": "6bd7df31552f3fcfa7afe7ef3a23bf4f6c54402e24062029c8251b52e23136e1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck Add Machine and Edit Machine without the SSH guidance."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -918,18 +1320,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "machines.connecting",
       "image": "machines/connecting.png",
-      "sha256": "4635c2d6d7a86742e6efa1412c754a5238f64f16bae6fa00dcbe6e65aa82e0d8",
+      "sha256": "cf5a3e1611ff4ca5a7b6d400a3bf0203e02b71b6dc21b86d4bc3e5ea62876496",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the selected machine has a readable name with its progress indicator.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows.\nVerify the machine reconnect indicator stays visible while cached activity is hidden.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -946,18 +1347,17 @@
       "title": "Remote machine / edit",
       "id": "machines.edit",
       "image": "machines/edit.png",
-      "sha256": "d5b9b42dfdfb3838a4eb6911a45a1073f543e6021c824c4653040520d8394c02",
+      "sha256": "2ceacfe89a77bad0a5bfa169963ed026256360d4c172e49dbb021eecd22df3af",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the read-only SSH destination is legible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck Add Machine and Edit Machine without the SSH guidance."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -974,18 +1374,17 @@
       "title": "Remote machine / offline",
       "id": "machines.offline",
       "image": "machines/offline.png",
-      "sha256": "4edbc39cad4bdf8a94cae08a8b4e7f018d2b8916f3a40b483fb6ff6adefe336f",
+      "sha256": "c923982aac21afc3e2d97d1e43d3f3426e4e39e986606beead6e68014cc10a86",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the machine name, underlying failure, retry state and reconnect action.\nCheck the machine name, timeout cause, retry status and Reconnect action.\nCheck the Ubuntu icon alongside the actual connection or retry state in both sidebar machine rows.\nCheck that unavailable workspaces dim together and cached activity stops while the machine status remains visible.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1002,18 +1401,17 @@
       "title": "Server / inspect",
       "id": "machines.server-inspect",
       "image": "machines/server-inspect.png",
-      "sha256": "e421e5053e6d7f6c3d71ba3577dda8e690deeac0a887673a57249b4ed022f14f",
+      "sha256": "dad0c2e24017963128c79bf7cc61221607a37fe0f1aac0d5aa406ea2dd5de117",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1030,18 +1428,17 @@
       "title": "Server / restart",
       "id": "machines.server-restart",
       "image": "machines/server-restart.png",
-      "sha256": "1bf3ba2d8cb48309d5a20924f3295472ae8f316496d5705a31154abdac491a10",
+      "sha256": "0faaf81b2a44332c32655e135d9048ddb5e966fed0d5bb1ed658e465ce4ab989",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1058,18 +1455,17 @@
       "title": "Server / takeover",
       "id": "machines.server-takeover",
       "image": "machines/server-takeover.png",
-      "sha256": "ce9707d388b61d9694cb1acbeda27b9a2d8efadff33057f3de1a4552d8109cc8",
+      "sha256": "f535a21b7e6dce9f8bb0dfe28b0b87a1f72db78d11ee93202be8a825f24af188",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1086,18 +1482,17 @@
       "title": "Server / update",
       "id": "machines.server-update",
       "image": "machines/server-update.png",
-      "sha256": "c965e4ef63f397e9925cbed33ec5cda44b7b3ff520c4d80a4feab7b942870c2b",
+      "sha256": "353350788b1b8305b7bfda1cf8aac3852cf9cdd72c7c519d40b017400304d87b",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1114,18 +1509,17 @@
       "title": "SSH machine inspection",
       "id": "machines.ssh-inspection",
       "image": "machines/ssh-inspection.png",
-      "sha256": "d479f34e7198db438f7cc102a6763cf512684974ad7de97e8f091113227826b4",
+      "sha256": "53893dab8b7ae72023d94fa9f4ef3e7a6a64b2b0b4a5500a20d20f661f17cfd4",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify destination legibility and the machine inspection and connection state.\nCheck that the supplied Ubuntu response decodes and displays its version and terminal count.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1142,18 +1536,17 @@
       "title": "SSH password prompt",
       "id": "machines.ssh-password",
       "image": "machines/ssh-password.png",
-      "sha256": "c6c0845d743081a1a2c237e4de6652ac72a8bf93ccd1a656a3554a21b6bb0b5a",
+      "sha256": "cc139c995cfc1450ba3f4b92494a55c03ba946c269f9ce3ff5af4469365ce2d5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1170,18 +1563,17 @@
       "title": "Trust an SSH host key",
       "id": "machines.ssh-trust",
       "image": "machines/ssh-trust.png",
-      "sha256": "b3bcfe1d992203ec3396c791c9a37546e753c192f374042bb3e2ec1248d8b137",
+      "sha256": "bab01812731cd386edf5c64d09c34b028ce49e9b886af3d04817487ccc521d26",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the supplied host fingerprint fits and Cancel remains the safe initial choice.\nCheck the full SSH fingerprint and the safe initial choice.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck machine interaction, offline and updating states.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1200,18 +1592,17 @@
       "title": "Choose a coordinator provider",
       "id": "menus.add-coordinator",
       "image": "menus/add-coordinator.png",
-      "sha256": "6ac57869450563f2ac283465931b470b321333f3b7a645c3f6f9fd971ce03ba4",
+      "sha256": "56da719946e399f7f6373f9301484169f19f09423d09b4ead15a76088b095cb5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the menu against its actual sidebar Add control and the coordinator choices.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1229,18 +1620,17 @@
       "title": "Preview chip menu",
       "id": "menus.chip",
       "image": "menus/chip.png",
-      "sha256": "7392463375c2e8be3ee1e4f88a8f8ad18c7c0cc485697766d2b1909a5eb577ab",
+      "sha256": "c1afd7de7ecd3b6dad529fbb08ece2000a505995b7f12343d20627a1d8dd5786",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the link menu opens at the visible pane chip.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1257,18 +1647,17 @@
       "title": "Context menu for coordinator",
       "id": "menus.coordinator",
       "image": "menus/coordinator.png",
-      "sha256": "7c092db0427b82a34e428536e9eba41cb0d3d1daa0e4984584e59bf01e906bec",
+      "sha256": "110b0f689d69a0a4a4ee14129c27fc41709ac4f545fbb57abfd194865acbc1e2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the coordinator menu’s anchor and target highlight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1285,18 +1674,17 @@
       "title": "Context menu for background",
       "id": "menus.empty-sidebar",
       "image": "menus/empty-sidebar.png",
-      "sha256": "08acad7af6debf9f450b3fd88d71bb1aaa22f6968ca2a80baf0ea2ee387985c1",
+      "sha256": "cb8c575046b03ae295f2ad8f30bf6fd1eafbcedaf62ab2f573c03f69f4582c30",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the empty-sidebar menu offers New Workspace and Open Workspace.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1306,25 +1694,24 @@
       "panels": 1,
       "sheet": false,
       "popover": false,
-      "position": "center",
+      "position": "bottom",
       "theme": "midnight",
       "scheme": "dark",
       "note": "",
       "title": "Context menu for machine",
       "id": "menus.machine",
       "image": "menus/machine.png",
-      "sha256": "d583583a0885d9bfba1a7912105d24fda543be82b2998e83444078d1eda9a0e0",
+      "sha256": "1dc63c437619122f1f57c652666429e92a88c505fbe12eb18361edde7cdb4cff",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck that the menu sits beside the invoking machine in the footer.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1342,18 +1729,17 @@
       "title": "Context menu for tab",
       "id": "menus.tab",
       "image": "menus/tab.png",
-      "sha256": "1b0d4fd7e6da64f71c08e6b5e3b18cea6ea6555eec042201860790fe41aa57f8",
+      "sha256": "774c63b271633b2e391411f7f493acce68943e7a73d115664d38141161fb254a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1371,18 +1757,17 @@
       "title": "Tint with Default selected",
       "id": "menus.tint-default",
       "image": "menus/tint-default.png",
-      "sha256": "6c1bfb8a84f738ea002ce54241e28cbd19f182c5d7eef323b65f597529b5f210",
+      "sha256": "02262d7e00d9977bc99dc568ba6601c5db9908d41475251dfbc6ace5638e3d27",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the parent tint indicator and the default choice’s checkmark column.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1401,18 +1786,17 @@
       "title": "Tint with Orange selected",
       "id": "menus.tint-selected",
       "image": "menus/tint-selected.png",
-      "sha256": "9697e2c7f719b2890ec1289be1f05ce7b07fa60b7e1b093ceab6a0185b8a21fa",
+      "sha256": "dc06babefefab905e729c7f20f9c246132fac5824455f9cd356371b077f1e275",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the current tint swatch and the checkmark against the chosen color.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCompare the selected swatch with a tinted sidebar row and check the surrounding group background.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1429,18 +1813,17 @@
       "title": "Context menu for jam",
       "id": "menus.workspace",
       "image": "menus/workspace.png",
-      "sha256": "7cc73739e0910dec27845863e2d3e74dfd9e069589e90164fb051a5d8d35d348",
+      "sha256": "d4dfa57e2f78a6d8bf7694e1808af829efec640bed5df1a6a4cc2780770536b0",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target highlight and coordinator action availability.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
+      "driver_revision": "0155b30652b13adbb42c1d4a9349d4a50357d89f",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1457,18 +1840,74 @@
       "title": "Context menu for worktree",
       "id": "menus.worktree",
       "image": "menus/worktree.png",
-      "sha256": "11abc85ce458cb169e5668f1ce675bec17c80945bf153f5ef12b4dbbd73acd44",
+      "sha256": "e74f40d0e7f72db70629b1350644ab176c63f85f9c738a67b3f817bf0b56896d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify menu anchors and the visible target at the real sidebar row, machine, tab or chip.\nCheck the target worktree and repository eligibility in the menu.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck menu layout and available actions.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview csv"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check column alignment, the quoted station name, row numbers and the delimiter and paging controls.",
+      "title": "Formatted CSV",
+      "id": "previews.csv",
+      "image": "previews/csv.png",
+      "sha256": "3a8170f0094e939506174a93827ea4e43c78cb6f471df0819034ff434cbb55f6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview csv",
+        "preview-delimiter"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check that the current separator is marked and all four choices fit above the toolbar.",
+      "title": "Table delimiter menu",
+      "id": "previews.delimiter",
+      "image": "previews/delimiter.png",
+      "sha256": "dc364f19906bd78fc7ae53b9c1db37742acd849b7384f1fb65b29b2550bee8f3",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1486,18 +1925,17 @@
       "title": "Split Git comparison",
       "id": "previews.diff",
       "image": "previews/diff.png",
-      "sha256": "c2d5d42656337c20eb3abe5fc22784e6205e71383e18581a764512bd143237c6",
+      "sha256": "6eb029c485899a0775d6c8c22178beb9632319a8055a23b610c492226be9fd00",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the visible comparison toggle and the alignment of the two diff columns.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1515,18 +1953,17 @@
       "title": "File preview / error",
       "id": "previews.error",
       "image": "previews/error.png",
-      "sha256": "253f87db824312f4fb2e220d3bb55a3201e582c6e7bcb1a343d741461b377bab",
+      "sha256": "9cc99f0e99b603298adf53bd04a93be2720726c9f1e7bc673a792feba7e22c8c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that missing.swift, its path and Reload appear together.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1544,18 +1981,74 @@
       "title": "Expanded source",
       "id": "previews.expanded",
       "image": "previews/expanded.png",
-      "sha256": "3165e374c1def133665ef8385c3a83a6c1933fb5e8a4dcb0cfbdfbd4ab36047e",
+      "sha256": "cb43a5819fcb49b2a00ef0e583d002b3e571ff15974af0ad8193b6a8cd308d9f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the toolbar divider and the centered expanded preview.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview csv",
+        "preview-find paris"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check ascending station names, the matched cell and its row number in the preview search field.",
+      "title": "Find in a sorted table",
+      "id": "previews.find",
+      "image": "previews/find.png",
+      "sha256": "85712879c9d020c1d100c618e75f444bce754d453ed919563fae990b13b1c045",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview html"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check that the page uses its inline styling and Raw switches back to source.",
+      "title": "Rendered HTML",
+      "id": "previews.html",
+      "image": "previews/html.png",
+      "sha256": "5b7c7700f0b71d5d90a2f0aefd6c1a6cef11ffd6b1122cd3c197431a43c03626",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1573,18 +2066,17 @@
       "title": "File preview / image",
       "id": "previews.image",
       "image": "previews/image.png",
-      "sha256": "497903927fa5722ed82125afd836318725daff54582b0d1d1712f250558575ac",
+      "sha256": "e7fc81edfa2ff055bd1cde74be54dd4d9d8d839dcb6a3c4db92341630679e5d2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the docked image and its 100% button.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1602,18 +2094,17 @@
       "title": "Image at actual size",
       "id": "previews.image-actual-size",
       "image": "previews/image-actual-size.png",
-      "sha256": "a30453af58b9bc19cc603aa30b5385e33e9c54b5870ae22b5a8d932967837e6e",
+      "sha256": "273b4389a4dd544c8bea3023bd1ba3c7bb28e8510cfa2110430a68805f0ab4f4",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the centered actual-size image and the Fit affordance.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1632,18 +2123,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "previews.loading",
       "image": "previews/loading.png",
-      "sha256": "bb8e4dd04bb5c95296a8a0c6466b2d5ef7625d746c6cf8f79d124c8864fad782",
+      "sha256": "e83e128ad1f242798b06138ed08dd77818901d78befb09ab4dc4ce5e64455f7a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck that Close is available while file actions are subdued.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1661,18 +2151,45 @@
       "title": "Formatted Markdown",
       "id": "previews.markdown",
       "image": "previews/markdown.png",
-      "sha256": "4465d1c3043f009505537036b71b305a80e1366303faf8940d7233a3c509c51d",
+      "sha256": "d41ffdff393c438b221a0a62e171468e7dd61ed25a929ec4e3377e016c07bb51",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Formatted mode above the rendered document.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview pdf"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check that the chart, headings and table stay sharp at fit width and page and zoom controls fit the drawer.",
+      "title": "Rendered PDF",
+      "id": "previews.pdf",
+      "image": "previews/pdf.png",
+      "sha256": "d2c660fb5f1f1f32aeef4ad18a641fd185db6cb3ee2aea919bf3432842f1e8c6",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1690,18 +2207,17 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "6032a4fccb6b297930fec359eb4a4da36b6a5b63701489cbd93a79f02fb46563",
+      "sha256": "07f6d2d9db210398718ff6d0d642220bcaca56781e3d852230bceae7f3f50806",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename and selected Raw mode above the literal Markdown.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1719,18 +2235,17 @@
       "title": "Source file",
       "id": "previews.text",
       "image": "previews/text.png",
-      "sha256": "bd39ef94543f676903c59c8a23cbd11d04389931f95554e18f0d1c485912c2b0",
+      "sha256": "1a5c935f1eebec2cf5bb4bc658ac77f410e94e967094012374e4dfbcf1ee782f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the filename toolbar and that the Swift sample fits the docked drawer.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1748,18 +2263,17 @@
       "title": "Unsupported attachment",
       "id": "previews.unsupported",
       "image": "previews/unsupported.png",
-      "sha256": "90691382b63f16345eb867923e747a68d4025bb5d35d2d0546f001fc6bacddb8",
+      "sha256": "c27f6779c650f6a6b6876951fffd1cb221bc602c1a4abba3a9ae9dcf3ad13ee7",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the permanent format explanation and absence of an ineffective retry.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1777,18 +2291,17 @@
       "title": "File preview / video",
       "id": "previews.video",
       "image": "previews/video.png",
-      "sha256": "4a559b6441731a4f92e6d75309b82296df0bbebbb71c1d8ed0c64588f3a9bcc2",
+      "sha256": "685a70d633e70e66f7ee6c2676d7259562b1de5c2c76b42313007242c2991aa2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify preview controls, zoom and recovery for the displayed format.\nCheck the transport position, viewing surface and shared sample.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -1805,18 +2318,17 @@
       "title": "Agents",
       "id": "settings.agents",
       "image": "settings/agents.png",
-      "sha256": "bf4b547400ed533ebee13eac182cad37d7d81311395aaa21e45eb8319c147730",
+      "sha256": "5ebb20b50e03150907414162262f9968e37fcaab4e5f1f1e3150546f940930c8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -1833,18 +2345,17 @@
       "title": "Appearance",
       "id": "settings.appearance",
       "image": "settings/appearance.png",
-      "sha256": "15696c1abd729e53bc7a88b58317dc83700e1225b24ba40dd25529e48bd394ad",
+      "sha256": "3f3f7907294ce62245aaa96d65bbe4d0a66089f2b21bed74248feb1f2a934175",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -1861,18 +2372,17 @@
       "title": "Coordination",
       "id": "settings.coordination",
       "image": "settings/coordination.png",
-      "sha256": "41185a72330504161dfb9976c82c365d0588c2a2611df9c33b730f18c39be00f",
+      "sha256": "f4e9d49334121ce50a7bc4110eb5f95f68411ca4e84d53bc668b6a6a173f9337",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -1889,18 +2399,17 @@
       "title": "General",
       "id": "settings.general",
       "image": "settings/general.png",
-      "sha256": "920891bb6a1c8439a9c06b39a883f69fd29e8aa973cec53c24da3ef9e6469b64",
+      "sha256": "43d9ec3befc3e834025b258374829f62bd8f3fcb751f02d62ece7ecb50395caf",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck UI debug mode in the Developer section below Worktrees.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nUpgrade replaces Check for Updates in the version row and closes Settings before downloading.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that update failures appear beside Check for Updates without moving the next group."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -1917,18 +2426,17 @@
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "06869a9d00d7565e2f52928510d4cebcaf5779c47b2af37f5c10fa02664c862d",
+      "sha256": "a55132c595f113db84a849db8e2c29920e994eba1017724ab8df09c6e939066f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck PDF availability in File previews."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -1945,18 +2453,17 @@
       "title": "Keyboard",
       "id": "settings.keyboard",
       "image": "settings/keyboard.png",
-      "sha256": "9adfd28c343e7a49249b783071d4432f3d821b095ced83432d42c126bc231b9e",
+      "sha256": "b6538e4b7329fb1dc26d052e0e24be79d1f3d054c22a4201b758ab3743ce7fd8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that editable fields display their effective Mac bindings.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck settings navigation, version and shortcut controls after removing Tasks and Agents.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -1973,18 +2480,17 @@
       "title": "Stacked native terminals",
       "id": "terminals.stacked",
       "image": "terminals/stacked.png",
-      "sha256": "429d894a31abede815a80d6e9d643e2ebdb76f2675ac6a348401404e21aedccc",
+      "sha256": "16512a2713f23dc69e40aac804973aa0dea487712e2613f2a07e5e0db6b59229",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "native",
       "actions": [
         "layout single"
@@ -2001,18 +2507,17 @@
       "title": "Native terminal, ANSI colors and Unicode shade blocks",
       "id": "terminals.unicode",
       "image": "terminals/unicode.png",
-      "sha256": "09dfd1acf4f1adaa3b7fba01316f539f188a0b3f229d8a73cf41120b281cc346",
+      "sha256": "118177895a28846120324590019ffec61889730224edfe2b4aa30dd18369d9e5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2030,18 +2535,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "upgrades.applying",
       "image": "upgrades/applying.png",
-      "sha256": "f3704d0849d6262668b6a3313854f2d0076630a223b39247cd37142a18bf81b2",
+      "sha256": "b2c09888af3c55a057cbee8e9eb792aae6415aed536ac05a533f694d05f61467",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2058,18 +2562,17 @@
       "title": "Jam update / available",
       "id": "upgrades.available",
       "image": "upgrades/available.png",
-      "sha256": "9d9c3c88b9dce9b14da3af28f167f542cf2bbbe7bf8426889c7cf5e3a68a504b",
+      "sha256": "9f6629601f64462c63a462dd7e3d458c2dbaf8ba7939d273239c04ec0a5ace15",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the single blue Upgrade available button with even padding and no menu."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2086,18 +2589,17 @@
       "title": "Jam update / consent",
       "id": "upgrades.consent",
       "image": "upgrades/consent.png",
-      "sha256": "d92e1c64b11cf9f5e39261a82548113b0e23344ed8689b4c1524d7281bc8cf37",
+      "sha256": "36a8560b1e9ada313c93e1a80d7f3ede728fdae3d31bf0e7ae64852b54611339",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck two local terminals, the offline machine and readiness of Upgrade and Restart.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the Jam product name and release version together in the consent heading.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2105,7 +2607,7 @@
       "width": 1200,
       "height": 760,
       "panels": 0,
-      "sheet": false,
+      "sheet": true,
       "popover": false,
       "position": "center",
       "theme": "midnight",
@@ -2114,18 +2616,17 @@
       "title": "Jam update / error",
       "id": "upgrades.error",
       "image": "upgrades/error.png",
-      "sha256": "911683d3595a4092b37c09e002014970a36ec1bfeebb541e88a53277ee9ede1a",
+      "sha256": "863ce3c7cc8645921047fae052aec36d26456be7810be12986252fdb750b0d3a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2142,18 +2643,17 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "ec13e464443a07b0b126e9129d70b56cb5870ef9d0fadf098f5fbd46443ab014",
+      "sha256": "56eba893407f6115aad1c4a6c2f06321bb9f6f633df2b3e1e3ff386f3a410a73",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2170,18 +2670,17 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "8fdb45fb6caca26ac4a7819ac3b3871d616cabbc38ffe4faea64b48e837679c3",
+      "sha256": "0393be3a17ec07a08d76aa924309a4bf5b49f00626f7aecb91888b595cbd598f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify release notes and the consent action with recovery eligibility and two running terminals.\nCheck Open Release Notes when the release supplies a URL.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2198,18 +2697,17 @@
       "title": "Jam update / recover",
       "id": "upgrades.recover",
       "image": "upgrades/recover.png",
-      "sha256": "8ad40b2e9332ff8d021cee15c4aa9ab78c2c37fff2ad3bca319e205d006cd8ec",
+      "sha256": "0a308addf2a1a580d3829cafbe26443a6ef88dfdf9a7fedd5ffa8848b1979041",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2227,18 +2725,17 @@
       "motion": "The bar follows the download. The fixture holds it at 42%.",
       "id": "upgrades.staging",
       "image": "upgrades/staging.png",
-      "sha256": "6568816167488958b101e535f9a78f3930aed798d8b9e0f9451f7f94aea8183e",
+      "sha256": "11a0200b92e52601da3df0670ebe444fe26dc283411ebdd15b5111d9f96cddb6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck centered activity, session counts, upgrade errors and version feedback.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the download percentage and progress bar before restart confirmation.\nUse the foreground color for download progress\nCheck the shorter download heading"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2255,18 +2752,17 @@
       "title": "Usage details / claude",
       "id": "usage.claude",
       "image": "usage/claude.png",
-      "sha256": "4c93e342251dbf5a5097e04d40ed14d2d614601804e9096a2a9aaac72db70eab",
+      "sha256": "ebc6b95e50cc5103535238caa62c87fa74cd60f7a97828f0849582f7a000f8e1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement, percentages and reset dates.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2283,18 +2779,17 @@
       "title": "Usage details / codex",
       "id": "usage.codex",
       "image": "usage/codex.png",
-      "sha256": "0eca1559483a9c977f2d15e74a5aecbf6b8a520c293eef9efa45516043f45fe2",
+      "sha256": "ee83abb00a89ce3b791167540701465466ac143914f378427fbb7a342e4e90f5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck provider and account placement and anchoring at the invoking row.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2311,18 +2806,17 @@
       "title": "Usage details / keychain",
       "id": "usage.keychain",
       "image": "usage/keychain.png",
-      "sha256": "b3cf7782cedd51d0bc10c854f85c1f2e7da8a1504308c40d232cb48922e591c7",
+      "sha256": "41d27283b5b306046437347215b4465700b5912a5b07233bf71ff4f86178a1b8",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck the credential-access action and the distinction between cached and fresh data.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2340,18 +2834,17 @@
       "title": "Confirm a free usage reset",
       "id": "usage.reset-confirm",
       "image": "usage/reset-confirm.png",
-      "sha256": "ef3ae6c161b592cf863db37943a6ceb843f432638b158b350190b4bca936bb00",
+      "sha256": "45b813f32ac1bb665127b5a17acd458e3d4b95e9bc5d25193d9a61d71a8aa938",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that the inline confirmation names the account and gives both choices balanced weight.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account.\nCheck the reset offer, animated section and confirmation without a checking placeholder"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2368,18 +2861,72 @@
       "title": "Usage details / stale",
       "id": "usage.stale",
       "image": "usage/stale.png",
-      "sha256": "e634dd15d52bea01d12ae390664d43e21ff30064229b2e1b8cec3a55d73ca9b1",
+      "sha256": "3ca3091927765fc039da9450c7d4c175db4e2b3b630892d110dd161f0cd0a526",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify current and cached usage, refresh and reset availability.\nCheck that cached values remain readable with reconnect guidance and no available reset.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck the provider icon and reset confirmation and feedback inside the action button.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck that a machine requiring login cannot open usage details for a shared account."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "git",
+        "changes"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "The selected file in the filterable sidebar should match the path and the HEAD and working tree comparison.",
+      "title": "Workspace changes",
+      "id": "workspaces.changes",
+      "image": "workspaces/changes.png",
+      "sha256": "5d0cbe418fbf202ae6dec32fc7465e11444555a72ba0453cc664fae78510b840",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "source": "fixture",
+      "actions": [
+        "confirm batch"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check that the machine names line up with the workspace names and each path stays with its workspace.",
+      "title": "Close multiple workspaces",
+      "id": "workspaces.close-batch",
+      "image": "workspaces/close-batch.png",
+      "sha256": "4af40ae7274d1500061d24478cff46e1f2b5831215fabe295017c792a97b7bd1",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      }
+    },
+    {
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2396,18 +2943,17 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "52b4da7e099151cf5d5d465be231a6e7b750d169722ddce2fdf114ea9e2abfa6",
+      "sha256": "60d1a0dc70f818f710e991b600a8ba7b0d7eb630ea386053dcc4640d8b6235af",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered heading and aligned workspace names and paths"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2425,18 +2971,17 @@
       "motion": "The in-progress spinner rotates.",
       "id": "workspaces.creating",
       "image": "workspaces/creating.png",
-      "sha256": "2c8e54c43ef9f491e4cdf141967509ba8175e8c69c1822e5826cd0faafbdb018",
+      "sha256": "a1b11ee96193ac9c083cefd26aee7b6f3ccf5026e196f50fc40e1db692fd2745",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the opening message names Atlas while the previous tab is cleared.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nKeep the selected worktree creation screen visible during a remote outage. Check Dismiss and disabled Retry.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -2453,18 +2998,17 @@
       "title": "Retry workspace creation",
       "id": "workspaces.creation-error",
       "image": "workspaces/creation-error.png",
-      "sha256": "da0694972f4c4bd13fc847730e8a07db9e7f1344cbdd45f1a46a936770477cd7",
+      "sha256": "c43dcbaffd56caaa325732d2d52a134f168d7b8079274ba9f5d3bcf3fa1ed1ed",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the checkout error, workspace name and Retry action.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nKeep the selected worktree creation screen visible during a remote outage. Check Dismiss and disabled Retry.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -2481,18 +3025,17 @@
       "title": "Delete checkout",
       "id": "workspaces.delete-checkout",
       "image": "workspaces/delete-checkout.png",
-      "sha256": "4d00bfaad776202eb53542eedf43a5ee2c8f32bb752d588f4138932475533511",
+      "sha256": "a349d41f2840ac9a4b1bbe01682070dd945bc7323e1a24320a225748418f7fee",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the confirmation identifies the affected checkout path.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered heading and aligned workspace names and paths"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -2509,18 +3052,17 @@
       "title": "Lifted pane and drop target",
       "id": "workspaces.drag-pane",
       "image": "workspaces/drag-pane.png",
-      "sha256": "1caf3ffa1fa8915b75f1899c1b049d2b251fd5104b4d506196f4db1df160544e",
+      "sha256": "0d657c4e251b31f492346f7f2245fdc40bd6fb04e039503604014a387c53d8a3",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the source pane, drop side and dragged pane identity together.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
-      "driver_revision": "f7336a4fba3c8c8ce40a91cb8404efd12cbaef87",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -2538,18 +3080,17 @@
       "title": "Tab insertion position",
       "id": "workspaces.drag-tab",
       "image": "workspaces/drag-tab.png",
-      "sha256": "28e2b11c37bdad907a2ddf3869b7ea2f5c1d0b3911edb26033f11c9c023121e5",
+      "sha256": "eef6ed8b68b4c56be0f2a53074a5677fe97c6af60b197129180bcf732d196eee",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the faded tab, outline, insertion gap and legible neighboring labels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -2566,18 +3107,17 @@
       "title": "First launch",
       "id": "workspaces.empty",
       "image": "workspaces/empty.png",
-      "sha256": "2b78f2d03cffa7a13b633ddf77f4394fff997f9ae04482c407d56a41f6c3e9eb",
+      "sha256": "e409299bb6898a0ca4f73c29effe4c5cea0823e23e722b87b1ed31546951e0d6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check worktree and tab icons, pane progress and sidebar controls."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -2594,19 +3134,16 @@
       "title": "Workspace without tabs",
       "id": "workspaces.empty-workspace",
       "image": "workspaces/empty-workspace.png",
-      "sha256": "55fed856cf28faabe54edbd2e456192cbf975de1d9617eef3a1dc1576779a586",
+      "sha256": "c4cc4a36091f2408a5031e7e1f3b7cf95a99ccd3023abcd204b8f71a7c896883",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
-      "source": "fixture",
+      "source": "native",
       "actions": [
         "find build"
       ],
@@ -2622,19 +3159,18 @@
       "title": "Workspace Find",
       "id": "workspaces.find",
       "image": "workspaces/find.png",
-      "sha256": "8aa4cdbf11ff3b88dfce43e0698b095f229f1451217dfccf10aea9069095539b",
+      "sha256": "1f8fc024f9c07366b068ae2a9ef04ba6e4c3b07ce34d36a58fa66019aa55408d",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the actual two-pane search, highlighted occurrence and 1/1 count for build.\nNavigate to a match in another pane and verify that the previous highlight clears.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
-      "source": "fixture",
+      "source": "native",
       "actions": [
         "find"
       ],
@@ -2650,19 +3186,18 @@
       "title": "Open Find field",
       "id": "workspaces.find-empty",
       "image": "workspaces/find-empty.png",
-      "sha256": "468ff6ac140dd4d7db2544b24b47dfb636fa52f779cd95eae61d6a455f02ff49",
+      "sha256": "b8883d98c73a775b0c1cffd9986086928ff68119d18ac866b9aae9d1570a91bf",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the compact floating search, empty count and exposed pane actions.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
-      "source": "fixture",
+      "source": "native",
       "actions": [
         "find unmatched"
       ],
@@ -2678,18 +3213,19 @@
       "title": "Find without matches",
       "id": "workspaces.find-no-results",
       "image": "workspaces/find-no-results.png",
-      "sha256": "1cd9540c8f270fb6cae3b0ad05207000d4f18ff2fd555a08d9e79a143ea06f6a",
+      "sha256": "001df504d44529b1fcfceaf5f9c616e6cec593533a42f17bf5facbaef54ccf5c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the native two-pane search, count, highlighted text and keyboard focus.\nCheck the unmatched query, 0/0 count and subdued navigation.\nCheck the same demo sidebar around the two live terminals, including the Build server icon and Connected label.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nKeep terminal Find over the header so top-row matches stay visible."
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -2706,18 +3242,17 @@
       "title": "Force delete with local changes",
       "id": "workspaces.force-delete",
       "image": "workspaces/force-delete.png",
-      "sha256": "22671e4196c7a2eac8f5d74686e6abfc39cbe2e8887176d6f637e2f79a9aebfa",
+      "sha256": "015d01531af9b94aabe57bdb5828e8b2aa67ff3f018b8da838f50d4d6be43749",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the affected path, permanent-loss message and Cancel emphasis.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered heading and aligned workspace names and paths"
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "git"
@@ -2734,18 +3269,15 @@
       "title": "Git change counts and pull request",
       "id": "workspaces.git-review",
       "image": "workspaces/git-review.png",
-      "sha256": "cffc35f07f0324b95350a2d3b5eb845f02ab0d69283a9698fade0741a38bfbc9",
+      "sha256": "621cd9e688c78cdfd962c58cab08acabf57631cb7209a86234a8f904abf0b0f6",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck the review-link affordance separately from the addition and deletion counts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar.\nCheck the centered diff and stacked review link\nCheck pane-local Find, the table delimiter menu and the workspace changes browser."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -2762,18 +3294,19 @@
       "title": "Nested split layout",
       "id": "workspaces.mixed-splits",
       "image": "workspaces/mixed-splits.png",
-      "sha256": "3687efd7b990ef8a690b66dfcdb802540a6170e25fd466af4524972a369fbe8b",
+      "sha256": "baf8321b9a90a76811e5ee077ef148782c0f79b471ae47da944eeabfb29d4a51",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Verify the Tests pane displays its own transcript.\nCheck the saved split, Coordinator child and distinct Tests transcript.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      "revision": "503a240cab5319f25a04ad49b493951ec98657c6",
+      "driver_revision": "503a240cab5319f25a04ad49b493951ec98657c6"
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -2790,18 +3323,17 @@
       "title": "Remote folder picker",
       "id": "workspaces.open-folder",
       "image": "workspaces/open-folder.png",
-      "sha256": "2d9cf4c75eed992388f4e6857bdb98be9468b59cb6400f3991fe2499ff6281b6",
+      "sha256": "11c59c121cee3ca914b1924b7e3b4011f9e654db8ec10fc6886fedce2e545d95",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "shipped",
       "actions": [],
       "width": 1200,
@@ -2816,18 +3348,17 @@
       "title": "Workspace sidebar and split terminals",
       "id": "workspaces.overview",
       "image": "workspaces/overview.png",
-      "sha256": "e62fa888b128fcb62b2cb8e967a8262520bdecb0dea613a71165fbea27c79d6a",
+      "sha256": "9ff3a0d2b9a68db5589cabdbfbfc9560bf41d20d3163d493213d37ffe2ca413f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "palette"
@@ -2844,18 +3375,17 @@
       "title": "Command palette",
       "id": "workspaces.palette",
       "image": "workspaces/palette.png",
-      "sha256": "aa5f2ab7f9b3c75a244dbe95005af8605fd54d5114ac03b07b59ac3e8242e094",
+      "sha256": "61fc76cbc9fa8802ecaab7ed27d7718013f232d8b3141b972984407c8812fc1c",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck the command list and effective platform shortcuts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -2872,18 +3402,17 @@
       "title": "Filter available commands",
       "id": "workspaces.palette-filtered",
       "image": "workspaces/palette-filtered.png",
-      "sha256": "f7ca3f0c1db6a6d57525b3cd9b25ed6d177470c07054e0ebe63f6b475e16b697",
+      "sha256": "8bc03bfd7fe78665576d734fd1d69aaed7af86182beebafd9b14a18846819853",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify the effective fixture bindings in the editable fields and filtered palette.\nCheck that filtering for split leaves both split commands with their shortcuts.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -2901,18 +3430,17 @@
       "title": "Rename a tab",
       "id": "workspaces.rename-tab",
       "image": "workspaces/rename-tab.png",
-      "sha256": "5bf8f9778f3e0fba5877fe5b343c4338552d559673e1a7a54a85347ef76ebe55",
+      "sha256": "c435df3a8bb0fd026735a1eaac3a25c197e2fabd70e7767455aef9975554cb47",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -2929,18 +3457,17 @@
       "title": "Rename a workspace",
       "id": "workspaces.rename-workspace",
       "image": "workspaces/rename-workspace.png",
-      "sha256": "7c5c98929981f44225085f687f65e18b3d835b2a7aba1e2dacc5df63bb188d46",
+      "sha256": "f126ce2c1e9e0bc5d353daab1055d5de8ffd2b1e988951598cc11324fc7241b2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that the editor and focus ring leave the branch line visible.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -2957,18 +3484,17 @@
       "title": "Focused terminal",
       "id": "workspaces.single",
       "image": "workspaces/single.png",
-      "sha256": "bb8cc094294e87c3390cbb59e60f2f568d4e97798790e812498f0e3e0a0bcbc1",
+      "sha256": "ba2709314967fc7d888b7957ec3393ae29d75f7c2bd4fa6df75197d04a59717a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -2985,18 +3511,17 @@
       "title": "Top and bottom panes",
       "id": "workspaces.stacked",
       "image": "workspaces/stacked.png",
-      "sha256": "20fca7db6712b3f54412eb055af76fa63000f83343bee8427cd9b497f6be4fe8",
+      "sha256": "68174bf0831062284e84a5b6768e0c7b46746bf9e3139761c4d68c6011a2705a",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3013,18 +3538,17 @@
       "title": "Overflowing tab strip",
       "id": "workspaces.tab-overflow",
       "image": "workspaces/tab-overflow.png",
-      "sha256": "42b3bc5592d5772e2a76f805a62c17e70d2ec0d5ba059efe057c2de66a7dbcd5",
+      "sha256": "bcd065c81cf588da07ef0652a01a116e110f6c012ec3dc758536708173837411",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
-      "driver_revision": "3db97a8c18d0c38defbda15be1b4623574a3e726",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3041,18 +3565,17 @@
       "title": "Multiple tabs",
       "id": "workspaces.tabs",
       "image": "workspaces/tabs.png",
-      "sha256": "a9ad66847fbdd59ff44bd140eb2747e6277ad5bc24600834c3631ee75964e7ab",
+      "sha256": "18cdb20b71521a9595481cd1ffd97550aaae4531bb08107495bbfd7d5d70b5d5",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check agent icons on worktrees and tabs, the compact pane title and clickable progress track.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3069,18 +3592,17 @@
       "title": "New worktree",
       "id": "workspaces.worktree-create",
       "image": "workspaces/worktree-create.png",
-      "sha256": "6f7c3ad9d82d294ddbdbbd98523ed56c7fa2da965697dc13806bbe54cd9bba54",
+      "sha256": "027a406d33dcad6fb7baaa5934a30510cb6e0ac49e26d0824ff2ee907407d1c1",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck that New branch and Existing branch share the form width.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3097,18 +3619,17 @@
       "title": "Move worktree",
       "id": "workspaces.worktree-move",
       "image": "workspaces/worktree-move.png",
-      "sha256": "533475920923d817116681746ebd2f20d1a9ed36b5bc898d3660939dff3e635b",
+      "sha256": "6288a331b5346de89cf2ef8411ddab64c79f5ed9f68d8b725029105f65956c56",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Verify workspace feedback, target identity, selection and geometry against the case decision.\nCheck that Playground is selected as the sole valid move destination.\nCheck the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     },
     {
-      "revision": "e0dda28fa742472270ea5d341e8438e64e77e628",
-      "driver_revision": "5a54ee60f2790e5679c65bb2e479623bc2647852",
+      "revision": "fddf16e8787a61904e8b99e663f464a18746961b",
+      "driver_revision": "fddf16e8787a61904e8b99e663f464a18746961b",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3125,38 +3646,13 @@
       "title": "Open worktree",
       "id": "workspaces.worktree-open",
       "image": "workspaces/worktree-open.png",
-      "sha256": "5b0c0c760739e938e15ed1359a9dbed996c15fa43063593b13e32b511df4d882",
+      "sha256": "bb5ce0c3c218bbbcb94d5b2a77d4d78d79d5d150c52e9080684f594fc6c86f4f",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "stale": "Check the Ubuntu icon and Connected label for Build server in the workspace tree and machine footer, including behind open panels.\nCheck worktree and tab icons, pane progress and sidebar controls.\nCheck the one-pixel gap between workspace highlights in the sidebar."
+      }
     }
-  ],
-  "pending": {
-    "agents.progress-hover": "Check the task progress track under the pointer\nCheck the active agent icon on the top-level workspace.",
-    "debug.collapsed": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-agents": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-machines": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck Add Machine and Edit Machine without the SSH guidance.\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-machines-end": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck Add Machine and Edit Machine without the SSH guidance.\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-tools": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-usage": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-workspaces": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.dialogs-workspaces-end": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.panes": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.upgrades": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.upgrades-end": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.window": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "debug.worktrees": "Show every UI Debug tab, dialog section and the collapsed panel\nCheck the inset tabs and aligned inspector rows in the wider Mac preview.",
-    "previews.csv": "Verify the CSV table, row numbers, delimiter and paging controls.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
-    "previews.delimiter": "Check pane-local Find, the table delimiter menu and the workspace changes browser.",
-    "previews.find": "Verify the sorted station column, search field and row 14 highlight.\nCheck pane-local Find, the table delimiter menu and the workspace changes browser.",
-    "previews.html": "Check the formatted HTML document and raw source switch",
-    "previews.pdf": "Verify multipage PDF rendering, the table and chart, and the page and zoom controls.",
-    "workspaces.changes": "Check pane-local Find, the table delimiter menu and the workspace changes browser.",
-    "workspaces.close-batch": "Show the aligned multi-machine workspace confirmation"
-  }
+  ]
 }

@@ -1,5 +1,7 @@
 # Jam desktop design decisions
 
+> **Historical review.** For the 133 current pairs, see the [30 December comparison](desktop-parity-2026-12-30.md). The Mac recapture requests below describe the earlier handoff. The new review includes the results, remaining differences and cases added since then.
+
 The findings below describe the originals archived at `5a54ee60f2790e5679c65bb2e479623bc2647852`. To inspect an original, open the linked image at that Git revision. The gallery paths in this checkout show the latest published captures. Pending replacements and their reasons appear in each platform’s gallery.
 
 All **112 pairs** were inspected visually, one pair at a time, comparing Linux `4783778` with macOS `v0.0.17` (`e0dda28`). Each row gives a winner and a concrete decision for that original comparison. Its links open the current gallery images. **89 rows favor macOS and 23 favor Linux.** The count uses the first platform named in the decision. It includes the requested macOS tie-break for stylistic choices, and many decisions retain a detail from each platform. The screenshots establish what was visible, including the apparent state of controls. Click behavior, animation and timing require a running app.
@@ -8,18 +10,11 @@ All **112 pairs** were inspected visually, one pair at a time, comparing Linux `
 
 ### Implementation review
 
-The last column records what was visible in the replacement Linux capture when viewed beside the saved Mac image. The original differences and winner remain in the preceding columns. Each **Mac recapture** note identifies a change that needs a fresh image on macOS. The native terminal examples also show the shared workspace highlight. Check that adjacent highlights have a one-pixel gap on both desktops. The Build server now has an Ubuntu icon in the Mac sample, and a healthy remote has a Connected label in both sidebar lists. Check that shared change wherever the Build server is visible, including behind sheets and menus. Native window controls, font metrics and machine-reported values account for several remaining differences.
+The last column records what was visible in the replacement Linux capture when viewed beside the saved Mac image. The original differences and winner remain in the preceding columns. Each **Mac recapture** note identified a change to check on macOS. The native terminal examples also show the shared workspace highlight. Check that adjacent highlights have a one-pixel gap on both desktops. The Build server now has an Ubuntu icon in the Mac sample, and a healthy remote has a Connected label in both sidebar lists. Check that shared change wherever the Build server is visible, including behind sheets and menus. Native window controls, font metrics and machine-reported values account for several remaining differences.
 
-All 112 replacement Linux images were reviewed visually against their saved Mac partners, one pair at a time. Every Linux image also passed the gallery’s read-only reproducibility check. Across the focused runs, 25 distinct Linux desktop acceptance journeys passed, including rapid Find changes, tab drag, and cancellation of signed updates during preparation and consent. Ten additional GTK interaction checks covered cross-pane navigation, pane docking, empty workspace records, worktree eligibility, unavailable machine actions, preview retry, stale usage and update controls. The Mac machine-status tests passed under Swift on Linux. Native macOS rendering and UI automation remain pending.
+All 112 replacement Linux images were reviewed visually against their saved Mac partners, one pair at a time. Every Linux image also passed the gallery’s read-only reproducibility check. Across the focused runs, 25 distinct Linux desktop acceptance journeys passed, including rapid Find changes, tab drag, and cancellation of signed updates during preparation and consent. Ten additional GTK interaction checks covered cross-pane navigation, pane docking, empty workspace records, worktree eligibility, unavailable machine actions, preview retry, stale usage and update controls. The Mac machine-status tests passed under Swift on Linux. At this point the Mac captures and UI automation were still pending.
 
-On the Mac, run the following from the checked-out branch. The first command lists the pending IDs with their reasons. The second publishes their replacements. Review each new Mac frame against the Linux link in the same row before closing out that decision.
-
-```sh
-just design list --platform macos --stale
-just design capture --platform macos --stale
-```
-
-The macOS UI suite also needs a native run. Exercise Find across panes and close it with Escape, rename a chip and submit it, drop a pane and a tab, retry a failed preview, and cancel a managed upgrade during download and at consent. The repository’s [desktop acceptance guide](../../e2e/README.md) lists the macOS session requirements.
+The original interaction checklist covered closing Find with Escape, submitting a chip rename, dropping a pane and a tab, retrying a failed preview, and canceling a managed upgrade during download and at consent. The repository’s [desktop acceptance guide](../../e2e/README.md) lists the macOS session requirements.
 
 ### Decisions that affect multiple screens
 
