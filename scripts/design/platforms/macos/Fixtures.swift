@@ -300,7 +300,9 @@ private enum OfflineReplies {
       extra: .init(label: "Extra usage", unit: "EUR", used: 12, limit: 50, balance: nil),
       checking: false, checkedAt: nil, lastSuccessAt: nil,
       error: mode == "keychain" ? "Keychain access is required" : nil)
-    s.agentUsage[""] = mode == "stale" ? [] : [report]
+    // A failed refresh retains the last report. Removing the account dismisses its popover.
+    s.agentUsage[""] = [report]
+    if mode == "stale" { s.usageErrors[""] = "Could not refresh usage" }
     s.usageSelection = UsageSelection(report: report, endpoint: "", machine: "This Mac")
   }
 
