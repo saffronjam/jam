@@ -188,7 +188,12 @@ struct UsagePanel: View {
                 UsageDetails(selection: selection, cache: store.usageResetCache)
                   .environmentObject(store).jamTheme(store.theme)
                   .preferredColorScheme(colorScheme)
-                  .presentationBackground(Color(nsColor: store.theme.menuBackground))
+                  .background(
+                    Color(nsColor: store.theme.menuBackground),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                  )
+                  .padding(1)
+                  .presentationBackground(.clear)
               }.transition(.opacity)
             }
           }.fixedSize(horizontal: false, vertical: true)

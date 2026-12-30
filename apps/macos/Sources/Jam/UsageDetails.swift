@@ -103,14 +103,9 @@ struct UsageDetails: View {
         Button("Done") { close() }.keyboardShortcut(.defaultAction)
       }
     }
-    .foregroundStyle(Color(nsColor: .labelColor))
+    .foregroundStyle(Color(nsColor: store.theme.foreground))
     .buttonStyle(UsageActionStyle(theme: store.theme))
     .padding(16).frame(width: 400).frame(maxHeight: 550)
-    .background(Color(nsColor: store.theme.menuBackground))
-    .overlay {
-      RoundedRectangle(cornerRadius: 16).strokeBorder(Color.primary.opacity(0.18))
-        .allowsHitTesting(false)
-    }
     .onChange(of: store.agentUsage[selection.endpoint]) {
       if let active = store.agentUsage[selection.endpoint]?.first(where: {
         $0.profileKey == selection.report.profileKey

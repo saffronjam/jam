@@ -106,15 +106,18 @@ struct MachineInspection: Decodable {
     }
     return release
   }
-  var server: String {
-    if running == true {
-      return "\(versionLabel(info?.releaseVersion, build: info?.build)) · Running"
-    }
-    if installed == true {
-      let build = installedInfo?.serverBuild ?? installedInfo?.build
-      return "\(versionLabel(installedVersion, build: build)) · Stopped"
-    }
+  var serverStatus: String {
+    if running == true { return "Running" }
+    if installed == true { return "Stopped" }
     return running == false && installed == false ? "Not installed" : "Unknown"
+  }
+
+  var serverVersion: String? {
+    if running == true {
+      return versionLabel(info?.releaseVersion, build: info?.build)
+    }
+    guard installed == true else { return nil }
+    return versionLabel(installedVersion, build: installedInfo?.serverBuild ?? installedInfo?.build)
   }
   var explanation: String? {
     if let problem { return problem }
@@ -188,8 +191,9 @@ struct RemoteForm: View {
         }
         if let result, let os {
           Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-            fact("System", "\(os.system) · \(os.arch)")
-            fact("Jam server", result.server)
+            fact("System", "\(os.system) (\(os.arch))")
+            fact("Jam server", result.serverStatus)
+            if let version = result.serverVersion { fact("Version", version) }
             if let path = result.identity?.executable, result.actions.contains(.takeover) {
               fact("Replacing", path)
             }
@@ -199,12 +203,8 @@ struct RemoteForm: View {
             }), let version = result.availableVersion {
               fact("Available", result.versionLabel(version, build: result.availableBuild))
             }
-            if let workspaces = result.workspaces, let terminals = result.terminals {
-              fact(
-                "Sessions",
-                "\(workspaces) workspace\(workspaces == 1 ? "" : "s") · \(terminals) running terminal\(terminals == 1 ? "" : "s")"
-              )
-            }
+            if let workspaces = result.workspaces { fact("Workspaces", String(workspaces)) }
+            if let terminals = result.terminals { fact("Running terminals", String(terminals)) }
           }
           if let explanation = result.explanation {
             Text(explanation).fixedSize(horizontal: false, vertical: true)

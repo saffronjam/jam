@@ -112,6 +112,22 @@ struct PreviewDock: Equatable {
     return attach(root, path: [])
   }
 
+  // The daemon can only name a terminal as the destination. A reverse drop
+  // is representable when the preview has at most one other terminal beside it.
+  func terminalDrop(_ source: String, in root: Node, vertical: Bool, before: Bool)
+    -> (dock: PreviewDock, neighbour: String?)?
+  {
+    guard root.ids.contains(source) else { return nil }
+    let peers = target.flatMap { root.ids.contains($0) ? [$0] : nil } ?? root.ids
+    let others = peers.filter { $0 != source }
+    guard others.count <= 1 else { return nil }
+    return (PreviewDock(target: source, vertical: vertical, before: !before), others.first)
+  }
+
+  var placement: String {
+    vertical ? (before ? "Above" : "Below") : (before ? "Left" : "Right")
+  }
+
   static func terminalPath(_ path: [Bool], dock: [Bool]?) -> [Bool]? {
     guard let dock, path.starts(with: dock) else { return path }
     if path == dock { return nil }

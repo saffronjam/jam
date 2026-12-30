@@ -7,6 +7,8 @@
   "scale": 2,
   "cases": [
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "agents blocked"
@@ -30,11 +32,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm coordinator"
@@ -57,11 +59,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "coordinator"
@@ -84,11 +86,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "agents done"
@@ -112,11 +114,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "agents error"
@@ -140,11 +142,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "agents idle"
@@ -168,11 +170,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "integrations"
@@ -195,11 +197,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -225,11 +227,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -256,11 +258,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -287,11 +289,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "recovery"
@@ -314,11 +316,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "stopped managed"
@@ -341,11 +343,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "stopped manual"
@@ -368,11 +370,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "stopped shell"
@@ -395,11 +397,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "agents working"
@@ -423,11 +425,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -448,11 +450,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -473,11 +475,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -498,11 +500,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -523,11 +525,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 800,
@@ -548,11 +550,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -573,11 +575,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -598,11 +600,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -623,11 +625,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1200,
@@ -648,11 +650,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [],
       "width": 1400,
@@ -673,11 +675,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "links 8"
@@ -700,11 +702,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "links 8",
@@ -728,11 +730,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -756,11 +758,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "links 1"
@@ -783,11 +785,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Worktrees",
@@ -812,11 +814,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs"
@@ -840,11 +842,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -869,11 +871,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -898,11 +900,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -928,11 +930,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -957,11 +959,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -986,11 +988,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1015,11 +1017,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Dialogs",
@@ -1045,11 +1047,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Panes"
@@ -1073,11 +1075,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Upgrades"
@@ -1101,11 +1103,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Upgrades",
@@ -1130,11 +1132,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Window"
@@ -1158,11 +1160,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "debug Worktrees"
@@ -1186,11 +1188,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "toast"
@@ -1213,11 +1215,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "warning"
@@ -1240,11 +1242,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1269,11 +1271,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "remote add"
@@ -1296,11 +1298,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "remote connecting"
@@ -1324,11 +1326,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "remote edit"
@@ -1351,11 +1353,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "remote offline"
@@ -1378,11 +1380,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1406,10 +1408,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "server restart"
@@ -1432,11 +1435,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "server takeover"
@@ -1459,11 +1462,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "server update"
@@ -1486,11 +1489,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1514,10 +1517,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "ssh password"
@@ -1540,11 +1544,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "ssh trust"
@@ -1567,11 +1571,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "coordinator-available",
@@ -1596,11 +1600,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "links 1",
@@ -1624,11 +1628,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu coordinator"
@@ -1651,11 +1655,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu background"
@@ -1678,11 +1682,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu machine"
@@ -1705,11 +1709,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -1733,11 +1737,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu jam",
@@ -1761,11 +1765,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tint #EAA45D",
@@ -1790,11 +1794,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu jam"
@@ -1817,11 +1821,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "menu worktree"
@@ -1844,11 +1848,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1872,11 +1876,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1901,11 +1905,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1929,11 +1933,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1957,11 +1961,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1985,11 +1989,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2014,11 +2018,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2042,11 +2046,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2070,11 +2074,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2098,11 +2102,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2127,11 +2131,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2155,11 +2159,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2183,11 +2187,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2211,11 +2215,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2239,11 +2243,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2267,11 +2271,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2295,11 +2299,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Agents"
@@ -2322,11 +2326,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Appearance"
@@ -2349,11 +2353,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Coordination"
@@ -2376,11 +2380,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings General"
@@ -2403,11 +2407,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2430,11 +2434,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2458,10 +2462,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "native",
       "actions": [
         "layout stacked"
@@ -2484,11 +2489,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "native",
       "actions": [
         "layout single"
@@ -2511,11 +2516,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade applying"
@@ -2539,11 +2544,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade available"
@@ -2566,11 +2571,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade consent"
@@ -2593,11 +2598,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade error"
@@ -2620,11 +2625,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -2647,11 +2652,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -2674,11 +2679,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade recover"
@@ -2701,11 +2706,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "upgrade staging"
@@ -2729,11 +2734,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2757,10 +2762,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Point the account popover at its own row and outline it with native chrome."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2784,10 +2790,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Point the account popover at its own row and outline it with native chrome."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2811,10 +2818,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Point the account popover at its own row and outline it with native chrome."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2839,10 +2847,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Point the account popover at its own row and outline it with native chrome."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2866,10 +2875,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Point the account popover at its own row and outline it with native chrome."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "git",
@@ -2893,11 +2903,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm batch"
@@ -2920,11 +2930,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2947,11 +2957,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "creation pending"
@@ -2975,11 +2985,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "creation error"
@@ -3002,11 +3012,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm delete"
@@ -3029,11 +3039,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -3057,10 +3067,11 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      "stale": "Tighten shortcut rows, group remote facts and verify terminal drop targets."
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tabs 4",
@@ -3084,11 +3095,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout empty"
@@ -3111,11 +3122,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout no-terminals"
@@ -3138,11 +3149,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "native",
       "actions": [
         "find build"
@@ -3165,11 +3176,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "native",
       "actions": [
         "find"
@@ -3192,11 +3203,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "native",
       "actions": [
         "find unmatched"
@@ -3219,11 +3230,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm force"
@@ -3246,11 +3257,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "git"
@@ -3273,11 +3284,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout mixed"
@@ -3300,11 +3311,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "open-folder"
@@ -3327,11 +3338,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "shipped",
       "actions": [],
       "width": 1200,
@@ -3352,11 +3363,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "palette"
@@ -3379,11 +3390,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "palette split"
@@ -3406,11 +3417,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tabs 2",
@@ -3434,11 +3445,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "rename-workspace"
@@ -3461,11 +3472,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single"
@@ -3488,11 +3499,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout stack"
@@ -3515,11 +3526,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tabs 12"
@@ -3542,11 +3553,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "tabs 3"
@@ -3569,11 +3580,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "worktree"
@@ -3596,11 +3607,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "move-worktree"
@@ -3623,11 +3634,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     },
     {
+      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
+      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "open-worktree"
@@ -3650,9 +3661,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236"
+      }
     }
   ]
 }

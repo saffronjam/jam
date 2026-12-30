@@ -128,7 +128,8 @@ struct WorktreeListFixture: View {
         == "linux")
     let live = try MachineInspection.decode(data)
     assert(live.actions.first == .connect && live.actions.last?.interrupts == true)
-    assert(live.server == "1.0.0 (aaaaaaaa) · Running")
+    assert(live.serverVersion == "1.0.0 (aaaaaaaa)" && live.serverStatus == "Running")
+    assert(live.explanation?.contains("Connect to the current sessions") == false)
     assert(live.explanation?.contains("2 running terminals") == true)
     let takeover = try MachineInspection.decode(
       JSONSerialization.data(withJSONObject: [
@@ -4535,11 +4536,11 @@ extension TerminalSwitchTests {
       visibleText(window.contentView, "drawer body")
     }
     let initialReads = lock.withLock { count }
-    func dropTarget(_ view: NSView) -> PaneDropView? {
-      if let target = view as? PaneDropView, target.pane == pane { return target }
-      return view.subviews.lazy.compactMap(dropTarget).first
+    func dropTarget(_ view: NSView, id: String) -> PaneDropView? {
+      if let target = view as? PaneDropView, target.pane == id { return target }
+      return view.subviews.lazy.compactMap { dropTarget($0, id: id) }.first
     }
-    guard let root = window.contentView, let target = dropTarget(root) else {
+    guard let root = window.contentView, let target = dropTarget(root, id: pane) else {
       throw PreviewFailure("Missing preview drop target")
     }
     func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent {
@@ -4559,6 +4560,24 @@ extension TerminalSwitchTests {
       store.previewDocks[from.1]?.target == pane && store.previewDocks[from.1]?.before == true
         && store.currentTab?.root.ids == before && !TerminalInputGate.blocked
         && visibleText(window.contentView, "drawer body")
+    }
+    let savedDock = store.previewDocks[from.1]
+    drag.begin(pane: PreviewDock.pane, event: event(.leftMouseDown, .zero), window: window)
+    _ = drag.handle(event(.leftMouseDragged, point))
+    drag.cleanup(restore: true)
+    assert(store.previewDocks[from.1] == savedDock && !TerminalInputGate.blocked)
+    // A terminal can target its own preview without passing the client-only ID to MovePane.
+    guard let fileView = dropTarget(root, id: PreviewDock.pane) else {
+      throw PreviewFailure("File cannot receive drops")
+    }
+    try wait("preview drop view is laid out") { fileView.visibleRect.width > 40 }
+    let filePoint = fileView.convert(CGPoint(x: 12, y: fileView.bounds.midY), to: nil)
+    drag.begin(pane: pane, event: event(.leftMouseDown, .zero), window: window)
+    _ = drag.handle(event(.leftMouseDragged, filePoint))
+    _ = drag.handle(event(.leftMouseUp, filePoint))
+    try wait("terminal docks to the left of its preview") {
+      store.previewDocks[from.1]?.before == false && store.currentTab?.root.ids == before
+        && !TerminalInputGate.blocked && visibleText(window.contentView, "drawer body")
     }
     store.expandedPreview = model
     try wait("expanded sheet displays the same preview") {

@@ -419,7 +419,7 @@ struct AppSettingsView: View {
         }.pickerStyle(.segmented).labelsHidden().tint(Color(nsColor: theme.selectionFill))
       }
     default:
-      settingsGroup("Shortcuts") {
+      settingsGroup("Shortcuts", spacing: 10) {
         ForEach(JamCommand.all) { command in
           if command.id != JamCommand.all.first?.id { Divider() }
           HStack(spacing: 10) {
@@ -540,12 +540,12 @@ struct AppSettingsView: View {
     }
   }
   private func settingsGroup<Content: View>(
-    _ title: String,
+    _ title: String, spacing: CGFloat = 12,
     @ViewBuilder content: () -> Content
   ) -> some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(title).font(.system(size: 12, weight: .semibold))
-      VStack(alignment: .leading, spacing: 12, content: content)
+      VStack(alignment: .leading, spacing: spacing, content: content)
         .font(.system(size: 13)).controlSize(.small).toggleStyle(.switch)
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.panelFill(), in: RoundedRectangle(cornerRadius: 10))

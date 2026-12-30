@@ -1794,6 +1794,7 @@ struct PaneTree: View {
                 .allowsHitTesting(false)
             )
             .padding(1)
+            .background(PaneDropSurface(pane: PreviewDock.pane, preview: ""))
             .frame(width: rect?.width ?? 0, height: rect?.height ?? 0)
             .clipped()
             .position(x: rect?.midX ?? 0, y: rect?.midY ?? 0)

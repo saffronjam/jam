@@ -432,7 +432,7 @@ struct ServerActionSheet: View {
         Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         if action.kind == .inspect {
           Button("Retry") { store.checkServer(action.endpoint) }
-            .buttonStyle(JamActionStyle()).disabled(checking)
+            .buttonStyle(JamActionStyle()).disabled(checking).keyboardShortcut(.defaultAction)
         } else if action.kind == .takeover {
           Button(
             store.serverActionErrors[action.endpoint] != nil

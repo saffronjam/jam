@@ -151,6 +151,27 @@ final class PaneDragController {
     if event.type == .leftMouseUp {
       let wasStarted = started
       if event.window === window { update(event.locationInWindow) } else { destination = nil }
+      if source != PreviewDock.pane, wasStarted, event.window === window,
+        let previewDestination, let tab = store.currentTab, let file = store.filePreviews[tab.id],
+        let drag
+      {
+        if let target = destination {
+          let previous = store.previewDocks[tab.id]
+          store.movePane(
+            source, destination: target, drag: drag,
+            onSuccess: { [weak store, weak file] in
+              guard let store, let file, store.filePreviews[tab.id] === file,
+                store.previewDocks[tab.id] == previous
+              else { return }
+              store.previewDocks[tab.id] = previewDestination
+            }
+          ) { [weak self] in self?.cleanup(restore: false) }
+        } else {
+          store.previewDocks[tab.id] = previewDestination
+          cleanup(restore: false)
+        }
+        return nil
+      }
       if source == PreviewDock.pane {
         if wasStarted, event.window === window, let previewSurface,
           store.previewSurface == previewSurface, store.filePreviews[previewSurface] != nil,
@@ -190,7 +211,7 @@ final class PaneDragController {
           store.terminalViews.existing(id)?.desiredSize.map { (id, $0) }
         })
       store.draggingPane = source
-      withAnimation(WorkspaceFinder.animation) { store.liftedPane = source }
+      store.liftedPane = source
       lastPoint = event.locationInWindow
       let overlay = PaneSnapView(frame: .zero)
       overlay.accent = store.theme.accent
@@ -247,14 +268,38 @@ final class PaneDragController {
       ]
       let edge = edges.min { $0.1 < $1.1 }!
       let placement = edge.0
+      let vertical = placement == "Above" || placement == "Below"
+      let before = placement == "Left" || placement == "Above"
+      var zone = rect
       if source == PreviewDock.pane {
-        previewDestination = PreviewDock(
-          target: pane.pane, vertical: placement == "Above" || placement == "Below",
-          before: placement == "Left" || placement == "Above")
+        let canvas = targets.compactMap { target -> NSRect? in
+          guard let view = target.view as? PaneDropView, view.window === window,
+            !view.isHiddenOrHasHiddenAncestor, view.pane != PreviewDock.pane
+          else { return nil }
+          return view.convert(view.bounds, to: content)
+        }.reduce(NSRect.null) { $0.union($1) }
+        let edge = !canvas.insetBy(dx: 10, dy: 10).contains(cursor)
+        if edge { zone = canvas }
+        var dock = PreviewDock(target: edge ? nil : pane.pane, vertical: vertical, before: before)
+        if let previewSurface, let previous = store.previewDocks[previewSurface],
+          previous.target == dock.target, previous.placement == placement
+        {
+          dock.fraction = previous.fraction
+        }
+        previewDestination = dock
+      } else if pane.pane == PreviewDock.pane {
+        guard let tab = store.currentTab, store.filePreviews[tab.id] != nil else { return }
+        let previous = store.previewDocks[tab.id] ?? PreviewDock()
+        guard
+          let move = previous.terminalDrop(source, in: tab.root, vertical: vertical, before: before)
+        else { return }
+        previewDestination = move.dock
+        if let neighbour = move.neighbour {
+          destination = ["Pane": ["pane": neighbour, "placement": previous.placement]]
+        }
       } else {
         destination = ["Pane": ["pane": pane.pane, "placement": placement]]
       }
-      var zone = rect
       switch placement {
       case "Left": zone.size.width /= 2
       case "Right":
@@ -361,7 +406,7 @@ final class PaneDragController {
     stopTracking()
     ghost?.removeFromSuperview()
     ghost = nil
-    withAnimation(WorkspaceFinder.animation) { store?.liftedPane = nil }
+    store?.liftedPane = nil
     overlay?.removeFromSuperview()
     overlay = nil
     source = nil
@@ -383,7 +428,7 @@ final class PaneDragController {
 extension Store {
   func movePane(
     _ pane: String, destination: [String: Any], drag: LayoutDrag? = nil,
-    completion: @escaping () -> Void
+    onSuccess: (() -> Void)? = nil, completion: @escaping () -> Void
   ) {
     let endpoint = WorkspaceSelection.endpoint(of: pane)
     let placeholder = (endpoint.isEmpty ? "" : endpoint + "|") + "pending-tab-" + UUID().uuidString
@@ -397,6 +442,7 @@ extension Store {
       },
       complete: { [weak self] reply in
         guard let self, reply["error"] == nil else { return }
+        onSuccess?()
         guard self.tab == placeholder, self.focus == pane,
           let target = self.current?.tabs.first(where: { $0.root.ids.contains(pane) })
         else { return }
