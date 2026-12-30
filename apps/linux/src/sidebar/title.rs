@@ -114,6 +114,9 @@ mod imp {
                 slide.set_child_visible(fits);
                 (slide, w, h)
             });
+            // Only the badges' measured height can move the text. The enlarged
+            // hit target must not nudge the name as the branch slides away.
+            let top = (groups[0].2 + groups[1].2 - self.text_height()).max(0) / 2;
             // A standalone count gets the full height of the title as a hit target.
             // Keep the two buttons separate when a code review is also visible.
             if groups[0].2 > 0 && groups[1].2 == 0 && self.counts_slide.is_child_revealed() {
@@ -131,8 +134,6 @@ mod imp {
                     text_width = text_width.min(width - w - 5);
                 }
             }
-            // Preserve the label baseline unless stacked badges need a taller row.
-            let top = (badges_height - self.text_height()).max(0) / 2;
             let name_h = self.name.measure(gtk::Orientation::Vertical, -1).1;
             self.name.allocate(text_width, name_h, -1, at(0, top));
             let branch_h = self.branch_slide.measure(gtk::Orientation::Vertical, -1).1;
@@ -250,6 +251,24 @@ fn git_summary_labels() {
         assert_eq!(serde_json::json!(labels), case["labels"]);
         println!("Passed {}", case["id"].as_str().unwrap());
     }
+}
+
+#[gtk::test]
+fn count_hit_area_does_not_shift_the_name_in_a_compact_row() {
+    adw::init().unwrap();
+    let title = WorkspaceTitle::new("Project", None);
+    title.set_summary(Some(&GitSummary {
+        added: 12,
+        ..Default::default()
+    }));
+    let height = title.measure(gtk::Orientation::Vertical, -1).1;
+    let name_y = || title.name_label().compute_bounds(&title).unwrap().y();
+    title.allocate(280, height, -1, None);
+    let top = name_y();
+    // The row's minimum height can leave spare space as the branch slides out.
+    title.allocate(280, height + 4, -1, None);
+    assert_eq!(name_y(), top);
+    assert_eq!(title.imp().counts_slide.height(), height + 4);
 }
 
 #[gtk::test]
