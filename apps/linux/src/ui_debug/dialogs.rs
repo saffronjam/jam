@@ -918,6 +918,9 @@ impl Scene {
             });
             cancel
                 .set_sensitive(dialog != Upgrade || !matches!(o.stage, "Applying" | "Recovering"));
+            if dialog == Trust {
+                cancel.add_css_class("suggested-action");
+            }
             actions.append(&cancel);
         }
         if !primary.is_empty() {
@@ -992,7 +995,7 @@ impl Scene {
             }
             if destructive {
                 confirm.add_css_class("destructive-action");
-            } else if primary != "Done" {
+            } else if primary != "Done" && dialog != Trust {
                 confirm.add_css_class("suggested-action");
             }
             actions.append(&confirm);

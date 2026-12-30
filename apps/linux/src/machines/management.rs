@@ -97,7 +97,9 @@ impl ServerPrompt {
             Action::Takeover if recovery => "Recover and Reconnect",
             Action::Takeover => "Take Over and Reconnect",
         });
-        apply.add_css_class("destructive-action");
+        if kind != Action::Update || count > 0 {
+            apply.add_css_class("destructive-action");
+        }
         apply.set_sensitive(kind != Action::Takeover);
         sheet.actions.append(&cancel);
         sheet.actions.append(&apply);
@@ -699,6 +701,7 @@ fn server_confirmation_keeps_cancel_and_authorized_actions_in_one_row() {
         Some(takeover.apply.upcast_ref())
     );
     assert!(!takeover.apply.is_sensitive());
+    assert!(takeover.apply.has_css_class("destructive-action"));
     assert!(takeover.schedule.is_none());
     let recovery = ServerPrompt::new(Action::Takeover, "Local", 0, Some("recovery_required"));
     assert_eq!(
@@ -706,13 +709,20 @@ fn server_confirmation_keeps_cancel_and_authorized_actions_in_one_row() {
         Some("Recover and Reconnect")
     );
     assert!(!recovery.apply.is_sensitive());
+    assert!(recovery.apply.has_css_class("destructive-action"));
     for (kind, count, deferred) in [
         (Action::Update, 1, true),
         (Action::Update, 0, false),
         (Action::Restart, 2, false),
+        (Action::Restart, 0, false),
     ] {
         let prompt = ServerPrompt::new(kind, "Build server", count, None);
         assert!(prompt.apply.is_sensitive());
+        assert_eq!(
+            prompt.apply.has_css_class("destructive-action"),
+            kind == Action::Restart || count > 0,
+            "An update with no running terminals is a regular action"
+        );
         assert_eq!(prompt.schedule.is_some(), deferred);
         if let Some(schedule) = prompt.schedule {
             assert_eq!(

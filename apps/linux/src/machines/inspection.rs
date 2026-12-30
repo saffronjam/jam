@@ -24,6 +24,7 @@ struct Form {
     status: gtk::Label,
     choices: gtk::Box,
     next: gtk::Button,
+    cancel: gtk::Widget,
     generation: Cell<u64>,
     snapshot: RefCell<Value>,
     id: String,
@@ -72,12 +73,13 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
             }
         }
     }
-    if let Some(cancel) = footer.first_child() {
-        dialog
-            .bind_property("can-close", &cancel, "sensitive")
-            .sync_create()
-            .build();
-    }
+    let cancel = footer
+        .first_child()
+        .expect("machine form has a cancel button");
+    dialog
+        .bind_property("can-close", &cancel, "sensitive")
+        .sync_create()
+        .build();
     body.append(&name);
     body.append(&address);
     let facts = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -101,6 +103,7 @@ pub(super) fn open(desktop: &Rc<Desktop>, machine: Option<&Rc<super::Machine>>) 
         status,
         choices,
         next: next.clone(),
+        cancel,
         generation: Cell::new(0),
         snapshot: Default::default(),
         id,
@@ -156,6 +159,8 @@ impl Form {
         );
     }
     fn clear(&self) {
+        self.cancel.remove_css_class("suggested-action");
+        self.dialog.set_default_widget(None::<&gtk::Widget>);
         for container in [&self.facts, &self.choices] {
             while let Some(child) = container.first_child() {
                 container.remove(&child);
@@ -420,6 +425,11 @@ impl Form {
         }
         self.facts.append(&grid);
         let interrupts = |c: &str| matches!(c, "upgrade" | "takeover" | "recover");
+        // As on Mac, make Cancel the default when the first option interrupts sessions.
+        if choices.first().is_some_and(|c| interrupts(c)) {
+            self.cancel.add_css_class("suggested-action");
+            self.dialog.set_default_widget(Some(&self.cancel));
+        }
         if choices.iter().any(|c| interrupts(c))
             && let Some(n) = host["terminals"].as_u64().filter(|n| *n > 0)
         {

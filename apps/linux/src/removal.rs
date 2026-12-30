@@ -228,6 +228,7 @@ pub(super) fn sheet_layout() -> (gtk::Box, gtk::Label, gtk::Box, gtk::Box) {
             .build(),
     );
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    actions.add_css_class("jam-dialog-actions");
     actions.set_halign(gtk::Align::End);
     content.append(&actions);
     (content, heading, details, actions)

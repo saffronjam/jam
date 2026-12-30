@@ -28,6 +28,24 @@ pub struct Palette {
     pub focused_border: &'static str,
 }
 
+/// Same sRGB luminance adjustment as JamTheme.tabFill on macOS. Raised tabs
+/// and prominent buttons both need white labels against arbitrary theme tints.
+pub(crate) fn contrast_fill(rgb: u32) -> u32 {
+    let components = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map(|c| f64::from(c) / 255.);
+    let [r, g, b] = components.map(|v| {
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    let gain = (0.17 / (0.2126 * r + 0.7152 * g + 0.0722 * b).max(0.001))
+        .powf(1. / 2.4)
+        .min(1.);
+    let [r, g, b] = components.map(|c| (255. * c * gain).round() as u32);
+    r << 16 | g << 8 | b
+}
+
 impl Theme {
     pub fn apply(self, window: &impl IsA<gtk::Widget>, provider: &gtk::CssProvider) {
         for (class, active) in [
@@ -42,8 +60,8 @@ impl Theme {
         }
         let p = self.palette(adw::StyleManager::default().is_dark());
         provider.load_from_string(&format!(
-            "@define-color jam_bg {}; @define-color jam_surface #{:06x}; @define-color jam_accent #{:06x}; @define-color jam_selection #{:06x}; @define-color jam_border {}; @define-color jam_focused_border {};",
-            p.background, p.surface, p.accent, p.selection, p.border, p.focused_border
+            "@define-color jam_bg {}; @define-color jam_surface #{:06x}; @define-color jam_accent #{:06x}; @define-color jam_selection #{:06x}; @define-color jam_action #{:06x}; @define-color jam_border {}; @define-color jam_focused_border {};",
+            p.background, p.surface, p.accent, p.selection, contrast_fill(p.accent), p.border, p.focused_border
         ));
     }
     pub fn from_name(name: &str) -> Self {
@@ -139,5 +157,20 @@ impl Theme {
             border,
             focused_border,
         }
+    }
+}
+
+#[test]
+fn prominent_actions_keep_dark_tints_and_shade_light_tints_for_white_text() {
+    assert_eq!(contrast_fill(0), 0);
+    for (theme, expected) in [
+        (Theme::Midnight, 0x5d79a1),
+        (Theme::Warm, 0xaa672e),
+        (Theme::NightOwl, 0x787878),
+        (Theme::Afterglow, 0x7670ae),
+    ] {
+        let light = theme.palette(false);
+        assert_eq!(contrast_fill(light.accent), light.accent);
+        assert_eq!(contrast_fill(theme.palette(true).accent), expected);
     }
 }

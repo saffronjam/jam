@@ -107,22 +107,11 @@ impl Tints {
         let mut css = String::new();
         for hex in self.colors.borrow().iter() {
             let rgb = u32::from_str_radix(&hex[1..], 16).unwrap();
-            let components = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map(|c| f64::from(c) / 255.);
-            let [r, g, b] = components.map(|v| {
-                if v <= 0.04045 {
-                    v / 12.92
-                } else {
-                    ((v + 0.055) / 1.055).powf(2.4)
-                }
-            });
-            let gain = (0.17 / (0.2126 * r + 0.7152 * g + 0.0722 * b).max(0.001))
-                .powf(1. / 2.4)
-                .min(1.);
-            let [r, g, b] = components.map(|c| (255. * c * gain).round() as u8);
+            let fill = crate::theme::contrast_fill(rgb);
             let name = &hex[1..];
             css.push_str(&format!(
                 ".jam-desktop .jam-tab.jam-tint-{name} {{background:mix(@jam_bg,{hex},0.15);}}
-                 .jam-desktop .jam-tab.jam-tint-{name}.raised {{background:#{r:02x}{g:02x}{b:02x};color:white;}}
+                 .jam-desktop .jam-tab.jam-tint-{name}.raised {{background:#{fill:06x};color:white;}}
                  .jam-desktop row.jam-tint-{name} .jam-workspace-symbol {{color:{hex};}}
                  .jam-desktop row.jam-group-tint-{name} .jam-workspace-band {{background-color:alpha({hex},0.035);}}
                  .jam-desktop row.jam-own-tint.jam-tint-{name} .jam-workspace-content {{background:alpha({hex},0.06);}}

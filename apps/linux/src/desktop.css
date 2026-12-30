@@ -163,8 +163,7 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-debug-sheet.modal:not(.open) { animation: jam-debug-leave 340ms ease-in-out forwards; }
 
 .jam-desktop .navigation-sidebar > row:selected,
-.jam-desktop list > row:selected,
-.jam-desktop button.suggested-action {
+.jam-desktop list > row:selected {
   color: white;
   background-color: @jam_selection;
 }
@@ -213,11 +212,31 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 .jam-desktop .jam-form button.text-button:active:not(.suggested-action):not(.destructive-action):not(.toggle) {
   background: alpha(@jam_accent, .15);
 }
-.jam-desktop .jam-form button.destructive-action,
-.jam-desktop .jam-confirmation-content button.destructive-action {
-  background: @destructive_bg_color; color: @destructive_fg_color; font-weight: 600;
+/* JamActionStyle uses the same contrast adjustment as raised tabs. The red
+ * matches the enabled Mac restart/close buttons. Dim the whole button once. */
+.jam-desktop button.suggested-action,
+.jam-desktop button.destructive-action {
+  color: white; background: @jam_action; box-shadow: none;
+  filter: none; /* Replace libadwaita's additional disabled opacity filter. */
+  transition: opacity 100ms ease;
 }
-.jam-desktop .jam-form button.destructive-action:disabled { opacity: .55; }
+.jam-desktop button.destructive-action { background: #c64541; }
+.jam-desktop button.suggested-action:active,
+.jam-desktop button.destructive-action:active {
+  opacity: .75; transition-duration: 40ms;
+}
+.jam-desktop button.suggested-action:disabled,
+.jam-desktop button.destructive-action:disabled { opacity: .5; }
+/* A form awaiting input uses a neutral default button. */
+.jam-desktop .jam-form button.suggested-action:disabled {
+  background: alpha(@window_fg_color, .09); color: alpha(@window_fg_color, .65);
+}
+.jam-desktop .jam-confirmation-content:not(.jam-upgrade-sheet) .jam-dialog-actions > button:not(.destructive-action) {
+  color: @jam_bg; background: alpha(@window_fg_color, .75);
+}
+.jam-desktop .jam-confirmation-content:not(.jam-upgrade-sheet) .jam-dialog-actions > button:active:not(.destructive-action) {
+  opacity: .75;
+}
 .jam-form .jam-dialog-actions checkbutton { padding: 0; }
 .jam-form .jam-dialog-actions check {
   min-width: 14px; min-height: 14px; padding: 0; border-radius: 4px;
