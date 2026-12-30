@@ -26,6 +26,25 @@ pub(super) enum MenuAction {
 }
 
 #[gtk::test]
+fn narrow_sidebar_truncates_the_machine_name_before_its_status() {
+    adw::init().unwrap();
+    let machine = Machine::new(
+        "remote",
+        "Fixture diagnostics with a name that exceeds the narrow sidebar",
+    );
+    machine.last_error.replace("Connection lost".into());
+    machine.preview_status("Server unavailable");
+    let heading = machine.group_heading();
+    let retry = heading.last_child().and_downcast::<gtk::Label>().unwrap();
+    assert_eq!(retry.text().as_str(), "Retrying soon");
+    for (row, label) in [(&machine.row, &machine.status), (&heading, &retry)] {
+        row.allocate(196, 32, -1, None);
+        assert!(label.width() > 0);
+        assert!(!label.layout().is_ellipsized(), "{}", label.text());
+    }
+}
+
+#[gtk::test]
 fn reconnect_tracks_machine_state_in_an_open_menu() {
     adw::init().unwrap();
     let machine = Machine::new("remote", "Long remote machine name");
@@ -237,8 +256,6 @@ impl Machine {
         label.add_css_class("heading");
         content.append(&label);
         let status = gtk::Label::new(None);
-        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        status.set_max_width_chars(21);
         status.add_css_class("caption");
         let spinner = status_spinner(&status);
         spinner
@@ -379,8 +396,6 @@ impl Machine {
             .build();
         let status = gtk::Label::new(None);
         status.add_css_class("jam-machine-detail");
-        status.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        status.set_max_width_chars(20);
         line.append(&status_spinner(&self.status));
         status.set_single_line_mode(true);
         status.set_label(&self.group_status());
