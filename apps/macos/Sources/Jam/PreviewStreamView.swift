@@ -22,6 +22,16 @@ struct PreviewStreamView: NSViewRepresentable {
       // The content controller retains the reader for the lifetime of the view.
       let reader = Reader(model: model, file: file, table: table)
       config.userContentController.add(reader, name: "previewRead")
+      if table != nil {
+        // The checkmark indicates selection. Keep a separate ring for keyboard focus.
+        config.userContentController.addUserScript(
+          WKUserScript(
+            source: """
+              const style = document.createElement('style');
+              style.textContent = '#choices button[aria-checked=true]:focus-visible:not(:hover) { background: transparent; outline: 1px solid var(--jam-link); outline-offset: -1px; }';
+              document.head.append(style);
+              """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+      }
       web = WKWebView(frame: .zero, configuration: config)
       web.setValue(false, forKey: "drawsBackground")
       web.navigationDelegate = reader

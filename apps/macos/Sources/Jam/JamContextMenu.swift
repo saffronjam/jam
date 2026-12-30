@@ -80,7 +80,8 @@ final class JamContextMenu {
     session.onClose = onClose
     session.retainedTargets = targets
     active = session
-    let point = window.convertPoint(toScreen: event.locationInWindow)
+    let pointer = window.convertPoint(toScreen: event.locationInWindow)
+    let point = CGPoint(x: pointer.x + 10, y: pointer.y - 10)
     session.open(menu, at: point)
     session.subscription = (menu as? JamLiveMenu)?.updates?.sink { [weak session] next in
       guard let session, let level = session.levels.first, let owner = session.owner else { return }
@@ -168,9 +169,11 @@ final class JamContextMenu {
     let height = min(screen.height, level.items.reduce(CGFloat(12)) { $0 + level.height($1) })
     let x =
       point.x + width > screen.maxX && parentFrame != nil ? parentFrame!.minX - width + 2 : point.x
+    let opensUp =
+      parentFrame == nil && point.y - height < screen.minY && point.y + height + 20 <= screen.maxY
     let origin = CGPoint(
       x: min(max(screen.minX, x), screen.maxX - width),
-      y: min(max(screen.minY, point.y - height), screen.maxY - height))
+      y: min(max(screen.minY, opensUp ? point.y + 20 : point.y - height), screen.maxY - height))
     return CGRect(origin: origin, size: CGSize(width: width, height: height))
   }
   private func open(_ menu: NSMenu, at point: CGPoint, parentFrame: CGRect? = nil) {

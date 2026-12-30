@@ -82,6 +82,10 @@ struct DesignScene: Decodable {
           repository: repo + "/.git", branch: "main", createDisabledReason: nil)
         if let n = store.workspaces.firstIndex(where: { $0.id == "worktree" }) {
           store.workspaces[n].linkedCheckout = true
+          let checkout = store.workspaces[n].path
+          store.workspaces[n].context = RepositoryContext(
+            path: checkout, mainPath: repo, checkoutPath: checkout, ready: true,
+            repository: repo + "/.git", branch: "feature/terminal-search", createDisabledReason: nil)
         }
         store.availableAgents[""] = ["claude", "codex"]
         for action in scene.actions {

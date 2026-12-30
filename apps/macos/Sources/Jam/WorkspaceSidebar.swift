@@ -753,9 +753,9 @@ struct WorkspaceSidebar: NSViewRepresentable {
       let nameRect = cell.nameField.convert(cell.nameField.bounds, to: outline)
       let editor = InlineNameEditor(
         frame: NSRect(
-          x: nameRect.minX - 2, y: nameRect.minY,
+          x: nameRect.minX - 2, y: nameRect.minY - 5,
           width: max(40, outline.frameOfCell(atColumn: 0, row: row).maxX - nameRect.minX),
-          height: nameRect.height))
+          height: nameRect.height + 6))
       editor.focusRingType = .none
       editor.autoresizingMask = [.width]
       editor.theme = store.theme
@@ -871,11 +871,11 @@ struct WorkspaceSidebar: NSViewRepresentable {
         }
         choices.addItem(choice)
       }
-      coordinator.submenu = choices
       coordinator.isEnabled =
         store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: w.id)]?.contains(
           "coordination_v1") == true && !w.hasCoordinator
-        && !store.startingCoordinators.contains(w.id)
+        && !store.startingCoordinators.contains(w.id) && choices.items.contains(where: \.isEnabled)
+      if coordinator.isEnabled { coordinator.submenu = choices }
       menu.addItem(coordinator)
       menu.addItem(store.tintEntry(for: .sidebar(w.id)))
       if w.activeRepository != nil {

@@ -167,7 +167,7 @@ extension Store {
     return KeyboardShortcut(KeyEquivalent(key), modifiers: mods)
   }
   func execute(_ action: String) {
-    if showSettings && action != "settings" { return }
+    if showUIDebug || (showSettings && action != "settings") { return }
     switch action {
     case "find": finder.toggle()
     case "find_next": finder.next(1)
@@ -322,7 +322,7 @@ extension Store {
       self.editingWorkspace == nil,
       self.editingTab == nil, self.draggingTab == nil,
       !self.busy,
-      !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
+      !self.showUIDebug, !self.showSettings, !self.showAgentIntegrations, !self.showPalette,
       !self.showWorktree, self.worktreePicker == nil,
       !(event.window is NSColorPanel),
       event.window?.attachedSheet == nil, event.window == keyWindow

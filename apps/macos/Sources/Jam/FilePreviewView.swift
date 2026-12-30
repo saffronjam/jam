@@ -331,6 +331,15 @@ private struct FilePreviewPage: View {
     guard case .text = model.content else { return false }
     return model.info?.canFormatDocument != true || documentMode.wrappedValue == .raw
   }
+  private var canExpand: Bool {
+    guard !model.busy, model.error == nil, let content = model.content else { return false }
+    if case .unsupported = content { return false }
+    return true
+  }
+  private var canEdit: Bool {
+    guard canExpand, case .text = model.content else { return false }
+    return model.info != nil
+  }
   private var gitFile: PreviewInfo? {
     rawText
       && store.capabilitiesByEndpoint[WorkspaceSelection.endpoint(of: model.reader.pane)]?.contains(
@@ -344,10 +353,16 @@ private struct FilePreviewPage: View {
           if canGoBack {
             Button(action: back) { Image(systemName: "chevron.backward") }
               .accessibilityLabel("Back").help("Back")
+          } else if !expanded {
+            Image(systemName: "doc").accessibilityHidden(true)
           }
           Text(((model.info?.path ?? model.location.path) as NSString).lastPathComponent)
             .fontWeight(.medium).lineLimit(1).truncationMode(.middle)
             .help(model.info?.path ?? model.location.path)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay {
+              if !expanded { PaneDragHandle(pane: PreviewDock.pane, store: store) }
+            }
         }
         if case .text = model.content, let file = model.info, file.canFormatDocument,
           let name = file.documentName
@@ -382,12 +397,13 @@ private struct FilePreviewPage: View {
             }
             .help(actualSize ? "Fit image" : "View actual pixels")
           }
-          if case .text = model.content {
+          if canEdit || !canExpand {
             Button {
               store.editPreview(model)
             } label: {
               Image(systemName: "square.and.pencil")
             }
+            .disabled(!canEdit)
             .accessibilityLabel("Edit in terminal").help("Edit in terminal")
           }
           if !expanded {
@@ -397,6 +413,7 @@ private struct FilePreviewPage: View {
             } label: {
               Image(systemName: "arrow.up.left.and.arrow.down.right")
             }
+            .disabled(!canExpand)
             .accessibilityLabel("Expand preview").help("Expand preview")
           }
           Button {
@@ -405,7 +422,9 @@ private struct FilePreviewPage: View {
             Image(systemName: "xmark")
           }.accessibilityLabel("Close preview").help("Close preview")
         }.fixedSize()
-      }.buttonStyle(.plain).padding(10)
+      }.buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, expanded ? 10 : 4)
+        .frame(minHeight: 34)
+        .background(expanded ? Color.clear : store.theme.paneHeader)
         .animation(
           reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument)
       Divider()
@@ -475,6 +494,12 @@ private struct FilePreviewPage: View {
             if expanded || store.expandedPreview !== model {
               PreviewStreamView(model: model, file: file, expanded: expanded, table: nil)
                 .id(file.version)
+            } else {
+              Color.clear
+            }
+          case .webm(let file):
+            if expanded || store.expandedPreview == nil {
+              WebMPreview(reader: model.reader, file: file).id(file.version)
             } else {
               Color.clear
             }

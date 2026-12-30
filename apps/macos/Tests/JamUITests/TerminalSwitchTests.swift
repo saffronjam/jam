@@ -4339,6 +4339,14 @@ struct WorktreeListFixture: View {
 
 extension TerminalSwitchTests {
   static func checkFilePreviews() throws {
+    assert(WebMRange.parse(nil, size: 15) == 0..<15)
+    assert(WebMRange.parse("bytes=7-", size: 15) == 7..<15)
+    assert(WebMRange.parse("bytes=-5", size: 15) == 10..<15)
+    assert(WebMRange.parse("bytes=0-1", size: 15) == 0..<2)
+    assert(WebMRange.parse("bytes=1-25", size: 15) == 1..<15)
+    assert(WebMRange.parse("bytes=9-2", size: 15) == nil)
+    assert(WebMRange.parse("bytes=15-", size: 15) == nil)
+    assert(WebMRange.parse("bytes=0-1,4-5", size: 15) == nil)
     func hit(_ line: String, at offset: Int) -> TerminalTarget? {
       TerminalTarget.hit([
         "line": line, "offset": offset, "offsets": Array(0..<line.utf16.count), "start": 3,
@@ -4527,6 +4535,31 @@ extension TerminalSwitchTests {
       visibleText(window.contentView, "drawer body")
     }
     let initialReads = lock.withLock { count }
+    func dropTarget(_ view: NSView) -> PaneDropView? {
+      if let target = view as? PaneDropView, target.pane == pane { return target }
+      return view.subviews.lazy.compactMap(dropTarget).first
+    }
+    guard let root = window.contentView, let target = dropTarget(root) else {
+      throw PreviewFailure("Missing preview drop target")
+    }
+    func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent {
+      NSEvent.mouseEvent(
+        with: type, location: at, modifierFlags: [], timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+        pressure: 1)!
+    }
+    let drag = store.paneDragController
+    let before = store.currentTab?.root.ids
+    drag.begin(pane: PreviewDock.pane, event: event(.leftMouseDown, .zero), window: window)
+    let point = target.convert(CGPoint(x: 12, y: target.bounds.midY), to: nil)
+    _ = drag.handle(event(.leftMouseDragged, point))
+    try wait("preview drop area appears") { drag.overlay?.isHidden == false }
+    _ = drag.handle(event(.leftMouseUp, point))
+    try wait("file is docked to the left without moving terminals") {
+      store.previewDocks[from.1]?.target == pane && store.previewDocks[from.1]?.before == true
+        && store.currentTab?.root.ids == before && !TerminalInputGate.blocked
+        && visibleText(window.contentView, "drawer body")
+    }
     store.expandedPreview = model
     try wait("expanded sheet displays the same preview") {
       visibleText(window.attachedSheet?.contentView, "drawer body")
@@ -4545,7 +4578,8 @@ extension TerminalSwitchTests {
     }
     store.closePreview()
     try wait("closing the drawer restores the terminal") {
-      store.filePreviews[from.1] == nil && !visibleText(window.contentView, "edited body")
+      store.previewDocks[from.1] == nil && store.filePreviews[from.1] == nil
+        && !visibleText(window.contentView, "edited body")
         && !TerminalInputGate.blocked
     }
     print(

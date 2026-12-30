@@ -164,12 +164,12 @@ extension PreviewCapture {
       store.agentUsage[""] = [
         AgentUsageReport(
           provider: "codex", profileKey: "demo-codex", accountKey: "demo-codex",
-          accountLabel: "Demo account", activeSessions: 1,
+          accountLabel: "demo@example.invalid", activeSessions: 1,
           windows: [AgentUsageWindow(key: "weekly", label: "7d", percent: 24, resetsAt: nil)],
           extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil),
         AgentUsageReport(
           provider: "claude", profileKey: "demo-claude", accountKey: "demo-claude",
-          accountLabel: "Demo account", activeSessions: 1,
+          accountLabel: "demo@example.invalid", activeSessions: 1,
           windows: [
             AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
             AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),

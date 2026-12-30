@@ -141,7 +141,7 @@ struct MachineInspection: Decodable {
         return "Replace the detected Jam server and preserve its saved workspace layout. " + impact
       }
       if actions.contains(.recover) { return "Finish the interrupted server operation. " + impact }
-      return "Connect to the current sessions, or upgrade the server. " + impact
+      return impact
     }
     return "Connect to the existing workspaces and live terminals."
   }
@@ -213,7 +213,10 @@ struct RemoteForm: View {
       } else {
         TextField("Name", text: $name)
         if renaming {
-          Text(destination).textSelection(.enabled).accessibilityLabel("SSH destination")
+          VStack(alignment: .leading, spacing: 4) {
+            Text("SSH destination").font(.caption).foregroundStyle(.secondary)
+            Text(destination).font(.body.monospaced()).textSelection(.enabled)
+          }
         } else {
           TextField("SSH destination, e.g. dev@dev-server", text: $destination)
         }
@@ -262,7 +265,7 @@ struct RemoteForm: View {
                 } else {
                   run("apply_machine", choice: action)
                 }
-              }.keyboardShortcut(
+              }.modifier(ServerActionStyle(interrupts: action.interrupts)).keyboardShortcut(
                 action == actions.first && !action.interrupts ? .defaultAction : nil)
             }
           } else {

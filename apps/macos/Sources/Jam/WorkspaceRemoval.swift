@@ -86,11 +86,15 @@ struct WorkspaceRemovalSheet: View {
 
   private func workspaceDetails(_ workspaces: [Workspace]) -> some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text(
-        request.deleting
-          ? "Running terminals will stop and checkout files will be deleted. Branches are preserved."
-          : "Running terminals will stop. Files and branches will be preserved."
-      ).fixedSize(horizontal: false, vertical: true)
+      if case .coordinator = request.target {
+        Text("Only the coordinator session will stop.")
+      } else {
+        Text(
+          request.deleting
+            ? "Running terminals will stop and checkout files will be deleted. Branches are preserved."
+            : "Running terminals will stop. Files and branches will be preserved."
+        ).fixedSize(horizontal: false, vertical: true)
+      }
       ScrollView {
         Grid(alignment: .topLeading, horizontalSpacing: 24, verticalSpacing: 10) {
           ForEach(workspaces) { workspace in
@@ -118,24 +122,24 @@ struct WorkspaceRemovalSheet: View {
       } else {
         switch request.target {
         case .coordinator:
-          Text("This closes the coordinator session in “\(request.workspace.name)”.")
+          workspaceDetails([request.workspace])
         case .workspace(.close(let group)):
           let affected =
             [request.workspace]
             + (group ? store.workspaces.filter { $0.parent == request.workspace.id } : [])
           workspaceDetails(affected)
         case .workspace(.delete(let force)):
-          Text(request.workspace.path).textSelection(.enabled)
-          Text("This stops its terminals and deletes checkout files. Branches are preserved.")
+          workspaceDetails([request.workspace])
           if force {
-            Text("Uncommitted and untracked files will be permanently lost.")
+            Text("Uncommitted and untracked files will be permanently lost.").fontWeight(.semibold)
           }
         }
       }
       HStack {
         Spacer()
-        Button("Cancel") { respond(false) }.keyboardShortcut(.defaultAction)
-        Button(request.button, role: .destructive) { respond(true) }
+        Button("Cancel") { respond(false) }.keyboardShortcut(.defaultAction).buttonStyle(.bordered)
+          .tint(.secondary)
+        Button(request.button, role: .destructive) { respond(true) }.buttonStyle(JamActionStyle())
       }
     }
     .fixedSize(horizontal: false, vertical: true)

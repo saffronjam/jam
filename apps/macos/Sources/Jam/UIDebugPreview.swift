@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// A temporary settings surface. Only the controls edit the sample data.
-/// The real store, its input gate, and its terminal views stay in the main window.
+/// An isolated workspace in the main window. The live store gates terminal input until exit.
 struct UIDebugPreview: View {
   let close: () -> Void
   @StateObject private var sample = Store(isUIPreview: true)
@@ -149,6 +148,7 @@ struct UIDebugPreview: View {
             UpgradeButton { debug.upgrade("Downloading") }
           }
           Button("Exit UI Debug", action: close).fixedSize()
+            .buttonStyle(.bordered).fontWeight(.semibold)
           Button {
             debug.dialog = .settings
           } label: {
@@ -606,6 +606,42 @@ struct UIDebugOptions: Equatable {
   }
 }
 
+/// Keep native keyboard navigation while giving the five segments explicit widths.
+/// SwiftUI's regular segmented picker can insist on widths wider than the inspector.
+private struct DebugSections: NSViewRepresentable {
+  @Environment(\.jamTheme) private var theme
+  @Binding var selection: String
+  private static let titles = ["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"]
+
+  final class Coordinator: NSObject {
+    let selection: Binding<String>
+    init(_ selection: Binding<String>) { self.selection = selection }
+    @objc func selectSection(_ control: NSSegmentedControl) {
+      guard titles.indices.contains(control.selectedSegment) else { return }
+      selection.wrappedValue = titles[control.selectedSegment]
+    }
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator($selection) }
+
+  func makeNSView(context: Context) -> NSSegmentedControl {
+    let control = NSSegmentedControl(
+      labels: Self.titles, trackingMode: .selectOne,
+      target: context.coordinator, action: #selector(Coordinator.selectSection(_:)))
+    control.font = .systemFont(ofSize: 12, weight: .medium)
+    control.segmentDistribution = .fillProportionally
+    control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    control.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    control.setAccessibilityLabel("Controls")
+    return control
+  }
+
+  func updateNSView(_ control: NSSegmentedControl, context: Context) {
+    control.selectedSegmentBezelColor = theme.selectionFill
+    control.selectedSegment = Self.titles.firstIndex(of: selection) ?? 0
+  }
+}
+
 private struct UIDebugPanel: View {
   @ObservedObject var debug: UIDebugControls
   @Binding var options: UIDebugOptions
@@ -614,6 +650,7 @@ private struct UIDebugPanel: View {
   let warn: () -> Void
   let confirm: () -> Void
   let reset: () -> Void
+  @State private var scrollFrame = CGRect.zero
   @State private var section = "Worktrees"
   @State private var query = ""
   @State private var manuallyCollapsed = false
@@ -634,14 +671,14 @@ private struct UIDebugPanel: View {
   }
   private var collapsed: Bool { manuallyCollapsed || (tight && !expandedInTightSpace) }
 
-  // Keep the sample commands visible when the sidebar and inspector share a narrow sheet.
+  // Keep the sample commands visible when the sidebar and inspector share a narrow window.
   private var defaultTop: CGFloat {
     if tight { return 42 }
     return bounds.width - sidebarWidth - panelWidth < 280 ? 240 : 88
   }
 
   private var size: CGSize {
-    let height = min(488, max(260, bounds.height - defaultTop - 12))
+    let height = min(546, max(224, bounds.height - defaultTop - 12))
     return CGSize(width: panelWidth, height: collapsed ? 52 : height)
   }
 
@@ -666,19 +703,30 @@ private struct UIDebugPanel: View {
     let point = position(translation)
     VStack(spacing: 10) {
       HStack(spacing: 12) {
-        Label("UI debug mode", systemImage: "line.3.horizontal")
-          .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-          .frame(height: 28).contentShape(Rectangle())
-          .gesture(
-            DragGesture(minimumDistance: 1, coordinateSpace: .global)
-              .updating($translation) { drag, value, _ in value = drag.translation }
-              .onEnded { drag in
-                let point = position(drag.translation)
-                let trailing = bounds.width - size.width - point.x
-                placement = PanelPlacement(
-                  right: trailing < point.x, inset: min(point.x, trailing), top: point.y)
+        Label {
+          Text("UI debug mode")
+        } icon: {
+          Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+            ForEach(0..<3, id: \.self) { _ in
+              GridRow {
+                Circle().frame(width: 3, height: 3)
+                Circle().frame(width: 3, height: 3)
               }
-          ).help("Drag to move the controls")
+            }
+          }
+        }
+        .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 28).contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .updating($translation) { drag, value, _ in value = drag.translation }
+            .onEnded { drag in
+              let point = position(drag.translation)
+              let trailing = bounds.width - size.width - point.x
+              placement = PanelPlacement(
+                right: trailing < point.x, inset: min(point.x, trailing), top: point.y)
+            }
+        ).help("Drag to move the controls")
         Button("Reset") {
           query = ""
           reset()
@@ -692,16 +740,31 @@ private struct UIDebugPanel: View {
         }.accessibilityLabel(collapsed ? "Expand controls" : "Collapse controls")
       }.buttonStyle(.plain)
       if !collapsed {
-        Picker("Controls", selection: $section) {
-          ForEach(["Worktrees", "Panes", "Window", "Dialogs", "Upgrades"], id: \.self) { Text($0) }
-        }.pickerStyle(.segmented).controlSize(.small).labelsHidden()
-          .tint(Color(nsColor: theme.selectionFill))
+        DebugSections(selection: $section).frame(height: 28)
         ScrollView {
-          VStack(alignment: .leading, spacing: 8) { controls }
+          VStack(alignment: .leading, spacing: section == "Dialogs" ? 5 : 7) { controls }
             .font(.system(size: 13))
             .padding(4)
+            .padding(.trailing, 4)
             .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGRect.self) {
+              $0.frame(in: .scrollView)
+            } action: {
+              scrollFrame = $0
+            }
         }.id(section)
+          .scrollIndicators(.hidden)
+          .overlay(alignment: .trailing) {
+            GeometryReader { proxy in
+              let height = proxy.size.height
+              if scrollFrame.height > height + 1 {
+                let thumb = max(20, height * height / scrollFrame.height)
+                let progress = min(1, max(0, -scrollFrame.minY / (scrollFrame.height - height)))
+                Capsule().fill(.secondary.opacity(0.6)).frame(width: 4, height: thumb)
+                  .offset(y: progress * (height - thumb))
+              }
+            }.frame(width: 4).allowsHitTesting(false)
+          }
           .toggleStyle(.switch).controlSize(.small).transition(.opacity)
       }
     }
@@ -747,7 +810,7 @@ private struct UIDebugPanel: View {
       toggle("Split pane", isOn: $options.split).disabled(options.tree == "Coordinator")
       toggle("Stack vertically", isOn: $options.vertical).disabled(!options.split)
       action("Progress details") { debug.present(.progress) }
-      action("Show all preview links") { options.links = UIDebugOptions.links.count }
+      action("Preview links") { debug.present(.links) }
     case "Dialogs":
       choice(
         "Settings state", Binding(get: { options.settingsState }, set: debug.settings),
@@ -847,7 +910,7 @@ private struct UIDebugPanel: View {
       HStack(spacing: 8) {
         Text(name).foregroundStyle(enabled ? .primary : .secondary)
         Spacer(minLength: 4)
-        control
+        control.opacity(enabled ? 1 : 0.45)
       }.frame(minHeight: 26)
     }
   }

@@ -19,11 +19,16 @@ final class PaneHeaderDragView: NSView {
 }
 struct PaneDropSurface: NSViewRepresentable {
   let pane: String
+  let preview: String
   func makeNSView(context: Context) -> PaneDropView { PaneDropView() }
-  func updateNSView(_ view: PaneDropView, context: Context) { view.pane = pane }
+  func updateNSView(_ view: PaneDropView, context: Context) {
+    view.pane = pane
+    view.preview = preview
+  }
 }
 final class PaneDropView: NSView {
   var pane = ""
+  var preview = ""
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 struct EmptyPaneDropSurface: NSViewRepresentable {
@@ -36,15 +41,16 @@ final class EmptyPaneDropView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 final class FloatingPanePreview: NSView {
+  var theme = JamTheme.midnight
   var title = ""
   var text = ""
   override var isFlipped: Bool { true }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
   override func draw(_ dirtyRect: NSRect) {
     let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 10, yRadius: 10)
-    NSColor(red: 18 / 255, green: 21 / 255, blue: 28 / 255, alpha: 0.96).setFill()
+    theme.menuBackground.withAlphaComponent(0.96).setFill()
     path.fill()
-    NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()
+    theme.accent.withAlphaComponent(0.8).setStroke()
     path.lineWidth = 1
     path.stroke()
     let clip = NSBezierPath(rect: bounds.insetBy(dx: 12, dy: 10))
@@ -52,29 +58,38 @@ final class FloatingPanePreview: NSView {
     (title as NSString).draw(
       in: NSRect(x: 12, y: 10, width: bounds.width - 24, height: 20),
       withAttributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.white,
+        .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: theme.foreground,
       ])
     (text as NSString).draw(
       in: NSRect(x: 12, y: 38, width: bounds.width - 24, height: bounds.height - 48),
       withAttributes: [
         .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular),
-        .foregroundColor: NSColor.white.withAlphaComponent(0.85),
+        .foregroundColor: theme.foreground.withAlphaComponent(0.85),
       ])
   }
 }
 final class PaneSnapView: NSView {
+  var accent = NSColor.controlAccentColor
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
   override func draw(_ dirtyRect: NSRect) {
     let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 2), xRadius: 8, yRadius: 8)
-    NSColor.controlAccentColor.withAlphaComponent(0.18).setFill()
+    accent.withAlphaComponent(0.18).setFill()
     path.fill()
-    NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()
+    accent.withAlphaComponent(0.8).setStroke()
     path.lineWidth = 2
     path.stroke()
   }
 }
 
+/// Keep temporary AppKit drag views outside SwiftUI's own managed subviews.
+struct PaneDragLayer: NSViewRepresentable {
+  let controller: PaneDragController
+  func makeNSView(context: Context) -> NSView { NSView() }
+  func updateNSView(_ view: NSView, context: Context) { controller.layer = view }
+}
+
 final class PaneDragController {
+  weak var layer: NSView?
   private struct Target {
     weak var view: NSView?
   }
@@ -90,6 +105,8 @@ final class PaneDragController {
   var monitor: Any?
   var observer: Any?
   var destination: [String: Any]?
+  private var previewSurface: String?
+  private var previewDestination: PreviewDock?
   var overlay: PaneSnapView?
   var ghost: FloatingPanePreview?
   var ghostOffset = NSPoint.zero
@@ -103,9 +120,13 @@ final class PaneDragController {
     self.window = window
     source = pane
     origin = event.locationInWindow
-    drag = LayoutDrag(store, id: pane)
-    store.focus = pane
-    store.focusTerminal()
+    if pane == PreviewDock.pane {
+      previewSurface = store.previewSurface
+    } else {
+      drag = LayoutDrag(store, id: pane)
+      store.focus = pane
+      store.focusTerminal()
+    }
     monitor = NSEvent.addLocalMonitorForEvents(matching: [
       .leftMouseDragged, .leftMouseUp, .keyDown,
     ]) { [weak self] event in
@@ -130,6 +151,16 @@ final class PaneDragController {
     if event.type == .leftMouseUp {
       let wasStarted = started
       if event.window === window { update(event.locationInWindow) } else { destination = nil }
+      if source == PreviewDock.pane {
+        if wasStarted, event.window === window, let previewSurface,
+          store.previewSurface == previewSurface, store.filePreviews[previewSurface] != nil,
+          let previewDestination
+        {
+          store.previewDocks[previewSurface] = previewDestination
+        }
+        cleanup(restore: false)
+        return wasStarted ? nil : event
+      }
       let target = destination
       if wasStarted, let target, let drag {
         stopTracking()
@@ -147,7 +178,7 @@ final class PaneDragController {
     if !started {
       guard hypot(event.locationInWindow.x - origin.x, event.locationInWindow.y - origin.y) >= 4
       else { return event }
-      guard store.canMovePanes else {
+      guard source == PreviewDock.pane || store.canMovePanes else {
         store.error = "Moving panes requires the updated daemon. Existing shells are still running."
         cleanup(restore: false)
         return nil
@@ -162,10 +193,11 @@ final class PaneDragController {
       withAnimation(WorkspaceFinder.animation) { store.liftedPane = source }
       lastPoint = event.locationInWindow
       let overlay = PaneSnapView(frame: .zero)
-      window?.contentView?.addSubview(overlay)
+      overlay.accent = store.theme.accent
+      layer?.addSubview(overlay)
       self.overlay = overlay
       if let ghost {
-        window?.contentView?.addSubview(ghost, positioned: .above, relativeTo: overlay)
+        layer?.addSubview(ghost)
       }
     }
     NSCursor.closedHand.set()
@@ -173,11 +205,12 @@ final class PaneDragController {
     return nil
   }
   func update(_ point: NSPoint) {
-    guard let store, let content = window?.contentView, let source else { return }
+    guard let store, let content = layer, let root = window?.contentView, let source else { return }
     lastPoint = point
     let cursor = content.convert(point, from: nil)
     ghost?.setFrameOrigin(NSPoint(x: cursor.x - ghostOffset.x, y: cursor.y - ghostOffset.y))
     destination = nil
+    previewDestination = nil
     overlay?.isHidden = true
     func targetAtPoint() -> NSView? {
       targets.lazy.compactMap(\.view).first { view in
@@ -198,7 +231,7 @@ final class PaneDragController {
         }
         for child in view.subviews { collect(child) }
       }
-      collect(content)
+      collect(root)
       hit = targetAtPoint()
     }
     var hover: (String, () -> Void)?
@@ -214,7 +247,13 @@ final class PaneDragController {
       ]
       let edge = edges.min { $0.1 < $1.1 }!
       let placement = edge.0
-      destination = ["Pane": ["pane": pane.pane, "placement": placement]]
+      if source == PreviewDock.pane {
+        previewDestination = PreviewDock(
+          target: pane.pane, vertical: placement == "Above" || placement == "Below",
+          before: placement == "Left" || placement == "Above")
+      } else {
+        destination = ["Pane": ["pane": pane.pane, "placement": placement]]
+      }
       var zone = rect
       switch placement {
       case "Left": zone.size.width /= 2
@@ -230,6 +269,8 @@ final class PaneDragController {
       default: break
       }
       show(zone)
+    } else if source == PreviewDock.pane {
+      return
     } else if let empty = hit as? EmptyPaneDropView {
       destination = ["Tab": ["tab": empty.tab]]
       show(empty.convert(empty.bounds, to: content))
@@ -267,20 +308,27 @@ final class PaneDragController {
     }
   }
   func makeGhost(source: String, point: NSPoint) {
-    guard let store, let content = window?.contentView else { return }
+    guard let store, let content = layer, let root = window?.contentView else { return }
+    var text = ""
     var rect = NSRect(x: 0, y: 0, width: 400, height: 240)
     func visit(_ view: NSView) {
       if let pane = view as? PaneDropView, pane.pane == source {
+        text = pane.preview
         rect = pane.convert(pane.bounds, to: content)
       }
       for child in view.subviews { visit(child) }
     }
-    visit(content)
+    visit(root)
     let size = NSSize(
       width: min(240, max(120, rect.width * 0.4)), height: min(150, max(75, rect.height * 0.4)))
     let ghost = FloatingPanePreview(frame: NSRect(origin: .zero, size: size))
+    ghost.theme = store.theme
     ghost.title = store.panes[source]?.title ?? "Terminal"
-    ghost.text = store.terminalViews.existing(source)?.screenText ?? ""
+    if let previewSurface, let preview = store.filePreviews[previewSurface] {
+      ghost.title = (preview.location.path as NSString).lastPathComponent
+      if case .text(let page) = preview.content { text = String(page.text.prefix(600)) }
+    }
+    ghost.text = store.terminalViews.existing(source)?.screenText ?? text
     ghost.wantsLayer = true
     ghost.shadow = NSShadow()
     ghost.shadow?.shadowBlurRadius = 14
@@ -317,6 +365,8 @@ final class PaneDragController {
     overlay?.removeFromSuperview()
     overlay = nil
     source = nil
+    previewSurface = nil
+    previewDestination = nil
     started = false
     destination = nil
     drag = nil
@@ -325,7 +375,7 @@ final class PaneDragController {
     NSCursor.arrow.set()
     if restore, wasStarted, let previous, let store {
       previous.restore(in: store)
-    } else if wasStarted {
+    } else if wasStarted, previous != nil {
       store?.focusTerminal()
     }
   }

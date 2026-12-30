@@ -144,7 +144,6 @@ struct AppSettingsView: View {
   let close: () -> Void
   @StateObject private var draft: SettingsDraft
   @State private var debugMode = false
-  @State private var previewOpen = false
   @State private var section = "General"
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var theme: JamTheme
@@ -178,14 +177,9 @@ struct AppSettingsView: View {
     _theme = State(initialValue: store.theme)
   }
   var body: some View {
-    if previewOpen {
-      UIDebugPreview(close: close)
-        .frame(
-          width: max(800, windowSize.width - 40),
-          height: max(520, windowSize.height - 44))
-    } else {
-      settings.frame(width: store.isUIPreview ? nil : 860, height: store.isUIPreview ? nil : 600)
-    }
+    settings.frame(
+      width: store.isUIPreview ? nil : min(860, max(620, windowSize.width - 36)),
+      height: store.isUIPreview ? nil : min(820, max(420, windowSize.height - 32)))
   }
 
   private var settings: some View {
@@ -203,7 +197,7 @@ struct AppSettingsView: View {
             .padding(.horizontal, 22).padding(.bottom, 16)
         }
         ScrollView {
-          VStack(alignment: .leading, spacing: 24) {
+          VStack(alignment: .leading, spacing: 16) {
             settingsContent
           }.padding(.horizontal, 22).padding(.bottom, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,7 +287,7 @@ struct AppSettingsView: View {
           .padding(.horizontal, 10).frame(height: 34).contentShape(Rectangle())
       }.buttonStyle(.plain).disabled(draft.path.isEmpty).help(draft.path)
     }.padding(.horizontal, 8).padding(.top, 16).padding(.bottom, 8)
-      .frame(width: 180, alignment: .leading)
+      .frame(width: 156, alignment: .leading)
       .frame(maxHeight: .infinity)
       .background(theme.panelFill(), in: RoundedRectangle(cornerRadius: 12))
       .padding(.leading, 8).padding(.vertical, 8)
@@ -313,13 +307,15 @@ struct AppSettingsView: View {
             return
           }
           if debugMode && draft.config == draft.original && theme == JamTheme.saved {
-            previewOpen = true
+            store.showUIDebug = true
+            close()
             return
           }
           draft.save {
             store.theme = theme
             store.reloadConfig()
-            if debugMode { previewOpen = true } else { close() }
+            store.showUIDebug = debugMode
+            close()
           }
         }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
           .tint(Color(nsColor: theme.selectionFill))
@@ -353,8 +349,10 @@ struct AppSettingsView: View {
       }
       settingsGroup("Developer") {
         settingToggle("UI debug mode", isOn: $debugMode).disabled(store.isUIPreview)
-        Text("Save to open an isolated preview with sample worktrees. Close the preview to exit.")
-          .font(.caption).foregroundStyle(.secondary)
+        Text(
+          "Save to open an isolated preview with sample worktrees. Choose Exit UI Debug to return."
+        )
+        .font(.caption).foregroundStyle(.secondary)
       }
     case "Agents":
       settingsGroup("Enabled integrations") {

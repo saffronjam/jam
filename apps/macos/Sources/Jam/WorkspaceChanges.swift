@@ -53,8 +53,11 @@ struct WorkspaceChangesView: View {
         .lineLimit(1).padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         Divider()
-        TextField("Filter files…", text: $filter)
-          .accessibilityLabel("Filter files").focused($filtering).padding(8)
+        HStack(spacing: 5) {
+          Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+          TextField("Filter files…", text: $filter)
+            .accessibilityLabel("Filter files").focused($filtering)
+        }.padding(8)
         List(matches, id: \.self, selection: $selected) { path in
           let file = path as NSString
           VStack(alignment: .leading, spacing: 2) {
@@ -64,7 +67,7 @@ struct WorkspaceChangesView: View {
             }
           }.lineLimit(1).truncationMode(.middle).help(path)
         }.listStyle(.sidebar).scrollContentBackground(.hidden)
-      }.frame(minWidth: 150, idealWidth: 240, maxWidth: 340)
+      }.frame(minWidth: 150, idealWidth: 200, maxWidth: 210)
       VStack(spacing: 0) {
         HStack(spacing: 12) {
           Text(selected ?? "").font(.callout.monospaced()).foregroundStyle(.secondary)

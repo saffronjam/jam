@@ -177,7 +177,19 @@ struct UsagePanel: View {
                 loginRequired: page.loginRequiredOn[report.id]?.contains(store.currentEndpoint)
                   == true,
                 stale: page.sources[report.id].map(store.usageUnavailable) ?? true
-              ).transition(.opacity)
+              ).popover(
+                item: Binding(
+                  get: { store.usageSelection.flatMap { $0.report.id == report.id ? $0 : nil } },
+                  set: {
+                    if store.usageSelection?.report.id == report.id { store.usageSelection = $0 }
+                  }
+                ), arrowEdge: .trailing
+              ) { selection in
+                UsageDetails(selection: selection, cache: store.usageResetCache)
+                  .environmentObject(store).jamTheme(store.theme)
+                  .preferredColorScheme(colorScheme)
+                  .presentationBackground(Color(nsColor: store.theme.menuBackground))
+              }.transition(.opacity)
             }
           }.fixedSize(horizontal: false, vertical: true)
         }.padding(.horizontal, 14).padding(.vertical, 8)
@@ -194,12 +206,6 @@ struct UsagePanel: View {
       }
       .onChange(of: shouldDismissDetails) {
         if shouldDismissDetails { store.usageSelection = nil }
-      }
-      .popover(item: $store.usageSelection, arrowEdge: .trailing) { selection in
-        UsageDetails(selection: selection, cache: store.usageResetCache)
-          .environmentObject(store).jamTheme(store.theme)
-          .preferredColorScheme(colorScheme)
-          .presentationBackground(Color(nsColor: store.theme.menuBackground))
       }
   }
 }
@@ -315,7 +321,8 @@ struct UsageBars: View {
     if let extra, let percent = extra.percent, let amount = extra.amount {
       rows.append(Row(id: "capped_extra", label: extra.label, percent: percent, detail: amount))
     }
-    let labelFont = NSFont.monospacedSystemFont(ofSize: detailed ? 11 : 9, weight: .regular)
+    let labelFont = NSFont.monospacedSystemFont(
+      ofSize: detailed ? 12 : 9, weight: detailed ? .medium : .regular)
     let labelWidth = min(
       detailed ? 100 : 64,
       rows.reduce(CGFloat(20)) { width, window in
@@ -325,13 +332,14 @@ struct UsageBars: View {
     return VStack(alignment: .leading, spacing: detailed ? 10 : 5) {
       ForEach(rows) { window in
         HStack(alignment: .top, spacing: gap) {
-          Text(window.label).font(Font(labelFont)).foregroundStyle(.secondary).lineLimit(1)
+          Text(window.label).font(Font(labelFont)).foregroundStyle(detailed ? .primary : .secondary)
+            .lineLimit(1)
             .frame(width: labelWidth, height: detailed ? 17 : 14, alignment: .leading).help(
               window.label)
           VStack(alignment: .leading, spacing: 2) {
             UsageMeter(percent: window.percent).frame(height: detailed ? 8 : 4)
             if detailed {
-              Text(window.detail).font(.caption).foregroundStyle(.secondary)
+              Text(window.detail).font(.callout).foregroundStyle(.primary)
             }
           }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, detailed ? 4.5 : 5)
           Text(window.percent.map { String(format: "%.0f%%", $0) } ?? "—")

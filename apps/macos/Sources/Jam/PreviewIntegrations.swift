@@ -10,6 +10,7 @@ private enum PreviewFeature: String, CaseIterable {
   case mermaid = "Mermaid diagrams"
   case mp4 = "MP4 playback"
   case mov = "MOV playback"
+  case webm = "WebM playback"
 }
 
 struct PreviewIntegrations: View {
@@ -63,7 +64,10 @@ struct PreviewIntegrations: View {
     .task(id: "\(endpoint)/\(refresh)") {
       let machine = endpoint
       checking = true
-      let failures = await Task.detached(priority: .utility) { Self.check(machine) }.value
+      var failures = await Task.detached(priority: .utility) { Self.check(machine) }.value
+      if failures[.webm] == nil, !(await WebMPreview.available()) {
+        failures[.webm] = "WebM playback unavailable"
+      }
       guard !Task.isCancelled else { return }
       failuresByMachine[machine] = failures
       checking = false
