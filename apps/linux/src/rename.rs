@@ -164,7 +164,8 @@ pub(super) fn edit(
         entry.set_height_request(20);
         if label
             .next_sibling()
-            .is_some_and(|branch| branch.get_visible())
+            .and_downcast::<gtk::Revealer>()
+            .is_some_and(|branch| branch.reveals_child())
         {
             entry.set_valign(gtk::Align::Start);
         }
