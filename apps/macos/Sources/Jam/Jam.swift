@@ -1832,7 +1832,7 @@ struct PaneTree: View {
               DragGesture(coordinateSpace: .named("pane-layout-\(tab)"))
                 .onChanged { value in
                   if dividerDrag == nil { dividerDrag = LayoutDrag(store, id: tab) }
-                  ratioPaneIDs = node.ids
+                  ratioPaneIDs = preview.ids
                   let total = divider.vertical ? divider.parent.height : divider.parent.width
                   let position =
                     divider.vertical

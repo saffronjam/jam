@@ -4545,9 +4545,34 @@ extension TerminalSwitchTests {
     }
     func event(_ type: NSEvent.EventType, _ at: CGPoint) -> NSEvent {
       NSEvent.mouseEvent(
-        with: type, location: at, modifierFlags: [], timestamp: 0,
+        with: type, location: at, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime,
         windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
         pressure: 1)!
+    }
+    guard let preview = dropTarget(root, id: PreviewDock.pane) else {
+      throw PreviewFailure("Missing preview divider")
+    }
+    try wait("preview reaches its initial width") { preview.visibleRect.width > 180 }
+    // Let the tab restoration finish moving the divider before hit testing it.
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    let frame = preview.convert(preview.bounds, to: nil)
+    let handle = CGPoint(x: frame.minX - SplitLayout.divider / 2, y: frame.midY)
+    let dragged = CGPoint(x: handle.x - 72, y: handle.y)
+    window.sendEvent(event(.leftMouseDown, handle))
+    window.sendEvent(event(.leftMouseDragged, CGPoint(x: handle.x - 16, y: handle.y)))
+    window.sendEvent(event(.leftMouseDragged, dragged))
+    do {
+      defer { window.sendEvent(event(.leftMouseUp, dragged)) }
+      try wait(
+        "divider resizes the file before mouse-up", timeout: 2,
+        details: "frame \(frame), current width \(preview.bounds.width)"
+      ) {
+        preview.bounds.width > frame.width + 30
+      }
+    }
+    try wait("preview keeps its width after mouse-up") {
+      store.previewDocks[from.1]?.fraction != nil && preview.bounds.width > frame.width + 30
     }
     let drag = store.paneDragController
     let before = store.currentTab?.root.ids
