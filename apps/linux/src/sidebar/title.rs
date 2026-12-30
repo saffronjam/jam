@@ -8,6 +8,7 @@ mod imp {
     pub struct WorkspaceTitle {
         pub name: gtk::Label,
         pub branch: gtk::Label,
+        pub branch_slide: gtk::Revealer,
         pub changes: gtk::Button,
         pub counts_slide: gtk::Revealer,
         pub review_slide: gtk::Revealer,
@@ -28,10 +29,12 @@ mod imp {
             for label in [&self.name, &self.branch] {
                 label.set_xalign(0.);
                 label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                label.set_parent(&*row);
             }
+            self.name.set_parent(&*row);
             self.branch.add_css_class("caption");
             self.branch.add_css_class("dim-label");
+            self.branch.set_margin_top(2);
+            self.branch_slide.set_child(Some(&self.branch));
             let counts = gtk::Box::new(gtk::Orientation::Horizontal, 5);
             for (label, class) in [(&self.added, "success"), (&self.removed, "error")] {
                 label.add_css_class("jam-git-count");
@@ -55,7 +58,7 @@ mod imp {
             self.changes.set_child(Some(&counts));
             self.counts_slide.set_child(Some(&self.changes));
             self.review_slide.set_child(Some(&self.review));
-            for slide in self.groups() {
+            for slide in [&self.branch_slide, &self.counts_slide, &self.review_slide] {
                 slide.set_transition_type(gtk::RevealerTransitionType::SlideDown);
                 slide.set_transition_duration(180);
                 slide.set_parent(&*row);
@@ -74,11 +77,7 @@ mod imp {
 
         fn text_height(&self) -> i32 {
             self.name.measure(gtk::Orientation::Vertical, -1).1
-                + if self.branch.is_visible() {
-                    2 + self.branch.measure(gtk::Orientation::Vertical, -1).1
-                } else {
-                    0
-                }
+                + self.branch_slide.measure(gtk::Orientation::Vertical, -1).1
         }
     }
 
@@ -115,6 +114,9 @@ mod imp {
                 slide.set_child_visible(fits);
                 (slide, w, h)
             });
+            // Only the badges' measured height can move the text. The enlarged
+            // hit target must not nudge the name as the branch slides away.
+            let top = (groups[0].2 + groups[1].2 - self.text_height()).max(0) / 2;
             // A standalone count gets the full height of the title as a hit target.
             // Keep the two buttons separate when a code review is also visible.
             if groups[0].2 > 0 && groups[1].2 == 0 && self.counts_slide.is_child_revealed() {
@@ -132,18 +134,11 @@ mod imp {
                     text_width = text_width.min(width - w - 5);
                 }
             }
-            // Preserve the label baseline unless stacked badges need a taller row.
-            let top = (badges_height - self.text_height()).max(0) / 2;
             let name_h = self.name.measure(gtk::Orientation::Vertical, -1).1;
             self.name.allocate(text_width, name_h, -1, at(0, top));
-            if self.branch.is_visible() {
-                self.branch.allocate(
-                    text_width,
-                    self.branch.measure(gtk::Orientation::Vertical, -1).1,
-                    -1,
-                    at(0, top + name_h + 2),
-                );
-            }
+            let branch_h = self.branch_slide.measure(gtk::Orientation::Vertical, -1).1;
+            self.branch_slide
+                .allocate(text_width, branch_h, -1, at(0, top + name_h));
         }
     }
 }
@@ -155,11 +150,16 @@ impl WorkspaceTitle {
     pub fn new(name: &str, branch: Option<&str>) -> Self {
         let row: Self = glib::Object::new();
         row.imp().name.set_label(name);
-        row.imp().branch.set_visible(branch.is_some());
-        if let Some(branch) = branch {
-            row.imp().branch.set_label(branch);
-        }
+        row.set_branch(branch);
         row
+    }
+    pub fn set_branch(&self, branch: Option<&str>) {
+        let imp = self.imp();
+        // Keep the outgoing text and its spacing until the slide has closed.
+        if let Some(branch) = branch {
+            imp.branch.set_label(branch);
+        }
+        imp.branch_slide.set_reveal_child(branch.is_some());
     }
     pub fn name_label(&self) -> &gtk::Label {
         &self.imp().name
@@ -251,4 +251,100 @@ fn git_summary_labels() {
         assert_eq!(serde_json::json!(labels), case["labels"]);
         println!("Passed {}", case["id"].as_str().unwrap());
     }
+}
+
+#[gtk::test]
+fn count_hit_area_does_not_shift_the_name_in_a_compact_row() {
+    adw::init().unwrap();
+    let title = WorkspaceTitle::new("Project", None);
+    title.set_summary(Some(&GitSummary {
+        added: 12,
+        ..Default::default()
+    }));
+    let height = title.measure(gtk::Orientation::Vertical, -1).1;
+    let name_y = || title.name_label().compute_bounds(&title).unwrap().y();
+    title.allocate(280, height, -1, None);
+    let top = name_y();
+    // The row's minimum height can leave spare space as the branch slides out.
+    title.allocate(280, height + 4, -1, None);
+    assert_eq!(name_y(), top);
+    assert_eq!(title.imp().counts_slide.height(), height + 4);
+}
+
+#[gtk::test]
+fn branch_changes_resize_the_existing_workspace_and_move_the_next_row() {
+    adw::init().unwrap();
+    let sidebar = super::Sidebar::new();
+    let mut state: jam_core::State = serde_json::from_value(serde_json::json!({
+        "revision": 1, "panes": [], "workspaces": [
+            {"id":"project", "name":"Project", "path":"/project", "tabs":[], "branch":"main"},
+            {"id":"next", "name":"Next", "path":"/next", "tabs":[]}
+        ]
+    }))
+    .unwrap();
+    let mut show_git = |git: bool, name: &str| {
+        state.workspaces[0].name = name.into();
+        state.workspaces[0].context = (!git).then(|| {
+            serde_json::from_value(serde_json::json!({"path":"/other", "ready":true})).unwrap()
+        });
+        sidebar.sync(&state, "project", &[]);
+    };
+    show_git(true, "Project");
+    let window = gtk::Window::builder()
+        .default_width(340)
+        .default_height(440)
+        .child(&sidebar.view)
+        .build();
+    window.present();
+    let settings = window.settings();
+    let animations = settings.is_gtk_enable_animations();
+    settings.set_gtk_enable_animations(true);
+    let clock = window.frame_clock().unwrap();
+    window.add_tick_callback(|_, _| glib::ControlFlow::Continue);
+    let context = glib::MainContext::default();
+    let until = |ready: &dyn Fn() -> bool| {
+        let start = clock.frame_counter();
+        while !ready() {
+            assert!(clock.frame_counter() - start < 120);
+            context.iteration(true);
+        }
+    };
+    let row = sidebar.list.row_at_index(0).unwrap();
+    let next = sidebar.list.row_at_index(1).unwrap();
+    let next_y = || next.compute_bounds(&sidebar.list).unwrap().y();
+    until(&|| next.height() > 0);
+    let title = sidebar.titles.borrow()["project"].clone();
+    let full = row.height();
+    let compact = next.height();
+    let bottom = next_y();
+    assert!(full > compact);
+    for (git, from, to) in [(false, full, compact), (true, compact, full)] {
+        show_git(git, "Project");
+        until(&|| row.height() != from);
+        assert!(
+            (compact + 1..full).contains(&row.height()),
+            "row snapped from {from} to {}",
+            row.height()
+        );
+        assert_eq!(next_y(), bottom + (row.height() - full) as f32);
+        assert_eq!(sidebar.titles.borrow()["project"], title);
+        until(&|| row.height() == to);
+    }
+    // An automatically named workspace also changes name when the shell moves.
+    show_git(false, "other");
+    until(&|| row.height() < full);
+    assert!(row.height() > compact);
+    assert_eq!(title.name_label().text(), "other");
+    let mid = row.measure(gtk::Orientation::Vertical, -1).1;
+    show_git(true, "Project");
+    assert_eq!(row.measure(gtk::Orientation::Vertical, -1).1, mid);
+    until(&|| row.height() == full);
+    settings.set_gtk_enable_animations(false);
+    show_git(false, "Project");
+    assert_eq!(
+        row.measure(gtk::Orientation::Vertical, -1).1,
+        next.measure(gtk::Orientation::Vertical, -1).1
+    );
+    settings.set_gtk_enable_animations(animations);
+    window.destroy();
 }

@@ -30,6 +30,16 @@ struct Row {
     expanded: bool,
 }
 
+impl Row {
+    // Both text lines can change when the active terminal changes directory.
+    fn same_structure(&self, other: &Self) -> bool {
+        self.coordinator == other.coordinator
+            && self.branches == other.branches
+            && self.has_children == other.has_children
+            && self.expanded == other.expanded
+    }
+}
+
 pub struct Sidebar {
     pub(super) sample_tints: std::cell::OnceCell<crate::tint::Tints>,
     desktop: std::cell::OnceCell<std::rc::Weak<Desktop>>,
@@ -565,10 +575,21 @@ impl Sidebar {
             .valign(gtk::Align::Center)
             .build();
         let verb = if item.expanded { "Collapse" } else { "Expand" };
-        button.update_property(&[gtk::accessible::Property::Label(&format!(
-            "{verb} {}",
-            item.name
-        ))]);
+        let label = glib::clone!(
+            #[weak]
+            button,
+            move |name: &str| {
+                button.update_property(&[gtk::accessible::Property::Label(&format!(
+                    "{verb} {name}"
+                ))]);
+            }
+        );
+        label(&item.name);
+        if let Some(title) = self.titles.borrow().get(&item.id) {
+            title
+                .name_label()
+                .connect_label_notify(move |name| label(&name.text()));
+        }
         button.update_state(&[gtk::accessible::State::Expanded(Some(item.expanded))]);
         let id = item.id.clone();
         button.connect_clicked(glib::clone!(
@@ -740,8 +761,20 @@ impl Sidebar {
                     self.list.insert(&row, at);
                     active.insert(index, row.clone());
                 }
-                if old.iter().any(|before| before == item) {
-                    continue;
+                if let Some(before) = old.iter().find(|r| r.id == item.id) {
+                    if before == item {
+                        continue;
+                    }
+                    if before.same_structure(item)
+                        && let Some(title) = self.titles.borrow().get(&item.id)
+                    {
+                        if before.name != item.name {
+                            row.update_property(&[gtk::accessible::Property::Label(&item.name)]);
+                            title.name_label().set_label(&item.name);
+                        }
+                        title.set_branch(item.branch.as_deref());
+                        continue;
+                    }
                 }
                 row.set_widget_name(&item.id);
                 row.set_can_target(true);
@@ -819,10 +852,10 @@ impl Sidebar {
                 );
                 if let Some(desktop) = self.desktop.get().cloned() {
                     let id = item.id.clone();
-                    let name = item.name.clone();
+                    let name = title.name_label().clone();
                     title.on_changes(move || {
                         if let Some(desktop) = desktop.upgrade() {
-                            crate::preview::changes::open(&desktop, &id, &name);
+                            crate::preview::changes::open(&desktop, &id, &name.text());
                         }
                     });
                 }
