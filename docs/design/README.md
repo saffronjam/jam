@@ -6,6 +6,8 @@ The [30 December comparison](desktop-parity-2026-12-30.md) covers 133 pairs, wit
 
 Open the [A/B review](parity/index.html) in a browser to choose which design to keep. View switches examples for the same decision. Click an image for full size. The browser keeps a local draft. **Save answers** downloads a JSON file for handoff, and **Load answers** reopens it.
 
+Use [parity projects](parity/projects/README.md) to pick up saved decisions for your platform and record what you verified.
+
 The [original design review](desktop-parity-review.md) records the decisions for the first 112 pairs.
 
 The original reviewed galleries and toolchain are preserved in Git at `5a54ee60f2790e5679c65bb2e479623bc2647852`. The original Linux reference is the GTK desktop from commit `478377812f2973598017685a64470e4dec844e4e`. The original macOS reference was Jam v0.0.17. The [Linux manifest](linux/manifest.json) and [macOS manifest](macos/manifest.json) record the source revision, screenshot dimensions, appearance, actions, checksums and capture environment.
