@@ -5069,6 +5069,41 @@ extension TerminalSwitchTests {
       }
       store.closePreview()
     }
+    store.preview(
+      PreviewLocation(path: fixtures.appendingPathComponent("preview.webm").path), from: pane)
+    let webM = store.filePreviews[from.1]!
+    try wait("WebM attaches to the pane") {
+      webM.streamView != nil && child(WKWebView.self, in: window.contentView) === webM.streamView
+    }
+    guard let video = webM.streamView else { throw PreviewFailure("Missing WebM player") }
+    func checkVideo(_ label: String, _ script: String) throws {
+      var pending = false
+      var done = false
+      try wait(label, timeout: webNavigationTimeout) {
+        if !pending && !done {
+          pending = true
+          video.evaluateJavaScript(script) { result, _ in
+            done = result as? Bool == true
+            pending = false
+          }
+        }
+        return done
+      }
+    }
+    try checkVideo("WebM decodes the fixture", "video.videoWidth === 128 && video.readyState >= 2")
+    try checkVideo("WebM seeks", "video.muted = true; video.currentTime = 0.6; video.play(); true")
+    try checkVideo("WebM plays past the seek", "video.currentTime > 0.7 && (video.pause(), true)")
+    store.expandedPreview = webM
+    try wait("WebM keeps its player when expanded") {
+      child(WKWebView.self, in: window.attachedSheet?.contentView) === video
+    }
+    try checkVideo("WebM keeps the playhead", "video.currentTime > 0.7")
+    store.expandedPreview = nil
+    try wait("WebM returns to the pane") {
+      window.attachedSheet == nil && child(WKWebView.self, in: window.contentView) === video
+    }
+    store.closePreview()
+    print("WebM decoded, played, sought and retained its position across expansion.")
     print(
       "Markdown rendered a heading, table and Mermaid diagram offline; raw mode survived expansion. MP4 and MOV played and sought over the file preview RPC."
     )

@@ -4,7 +4,7 @@ import WebKit
 /// WebKit supports WebM independently of AVPlayer. Only the single inspected file
 /// is served, including byte ranges for seeks on remote machines.
 struct WebMPreview: NSViewRepresentable {
-  let reader: PreviewReader
+  let model: FilePreview
   let file: PreviewInfo
 
   @MainActor static func available() async -> Bool {
@@ -14,10 +14,25 @@ struct WebMPreview: NSViewRepresentable {
     return answer as? Bool == true
   }
 
-  func makeNSView(context: Context) -> WKWebView {
+  func makeNSView(context: Context) -> NSView {
+    // Reparent the existing player during expansion so we keep the playhead
+    // and avoid a second set of range requests against a remote machine.
+    let host = NSView()
+    let web = model.streamView ?? player()
+    model.streamView = web
+    web.removeFromSuperview()
+    web.frame = host.bounds
+    web.autoresizingMask = [.width, .height]
+    host.addSubview(web)
+    return host
+  }
+
+  func updateNSView(_ view: NSView, context: Context) {}
+
+  private func player() -> WKWebView {
     let configuration = WKWebViewConfiguration()
     configuration.websiteDataStore = .nonPersistent()
-    configuration.setURLSchemeHandler(WebMStream(reader, file), forURLScheme: "jam-video")
+    configuration.setURLSchemeHandler(WebMStream(model.reader, file), forURLScheme: "jam-video")
     let view = WKWebView(frame: .zero, configuration: configuration)
     view.loadHTMLString(
       """
@@ -35,11 +50,6 @@ struct WebMPreview: NSViewRepresentable {
     return view
   }
 
-  func updateNSView(_ view: WKWebView, context: Context) {}
-  static func dismantleNSView(_ view: WKWebView, coordinator: ()) {
-    view.stopLoading()
-    view.loadHTMLString("", baseURL: nil)
-  }
 }
 
 @MainActor private final class WebMStream: NSObject, WKURLSchemeHandler {

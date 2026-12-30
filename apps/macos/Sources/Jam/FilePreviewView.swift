@@ -499,7 +499,7 @@ private struct FilePreviewPage: View {
             }
           case .webm(let file):
             if expanded || store.expandedPreview == nil {
-              WebMPreview(reader: model.reader, file: file).id(file.version)
+              WebMPreview(model: model, file: file).id(file.version)
             } else {
               Color.clear
             }
@@ -528,8 +528,9 @@ private struct FilePreviewPage: View {
       if mode == .formatted { showingChanges = false }
     }
     .onDisappear {
-      if !expanded, store.expandedPreview !== model, case .movie(let movie) = model.content {
-        movie.player.pause()
+      if !expanded, store.expandedPreview !== model {
+        if case .movie(let movie) = model.content { movie.player.pause() }
+        if case .webm = model.content { model.streamView?.pauseAllMediaPlayback() }
       }
     }
     .onAppear {
