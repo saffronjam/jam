@@ -154,6 +154,8 @@ impl Window {
                     paint.reset();
                 }
                 buffer.set_text(&hit.text);
+                state.first_line.set((hit.start == 0).then_some(1));
+                state.marks.queue_draw();
                 state.pages.replace(VecDeque::from([(
                     hit.start,
                     hit.start + hit.text.len() as u64,
@@ -169,7 +171,7 @@ impl Window {
             state.busy.set(false);
             view.scroll_to_iter(&mut a, 0.1, true, 0., 0.4);
             if let Some(paint) = &state.syntax {
-                paint.update(&view);
+                paint.update(&view, &state.marks);
             }
             reply("");
         });

@@ -1,5 +1,7 @@
+mod source;
 use anyhow::Context;
 use jam_client::Terminal as View;
+use jam_core::file_preview::source::layout;
 use jam_core::*;
 use jam_render::Renderer;
 use std::ffi::{CStr, CString, c_char, c_void};

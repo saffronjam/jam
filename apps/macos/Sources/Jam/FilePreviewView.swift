@@ -319,6 +319,15 @@ private struct FilePreviewPage: View {
   @Environment(\.previewFinder) private var activeFinder
   @State private var overlayActualSize = false
   @State private var expandedMode: DocumentMode?
+  @State private var expandedTextSize: Int?
+  private var textSize: Binding<Int> {
+    expanded
+      ? Binding(get: { expandedTextSize ?? model.drawerTextSize }, set: { expandedTextSize = $0 })
+      : $model.drawerTextSize
+  }
+  private var showsTextSize: Bool {
+    rawText && !(expanded && showingChanges && model.gitChange != .new)
+  }
   @State private var showingChanges = false
   @State private var documentError: String?
   private var actualSize: Bool { expanded ? overlayActualSize : model.drawerActualSize }
@@ -388,6 +397,19 @@ private struct FilePreviewPage: View {
             }.accessibilityLabel(expanded && showingChanges ? "Show file" : "Show Git changes")
               .help(expanded && showingChanges ? "Show file" : "Show Git changes")
           }
+          if showsTextSize {
+            Menu {
+              Picker("Text size", selection: textSize) {
+                ForEach(12...20, id: \.self) { size in Text("\(size) px").tag(size) }
+              }.pickerStyle(.inline)
+            } label: {
+              Text("\(textSize.wrappedValue) px").monospacedDigit()
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("Text size").help("Text size")
+          }
           if case .image = model.content {
             Button {
               if expanded { overlayActualSize.toggle() } else { model.drawerActualSize.toggle() }
@@ -426,7 +448,9 @@ private struct FilePreviewPage: View {
         .frame(minHeight: 34)
         .background(expanded ? Color.clear : store.theme.paneHeader)
         .animation(
-          reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument)
+          reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument
+        )
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: showsTextSize)
       Divider()
       ZStack(alignment: .topTrailing) {
         if let error = model.error {
@@ -481,7 +505,7 @@ private struct FilePreviewPage: View {
                   .secondary)
               }
               FileTextCanvas(
-                page: page, model: model, expanded: expanded,
+                page: page, model: model, expanded: expanded, textSize: textSize.wrappedValue,
                 visible: expanded || store.expandedPreview == nil, theme: store.theme)
             }
           case .image(let image):

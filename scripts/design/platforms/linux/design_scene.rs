@@ -130,7 +130,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                 "preview" => {
                     let file = match arg {
                         "markdown" | "raw" => "Guide.md", "html" => "index.html", "pdf" => "report.pdf",
-                        "csv" => "latency.csv",
+                        "csv" => "latency.csv", "yaml" => "deployment.yaml",
                         "image" | "actual-size" => "signal.png",
                         "video" => "sample.mp4", "error" => "missing.swift", "unsupported" => "sample.bin",
                         _ => "settings.swift",

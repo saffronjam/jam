@@ -329,7 +329,7 @@ private enum OfflineReplies {
     let file =
       [
         "markdown": "Guide.md", "raw": "Guide.md", "html": "index.html", "pdf": "report.pdf",
-        "csv": "latency.csv",
+        "csv": "latency.csv", "yaml": "deployment.yaml",
         "image": "signal.png", "actual-size": "signal.png", "video": "sample.mp4",
         "unsupported": "sample.bin", "error": "missing.swift",
       ][mode] ?? "settings.swift"
@@ -368,7 +368,7 @@ private enum OfflineReplies {
     case "unsupported":
       model.content = try reader.load(model.location, file: info)
     case "image", "actual-size", "video", "text", "raw", "markdown", "html", "csv", "pdf", "diff",
-      "expanded":
+      "expanded", "yaml":
       model.content = try reader.load(model.location, file: info)
       model.drawerActualSize = mode == "actual-size"
       model.documentMode = ["markdown", "html", "csv"].contains(mode) ? .formatted : .raw
@@ -380,7 +380,7 @@ private enum OfflineReplies {
       model.openShowingChanges = true
     }
     s.filePreviews["main"] = model
-    if mode == "expanded" || mode == "diff" { s.expandedPreview = model }
+    if mode == "expanded" || mode == "yaml" || mode == "diff" { s.expandedPreview = model }
   }
 
   static func upgrade(_ mode: String, _ s: Store) throws {

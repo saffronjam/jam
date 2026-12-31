@@ -221,6 +221,8 @@ final class FilePreview: ObservableObject, Identifiable {
   @Published var content: PreviewContent?
   @Published var error: String?
   @Published var busy = false
+  @Published var drawerTextSize = 15
+  var drawerFirstLine: Int?
   var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?
   var streamView: WKWebView?
@@ -280,6 +282,7 @@ final class FilePreview: ObservableObject, Identifiable {
             self.gitChange = nil
             self.gitProbe = nil
             self.drawerPages = []
+            self.drawerFirstLine = nil
             self.drawerScroll = nil
             self.streamView = nil
             self.content = content

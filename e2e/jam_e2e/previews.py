@@ -254,10 +254,23 @@ def check_markdown_modes(ui):
     ui.click("Raw", "preview_mode")
     ui.expect("| Fruit | Pear |")
     ui.expect("North --> South")
+    if ui.platform == "linux":
+        ui.click("Text size")
+        ui.click("18 px")
+        ui.expect("18 px")
+        ui.click("Expand preview", "button")
+        ui.expect_single_sheet("18 px")
+        ui.click("Text size")
+        ui.click("14 px")
+        ui.expect_single_sheet("14 px")
+        ui.click("Close preview", "button")
+        ui.expect("18 px")
+        ui.click("Raw", "preview_mode")
     find_preview(ui, "absent-87943", "No match")
     if supported:
         ui.click("Formatted", "preview_mode")
         ui.expect("Fixture heading")
+        wait(lambda: not ui.has("Text size"), "hide source text size in formatted mode")
         wait(lambda: not ui.has("| Fruit | Pear |"), "formatted table replaces its source")
 
     # A clipped button can still report visible in both native trees.

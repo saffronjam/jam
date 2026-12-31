@@ -5,21 +5,30 @@ struct FileTextCanvas: NSViewRepresentable {
   let page: PreviewPage
   let model: FilePreview
   let expanded: Bool
+  let textSize: Int
   let visible: Bool
   let theme: JamTheme
 
   func makeCoordinator() -> Coordinator { Coordinator() }
   @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> NSScrollView {
-    let scroll = NSTextView.scrollableTextView()
-    let text = scroll.documentView as! NSTextView
+    let scroll = NSScrollView()
+    let text = SourceTextView(frame: scroll.contentView.bounds)
+    text.isVerticallyResizable = true
+    text.isHorizontallyResizable = false
+    text.maxSize = NSSize(width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+    text.autoresizingMask = .width
+    text.textContainer?.containerSize = NSSize(
+      width: scroll.contentSize.width, height: .greatestFiniteMagnitude)
+    text.textContainer?.widthTracksTextView = true
+    text.textContainer?.lineFragmentPadding = 0
+    scroll.documentView = text
     text.setAccessibilityLabel("File source")
     text.isEditable = false
     text.isSelectable = true
     text.isRichText = false
-    text.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
     text.textColor = theme.foreground
-    text.textContainerInset = NSSize(width: 6, height: 8)
+    text.textContainerInset = NSSize(width: 12, height: 12)
     text.drawsBackground = false
     scroll.drawsBackground = false
     scroll.hasVerticalScroller = true
@@ -50,7 +59,7 @@ struct FileTextCanvas: NSViewRepresentable {
     private var theme = JamTheme.midnight
     private var language: String?
     private let syntax = PreviewSyntax()
-    private var text: NSTextView? { scroll?.documentView as? NSTextView }
+    private var text: SourceTextView? { scroll?.documentView as? SourceTextView }
 
     var window: NSWindow? { scroll?.window }
     private var hit: Range<Int>?
@@ -86,7 +95,11 @@ struct FileTextCanvas: NSViewRepresentable {
         syntax.reset(text)
         pages = [page]
         text.string = page.text
-        if drawer { model.drawerPages = pages }
+        text.indexLines(from: page.bytes.lowerBound == 0 ? 1 : nil)
+        if drawer {
+          model.drawerPages = pages
+          model.drawerFirstLine = text.firstLine
+        }
       }
       let first = pages[0].bytes.lowerBound
       let contents = text.string.utf8
@@ -118,7 +131,18 @@ struct FileTextCanvas: NSViewRepresentable {
       self.visible = canvas.visible
       if theme != canvas.theme { text?.textColor = canvas.theme.foreground }
       self.theme = canvas.theme
-      guard initialID != canvas.page.id, let text else {
+      guard let text else { return }
+      let wide = canvas.expanded || (canvas.model.info?.size ?? 0) >= 100_000
+      guard initialID != canvas.page.id else {
+        if text.font?.pointSize != CGFloat(canvas.textSize) {
+          let top = visibleRange()?.location
+          text.setSize(canvas.textSize, wide: wide)
+          if let top, let layout = text.layoutManager, top < text.string.utf16.count {
+            let glyph = layout.glyphIndexForCharacter(at: top)
+            let y = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+            move(to: CGPoint(x: 0, y: y))
+          }
+        }
         schedule()
         return
       }
@@ -131,6 +155,15 @@ struct FileTextCanvas: NSViewRepresentable {
       let saved = canvas.model.drawerScroll
       pages = canvas.model.drawerPages.isEmpty ? [canvas.page] : canvas.model.drawerPages
       text.string = pages.map(\.text).joined()
+      text.setSize(canvas.textSize, wide: wide)
+      var firstLine = canvas.model.drawerFirstLine
+      if canvas.model.drawerPages.isEmpty, let target = canvas.model.location.line,
+        canvas.page.anchor < text.string.utf16.count
+      {
+        let prior = text.string.utf16.prefix(canvas.page.anchor).filter { $0 == 10 }.count
+        if target > prior { firstLine = target - prior }
+      }
+      text.indexLines(from: pages.first?.bytes.lowerBound == 0 ? 1 : firstLine)
       if observer == nil {
         scroll.contentView.postsBoundsChangedNotifications = true
         observer = NotificationCenter.default.addObserver(
@@ -251,8 +284,14 @@ struct FileTextCanvas: NSViewRepresentable {
       let selection = text.selectedRange()
       let attributes = storage.attributes(at: 0, effectiveRange: nil)
       let addition = NSAttributedString(string: next.text, attributes: attributes)
+      var firstLine = text.firstLine
       var shift = before ? addition.length : 0
-      if before { pages.insert(next, at: 0) } else { pages.append(next) }
+      if before {
+        firstLine = firstLine.map { $0 - next.text.utf8.filter { $0 == 10 }.count }
+        pages.insert(next, at: 0)
+      } else {
+        pages.append(next)
+      }
       syntax.reset(text)
       storage.beginEditing()
       if before { storage.insert(addition, at: 0) } else { storage.append(addition) }
@@ -262,9 +301,13 @@ struct FileTextCanvas: NSViewRepresentable {
         let length = removed.text.utf16.count
         storage.deleteCharacters(
           in: NSRange(location: before ? storage.length - length : 0, length: length))
-        if !before { shift -= length }
+        if !before {
+          shift -= length
+          firstLine = firstLine.map { $0 + removed.text.utf8.filter { $0 == 10 }.count }
+        }
       }
       storage.endEditing()
+      text.indexLines(from: pages.first?.bytes.lowerBound == 0 ? 1 : firstLine)
       func clamp(_ index: Int) -> Int { min(storage.length, max(0, index + shift)) }
       let start = clamp(selection.location)
       text.setSelectedRange(NSRange(location: start, length: clamp(NSMaxRange(selection)) - start))
@@ -274,6 +317,7 @@ struct FileTextCanvas: NSViewRepresentable {
       )
       if drawer {
         model?.drawerPages = pages
+        model?.drawerFirstLine = text.firstLine
         model?.drawerScroll = scroll.contentView.bounds.origin
       }
       schedule()

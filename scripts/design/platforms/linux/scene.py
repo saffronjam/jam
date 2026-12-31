@@ -33,7 +33,7 @@ def prepare_project(case):
     config.write_text(f'appearance = "{case["scheme"]}"\nautomatic_check_updates = false\n')
     (config.parent / "desktop-theme").write_text(case["theme"])
     run("git", "init", "-q", "-b", "main", cwd=PROJECT)
-    for name in ("Guide.md", "index.html", "report.pdf", "latency.csv", "signal.png", "sample.mp4", "settings.swift"):
+    for name in ("Guide.md", "index.html", "report.pdf", "latency.csv", "signal.png", "sample.mp4", "settings.swift", "deployment.yaml"):
         shutil.copyfile(FIXTURES / name, PROJECT / name)
     (PROJECT / "sample.bin").write_bytes(b"\x00\x01\x02\x03")
     if case["id"] in ("previews.diff", "workspaces.changes"):

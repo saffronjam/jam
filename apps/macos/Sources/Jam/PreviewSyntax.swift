@@ -1,4 +1,5 @@
 import AppKit
+import CJam
 import JavaScriptCore
 
 /// Tokenize a bounded excerpt off the UI thread. Prism and NSTextStorage both index UTF-16.
@@ -20,9 +21,27 @@ private actor PreviewTokenizer {
     return context.objectForKeyedSubscript("previewSyntaxRanges")
   }()
 
-  func ranges(_ source: String, language: String) -> [Int] {
-    guard !Task.isCancelled else { return [] }
-    return tokenize?.call(withArguments: [source, language])?.toArray() as? [Int] ?? []
+  struct Paint: Sendable {
+    var spans: [Int] = []
+    var guides: [Int: UInt64] = [:]
+  }
+
+  func ranges(_ source: String, language: String) -> Paint {
+    guard !Task.isCancelled else { return Paint() }
+    var paint = Paint()
+    paint.spans = tokenize?.call(withArguments: [source, language])?.toArray() as? [Int] ?? []
+    // Rust visits this bounded excerpt synchronously on the tokenizer queue.
+    withUnsafeMutablePointer(to: &paint) { pointer in
+      jam_source_layout(language, source, pointer) { context, offset, mask, length in
+        let output = context!.assumingMemoryBound(to: Paint.self)
+        if length > 0 {
+          output.pointee.spans.append(contentsOf: [Int(offset), Int(length), 6])
+        } else {
+          output.pointee.guides[Int(offset)] = mask
+        }
+      }
+    }
+    return paint
   }
 }
 
@@ -59,6 +78,7 @@ final class PreviewSyntax {
 
   func reset(_ text: NSTextView) {
     job?.cancel()
+    (text as? SourceTextView)?.guides = [:]
     covered = NSRange()
     applied = NSRange()
     text.layoutManager?.removeTemporaryAttribute(
@@ -84,9 +104,12 @@ final class PreviewSyntax {
     let context = padded(paint, by: 16384)
     let source = string.substring(with: context)
     job = Task { [weak self, weak text] in
-      let spans = await PreviewTokenizer.shared.ranges(source, language: language)
+      let result = await PreviewTokenizer.shared.ranges(source, language: language)
       guard !Task.isCancelled, let self, let layout = text?.layoutManager else { return }
       layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: self.applied)
+      (text as? SourceTextView)?.guides = Dictionary(
+        uniqueKeysWithValues: result.guides.map { (context.location + $0.key, $0.value) })
+      let spans = result.spans
       let colors = theme.syntaxColors
       for i in stride(from: 0, to: spans.count, by: 3) {
         let span = NSRange(location: context.location + spans[i], length: spans[i + 1])

@@ -57,6 +57,8 @@ With a text preview open, press **Ctrl+F** on Linux or **Cmd+F** on macOS to sea
 
 Scroll through long text files in either direction. Jam fetches more text as you approach it and highlights common source and config files, including Python, Rust, TypeScript, JavaScript, JSON, TOML, and YAML.
 
+In source previews, use the **15 px** menu to adjust text size from 12 to 20 px. The drawer and expanded view have separate settings. Follow the vertical guides to see which lines belong together. Line numbers stay out of copied text. If Jam opens partway through a large file without a known line number, it leaves the numbers blank.
+
 Markdown opens formatted with tables and Mermaid diagrams. HTML files (`.html` and `.htm`) open as static pages with inline styles. Jam skips page scripts and external resources. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
 
 On Linux, use the percentage menu to zoom a formatted HTML page from 25% to 300%. With the page focused, use **Ctrl++** and **Ctrl+−** to zoom or **Ctrl+0** to reset. The drawer and expanded preview keep separate zoom levels.

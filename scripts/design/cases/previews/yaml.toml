@@ -1,0 +1,5 @@
+title = "Nested YAML"
+actions = ["layout single", "preview yaml"]
+sheet = true
+theme = "night-owl"
+note = "Follow the guides from limits to containers. Parent keys have a distinct color. Text size belongs to this preview."

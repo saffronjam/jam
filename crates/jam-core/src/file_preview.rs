@@ -9,6 +9,7 @@ use std::{
 };
 
 pub(crate) mod git;
+pub mod source;
 pub use git::Change;
 
 const MAX_CHUNK: usize = 512 * 1024;
