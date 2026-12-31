@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sunset Ridge</title>
+<style>
+  body { margin: 0; background: #101525; color: #fff5e3; font-family: system-ui, sans-serif }
+  h1 { position: absolute; top: 13vh; width: 100%; margin: 0; text-align: center;
+       font: 9vw/1.1 Georgia, serif; letter-spacing: -.035em }
+  svg { display: block }
+  .landscape { width: 100%; height: 66vh }
+  .profile { width: 86%; height: 28vh; margin: 1vh auto 0; font-size: 14px; fill: #b6bfd1 }
+</style>
+</head>
+<body>
+  <h1>Sunset Ridge</h1>
+  <svg class="landscape" viewBox="0 -172 440 520" preserveAspectRatio="xMidYMax slice" role="img"
+       aria-label="Sun setting over a mountain lake">
+    <defs>
+      <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="-172" x2="0" y2="240">
+        <stop stop-color="#161d3b"/><stop offset=".44" stop-color="#504681"/>
+        <stop offset=".78" stop-color="#dd8193"/><stop offset="1" stop-color="#ffce88"/>
+      </linearGradient>
+      <radialGradient id="sunset">
+        <stop stop-color="#ffd48d"/><stop offset="1" stop-color="#ffa571" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="ridge" x2=".95" y2=".35">
+        <stop stop-color="#3c3279"/><stop offset="1" stop-color="#af62a1"/>
+      </linearGradient>
+      <linearGradient id="lake" x2=".1" y2="1">
+        <stop stop-color="#ffb288"/><stop offset=".42" stop-color="#9d71ae"/><stop offset="1" stop-color="#443981"/>
+      </linearGradient>
+      <linearGradient id="shade" x2="0" y2="1">
+        <stop stop-color="#101525" stop-opacity="0"/><stop offset=".9" stop-color="#101525"/>
+      </linearGradient>
+      <path id="pine" d="M0 0l-4 16 2-1-5 12 4-2-7 14 5-2-8 15 11-2v8h4v-8l11 2-8-15 5 2-7-14 4 2-5-12 2 1z"/>
+      <g id="grove">
+        <use href="#pine" transform="translate(0 13) scale(.8)"/>
+        <use href="#pine" transform="translate(11 -10) scale(1.3)"/>
+        <use href="#pine" transform="translate(24 9) scale(.9)"/>
+        <use href="#pine" transform="translate(36 -21) scale(1.6)"/>
+        <use href="#pine" transform="translate(46 5) scale(1.1)"/>
+        <use href="#pine" transform="translate(58 17) scale(.8)"/>
+      </g>
+    </defs>
+    <path fill="url(#sky)" d="M0 -172h440V250H0z"/>
+    <circle cx="281" cy="168" r="152" fill="url(#sunset)"/>
+    <circle cx="281" cy="168" r="44" fill="#fff3bd"/>
+    <g fill="#ffd7b1" opacity=".58">
+      <path d="M0 136l61-5 16 2 60 3H0zM128 155l54-4 16 2 47 2zM304 144l58-4 20-7 58-2v14z"/>
+      <path d="M206 179l43-4 36 4zM351 110l41-4 16-6 32-1v5z"/>
+    </g>
+    <path fill="#d87991" d="M0 208l133-39 52 24 31-10 15 2 25 14 21-4 25-11 19 2 32-28 16-4 24-19 47 46v98H0z"/>
+    <path fill="url(#ridge)" d="M0 160l26 11 22-18 17 5 22-24 13-4 23-26 10 5 9 15 7-1 26 36 18 2 12 12 4-2 19 22 17 6 19 18 33 11 143-24v85H0z"/>
+    <path fill="#ffb393" d="M123 104l10 5 9 15 7-1 26 36 18 2 12 12-21-5-7 5-17-19-9-4-7-16-2 17-11-28-13-2-18 9z"/>
+    <path fill="#dc839a" d="M107 129l-23 32 7-19-26 16 22-24 13-4 18-9zM147 147l7 16 19 13 12 21-28-25z"/>
+    <path fill="#805299" d="M440 123l-26 18-10-2-23 26-15-1-24 20-14 1-28 19-16 4-42 26 198 30z"/>
+    <path fill="#fc9e8d" d="M440 123l-26 18-10-2-23 26-15-1-24 20 24-9 12 1 36-25z"/>
+    <path fill="#62438b" d="M0 155l51 26 34-1 25 14 41 6 40 21 51 9 38 16H0z"/>
+    <path fill="#49387e" d="M440 167l-28 12-16 17-28 5-23 15-74 17-60 12h229z"/>
+    <path fill="url(#lake)" d="M0 239h440v126H0z"/>
+    <path fill="#ffd79b" opacity=".8" d="M260 240h52l-40 3 27 1-59 2 44-3zM245 250h58l-22 2zM264 256h48l-31 2zM236 265h58l-45 2z"/>
+    <g fill="#332965">
+      <path d="M0 171l71 44 24 2 56 24 58 8H0zM440 185l-50 37-30 7-46 17h126z"/>
+      <use href="#grove" transform="translate(58 198) scale(.45)"/><use href="#grove" transform="translate(84 212) scale(.3)"/>
+      <use href="#grove" transform="translate(381 199) scale(.55)"/>
+    </g>
+    <g fill="#201e48">
+      <path d="M0 210q110 37 146 59l87 11H0zM440 213l-65 33-84 28 149 13z"/>
+      <use href="#grove" transform="translate(0 166) scale(1.45)"/><use href="#grove" transform="translate(67 224) scale(.7)"/>
+      <use href="#grove" transform="translate(104 246) scale(.35)"/><use href="#grove" transform="translate(352 224) scale(.6)"/>
+      <use href="#grove" transform="translate(401 170) scale(1.2)"/>
+    </g>
+    <g fill="#101525">
+      <path d="M0 245l65 25 49 9 75 29 121-15 130-47v155H0z"/>
+      <use href="#grove" transform="translate(-32 194) scale(1.7)"/><use href="#grove" transform="translate(44 248) scale(.85)"/>
+      <use href="#grove" transform="translate(326 246) scale(.9)"/><use href="#grove" transform="translate(368 190) scale(1.8)"/>
+    </g>
+    <path fill="url(#shade)" d="M0 247h440v91H0z"/>
+  </svg>
+  <svg class="profile" viewBox="0 -38 380 210" role="img"
+       aria-label="Elevation profile for the 12.4 km trail. Summit at 1,842 m after 7.6 km.">
+    <path stroke="#ffffff30" d="M0 133H380"/>
+    <path fill="#fcb68b0d" stroke="#ffbb91" stroke-width="2.5" stroke-linejoin="round"
+          d="M0 133L16 123 26 126 36 114 44 115 56 98 68 90 76 91 89 73 97 70 107 65
+             119 74 132 72 141 80 157 66 166 57 179 56 191 42 204 45 212 32 221 30 233 14
+             245 29 259 36 270 57 280 60 286 73 298 77 310 96 320 99 329 94 339 104
+             350 108 365 124 380 133"/>
+    <path d="M233 14V133" stroke="#ffd0af80" stroke-dasharray="3 4"/>
+    <circle cx="233" cy="14" r="5" fill="#ffbb91" stroke="#101525" stroke-width="2"/>
+    <text x="233" y="-4" text-anchor="middle" fill="#fff5e3">1,842 m</text>
+    <text y="160">0 km</text>
+    <text x="380" y="160" text-anchor="end">12.4 km</text>
+  </svg>
+</body>
+</html>

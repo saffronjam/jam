@@ -1273,6 +1273,19 @@ final class Store: ObservableObject {
     panes["preview-coordinator"] = Pane(
       id: "preview-coordinator", title: "Claude", cwd: "~/Projects/jam", status: "idle",
       exited: false, agentProvider: "claude", agentRole: "coordinator")
+    configureDemoRemote()
+    agentUsage[""] = [
+      AgentUsageReport(
+        provider: "claude", profileKey: "demo", accountKey: "demo", accountLabel: "Demo account",
+        activeSessions: 1,
+        windows: [
+          AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
+          AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),
+        ], extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil)
+    ]
+  }
+
+  func configureDemoRemote() {
     let demoRemote = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
     remotes = [
       RemoteMachine(
@@ -1285,15 +1298,6 @@ final class Store: ObservableObject {
     workspaces.append(
       Workspace(
         id: demoRemote + "|docs", name: "documentation", path: "~/Projects/docs", tabs: []))
-    agentUsage[""] = [
-      AgentUsageReport(
-        provider: "claude", profileKey: "demo", accountKey: "demo", accountLabel: "Demo account",
-        activeSessions: 1,
-        windows: [
-          AgentUsageWindow(key: "five_hour", label: "5h", percent: 31, resetsAt: nil),
-          AgentUsageWindow(key: "weekly", label: "7d", percent: 18, resetsAt: nil),
-        ], extra: nil, checking: false, checkedAt: nil, lastSuccessAt: nil, error: nil)
-    ]
   }
 }
 @main struct JamApp: App {

@@ -1,6 +1,7 @@
 import AppKit
 import ScreenCaptureKit
 import SwiftUI
+import WebKit
 
 /// Documentation-only capture of the real, isolated preview window.
 enum PreviewCapture {
@@ -18,15 +19,20 @@ enum PreviewCapture {
     }
     let destination = URL(fileURLWithPath: args[index + 1])
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+      let store = Store()
+      let preview = store.filePreviews[store.tab]
+      // The README fits more of the workspace at the same native 2× resolution.
+      // Keep the existing design gallery and live demo at their reference size.
+      let size =
+        preview == nil ? CGSize(width: 1200, height: 760) : CGSize(width: 1480, height: 860)
       let window = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 1200, height: 760),
+        contentRect: NSRect(origin: .zero, size: size),
         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
         backing: .buffered, defer: false)
       window.titleVisibility = .hidden
       window.titlebarAppearsTransparent = true
       window.toolbarStyle = .unifiedCompact
       window.appearance = NSAppearance(named: .darkAqua)
-      let store = Store()
       for other in NSApp.windows { other.orderOut(nil) }
       window.contentView = NSHostingView(
         rootView: ContentView().environmentObject(store).jamTheme(store.theme)
@@ -42,6 +48,13 @@ enum PreviewCapture {
               throw NSError(domain: store.error, code: 1)
             }
             let deadline = Date().addingTimeInterval(12)
+            if let preview {
+              guard window.frame.size == size, window.backingScaleFactor == 2 else {
+                throw PreviewFailure(
+                  "README capture needs a 2× display with 1480 × 860 usable points.")
+              }
+              try await waitForDocument(preview, in: window, until: deadline)
+            }
             while !store.visiblePaneIDs.allSatisfy({ id in
               id.hasPrefix("preview")
                 || store.terminalViews.existing(id)?.meta["ready"] as? Bool == true
@@ -76,8 +89,8 @@ enum PreviewCapture {
               })
             else { throw NSError(domain: "Documentation window is not captureable", code: 1) }
             let config = SCStreamConfiguration()
-            config.width = 2400
-            config.height = 1520
+            config.width = Int(size.width) * 2
+            config.height = Int(size.height) * 2
             config.showsCursor = false
             config.ignoreShadowsSingleWindow = true
             let image = try await SCScreenshotManager.captureImage(
@@ -103,6 +116,29 @@ enum PreviewCapture {
         }
       }
     }
+  }
+
+  @MainActor private static func waitForDocument(
+    _ preview: FilePreview, in window: NSWindow, until deadline: Date
+  ) async throws {
+    func webView(in view: NSView) -> WKWebView? {
+      if let web = view as? WKWebView { return web }
+      for child in view.subviews {
+        if let web = webView(in: child) { return web }
+      }
+      return nil
+    }
+    // The file transfer completes before WebKit installs the formatted document.
+    while Date() < deadline {
+      if let error = preview.error { throw PreviewFailure(error) }
+      if let root = window.contentView, let web = webView(in: root), !web.isLoading,
+        (try? await web.evaluateJavaScript("!!document.querySelector('h1')")) as? Bool == true
+      {
+        return
+      }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    throw PreviewFailure("The README preview did not finish rendering.")
   }
 }
 
@@ -159,6 +195,10 @@ extension PreviewCapture {
           Workspace(id: "notes", name: "Playground", path: "~/Projects/playground", tabs: []))
         store.configureDemoSidebar(for: workspace)
         return true
+      }
+      if let file = value["readme_preview"] as? String {
+        store.configureDemoRemote()
+        store.preview(PreviewLocation(path: file), from: store.focus)
       }
       // Public demo labels and sample quota values; never discover real accounts.
       store.agentUsage[""] = [

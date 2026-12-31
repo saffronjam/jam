@@ -2,7 +2,7 @@
 <h1 align="center">Jam</h1>
 <p align="center">A native macOS and Linux terminal for working with AI agents across projects and machines.</p>
 
-![Jam with split terminals, a coordinator, and a worktree](docs/images/hero.png)
+![Claude and Codex working in split Jam terminals alongside test results, a docked HTML preview, Git worktrees, and a remote server](docs/images/hero.png)
 
 ## Install
 
