@@ -170,10 +170,10 @@ done
         from .previews import set_playback
 
         set_playback(ui, *args)
-    elif op == "preview_pixels":
+    elif op in {"preview_pixels", "movie_frame"}:
         from .previews import preview_pixels
 
-        preview_pixels(jam, *args)
+        preview_pixels(jam, *args, movie=op == "movie_frame")
     elif op in {"remember_remote_tabs", "same_remote_tabs"}:
         from .remote import peer_call
 
@@ -328,6 +328,14 @@ done
         ui.expect(f"This machine requires {product}{args[0]}")
     elif op == "visible":
         ui.expect(*args)
+    elif op == "server_details":
+        state, machine, *deadline = args
+        title = f"{machine} server" if ui.platform == "macos" else f"Server — {machine}"
+        if state == "visible":
+            ui.expect_single_sheet(title)
+        else:
+            assert state == "absent"
+            execute(jam, ("absent_label", title, *deadline), memory)
     elif op == "server_unresponsive":
         def unresponsive():
             texts = ui.texts()
@@ -402,12 +410,13 @@ done
             # Escape can dismiss the popover and return focus to the shell.
             wait(lambda: ui.session.target_ready(target, target.rect),
                  f"visible popover control {args[0]!r}")
-    elif op == "absent":
+    elif op in {"absent", "absent_label"}:
         text, *deadline = args
-        wait(lambda: not ui.has(text), f"absence of {text}", *deadline)
+        visible = ui.has_exact_label if op == "absent_label" else ui.has
+        wait(lambda: not visible(text), f"absence of {text}", *deadline)
         until = time.monotonic() + 2
         while time.monotonic() < until:
-            assert not ui.has(text), f"Unexpected visible {text}"
+            assert not visible(text), f"Unexpected visible {text}"
             time.sleep(0.1)
     elif op == "disabled":
         ui.element(*args, enabled=False)

@@ -10,6 +10,22 @@ from jam_e2e.driver import Desktop
 from jam_e2e.steps import execute
 
 
+def test_sidebar_restoration_waits_for_the_workspace_control_after_toggle_changes():
+    ui = Desktop("macos", None, None, None)
+    ui.hidden_sidebar = True
+    ui.click = Mock()
+    ui.session = Mock(page_source="""
+        <AXWindow><AXButton label="Hide Sidebar" width="44" height="40"/>
+        <AXStaticText value="MACHINES" width="60" height="14"/></AXWindow>""")
+    button = Mock(rect={"x": 224, "y": 84, "width": 28, "height": 28})
+    ui._find_element = Mock(side_effect=[None, button, button])
+    ui.session.target_ready.side_effect = [False, True]
+    ui.restore_sidebar()
+    ui.click.assert_called_once_with("Show Sidebar", "button")
+    assert ui.session.target_ready.call_count == 2
+    assert not ui.hidden_sidebar
+
+
 def test_enabled_step_uses_its_deadline_for_appearance_and_readiness(monkeypatch):
     elapsed = 0
 

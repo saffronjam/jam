@@ -256,7 +256,6 @@ def capture(item, jam, phase="call"):
     if jam.profile.config.exists():
         shutil.copyfile(jam.profile.config, folder / "config.toml")
     for name in ("probe.json", "probe.events", "probe.ready", "geometry.json", "geometry.ready",
-                 "native-input-source.log",
                  "runner-network-consent.xml", "runner-network-consent.png"):
         source = jam.profile.repo / name
         if source.is_file():
@@ -281,6 +280,7 @@ def capture(item, jam, phase="call"):
         errors.append(f"pane captures: {error}")
     for source in (
         jam.profile.root / "app.log",
+        jam.profile.root / "native-input-source.log",
         *jam.profile.root.glob("fixture-*.log"),
         *jam.profile.root.glob("*.events"),
         jam.profile.home / "provider-events.jsonl",

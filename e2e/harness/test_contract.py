@@ -32,6 +32,7 @@ def test_unique_cases_have_assertions():
                 "visible",
                 "visual_text",
                 "preview_pixels",
+                "movie_frame",
                 "pdf_preview",
                 "table_preview",
                 "preview_integrations",

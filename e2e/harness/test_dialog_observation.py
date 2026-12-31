@@ -10,6 +10,7 @@ from PIL import Image
 
 from jam_e2e import dialogs
 from jam_e2e.driver import Desktop
+from jam_e2e.steps import execute
 
 
 def observe_two_frames(check, description):
@@ -28,6 +29,22 @@ def test_sheet_count_uses_dialog_ownership(tmp_path):
     ui.tree = lambda: '<frame>' + upgrade + upgrade + '</frame>'
     with pytest.raises(AssertionError, match="Duplicate sheet"):
         ui.expect_single_sheet("Upgrade finished")
+
+
+@pytest.mark.parametrize("platform, sheet", [
+    ("macos", '<AXSheet><AXStaticText value="Local server" width="79" height="16"/></AXSheet>'),
+    ("linux", '<dialog><label name="Server — Local" states="showing"/></dialog>'),
+])
+def test_server_details_requires_the_platform_heading(platform, sheet, monkeypatch):
+    ui = Desktop(platform, None, None, None)
+    ui.session = Mock(page_source=sheet)
+    jam = SimpleNamespace(ui=ui, profile=None)
+    monkeypatch.setattr("jam_e2e.driver.wait", observe_two_frames)
+    execute(jam, ("server_details", "visible", "Local"), {})
+    ui.session.page_source = sheet.replace("Local server", "Local server is not responding.").replace(
+        "Server — Local", "Local server is not responding.")
+    with pytest.raises(AssertionError, match="one native sheet"):
+        execute(jam, ("server_details", "visible", "Local"), {})
 
 
 def test_native_dialog_title_follows_the_owned_window_as_it_expands(tmp_path, monkeypatch):

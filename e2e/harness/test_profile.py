@@ -14,6 +14,16 @@ import pytest
 from jam_e2e.profile import Profile
 
 
+def test_native_input_log_does_not_change_workspace_counts(tmp_path):
+    from jam_e2e.driver import Desktop
+
+    profile = Profile(tmp_path, Path("/bin/true"), Path("/bin/true"))
+    ui = Desktop("macos", None, None, profile)
+    ui.native_input_command(["/bin/echo", "layout"])
+    assert profile.git("status", "--porcelain") == ""
+    assert json.loads((profile.root / "native-input-source.log").read_text())["stdout"] == "layout\n"
+
+
 def test_fixture_never_reuses_personal_profile(tmp_path, monkeypatch):
     identity = {"CODEX_THREAD_ID", "CODEX_SESSION_ID", "JAM_PANE_ID", "JAM_PANE_GENERATION",
                 "JAM_AGENT_ID", "JAM_AGENT_RUN_ID", "JAM_SKILL_PATH", "CLAUDECODE"}

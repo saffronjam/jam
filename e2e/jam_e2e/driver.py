@@ -262,7 +262,7 @@ class Desktop:
 
     def native_input_command(self, command):
         result = subprocess.run(command, capture_output=True, text=True, timeout=30)
-        with (self.profile.repo / "native-input-source.log").open("a") as log:
+        with (self.profile.root / "native-input-source.log").open("a") as log:
             log.write(json.dumps({"command": command, "returncode": result.returncode,
                                   "stdout": result.stdout, "stderr": result.stderr}) + "\n")
         try:
@@ -301,6 +301,14 @@ class Desktop:
         if self.hidden_sidebar:
             self.click("Show Sidebar", "button")
             self.expect("Hide Sidebar")
+            # The toggle changes its name before the split view finishes
+            # opening. Terminating here can leave the next app collapsed.
+            def sidebar_ready():
+                button = self._find_element("New Workspace", "button", None)
+                return (button is not None and self.has_exact_label("MACHINES")
+                        and self.session.target_ready(button, button.rect))
+
+            wait(sidebar_ready, "restored workspace sidebar accepts clicks")
             self.hidden_sidebar = False
 
     def restore_display_scale(self):

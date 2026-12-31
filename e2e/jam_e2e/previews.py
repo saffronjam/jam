@@ -109,7 +109,7 @@ def open_file(jam, recipe, remote=False):
         actions.perform()
 
 
-def preview_pixels(jam, color, reveal_controls=False, click=False):
+def preview_pixels(jam, color, reveal_controls=False, click=False, *, movie=False):
     red, green = {"magenta": (255, 0), "cyan": (0, 255)}[color]
     ui = jam.ui
 
@@ -129,6 +129,15 @@ def preview_pixels(jam, color, reveal_controls=False, click=False):
         mask = ImageChops.darker(r.point(lambda v: 255 if abs(v - red) < 75 else 0),
                                 g.point(lambda v: 255 if abs(v - green) < 75 else 0))
         mask = ImageChops.darker(mask, b.point(lambda v: 255 if v > 205 else 0))
+        if movie and ui.platform == "macos":
+            # The inline AVKit player also presents these decoded sRGB
+            # colors at 60% brightness. Allow only a small rounding margin.
+            rgb = {"magenta": (249, 52, 255), "cyan": (70, 253, 255)}[color]
+            reference = Image.new("RGB", small.size, tuple(round(v * .6) for v in rgb))
+            dr, dg, db = ImageChops.difference(small, reference).split()
+            delta = ImageChops.lighter(ImageChops.lighter(dr, dg), db)
+            dimmed = delta.point(lambda v: 255 if v < 6 else 0)
+            mask = ImageChops.lighter(mask, dimmed)
         # A solid movie or image occupies a region larger than a dock icon.
         mask = mask.filter(ImageFilter.MinFilter(13))
         if mask.histogram()[255] < 100:
