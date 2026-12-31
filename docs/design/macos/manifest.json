@@ -1385,6 +1385,8 @@
       }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "server inspect"
@@ -1407,9 +1409,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1493,6 +1493,8 @@
       }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "inspect-machine"
@@ -1515,9 +1517,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1933,7 +1933,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1989,7 +1990,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2215,7 +2217,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2243,7 +2246,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2438,6 +2442,8 @@
       }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "settings Keyboard"
@@ -2460,9 +2466,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2737,6 +2741,8 @@
       }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "usage claude"
@@ -2759,11 +2765,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "usage codex"
@@ -2786,11 +2792,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "usage keychain"
@@ -2813,11 +2819,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "usage claude",
@@ -2841,11 +2847,11 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "usage stale"
@@ -2868,9 +2874,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -3037,6 +3041,8 @@
       }
     },
     {
+      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
+      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
       "source": "fixture",
       "actions": [
         "pane-drag"
@@ -3059,9 +3065,7 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      },
-      "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
-      "driver_revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0"
+      }
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -3659,6 +3663,7 @@
     }
   ],
   "pending": {
+    "previews.yaml": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview.",
     "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
   }
 }
