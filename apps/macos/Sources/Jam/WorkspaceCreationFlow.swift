@@ -263,7 +263,10 @@ struct WorkspaceCreationView: View {
           Button("Retry") { store.retryCreation(creation) }
             .disabled(!store.canRetryCreation(creation))
         }
-      }.frame(maxWidth: 320)
+      }
+      // The detail column always has at least 360 points. Give the warning its
+      // wrapping width even when the split view measures its minimum size.
+      .frame(width: 320)
     } else {
       ProgressView(
         creation.action.opensExisting ? "Opening \(creation.name)…" : "Creating \(creation.name)…")

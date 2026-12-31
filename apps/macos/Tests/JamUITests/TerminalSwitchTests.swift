@@ -3446,9 +3446,14 @@ struct WorktreeListFixture: View {
       path: "/missing")
     store.workspaceCreations[failed.id] = failed
     store.select(failed.id)
-    failed.failure = "Missing directory"
+    failed.failure = "ssh: connect to host fixture port 22: Connection refused"
     store.finishWorkspaceCreation(failed, state: nil)
     assert(store.selected == failed.id && store.workspaceCreations[failed.id]?.failure != nil)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    // The wrapped connection error must not push the sidebar out of the window.
+    let ancestors = sequence(first: outline as NSView, next: { $0.superview })
+    let split = ancestors.first { $0 is NSSplitView }!
+    assert(split.frame.height <= window.frame.height, "Clipped workspace split: \(split.frame)")
     store.dismissCreation(failed)
     assert(store.selected == created && !store.isCreatingWorkspace(failed.id))
     print("Workspace handoff, navigation, concurrent layout, and inline failure checks passed.")
