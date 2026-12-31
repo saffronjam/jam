@@ -419,7 +419,15 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 }
 .jam-find-bar button { min-width: 24px; min-height: 24px; padding: 0; }
 .jam-desktop .jam-find-bar entry { min-height: 24px; padding: 1px 3px; background: transparent; }
-.jam-desktop textview.jam-source { font-size: 13px; }
+.jam-desktop textview.jam-source { font: 15px "Adwaita Mono", monospace; }
+.jam-desktop textview.jam-source.size-12 { font-size: 12px; }
+.jam-desktop textview.jam-source.size-13 { font-size: 13px; }
+.jam-desktop textview.jam-source.size-14 { font-size: 14px; }
+.jam-desktop textview.jam-source.size-16 { font-size: 16px; }
+.jam-desktop textview.jam-source.size-17 { font-size: 17px; }
+.jam-desktop textview.jam-source.size-18 { font-size: 18px; }
+.jam-desktop textview.jam-source.size-19 { font-size: 19px; }
+.jam-desktop textview.jam-source.size-20 { font-size: 20px; }
 
 .jam-settings-nav, .jam-desktop .jam-settings .boxed-list {
   border-radius: 10px; background-color: mix(@jam_bg, @window_fg_color, .045);
@@ -545,10 +553,9 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 .jam-playback-speed > button:active label { opacity: .6; transition-duration: 40ms; }
 .jam-preview-modes { background: alpha(@window_fg_color, .08); border-radius: 5px; }
 .jam-preview-modes button {
-  min-width: 62px; min-height: 20px; padding: 0 6px; border-radius: 5px;
+  min-width: 24px; min-height: 20px; padding: 0 5px; border-radius: 5px;
   font: 500 11px sans-serif; background: transparent; box-shadow: none;
 }
-.jam-preview-modes.jam-html-modes button { min-width: 24px; padding: 0 5px; }
 .jam-preview-modes button:hover { background: alpha(@window_fg_color, .06); }
 .jam-preview-modes button:checked { background: @jam_selection; color: @window_fg_color; }
 

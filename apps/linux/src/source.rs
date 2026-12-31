@@ -1,5 +1,6 @@
 //! A file surface retains up to four contiguous pages and keeps GTK text marks across edits.
 mod find;
+mod margin;
 use crate::{
     preview::{PAGE, chunk},
     theme::Theme,
@@ -101,6 +102,8 @@ pub(super) struct Snapshot {
     text: String,
     pages: VecDeque<(u64, u64, i32)>,
     anchor: i32,
+    first_line: Option<u64>,
+    size: i32,
 }
 pub(super) struct Window {
     pages: RefCell<VecDeque<(u64, u64, i32)>>,
@@ -111,10 +114,29 @@ pub(super) struct Window {
     epoch: Cell<u64>,
     hit: RefCell<Option<std::ops::Range<u64>>>,
     pub(super) loading: gtk::Spinner,
+    pub(super) marks: gtk::DrawingArea,
+    first_line: Cell<Option<u64>>,
+    size: Cell<i32>,
     view: glib::WeakRef<gtk::TextView>,
     syntax: Option<crate::syntax::Highlight>,
 }
 impl Window {
+    /// A link to a specific line gives a reliable origin even when the
+    /// loaded excerpt begins partway through the file. EOF may be a clamped
+    /// out-of-range request and cannot establish a line number.
+    pub fn set_reference_line(&self, number: u64, anchor: i32) {
+        if self.first_line.get().is_none()
+            && let Some(view) = self.view.upgrade()
+        {
+            let buffer = view.buffer();
+            if anchor < buffer.char_count() {
+                let prior = buffer.iter_at_offset(anchor).line() as u64;
+                self.first_line
+                    .set(number.checked_sub(prior).filter(|&n| n > 0));
+            }
+        }
+    }
+
     pub fn snapshot(&self) -> Option<Snapshot> {
         let view = self.view.upgrade()?;
         let buf = view.buffer();
@@ -122,11 +144,14 @@ impl Window {
         Some(Snapshot {
             text: buf.text(&buf.start_iter(), &buf.end_iter(), true).into(),
             pages: self.pages.borrow().clone(),
+            first_line: self.first_line.get(),
+            size: self.size.get(),
             anchor: nearest(&view, top.x(), top.y()).offset(),
         })
     }
 
     pub fn apply_theme(&self, theme: Theme) {
+        self.marks.queue_draw();
         if let Some(paint) = &self.syntax {
             paint.apply_theme(theme);
         }
@@ -141,6 +166,7 @@ impl Window {
         if adjustment.page_size() < 1. || view.width() <= 0 {
             return;
         }
+        self.marks.queue_draw();
         if let Some(anchor) = self.initial_anchor.take() {
             // The adjustment can change inside size_allocate. Let that allocation finish.
             glib::idle_add_local_once(glib::clone!(
@@ -155,7 +181,7 @@ impl Window {
             ));
         }
         if let Some(paint) = &self.syntax {
-            paint.update(&view);
+            paint.update(&view, &self.marks);
         }
         if self.busy.get() {
             return;
@@ -235,9 +261,17 @@ impl Window {
             let offset = top.y() - view.iter_location(&it).y();
             let mut pages = this.pages.borrow_mut();
             let page = (lo, lo + text.len() as u64, text.chars().count() as i32);
+            let old_lines = buf.line_count();
             if before {
                 buf.insert(&mut buf.start_iter(), &text);
                 pages.push_front(page);
+                this.first_line.set(if lo == 0 {
+                    Some(1)
+                } else {
+                    this.first_line
+                        .get()
+                        .and_then(|line| line.checked_sub((buf.line_count() - old_lines) as u64))
+                });
             } else {
                 buf.insert(&mut buf.end_iter(), &text);
                 pages.push_back(page);
@@ -251,10 +285,17 @@ impl Window {
                     );
                 } else {
                     let removed = pages.pop_front().unwrap().2;
+                    let lines = buf.line_count();
                     buf.delete(&mut buf.start_iter(), &mut buf.iter_at_offset(removed));
+                    this.first_line.set(
+                        this.first_line
+                            .get()
+                            .map(|n| n.saturating_add((lines - buf.line_count()) as u64)),
+                    );
                 }
             }
             drop(pages);
+            this.marks.queue_draw();
             if let Some(paint) = &this.syntax {
                 paint.reset();
             }
@@ -274,7 +315,7 @@ impl Window {
                     }
                     this.busy.set(false);
                     if let Some(paint) = &this.syntax {
-                        paint.update(view);
+                        paint.update(view, &this.marks);
                     }
                     glib::ControlFlow::Break
                 }
@@ -291,6 +332,10 @@ pub(super) fn attach(
     theme: Theme,
     snapshot: Option<Snapshot>,
 ) -> Rc<Window> {
+    let size = snapshot.as_ref().map_or(15, |s| s.size);
+    let first_line = snapshot
+        .as_ref()
+        .map_or((offset == 0).then_some(1), |s| s.first_line);
     let anchor = snapshot.as_ref().map(|s| s.anchor);
     let pages = if let Some(snapshot) = snapshot {
         view.buffer().set_text(&snapshot.text);
@@ -307,6 +352,13 @@ pub(super) fn attach(
     loading.set_visible(false);
     let state = Rc::new(Window {
         loading,
+        first_line: Cell::new(first_line),
+        size: Cell::new(size),
+        marks: gtk::DrawingArea::builder()
+            .can_target(false)
+            .hexpand(true)
+            .vexpand(true)
+            .build(),
         pages: RefCell::new(pages),
         info: info.clone(),
         owner,
@@ -317,6 +369,7 @@ pub(super) fn attach(
         view: view.downgrade(),
         syntax: crate::syntax::Highlight::new(view, language(&info.path), theme),
     });
+    state.install_margin(view);
     let adj = view.vadjustment().expect("source is in a scrolled window");
     adj.connect_value_changed(glib::clone!(
         #[strong]
@@ -365,6 +418,8 @@ fn raw_preview_restores_the_top_line_only_after_layout() {
         pages: [(0, info.size, text.len() as i32)].into(),
         text,
         anchor,
+        first_line: Some(1),
+        size: 15,
     };
     let state = attach(
         &view,
@@ -399,4 +454,54 @@ fn raw_preview_restores_the_top_line_only_after_layout() {
     assert_eq!(horizontal.value(), 0.);
     assert_eq!(top_line(), 202);
     window.destroy();
+}
+
+#[gtk::test]
+fn size_and_line_numbers_follow_the_snapshot_then_change_independently() {
+    let source = "alpha\n  beta\n  gamma";
+    let offset = 1024;
+    let info = PreviewFile {
+        path: "notes.txt".into(),
+        size: offset + source.len() as u64,
+        version: String::new(),
+        data: None,
+        offset: None,
+        git: None,
+    };
+    let make = |snapshot| {
+        let view = gtk::TextView::new();
+        view.buffer().set_text(source);
+        let scroll = gtk::ScrolledWindow::builder().child(&view).build();
+        let state = attach(
+            &view,
+            Weak::new(),
+            &info,
+            offset,
+            source,
+            Theme::default(),
+            snapshot,
+        );
+        (scroll, state)
+    };
+    let (_drawer, drawer) = make(None);
+    assert_eq!(drawer.first_line.get(), None);
+    drawer.set_reference_line(500, source.len() as i32);
+    assert_eq!(drawer.first_line.get(), None);
+    drawer.set_reference_line(500, 6);
+    let resize = |state: &Rc<Window>, n: i32| {
+        gtk::prelude::WidgetExt::activate_action(
+            &state.size_button(),
+            "source.size",
+            Some(&n.to_variant()),
+        )
+        .unwrap();
+    };
+    resize(&drawer, 18);
+    let (_sheet, sheet) = make(drawer.snapshot());
+    assert_eq!(sheet.first_line.get(), Some(499));
+    assert_eq!(sheet.size.get(), 18);
+    resize(&sheet, 14);
+    assert_eq!(sheet.size.get(), 14);
+    assert_eq!(drawer.size.get(), 18);
+    assert_eq!(sheet.snapshot().unwrap().text, source);
 }

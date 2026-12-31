@@ -256,8 +256,8 @@ def operate(ui, case):
             ui.element("Find in preview")
             ui.type(arg)
             ui.element("Row 14", role="label")
-        elif verb == "preview" and arg in ("expanded", "diff", "actual-size", "raw"):
-            name = {"expanded": "Expand preview", "diff": "Show Git changes", "actual-size": "100%", "raw": "Raw"}[arg]
+        elif verb == "preview" and arg in ("expanded", "yaml", "diff", "actual-size", "raw"):
+            name = {"expanded": "Expand preview", "yaml": "Expand preview", "diff": "Show Git changes", "actual-size": "100%", "raw": "Raw"}[arg]
             ui.element(name, sensitive=True)
             ui.click(name)
         elif verb in ("tab-drag", "pane-drag"):
@@ -309,7 +309,7 @@ def verify_state(ui, case):
                              n.getState().contains(ui.atspi.STATE_SHOWING) for n in ui.nodes()), "native dialog")
     if key.startswith("previews."):
         mode = key.split(".")[1]
-        marker = {"text": "syntax", "expanded": "syntax", "raw": "syntax", "diff": "web",
+        marker = {"text": "syntax", "expanded": "syntax", "yaml": "syntax", "raw": "syntax", "diff": "web",
                   "markdown": "web", "html": "web", "csv": "web", "pdf": "web", "video": "video"}.get(mode)
         if marker:
             wait_for(lambda: Path(f"/tmp/{marker}-ready").exists(), f"{mode} renderer", timeout=15)

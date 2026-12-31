@@ -5,7 +5,7 @@ import WebKit
 extension DesignCapture {
   static func waitForPreview(in window: NSWindow) async throws {
     guard let mode = scene.actions.contains("changes") ? "diff" : value("preview"),
-      ["text", "raw", "expanded", "markdown", "html", "csv", "pdf", "diff", "video"].contains(mode)
+      ["text", "raw", "yaml", "expanded", "markdown", "html", "csv", "pdf", "diff", "video"].contains(mode)
     else { return }
     let root = (window.attachedSheet ?? window).contentView
     let deadline = Date().addingTimeInterval(8)
@@ -15,7 +15,7 @@ extension DesignCapture {
     while Date() < deadline {
       var ready = false
       switch mode {
-      case "text", "raw", "expanded":
+      case "text", "raw", "yaml", "expanded":
         if let text = fileSource(in: root), let layout = text.layoutManager {
           let count = min(512, (text.string as NSString).length)
           // Prism applies temporary foreground attributes after its asynchronous job.
@@ -30,7 +30,7 @@ extension DesignCapture {
           text.layoutManager?.ensureLayout(for: container)
           let range = NSRange(location: 0, length: (text.string as NSString).length)
           syntax.update(
-            text, visible: range, language: mode == "raw" ? "markdown" : "swift",
+            text, visible: range, language: mode == "raw" ? "markdown" : mode == "yaml" ? "yaml" : "swift",
             theme: JamTheme(rawValue: scene.theme)!)
         }
       case "markdown", "html", "csv", "pdf", "diff":

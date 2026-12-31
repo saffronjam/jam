@@ -95,9 +95,20 @@ class Adapter:
         (src / "module.modulemap").write_text('module CJam { header "jam.h" export * }\n')
         sdk = self.sdk_path
         run(["xcrun", "clang", "-isysroot", sdk, "-mmacosx-version-min=" + self.target, "-I", src, "-c", HERE / "Offline.c", "-o", src / "offline.o"])
+        # Link just the production source layout and its C bridge. The rest of
+        # the service boundary stays offline, including the terminal and SSH.
+        objects = [src / "offline.o"]
+        if "jam_source_layout" in (src / "jam.h").read_text():
+            (src / "layout.rs").write_text(
+                '#[path = "../checkout/crates/jam-core/src/file_preview/source.rs"] mod structure;\n'
+                'use structure::layout;\n'
+                '#[path = "../checkout/crates/jam-native/src/source.rs"] mod source;\n')
+            run(["rustc", "--edition=2024", "--crate-type=staticlib", src / "layout.rs",
+                 "-o", src / "liblayout.a"], cwd=self.work / "checkout")
+            objects.append(src / "liblayout.a")
         arch = os.uname().machine
         run(["xcrun", "swiftc", "-sdk", sdk, "-target", arch + "-apple-macos" + self.target, "-suppress-warnings", "-whole-module-optimization", "-Onone", "-I", src,
-             *sorted(src.glob("*.swift")), *sorted(HERE.glob("*.swift")), src / "offline.o",
+             *sorted(src.glob("*.swift")), *sorted(HERE.glob("*.swift")), *objects,
              "-o", app / "Contents/MacOS/Jam"], timeout=240)
 
     def matches(self, reference, capture, case):

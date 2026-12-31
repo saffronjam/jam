@@ -12,6 +12,9 @@
  * block and belong on a worker queue. View calls belong on AppKit's main thread.
  * A view handle borrows its NSView until jam_view_drop; drop it exactly once. */
 void jam_free(char *p);
+/* Synchronously report UTF-16 offsets with either a guide mask or a heading length. */
+void jam_source_layout(const char *language, const char *source, void *context,
+                       void (*visit)(void *, uintptr_t, uint64_t, uintptr_t));
 char *jam_log_record(const char *message, bool warning);
 char *jam_config(const char *request);
 char *jam_start(const char *path);

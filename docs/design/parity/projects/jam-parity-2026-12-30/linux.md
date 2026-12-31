@@ -49,6 +49,7 @@ The button review at `5688010` and `5d99226` covered 31 Linux captures. Compare 
   Cases — `previews.error`.
 - [x] **File preview · Source spacing** (`preview-text`, macOS). Add a small inset above code and tighten line spacing. Check the same source at the same width for avoidable wrapping. Compared the Swift source and raw Markdown at the same drawer width. Swift lines fit and the first line clears the header.
   Cases — `previews.text`, `previews.expanded`, `previews.raw`.
+  The [source preview review](../source-guides/linux.md) supersedes this spacing choice.
 - [x] **File preview · Find in table** (`preview-find`, macOS). Use a compact search panel and select the query on opening. Step through results and keep the matched row visible. Stepped both directions on the highlighted Paris row. Toggling Ctrl+F reopened the selected query. `PREVIEW-015` found row 251 across table pages.
   Cases — `previews.find`.
 - [x] **File preview · PDF width** (`preview-pdf`, macOS). Compare the same PDF in Fit at the same viewport. Match the slightly larger Mac page scale and visible chart area without forcing a fixed percentage. The chart fits at 48% on Linux and 47% on Mac. `PREVIEW-014` passed page changes, Find and independent zoom across expansion.

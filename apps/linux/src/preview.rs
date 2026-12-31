@@ -900,7 +900,6 @@ impl Drawer {
     fn image_view(&self, image: crate::preview_image::Image) -> (gtk::ScrolledWindow, gtk::Button) {
         let (scroll, canvas, zoom) = image.canvas();
         self.image.replace(Some(canvas));
-        self.actions.prepend(&zoom);
         (scroll, zoom)
     }
 
@@ -1055,7 +1054,8 @@ impl Drawer {
             }
             Content::Image(image) => {
                 self.edit.set_visible(false);
-                let (scroll, _) = self.image_view(image);
+                let (scroll, zoom) = self.image_view(image);
+                self.actions.prepend(&zoom);
                 self.body.append(&scroll);
             }
             Content::Text {
@@ -1069,11 +1069,19 @@ impl Drawer {
                 let view = gtk::TextView::builder()
                     .editable(false)
                     .monospace(true)
-                    .top_margin(8)
-                    .bottom_margin(8)
+                    .top_margin(12)
+                    .bottom_margin(12)
+                    .pixels_above_lines(1)
+                    .pixels_below_lines(2)
                     .css_classes(["jam-source"])
-                    .left_margin(8)
-                    .right_margin(8)
+                    .left_margin(
+                        if self.owner_dialog.upgrade().is_some() || info.size >= 100_000 {
+                            64
+                        } else {
+                            52
+                        },
+                    )
+                    .right_margin(12)
                     .wrap_mode(gtk::WrapMode::WordChar)
                     .build();
                 view.update_property(&[gtk::accessible::Property::Label("File source")]);
@@ -1102,7 +1110,37 @@ impl Drawer {
                     theme,
                     snapshot,
                 );
+                if !has_snapshot && let (Some(line), Some(anchor)) = (self.location.line, target) {
+                    source_view.set_reference_line(line, anchor);
+                }
+                raw.add_overlay(&source_view.marks);
                 raw.add_overlay(&source_view.loading);
+                // Keep one toolbar slot when switching between page zoom and
+                // source text size. Collapse it for modes with neither control.
+                let sizes = gtk::Stack::builder()
+                    .transition_type(gtk::StackTransitionType::Crossfade)
+                    .transition_duration(140)
+                    .build();
+                sizes.add_named(&source_view.size_button(), Some("raw"));
+                let slot = gtk::Revealer::builder()
+                    .child(&sizes)
+                    .transition_type(gtk::RevealerTransitionType::SlideLeft)
+                    .transition_duration(180)
+                    .reveal_child(true)
+                    .build();
+                self.actions.prepend(&slot);
+                pages.connect_visible_child_name_notify(glib::clone!(
+                    #[strong]
+                    sizes,
+                    move |stack| {
+                        let name = stack.visible_child_name().unwrap_or_default();
+                        let show = sizes.child_by_name(&name).is_some();
+                        if show {
+                            sizes.set_visible_child_name(&name);
+                        }
+                        slot.set_reveal_child(show);
+                    }
+                ));
                 self.surface.source.replace(Some(source_view));
 
                 let changes = Rc::new(Cell::new(false));
@@ -1124,14 +1162,7 @@ impl Drawer {
                     Some(Document::Html | Document::Markdown) => {
                         let web = crate::markdown::view(&source, &path, &self.pane, theme);
                         if html && let Ok(page) = &web {
-                            let zoom = page.zoom_button();
-                            self.actions.prepend(&zoom);
-                            zoom.set_visible(false);
-                            pages.connect_visible_child_name_notify(move |stack| {
-                                zoom.set_visible(
-                                    stack.visible_child_name().as_deref() == Some("formatted"),
-                                );
-                            });
+                            sizes.add_named(&page.zoom_button(), Some("formatted"));
                         }
                         formatted(if html { "HTML view" } else { "Markdown view" }, web)
                     }
@@ -1143,12 +1174,7 @@ impl Drawer {
                         let result = image.map(|image| {
                             let (scroll, zoom) = self.image_view(image);
                             pages.add_named(&scroll, Some("formatted"));
-                            zoom.set_visible(false);
-                            pages.connect_visible_child_name_notify(move |stack| {
-                                zoom.set_visible(
-                                    stack.visible_child_name().as_deref() == Some("formatted"),
-                                );
-                            });
+                            sizes.add_named(&zoom, Some("formatted"));
                         });
                         Some(("SVG view", "Preview", result.err()))
                     }
@@ -1160,11 +1186,6 @@ impl Drawer {
                 };
                 if let Some((label, rendered, unavailable)) = modes {
                     let picker = gtk::Box::new(Orientation::Horizontal, 0);
-                    // Leave room for the filename alongside the HTML zoom menu.
-                    picker.set_homogeneous(!html);
-                    if html {
-                        picker.add_css_class("jam-html-modes");
-                    }
                     picker.set_valign(gtk::Align::Center);
                     picker.add_css_class("jam-preview-modes");
                     picker.set_accessible_role(gtk::AccessibleRole::TabList);

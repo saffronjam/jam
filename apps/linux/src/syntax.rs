@@ -3,10 +3,12 @@ use crate::theme::Theme;
 use anyhow::Result;
 use glib::translate::{ToGlibPtr, from_glib_full};
 use gtk::{glib, prelude::*};
+use jam_core::file_preview::source::{Layout, layout};
 use libloading::Library;
 use std::{
     cell::{Cell, RefCell},
     ffi::c_char,
+    rc::Rc,
     sync::{OnceLock, mpsc},
 };
 
@@ -67,7 +69,7 @@ impl Engine {
 type Job = (
     &'static str,
     String,
-    futures_channel::oneshot::Sender<Vec<i32>>,
+    futures_channel::oneshot::Sender<(Vec<i32>, Layout)>,
 );
 fn worker() -> &'static mpsc::Sender<Job> {
     static WORKER: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
@@ -80,12 +82,11 @@ fn worker() -> &'static mpsc::Sender<Job> {
                 .ok();
             for (lang, source, reply) in rx {
                 if !reply.is_canceled() {
-                    let _ = reply.send(
-                        engine
-                            .as_ref()
-                            .map(|e| e.ranges(lang, &source))
-                            .unwrap_or_default(),
-                    );
+                    let spans = engine
+                        .as_ref()
+                        .map(|e| e.ranges(lang, &source))
+                        .unwrap_or_default();
+                    let _ = reply.send((spans, layout(lang, &source)));
                 }
             }
         });
@@ -94,6 +95,7 @@ fn worker() -> &'static mpsc::Sender<Job> {
 }
 pub struct Highlight {
     tags: Vec<gtk::TextTag>,
+    guides: Rc<RefCell<Vec<(i32, u64)>>>,
     language: &'static str,
     covered: Cell<(i32, i32)>,
     pending: RefCell<Option<futures_util::future::AbortHandle>>,
@@ -114,6 +116,7 @@ impl Highlight {
             .collect();
         Some(Self {
             tags,
+            guides: Default::default(),
             language,
             covered: Default::default(),
             pending: Default::default(),
@@ -129,13 +132,24 @@ impl Highlight {
         }
     }
 
+    pub fn guides(&self, offset: i32) -> u64 {
+        let lines = self.guides.borrow();
+        lines
+            .binary_search_by_key(&offset, |line| line.0)
+            .map(|i| lines[i].1)
+            .unwrap_or(0)
+    }
     pub fn reset(&self) {
+        self.guides.borrow_mut().clear();
+        self.cancel();
+    }
+    fn cancel(&self) {
         self.covered.set((0, 0));
         if let Some(h) = self.pending.take() {
             h.abort();
         }
     }
-    pub fn update(&self, view: &gtk::TextView) {
+    pub fn update(&self, view: &gtk::TextView, marks: &gtk::DrawingArea) {
         let rect = view.visible_rect();
         if rect.width() <= 0 || rect.height() <= 0 {
             return;
@@ -150,7 +164,8 @@ impl Highlight {
         if start >= lo && bottom <= hi {
             return;
         }
-        self.reset();
+        // Keep the previous guides visible until the overlapping excerpt arrives.
+        self.cancel();
         let lo = (start - 4096).max(0);
         let hi = (bottom + 4096).min(total);
         self.covered.set((lo, hi));
@@ -172,11 +187,28 @@ impl Highlight {
         self.pending.replace(Some(handle));
         let tags = self.tags.clone();
         let weak = buf.downgrade();
+        let marks = marks.downgrade();
+        let guides = self.guides.clone();
         glib::spawn_future_local(async move {
-            let Ok(Ok(spans)) = futures_util::future::Abortable::new(rx, reg).await else {
+            let Ok(Ok((mut spans, layout))) = futures_util::future::Abortable::new(rx, reg).await
+            else {
                 return;
             };
             let Some(buf) = weak.upgrade() else { return };
+            guides.replace(
+                layout
+                    .guides
+                    .into_iter()
+                    .map(|(i, mask)| (offsets[i], mask))
+                    .collect(),
+            );
+            if let Some(marks) = marks.upgrade() {
+                marks.queue_draw();
+            }
+            // The type color has priority over Prism's default key color.
+            for (start, length) in layout.headings {
+                spans.extend([start as i32, length as i32, 6]);
+            }
             for tag in &tags {
                 buf.remove_tag(tag, &buf.iter_at_offset(lo), &buf.iter_at_offset(hi));
             }

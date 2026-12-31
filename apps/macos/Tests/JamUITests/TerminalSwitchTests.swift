@@ -4658,6 +4658,7 @@ extension TerminalSwitchTests {
         effectiveRange: nil) as? NSColor == store.theme.accent
     }
     let text = sourceView(window.contentView!)!
+    assert((text as? SourceTextView)?.firstLine == 1 && text.font?.pointSize == 15)
     let clip = text.enclosingScrollView!.contentView
     func displayedBytes() -> Range<Int> {
       if let first = stream.drawerPages.first, let last = stream.drawerPages.last {
@@ -4691,6 +4692,8 @@ extension TerminalSwitchTests {
       let visible = topLine()
       try wait("scroll fetches an adjacent source chunk") { displayedBytes() != previous }
       let loaded = displayedBytes()
+      let firstLine = bytes.prefix(loaded.lowerBound).filter { $0 == 10 }.count + 1
+      assert((text as? SourceTextView)?.firstLine == firstLine)
       assert(
         stream.drawerPages.count <= 4
           && text.string == String(decoding: bytes[loaded], as: UTF8.self))
