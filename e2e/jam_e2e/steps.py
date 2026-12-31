@@ -357,7 +357,11 @@ done
             assert visible(text), f"A later result replaced visible {text}"
             time.sleep(.1)
     elif op == "dialog":
-        ui.dialog(*args)
+        # macOS hides the window title and renders a sentence-case heading.
+        title, = args
+        if ui.platform == "macos" and title == "SSH Authentication":
+            title = "SSH authentication"
+        ui.dialog(title)
     elif op == "dialog_button":
         ui.dialog_button(*args)
     elif op == "finish_dialogs":

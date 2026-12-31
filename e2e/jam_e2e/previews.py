@@ -6,10 +6,11 @@ import json
 import shlex
 import shutil
 import subprocess
+import time
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 from selenium.webdriver.common.keys import Keys
 
 from .dialogs import screen_target, screenshot
@@ -322,6 +323,42 @@ def check_html_modes(jam):
             ui.expect("125%")
 
 
+def click_web_button(ui, name):
+    if ui.platform != "macos":
+        ui.click(name, "button")
+        return
+
+    # AppKit's point lookup can fail for a button in WebKit's content process.
+    # Confirm the real pointer reaches the named button by observing its CSS
+    # hover fill. Both preview toolbars highlight only enabled controls.
+    bounds = ui.element(name, "button", enabled=True).rect
+    x = bounds["x"] + bounds["width"] / 2
+    y = bounds["y"] + bounds["height"] / 2
+
+    def stable_pixels():
+        button = ui.element(name, "button", enabled=True)
+        if button.rect != bounds:
+            return None
+        pixels = button.screenshot_as_png
+        time.sleep(.075)
+        if button.rect == bounds and button.screenshot_as_png == pixels:
+            return Image.open(io.BytesIO(pixels)).convert("L")
+
+    ui.hover(x, y - bounds["height"])
+    before = wait(stable_pixels, f"stable {name} button")
+    ui.hover(x, y)
+
+    def highlighted():
+        after = stable_pixels()
+        if after is None or after.size != before.size:
+            return False
+        # A toolbar fill changes most of the button, unlike a blinking caret.
+        return ImageStat.Stat(ImageChops.difference(before, after)).median[0] > 5
+
+    wait(highlighted, f"pointer highlights {name}")
+    ui.session.click(x, y)
+
+
 def check_table(ui):
     if not supports_web_sandbox(ui.platform):
         check_raw_only(ui)
@@ -351,19 +388,23 @@ def check_table(ui):
     ui.key("ENTER")
     ui.expect("Station,Code,Notes")
     delimiter("Semicolon")
+    ui.expect("Comma")
     ui.key("UP")
     ui.key("ENTER")
+    # The unparsed row also contains 007. Wait for the selection to change
+    # before paging so the quoted newline stays inside the first data row.
+    ui.expect("Delimiter, Comma")
     ui.expect("007")
-    ui.click("Next rows", "button")
+    click_web_button(ui, "Next rows")
     ui.expect("Lakeside")
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     ui.expect("Lakeside")
-    ui.click("Previous rows", "button")
+    click_web_button(ui, "Previous rows")
     ui.expect('Harbor, "East"', timeout=65)
     find_preview(ui, "lakeside", "Row 251")
     ui.expect("Lakeside")
-    ui.click("Previous rows", "button")
+    click_web_button(ui, "Previous rows")
     ui.expect('Harbor, "East"', timeout=65)
     ui.click("Close preview", "button")
     ui.element("Expand preview", "button", enabled=True)
@@ -393,21 +434,21 @@ def check_pdf(jam):
 
     preview_pixels(jam, "magenta")
     expect_fit(True)
-    ui.click("Next page", "button")
+    click_web_button(ui, "Next page")
     preview_pixels(jam, "cyan")
     ui.element("Previous page", "button", enabled=True)
-    ui.click("Zoom in", "button")
+    click_web_button(ui, "Zoom in")
     expect_fit(False)
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     preview_pixels(jam, "cyan")
     find_preview(ui, "absent-87943", "No match")
     expect_fit(True)
-    ui.click("Zoom in", "button")
+    click_web_button(ui, "Zoom in")
     expect_fit(False)
     ui.click("Fit width")
     expect_fit(True)
-    ui.click("Previous page", "button")
+    click_web_button(ui, "Previous page")
     ui.element("Next page", "button", enabled=True)
     preview_pixels(jam, "magenta")
     ui.click("Close preview", "button")
@@ -422,7 +463,7 @@ def check_pdf(jam):
     ui.click("Expand preview", "button")
     ui.expect_single_sheet("Close preview")
     expect_fit(True)
-    ui.click("Zoom in", "button")
+    click_web_button(ui, "Zoom in")
     expect_fit(False)
     ui.click("Close preview", "button")
     ui.element("Expand preview", "button", enabled=True)
@@ -456,19 +497,16 @@ def check_git_comparison(ui):
 def check_integrations(ui, expected):
     from xml.etree import ElementTree
 
+    from .cases import PREVIEW_INTEGRATIONS
+
     needs_fallback = expected == "Available" and not supports_web_sandbox(ui.platform)
 
     def ready():
         root = ElementTree.fromstring(ui.tree())
         if needs_fallback:
-            expected_rows = {
-                "Text": expected, "Images": expected,
-                "PDF documents": RENDERER_UNAVAILABLE,
-                "Formatted Markdown": RENDERER_UNAVAILABLE, "Mermaid diagrams": RENDERER_UNAVAILABLE,
-                "MP4 playback": expected, "MOV playback": expected,
-            }
-            if ui.platform == "linux":
-                expected_rows["WebM playback"] = expected
+            expected_rows = dict.fromkeys(PREVIEW_INTEGRATIONS, expected)
+            for name in ("PDF documents", "Formatted Markdown", "Mermaid diagrams"):
+                expected_rows[name] = RENDERER_UNAVAILABLE
             visible_rows = [
                 {node.get("name") for node in row.iter()
                  if "showing" in node.get("states", "").lower()}
@@ -484,7 +522,7 @@ def check_integrations(ui, expected):
                     and float(node.get("height", 0)) > 0]
         else:
             rows = [node for node in rows if "showing" in node.get("states", "").lower()]
-        return len(rows) == (8 if ui.platform == "linux" else 7)
+        return len(rows) == len(PREVIEW_INTEGRATIONS)
 
     wait(ready, f"all preview integrations report {expected}")
 

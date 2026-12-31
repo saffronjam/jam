@@ -532,17 +532,17 @@ for id, recipe, confirmation, error in (
     ("REMOTE-011", "remote-password-required", "Continue", "Permission denied"),
     ("REMOTE-013", "remote-host-untrusted", "Trust Host", "Host key verification failed"),
 ):
+    prompt = ("dialog", "Verify SSH host" if confirmation == "Trust Host" else "SSH Authentication")
     reconnect = [
         ("context", "Fixture", "machine"),
         ("click", "Reconnect", "menu"),
-        ("dialog", "SSH Authentication"),
+        prompt,
     ]
     if confirmation == "Continue":
         # Inspecting the server, discovering its socket and setting up the
         # forwarding connection each use a separately authenticated SSH login.
         answer = [("type", "fixture-local-only"), ("dialog_button", "Continue")]
-        accept = [*answer, ("dialog", "SSH Authentication"), *answer,
-                  ("dialog", "SSH Authentication"), *answer]
+        accept = [*answer, prompt, *answer, prompt, *answer]
     else:
         accept = [("dialog_button", "Trust Host")]
     case(
@@ -2963,13 +2963,16 @@ case(
     ("remote_workspace_preserved",),
     fixture="remote-connected",
 )
+PREVIEW_INTEGRATIONS = (
+    "Text", "Images", "Formatted Markdown", "Mermaid diagrams", "PDF documents",
+    "MP4 playback", "MOV playback", "WebM playback",
+)
 case(
     "PREVIEW-009",
     "Integrations checks each supported local file format and can refresh its results",
     ("settings", "Integrations"),
     ("visible", "File previews"),
-    *(("visible", label) for label in
-      ("Text", "Images", "Formatted Markdown", "Mermaid diagrams", "PDF documents", "MP4 playback", "MOV playback")),
+    *(("visible", label) for label in PREVIEW_INTEGRATIONS),
     ("preview_integrations", "Available"),
     ("click", "Check again", "button"),
     ("preview_integrations", "Available"),
