@@ -52,7 +52,7 @@ final class PreviewSyntax {
     "cts": "typescript", "tsx": "tsx",
     "js": "javascript", "mjs": "javascript", "cjs": "javascript", "jsx": "jsx",
     "json": "json", "jsonc": "json", "ipynb": "json", "toml": "toml", "yaml": "yaml",
-    "yml": "yaml", "ini": "ini", "cfg": "ini", "py": "python", "pyi": "python",
+    "yml": "yaml", "ini": "ini", "cfg": "ini", "service": "ini", "py": "python", "pyi": "python",
     "sh": "bash", "bash": "bash", "zsh": "bash", "go": "go", "swift": "swift", "c": "c",
     "h": "c", "cc": "cpp", "cpp": "cpp", "hpp": "cpp", "java": "java", "rb": "ruby",
     "sql": "sql", "css": "css", "html": "markup", "htm": "markup", "xml": "markup",

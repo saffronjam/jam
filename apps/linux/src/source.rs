@@ -44,7 +44,7 @@ pub fn language(path: &Path) -> &'static str {
         "json" | "jsonc" | "ipynb" => "json",
         "toml" => "toml",
         "yaml" | "yml" => "yaml",
-        "ini" | "cfg" => "ini",
+        "ini" | "cfg" | "service" => "ini",
         "py" | "pyi" => "python",
         "sh" | "zsh" | "bash" => "bash",
         "go" => "go",
@@ -391,6 +391,11 @@ pub(super) fn attach(
         move |_| state.scroll(&adj)
     ));
     state
+}
+
+#[test]
+fn systemd_service_files_use_ini_syntax() {
+    assert_eq!(language(Path::new("example@.service")), "ini");
 }
 
 #[gtk::test]
