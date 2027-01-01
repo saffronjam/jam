@@ -83,6 +83,11 @@ def check_reorder(desktop, find_rows, origin, cli, output, reduced_motion):
                 # Small hand movement inside the midpoint's dead band must keep the slot.
                 move(threshold - 1)
                 assert all(p == points[-1] for p in sample(.25))
+                # The empty space to the right of Maple should have one continuous drag fill.
+                held = frames[-1][1]
+                y = points[-1][0] - initial["Local"].y + start.height // 2
+                fill = held.crop((held.width - 64, y, held.width - 12, y + 1))
+                assert all(hi - lo <= 2 for lo, hi in fill.getextrema()), fill.getextrema()
                 # Reverse while a move is still running, then cancel outside the sidebar.
                 move(0)
                 sample(.06)

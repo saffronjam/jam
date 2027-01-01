@@ -337,7 +337,11 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
 }
 .jam-workspace-row { transition: opacity 180ms ease-out; }
 .jam-workspace-row.jam-grabbed { opacity: .75; transition-duration: 120ms; }
-.jam-workspace-row.jam-grabbed .jam-workspace-content,
+.jam-workspace-row.jam-grabbed .jam-workspace-content {
+  /* Layer the fill over the selection tint. A large inset shadow overlaps itself on short rows. */
+  background-image: linear-gradient(alpha(@window_fg_color, .055), alpha(@window_fg_color, .055));
+  box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .30);
+}
 .jam-grabbed-tab {
   box-shadow: inset 0 0 0 1px alpha(@window_fg_color, .30), inset 0 0 0 40px alpha(@window_fg_color, .055);
 }
