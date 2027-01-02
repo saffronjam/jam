@@ -1,0 +1,4 @@
+title = "Settings could not be saved"
+actions = ["settings Integrations", "settings-notice Save error"]
+sheet = true
+note = "Compare with settings.integrations-javascript. A muted warning sits left of Cancel and Save. The draft stays visible and Save remains available for retry."

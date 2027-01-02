@@ -443,6 +443,9 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   border-radius: 10px; background-color: mix(@jam_bg, @window_fg_color, .045);
 }
 .jam-settings-nav { padding: 8px; }
+.jam-settings-notice { opacity: .75; }
+.jam-settings-notice.conflict { color: #b45309; opacity: 1; }
+.jam-desktop.dark .jam-settings-notice.conflict { color: #ff9f0a; }
 .jam-settings list.boxed-list > row {
   min-height: 34px; padding-top: 0; padding-bottom: 0; border-bottom: 0;
 }

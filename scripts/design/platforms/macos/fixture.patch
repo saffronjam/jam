@@ -1,6 +1,8 @@
 --- a/AppSettings.swift
 +++ b/AppSettings.swift
-@@ -41,29 +41,7 @@
+@@ -40,30 +40,9 @@
+       error = sampleState == "Save error" ? "Could not save settings. Permission denied." : ""
++      path = "/Users/demo/.config/jam/config.toml"
        return
      }
 -    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -33,6 +35,13 @@
 +    installed = ["claude", "codex"]
    }
    func stopWatching() {
+@@ -172,5 +151,5 @@
+       wrappedValue: SettingsDraft(
+         initialConfig: store.config,
+-        sampleState: store.isUIPreview ? store.uiDebug?.options.settingsState ?? "Normal" : nil))
++        sampleState: store.isUIPreview ? store.uiDebug?.options.settingsState ?? "Normal" : DesignCapture.value("settings-notice")))
+     _debugMode = State(initialValue: store.isUIPreview)
+     _section = State(initialValue: initialSection)
 --- a/Commands.swift
 +++ b/Commands.swift
 @@ -348,7 +348,7 @@

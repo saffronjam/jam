@@ -205,6 +205,27 @@ def operate(ui, case):
                 ui.click(arg, role="button")
                 time.sleep(.15)
             wait_for(selected_page, f"Settings page {arg}")
+        elif verb == "settings-notice":
+            ui.element("Available")
+            toggle = ui.element("Allow JavaScript", role="check box")
+            ui.click_at(*ui.center(toggle))
+            ui.move(1, 1)
+            wait_for(lambda: toggle.getState().contains(ui.atspi.STATE_CHECKED), "unsaved draft")
+            config = HOME_DIR / ".config/jam/config.toml"
+            if arg == "Save error":
+                config.parent.chmod(0o500)
+                ui.click("Save", role="button")
+                ui.element("Could not save settings. Permission denied.")
+            elif arg == "Conflict":
+                with config.open("a") as file:
+                    file.write("copy_on_select = false\n")
+                ui.element("Settings changed elsewhere. Reopen Settings before saving.")
+            else:
+                raise ValueError(f"Unknown settings notice {arg}")
+            save = ui.element("Save", role="button")
+            if save.getState().contains(ui.atspi.STATE_SENSITIVE) != (arg == "Save error"):
+                raise RuntimeError(f"Unexpected Save state for {arg}")
+            ui.element("Cancel", role="button", sensitive=True)
         elif verb in ("find", "palette") and arg:
             ui.type(arg)
         elif verb == "warning-details":

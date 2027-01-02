@@ -82,7 +82,9 @@ class Adapter:
         output_dir = self.work / case["id"]
         output_dir.mkdir()
         (output_dir / "case.json").write_text(json.dumps(case))
-        result = subprocess.run(["podman", "run", "--rm", "--network=none", "--security-opt", "label=disable",
+        # Respect the read-only settings directory even as root in the disposable container.
+        caps = ["--cap-drop=DAC_OVERRIDE"] if "settings-notice Save error" in case["actions"] else []
+        result = subprocess.run(["podman", "run", "--rm", *caps, "--network=none", "--security-opt", "label=disable",
                 "--shm-size=512m", "-v", f"{self.install}:/opt/jam:ro", "-v", f"{HERE}:/driver:ro",
                 "-v", f"{HERE.parents[1] / 'fixtures'}:/fixtures:ro", "-v", f"{output_dir}:/output",
                 "-e", "PYTHONDONTWRITEBYTECODE=1", IMAGE, "dbus-run-session", "--", "python3", "/driver/capture.py"],

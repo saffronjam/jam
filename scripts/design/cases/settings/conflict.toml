@@ -1,0 +1,4 @@
+title = "Settings changed elsewhere"
+actions = ["settings Integrations", "settings-notice Conflict"]
+sheet = true
+note = "An orange warning in the footer explains how to recover from an external edit. Keep the draft and both buttons in place. Only Save is disabled."

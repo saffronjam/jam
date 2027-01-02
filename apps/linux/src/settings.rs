@@ -923,6 +923,69 @@ async fn reveal_settings_file(
     Ok(())
 }
 
+const CONFLICT_MESSAGE: &str = "Settings changed elsewhere. Reopen Settings before saving.";
+const SAVE_DENIED: &str = "Could not save settings. Permission denied.";
+
+fn save_error(error: &anyhow::Error) -> String {
+    if error
+        .downcast_ref::<std::io::Error>()
+        .is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+    {
+        SAVE_DENIED.into()
+    } else {
+        format!("Could not save settings. {error}")
+    }
+}
+
+#[derive(Clone)]
+struct FooterNotice {
+    view: gtk::Revealer,
+    text: gtk::Label,
+    icon: gtk::Image,
+}
+
+impl FooterNotice {
+    fn new() -> Self {
+        let line = gtk::Box::builder()
+            .spacing(7)
+            .accessible_role(gtk::AccessibleRole::Alert)
+            .build();
+        let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+        icon.set_pixel_size(15);
+        line.append(&icon);
+        let text = gtk::Label::builder()
+            .xalign(0.)
+            .hexpand(true)
+            .wrap(true)
+            .wrap_mode(gtk::pango::WrapMode::WordChar)
+            .max_width_chars(40)
+            .lines(3)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .build();
+        line.append(&text);
+        let view = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideDown)
+            .transition_duration(180)
+            .hexpand(true)
+            .valign(gtk::Align::Center)
+            .css_classes(["jam-settings-notice"])
+            .child(&line)
+            .build();
+        Self { view, text, icon }
+    }
+
+    fn show(&self, message: &str) {
+        self.text.set_label(message);
+        self.text.set_tooltip_text(Some(message));
+        self.view.set_reveal_child(true);
+    }
+
+    fn conflict(&self) {
+        self.view.add_css_class("conflict");
+        self.show(CONFLICT_MESSAGE);
+    }
+}
+
 struct Editor {
     shell: adw::ToolbarView,
     nav: gtk::Box,
@@ -930,7 +993,7 @@ struct Editor {
     cancel: gtk::Button,
     save: gtk::Button,
     conflict: Rc<Cell<bool>>,
-    error: adw::Banner,
+    notice: FooterNotice,
 }
 
 fn editor(
@@ -941,19 +1004,21 @@ fn editor(
     let save = gtk::Button::with_label("Save");
     save.add_css_class("suggested-action");
     save.add_css_class("jam-selection-action");
+    let notice = FooterNotice::new();
     let footer = gtk::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(8)
-        .halign(gtk::Align::End)
         .margin_top(12)
         .margin_bottom(16)
+        .margin_start(22)
         .margin_end(22)
         .build();
     footer.add_css_class("jam-dialog-actions");
+    footer.append(&notice.view);
+    cancel.set_valign(gtk::Align::End);
+    save.set_valign(gtk::Align::End);
     footer.append(&cancel);
     footer.append(&save);
-    let error = adw::Banner::new("");
-    shell.add_top_bar(&error);
     let body = gtk::Box::new(Orientation::Horizontal, 0);
     let nav = gtk::Box::builder()
         .orientation(Orientation::Vertical)
@@ -1019,7 +1084,7 @@ fn editor(
         cancel,
         save,
         conflict,
-        error,
+        notice,
     }
 }
 
@@ -1046,7 +1111,7 @@ pub fn open(
         cancel,
         save,
         nav,
-        error,
+        notice,
         conflict,
         ..
     } = editor(|name, content, save, conflict, pages| match name {
@@ -1138,24 +1203,29 @@ pub fn open(
     let path = config::path();
     let opening_file = Rc::new(Cell::new(false));
     file.connect_clicked(glib::clone!(
-        #[weak]
-        error,
+        #[strong]
+        notice,
+        #[strong]
+        conflict,
         move |button| {
             if opening_file.replace(true) {
                 return;
             }
             let context = gtk::prelude::WidgetExt::display(button).app_launch_context();
             glib::spawn_future_local(glib::clone!(
-                #[weak]
-                error,
+                #[strong]
+                notice,
+                #[strong]
+                conflict,
                 #[strong]
                 opening_file,
                 #[strong]
                 path,
                 async move {
-                    if let Err(e) = reveal_settings_file(&path, context).await {
-                        error.set_title(&format!("Could not open {}. {e}", path.display()));
-                        error.set_revealed(true);
+                    if let Err(e) = reveal_settings_file(&path, context).await
+                        && !conflict.get()
+                    {
+                        notice.show(&format!("Could not open {}. {e}", path.display()));
                     }
                     opening_file.set(false);
                 }
@@ -1195,8 +1265,8 @@ pub fn open(
     ));
     let expected = revision.clone();
     save.connect_clicked(glib::clone!(
-        #[weak]
-        error,
+        #[strong]
+        notice,
         #[weak]
         dialog,
         move |_| {
@@ -1229,10 +1299,7 @@ pub fn open(
                     launch_preview.set(debug.get());
                     dialog.close();
                 }
-                Err(e) => {
-                    error.set_title(&e.to_string());
-                    error.set_revealed(true);
-                }
+                Err(e) => notice.show(&save_error(&e)),
             }
         }
     ));
@@ -1243,15 +1310,14 @@ pub fn open(
         glib::clone!(
             #[weak]
             save,
-            #[weak]
-            error,
+            #[strong]
+            notice,
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
                 if config::revision_at(&config::path()).ok().as_ref() != Some(&revision) {
                     conflict.set(true);
-                    error.set_title("Settings changed outside this window");
-                    error.set_revealed(true);
+                    notice.conflict();
                     save.set_sensitive(false);
                     return glib::ControlFlow::Break;
                 }
@@ -1259,7 +1325,7 @@ pub fn open(
             }
         ),
     );
-    // Closing destroys the dialog and releases the timer's weak widget references.
+    // Closing the dialog releases the timer's weak reference to Save.
     let _ = check;
     dialog.present(Some(parent));
     Ok(())
@@ -1369,9 +1435,9 @@ pub(super) fn preview(
         pages,
         cancel,
         save,
-        error,
+        notice,
         nav,
-        ..
+        conflict,
     } = editor(|name, content, save, conflict, pages| {
         pages.connect_visible_child_name_notify(glib::clone!(
             #[strong]
@@ -1508,16 +1574,17 @@ pub(super) fn preview(
     shell.add_css_class("jam-settings");
     shell.set_vexpand(true);
     pages.set_visible_child_name(selection.get());
-    let message = match state {
-        "Conflict" => "Settings changed outside this window",
-        "Save error" => "Could not save settings. Permission denied.",
-        "Loading" => "Loading settings…",
-        "Saving" => "Saving settings…",
-        _ => "",
-    };
-    if !message.is_empty() {
-        error.set_title(message);
-        error.set_revealed(true);
+    match state {
+        "Conflict" => {
+            conflict.set(true);
+            notice.conflict();
+        }
+        "Save error" => notice.show(SAVE_DENIED),
+        "Loading" | "Saving" => {
+            notice.icon.set_visible(false);
+            notice.show(&format!("{state} settings…"));
+        }
+        _ => {}
     }
     pages.set_sensitive(!matches!(state, "Loading" | "Saving"));
     if matches!(state, "Conflict" | "Loading" | "Saving") {
