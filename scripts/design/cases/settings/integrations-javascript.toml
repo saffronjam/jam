@@ -1,0 +1,4 @@
+title = "Integrations with JavaScript enabled"
+actions = ["preview-javascript", "settings Integrations"]
+sheet = true
+note = "Check the enabled Allow JavaScript switch against settings.integrations. The label and availability check should stay in place."

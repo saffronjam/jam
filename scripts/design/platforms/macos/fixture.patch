@@ -145,10 +145,10 @@
    private var applyingReset: Bool { redeeming || refreshingCredits }
 --- a/WarningToast.swift
 +++ b/WarningToast.swift
-@@ -149,7 +149,7 @@
-   let retry: (() -> Void)?
+@@ -150,7 +150,7 @@
    let dismiss: () -> Void
    var duration: Duration = ToastDismissal.defaultDuration
+   var persistent = false
 -  @State private var expanded = false
 +  @State private var expanded = DesignCapture.scene.actions.contains("warning-details")
    @FocusState private var focusedAction: Action?

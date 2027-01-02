@@ -1,4 +1,4 @@
 title = "Integrations"
 actions = ["settings Integrations"]
 sheet = true
-note = "Check the compact, unchecked Allow JavaScript option at the right of the HTML row, just before the availability check."
+note = "Allow JavaScript is off by default. The compact switch sits on the right of the HTML row, just before the availability check."

@@ -30,7 +30,10 @@ def prepare_project(case):
     gtk = HOME_DIR / ".config/gtk-4.0/settings.ini"
     gtk.parent.mkdir(parents=True)
     gtk.write_text("[Settings]\ngtk-cursor-blink=false\ngtk-enable-animations=false\n")
-    config.write_text(f'appearance = "{case["scheme"]}"\nautomatic_check_updates = false\n')
+    settings = f'appearance = "{case["scheme"]}"\nautomatic_check_updates = false\n'
+    if "preview-javascript" in case["actions"]:
+        settings += "html_preview_javascript = true\n"
+    config.write_text(settings)
     (config.parent / "desktop-theme").write_text(case["theme"])
     run("git", "init", "-q", "-b", "main", cwd=PROJECT)
     for name in ("Guide.md", "index.html", "report.pdf", "latency.csv", "signal.png", "sample.mp4", "settings.swift", "deployment.yaml"):

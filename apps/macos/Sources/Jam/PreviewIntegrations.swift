@@ -51,8 +51,9 @@ struct PreviewIntegrations: View {
           Text(feature.rawValue)
           Spacer()
           if feature == .html {
-            Toggle("Allow JavaScript", isOn: $allowJavaScript).toggleStyle(.checkbox)
-              .controlSize(.small).fixedSize().padding(.trailing, 6)
+            Text("Allow JavaScript")
+            Toggle("Allow JavaScript", isOn: $allowJavaScript)
+              .labelsHidden().fixedSize().padding(.trailing, 6)
               .help(
                 "Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files."
               )

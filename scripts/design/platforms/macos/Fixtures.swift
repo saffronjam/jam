@@ -53,6 +53,9 @@ private enum OfflineReplies {
   static var referenceConfig: JamConfig {
     var config = JamConfig.defaults
     config.bindings = OfflineReplies.all["bindings"] as? [String: [String]] ?? [:]
+    if DesignCapture.scene.actions.contains("preview-javascript") {
+      config.htmlPreviewJavaScript = true
+    }
     return config
   }
 
@@ -62,7 +65,8 @@ private enum OfflineReplies {
     let first = "preview-a"
     let remote = s.remotes.first?.id ?? ""
     switch parts.first {
-    case "popover", "reset-confirm", "warning-details", "hover": break  // Initial state of the tagged view.
+    case "popover", "reset-confirm", "warning-details", "hover", "preview-javascript":
+      break  // Initial state of the tagged view.
     case "creation":
       var item = WorkspaceCreation(
         endpoint: "", previous: s.selected, action: .new, name: "Atlas", path: "~/Projects/atlas")

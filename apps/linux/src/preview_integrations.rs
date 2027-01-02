@@ -56,7 +56,7 @@ fn rows(
     group: &adw::PreferencesGroup,
     pick: Option<&gtk::MenuButton>,
     again: &gtk::Button,
-    javascript: &gtk::CheckButton,
+    javascript: &gtk::Switch,
 ) -> Vec<Status> {
     group.add_css_class("jam-integrations");
     let header = adw::ActionRow::new();
@@ -85,6 +85,7 @@ fn rows(
             status.view.set_width_request(16);
             status.view.set_hhomogeneous(false);
             status.view.set_interpolate_size(true);
+            row.add_suffix(&gtk::Label::new(Some(JAVASCRIPT_LABEL)));
             row.add_suffix(javascript);
         }
         row.add_suffix(&status.view);
@@ -104,24 +105,27 @@ fn refresh_button() -> gtk::Button {
     again
 }
 
-fn javascript_button() -> gtk::CheckButton {
-    gtk::CheckButton::builder()
-        .label("Allow JavaScript")
+const JAVASCRIPT_LABEL: &str = "Allow JavaScript";
+
+fn javascript_switch() -> gtk::Switch {
+    let switch = gtk::Switch::builder()
         .margin_end(6)
         .valign(gtk::Align::Center)
         .tooltip_text("Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files.")
-        .build()
+        .build();
+    switch.update_property(&[gtk::accessible::Property::Label(JAVASCRIPT_LABEL)]);
+    switch
 }
 
 pub fn sample(group: &adw::PreferencesGroup) {
     let refresh = refresh_button();
     refresh.set_sensitive(false);
-    for status in rows(group, None, &refresh, &javascript_button()) {
+    for status in rows(group, None, &refresh, &javascript_switch()) {
         status.show(None);
     }
 }
 
-pub fn install(group: &adw::PreferencesGroup) -> gtk::CheckButton {
+pub fn install(group: &adw::PreferencesGroup) -> gtk::Switch {
     let machines = jam_core::remote::list().unwrap_or_default();
     let mut targets = vec![("Local".to_owned(), String::new())];
     targets.extend(machines.into_iter().map(|r| (r.name, r.id)));
@@ -133,7 +137,7 @@ pub fn install(group: &adw::PreferencesGroup) -> gtk::CheckButton {
         .build();
     pick.update_property(&[gtk::accessible::Property::Label("Local")]);
     let again = refresh_button();
-    let javascript = javascript_button();
+    let javascript = javascript_switch();
     let statuses = rows(
         group,
         (targets.len() > 1).then_some(&pick),

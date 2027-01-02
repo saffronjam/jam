@@ -242,11 +242,9 @@ window.jam-desktop, .jam-desktop toolbarview, .jam-desktop headerbar,
   opacity: .75;
 }
 .jam-form .jam-dialog-actions checkbutton { padding: 0; }
-.jam-settings .jam-integrations check,
 .jam-form .jam-dialog-actions check {
   min-width: 14px; min-height: 14px; padding: 0; border-radius: 4px;
 }
-.jam-settings .jam-integrations check:not(:checked),
 .jam-form .jam-dialog-actions check:not(:checked) {
   background: alpha(@window_fg_color, .14); box-shadow: none;
 }
@@ -533,7 +531,8 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
 }
 .jam-settings .jam-integrations row button.image-button { min-width: 30px; padding: 0; }
 .jam-settings .jam-integrations row button image { -gtk-icon-size: 13px; }
-.jam-settings .jam-integrations check { -gtk-icon-size: 12px; }
+.jam-settings .jam-integrations switch { min-width: 32px; min-height: 16px; padding: 2px; }
+.jam-settings .jam-integrations switch slider { min-width: 16px; min-height: 16px; }
 .jam-settings .jam-integrations .dim-label { font-style: italic; }
 .jam-settings .jam-shortcut { padding: 10px 14px; }
 .jam-settings .jam-shortcut entry { font-size: .88em; min-height: 22px; }
