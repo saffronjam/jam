@@ -651,6 +651,7 @@
         "CFG-016",
         "CFG-019",
         "CFG-022",
+        "CFG-023",
         "CFG-024",
         "CFG-032",
         "DEFAULT-001",
@@ -660,7 +661,8 @@
         "MODEL-001"
       ],
       "assertions": [
-        "Verify each stored field, cancellation, conflicts, symlinks, invalid file recovery and independent model and binding values."
+        "Verify each stored field, cancellation, conflicts, symlinks, invalid file recovery and independent model and binding values.",
+        "Preserve unfamiliar settings on save and show invalid values in a dismissible warning."
       ]
     },
     {

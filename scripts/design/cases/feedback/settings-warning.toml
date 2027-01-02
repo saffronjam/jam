@@ -1,0 +1,3 @@
+title = "Settings load warning"
+actions = ["warning settings"]
+note = "Check that the warning floats over the bottom right of the workspace. Details shows the invalid setting. Dismissal leaves the terminal in place."

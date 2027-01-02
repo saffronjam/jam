@@ -25,6 +25,7 @@ rustix = { version = "1", features = ["fs", "net"] }
 percent-encoding = "2"
 url = "2"
 toml = "0.8"
+toml_edit = "0.22"
 rusqlite.workspace = true
 shell-words = "1"
 base64 = "0.22"

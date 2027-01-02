@@ -81,7 +81,6 @@ pub(super) struct Desktop {
     pub(super) creations: crate::creation::Creations,
     strip: RefCell<crate::tabs::Strip>,
     pub(super) notifications: crate::notifications::Notifications,
-    config_error: adw::Banner,
     pub(super) session: Session,
     pub(super) layout: RefCell<State>,
     generations: RefCell<HashMap<String, u64>>,
@@ -129,8 +128,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
     window.add_css_class("jam-desktop");
     view.add_top_bar(&header);
     let strip = crate::tabs::Strip::new();
-    let config_error = adw::Banner::new("Could not load settings");
-    view.add_top_bar(&config_error);
     let sidebar_host = gtk::Overlay::new();
     sidebar_host.set_child(Some(&sidebar.view));
     let divider = gtk::Box::new(Orientation::Vertical, 0);
@@ -278,7 +275,6 @@ pub fn open(app: &adw::Application, directory: Option<PathBuf>, daemon: PathBuf)
         pages,
         strip: RefCell::new(strip),
         notifications,
-        config_error,
         session,
         creations: Default::default(),
         layout: Default::default(),
@@ -734,12 +730,7 @@ impl Desktop {
             return;
         }
         jam_log::warn!("{error}");
-        if error.starts_with("Could not load settings") {
-            self.config_error.set_tooltip_text(Some(error));
-            self.config_error.set_revealed(true);
-        } else {
-            self.notifications.warning(error, None);
-        }
+        self.notifications.warning(error, None);
     }
 
     pub(super) fn error_with_retry(&self, error: &str, retry: impl Fn() + 'static) {
@@ -803,7 +794,7 @@ impl Desktop {
             }
         }
         self.apply_appearance();
-        self.config_error.set_revealed(false);
+        self.notifications.settings_loaded();
     }
     fn invalidate_drags(&self, endpoint: &str) {
         *self

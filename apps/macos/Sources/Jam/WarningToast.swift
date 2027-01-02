@@ -12,7 +12,9 @@ struct WarningContent {
     let clean = plain.trimmingCharacters(in: .whitespacesAndNewlines)
     let lower = clean.lowercased()
     let friendly: String?
-    if lower.contains("local server is not responding") {
+    if clean.hasPrefix("Could not load settings:") {
+      friendly = "Could not load settings"
+    } else if lower.contains("local server is not responding") {
       friendly = "Local server is not responding."
     } else if lower.contains("incompatible jam daemon") || lower.contains("protocol mismatch") {
       friendly = "The Jam server needs an update. Update it from Machines."

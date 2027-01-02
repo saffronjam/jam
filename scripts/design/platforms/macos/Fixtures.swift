@@ -302,6 +302,8 @@ private enum OfflineReplies {
       finder.query = arg
       finder.run(0)
     case "upgrade": try upgrade(arg, s)
+    case "warning" where arg == "settings":
+      s.error = "Could not load settings: Appearance must be system, light, or dark"
     case "warning":
       s.error =
         "SSH setup check: ssh: connect to host build-server port 22:\nOperation timed out\nConnection closed."

@@ -261,12 +261,30 @@ case(
     ("config", "max_agents_per_coordinator", 3),
 )
 case(
+    "CFG-023",
+    "Newer settings survive a change to a known preference",
+    ("write_config", 'future_option = true\ncopy_on_select = false\n[future_view]\nsize = 32\n'),
+    ("settings", "General"),
+    ("click", "Copy text on selection", "toggle"),
+    ("save",),
+    ("config", "copy_on_select", True),
+    ("config", "future_option", True),
+    ("config", "future_view.size", 32),
+    ("absent", "Could not load settings"),
+)
+case(
     "CFG-024",
-    "An invalid settings file reports the error and the terminal remains usable",
+    "Invalid settings show a dismissible warning and the terminal remains usable",
     ("write_config", 'appearance = "invalid"\n'),
-    ("visible", "Could not load settings"),
+    ("stable_visible", "Could not load settings", 1, "any"),
+    ("click", "Details", "button"),
+    # Expanding the card moves its close button up.
+    ("stable_visible", "Appearance must be system, light, or dark", 1, "any"),
+    ("click", "Dismiss warning", "button"),
+    ("absent", "Could not load settings"),
     ("run", "printf still-running"),
     ("output", "still-running"),
+    ("absent", "Could not load settings"),
 )
 case(
     "CFG-032",

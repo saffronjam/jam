@@ -8,6 +8,8 @@ use std::{
     time::Duration,
 };
 
+const SETTINGS_ERROR: &str = "Could not load settings";
+
 pub(super) struct Notifications {
     warning: Rc<Slot>,
     warning_message: RefCell<String>,
@@ -299,7 +301,7 @@ impl Slot {
         let close = gtk::Button::builder()
             .icon_name("window-close-symbolic")
             .valign(Align::Start)
-            .css_classes(["flat", "jam-status-close"])
+            .css_classes(["flat", "jam-toolbar-icon", "jam-status-close"])
             .build();
         close.update_property(&[gtk::accessible::Property::Label(name)]);
         close.connect_clicked(glib::clone!(
@@ -314,6 +316,12 @@ impl Slot {
 impl Notifications {
     pub fn showing_warning(&self, message: &str) -> bool {
         self.warning.view.reveals_child() && *self.warning_message.borrow() == message
+    }
+
+    pub fn settings_loaded(&self) {
+        if self.warning_message.borrow().starts_with(SETTINGS_ERROR) {
+            self.warning.dismiss();
+        }
     }
 
     pub fn warning(&self, message: &str, retry: Option<Box<dyn Fn()>>) {
@@ -493,6 +501,9 @@ fn plain_diagnostic(message: &str) -> String {
 }
 
 fn warning_summary(clean: &str) -> String {
+    if clean.starts_with(SETTINGS_ERROR) {
+        return SETTINGS_ERROR.to_owned();
+    }
     let lower = clean.to_lowercase();
     let friendly: &[(&[&str], &str)] = &[
         (
@@ -568,6 +579,24 @@ fn warning_summary(clean: &str) -> String {
         summary.push('…');
     }
     summary
+}
+
+#[gtk::test]
+fn settings_recovery_only_dismisses_the_settings_warning() {
+    adw::init().unwrap();
+    let overlay = gtk::Overlay::new();
+    let size = gtk::DrawingArea::new();
+    overlay.set_child(Some(&size));
+    let notices = Notifications::install(None, &overlay, &size);
+    let error = "Could not load settings: TOML parse error at line 3\ninvalid value";
+    assert_eq!(warning_summary(error), SETTINGS_ERROR);
+    notices.warning(error, None);
+    assert!(notices.showing_warning(error));
+    notices.settings_loaded();
+    assert!(!notices.showing_warning(error));
+    notices.warning("Connection refused", None);
+    notices.settings_loaded();
+    assert!(notices.showing_warning("Connection refused"));
 }
 
 #[gtk::test]

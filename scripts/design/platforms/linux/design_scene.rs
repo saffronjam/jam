@@ -139,6 +139,7 @@ fn design_actions(d: &Rc<Desktop>, window: &adw::ApplicationWindow) {
                         Some(&(pane, file, 0u64, 0u64).to_variant())).unwrap();
                 }
                 "toast" => d.notifications.copied("Copied URL"),
+                "warning" if arg == "settings" => d.error("Could not load settings: Appearance must be system, light, or dark"),
                 "warning" => d.error("SSH setup check: ssh: connect to host build-server port 22:\nOperation timed out\nConnection closed."),
                 "upgrade" => d.updates.design_show(d, arg),
                 "git" => {

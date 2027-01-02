@@ -23,7 +23,8 @@ impl AgentModels {
     }
 }
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+// Desktop versions share a file. Ignore options added by newer clients.
+#[serde(default)]
 pub struct Config {
     pub worktrees_directory: String,
     pub copy_on_select: bool,
@@ -294,6 +295,15 @@ fn save_checked_at(path: &std::path::Path, c: &Config, expected: Option<&str>) -
     if expected.is_some_and(|e| e != before) {
         bail!("Settings changed outside this window. Close and reopen Settings before saving.")
     }
+    // Both desktop editors save only the fields they understand. Merge under
+    // the writer lock so a save cannot erase another version's settings.
+    let mut contents = encode(c)?;
+    if before != "missing" {
+        let mut existing = std::fs::read_to_string(&p)?.parse::<toml_edit::DocumentMut>()?;
+        let known = contents.parse::<toml_edit::DocumentMut>()?;
+        existing.as_table_mut().extend(known.into_table());
+        contents = existing.to_string();
+    }
     let tmp = parent.join(format!(".jam-config-{}.tmp", crate::id()));
     let result = (|| -> Result<()> {
         let mut file = std::fs::OpenOptions::new()
@@ -304,7 +314,7 @@ fn save_checked_at(path: &std::path::Path, c: &Config, expected: Option<&str>) -
         if let Ok(m) = std::fs::metadata(&p) {
             file.set_permissions(m.permissions())?;
         }
-        file.write_all(encode(c)?.as_bytes())?;
+        file.write_all(contents.as_bytes())?;
         file.sync_all()?;
         if revision_at(path)? != before {
             bail!("Settings changed outside this window. Close and reopen Settings before saving.")
@@ -516,12 +526,34 @@ mod tests {
         c.validate().unwrap();
     }
     #[test]
+    fn newer_file_settings_survive_an_older_client_saving() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        let text = "future_option = true\nappearance = 'dark'\n[future_view]\nsizes = [2, 4]\n";
+        std::fs::write(&path, text).unwrap();
+        let mut settings = load_at(&path).unwrap();
+        assert_eq!(settings.appearance, "dark");
+        assert!(
+            serde_json::to_value(&settings)
+                .unwrap()
+                .get("future_option")
+                .is_none()
+        );
+        settings.appearance = "light".into();
+        save_checked_at(&path, &settings, Some(&revision_at(&path).unwrap())).unwrap();
+        let saved: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved["future_option"].as_bool(), Some(true));
+        assert_eq!(saved["future_view"]["sizes"][1].as_integer(), Some(4));
+        assert_eq!(load_at(&path).unwrap().appearance, "light");
+    }
+
+    #[test]
     fn invalid_settings_files_fail_to_load() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("config.toml");
         for contents in [
             "appearance = 'invalid'",
-            "unknown_setting = true",
+            "future_option = true\ncopy_on_select = 'wrong type'",
             "max_agents_per_coordinator = 0",
             "enabled_agents = ['unknown']",
             "[bindings]\nunknown_action = ['ctrl+j']",

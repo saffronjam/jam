@@ -288,13 +288,20 @@ extension Store {
   func reloadConfig() {
     do {
       let c = try JamConfig.load()
+      if let configLoadError, error == configLoadError { error = "" }
+      configLoadError = nil
       if c != config {
         config = c
         appUpgrade.configure(automatic: c.automaticCheckUpdates)
         applyColorScheme()
       }
     } catch {
-      self.error = "Could not load settings: \(error)"
+      // Reload runs on a timer. Dismissal lasts until the error changes or clears.
+      let message = "Could not load settings: \(error)"
+      if configLoadError != message {
+        configLoadError = message
+        self.error = message
+      }
       if config == nil { config = JamConfig.defaults }
     }
   }

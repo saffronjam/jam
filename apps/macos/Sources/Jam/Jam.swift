@@ -402,6 +402,7 @@ final class Store: ObservableObject {
   let terminalViews = TerminalViewPool()
   @Published var availableAgents: [String: Set<String>] = [:]
   @Published var config: JamConfig?
+  var configLoadError: String?
   @Published private var savedTheme = JamTheme.saved
   @Published var appearancePreview: (theme: JamTheme, scheme: String)? {
     didSet { applyColorScheme() }
@@ -696,7 +697,7 @@ final class Store: ObservableObject {
           self.select(workspace, tab: targetTab?.id, pane: targetPane)
         }
         self.openedLaunchDirectory = true
-        self.error = ""
+        if self.error != self.configLoadError { self.error = "" }
       }
     }
   }

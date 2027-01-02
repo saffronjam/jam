@@ -291,6 +291,7 @@ def verify_state(ui, case):
     key = case["id"]
     witnesses = {
         "upgrades.error": "Failed to upgrade",
+        "feedback.settings-warning": "Could not load settings",
         "settings.integrations": "Available",
         "agents.progress-details": "Implement", "chips.overflow-list": "Report 7", "chips.rename": "Rename preview link",
         "feedback.warning-details": "Less", "menus.chip": "Remove Chip", "menus.add-coordinator": "Codex",
