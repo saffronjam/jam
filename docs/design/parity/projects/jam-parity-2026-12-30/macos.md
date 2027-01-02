@@ -99,15 +99,15 @@ The [Linux checklist](linux.md) covers the other platform. The 133 Mac captures 
 
 ## Mac verification after integrating the Linux branch
 
-The checks above cover the original Mac revision. Refresh these three cases on a Mac after integrating the branch.
+Verified on macOS at `478ad86` with the native header, controls and preview suites and the gallery captured at `e75ce86`. All 11 refreshed cases passed a second render with `just design check`.
 
-- [ ] **Copy feedback** (`feedback.toast`). Copy twice in quick succession. Verify the toast slides up and fades from the bottom, reverses on dismissal and respects Reduce Motion.
-- [ ] **Inline video speed** (`previews.video`). Keep the inline controls chosen in `preview-video`. Check the four playback speeds from 0.25× through 2×, seeking and pausing in the drawer and expanded player.
-- [ ] **Close project** (`workspaces.close-project`). Verify “Close project?” with no open worktree, including a project with a live coordinator. Compare with `workspaces.close-group` and cancel both without stopping sessions.
+- [x] **Copy feedback** ([`feedback.toast`](../../../macos/feedback/toast.png)). Copied a preview URL twice. The second copy restarts the dismissal timer. Frame captures of the toast show it sliding up and fading in, then reversing on dismissal. With Reduce Motion enabled in the isolated view it stays at the resting position.
+- [x] **Inline video speed** ([`previews.video`](../../../macos/previews/video.png)). For MP4 and MOV, selected 0.25×, 0.5×, 1× and 2× in both inline players. Verified playback, pause, seek and the shared playback position through expansion. The capture waits for the video frame and the speed button to appear.
+- [x] **Close project** ([`workspaces.close-project`](../../../macos/workspaces/close-project.png)). With only a live coordinator, “Close project?” lists just the project. With a checkout, [`workspaces.close-group`](../../../macos/workspaces/close-group.png) names both. Cancelled both dialogs and checked the coordinator remained live with no removal pending.
 
-## New Linux feature for the next Mac pass
+## HTML preview
 
-- [ ] **HTML zoom** (`previews.html`). Follow the [Linux percentage menu](../../../linux/previews/html.png) from `9fdf685` for formatted HTML. Support 25% through 300% and focused Command-plus, Command-minus and Command-0. Hide the menu in Raw. Follow an image link and go back at 125%, then expand, zoom to 150% and close. Check that the drawer stays at 125%. Refresh the Mac case after implementing it.
+- [x] **HTML zoom** ([`previews.html`](../../../macos/previews/html.png)). Matched the [Linux percentage menu](../../../linux/previews/html.png) from `9fdf685`. Verified all 12 levels from 25% through 300%, focused Command-plus, Command-minus and Command-0, and the switch to text size in Raw. Followed an image link and pressed Back at 125%. Expanded at 100%, chose 150% and closed the sheet. The drawer stayed at 125%.
 
 ## Keep each platform as it is
 

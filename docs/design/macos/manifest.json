@@ -1191,8 +1191,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "toast"
@@ -1210,14 +1208,15 @@
       "motion": "The confirmation rises 48 points from below and fades in over 340 ms. It reverses on dismissal and stays still with Reduce Motion.",
       "id": "feedback.toast",
       "image": "feedback/toast.png",
-      "sha256": "d4e8a340a0bb8e0cd30536f15e589de00428c4dc1557b020d9d7d6eb90084dde",
+      "sha256": "ec8d129bd3638c1bf84f69768f0d54f14351fb154f068c4f5bb10489b2ed6257",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Copy confirmations now slide up and fade in with dialog timing. Check the resting position above the bottom edge."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1908,8 +1907,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1927,14 +1924,15 @@
       "title": "Split Git comparison",
       "id": "previews.diff",
       "image": "previews/diff.png",
-      "sha256": "3e9c02a95e06a2fdbf0a388fc5d3ff12b8eb74cfddc235cdfe5fc495789d01c6",
+      "sha256": "73ebe3ef864082c482006c589e021cf9b26cd9b45e26906dd6ed5b2e57418be2",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -1965,8 +1963,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -1984,14 +1980,15 @@
       "title": "Expanded source",
       "id": "previews.expanded",
       "image": "previews/expanded.png",
-      "sha256": "817c6f216cbb1d6fa63cb1554ea025efcb604087aaa4bd9f5055d88079100343",
+      "sha256": "391a19caa64385429a8a09117f651357f688d31d2d174763ce8c6246d2673bf7",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2023,8 +2020,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2042,13 +2037,15 @@
       "title": "Rendered HTML",
       "id": "previews.html",
       "image": "previews/html.png",
-      "sha256": "f6a78707402a3f7b2ce7b5533df7eae849612484f0da64b0ea3e78d540128993",
+      "sha256": "e56ea68665355d78a3152827bed58b44dd9b87fb6f768d8ba399bed7942da9ed",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2136,8 +2133,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2161,7 +2156,9 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2192,8 +2189,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2211,18 +2206,17 @@
       "title": "Raw Markdown",
       "id": "previews.raw",
       "image": "previews/raw.png",
-      "sha256": "dca02ab49b55dbd83a23740452aafc0fc199a155edd5c92762783340aff51ac2",
+      "sha256": "eb4184fcbe2eee06742c76e1a5e18de133cecbbd8b3dacc5e26c49ec22d2b5e4",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2240,14 +2234,15 @@
       "title": "Source file",
       "id": "previews.text",
       "image": "previews/text.png",
-      "sha256": "0c1159d9bdd06b48b80dea06e245bdb5f5e3c5429ce6b1872ed61722220677fd",
+      "sha256": "951e26c4e18f95a1c73eeccedc3cc91386d58a3a6b7e76da4bb9f7052bcb25b3",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2278,8 +2273,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "layout single",
@@ -2304,7 +2297,36 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Video previews now offer 0.25×, 0.5×, 1× and 2× playback. Check the speed control in the drawer and expanded player."
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "layout single",
+        "preview yaml"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "night-owl",
+      "scheme": "dark",
+      "note": "Follow the guides from limits to containers. Parent keys have a distinct color. Text size belongs to this preview.",
+      "title": "Nested YAML",
+      "id": "previews.yaml",
+      "image": "previews/yaml.png",
+      "sha256": "cce2d16a34706535136effcc0703a86599f46f9ff583782e9143b6c876f0db36",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      },
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2932,8 +2954,6 @@
       }
     },
     {
-      "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
-      "driver_revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
       "source": "fixture",
       "actions": [
         "confirm close"
@@ -2950,13 +2970,42 @@
       "title": "Close workspace group",
       "id": "workspaces.close-group",
       "image": "workspaces/close-group.png",
-      "sha256": "e69512c4e5bfb38c34e0c989d0e9f7cf5bb79b39751e5d4e01d1a46c729229c2",
+      "sha256": "d05867802ad977943c33dd7672f577d42207c841abf4f98663fce7af3b8240e9",
       "environment": {
         "macos": "27.2.1",
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "confirm project"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "The heading reads “Close project?” and only the project appears in the list, even with a coordinator running.",
+      "title": "Close a project without open worktrees",
+      "id": "workspaces.close-project",
+      "image": "workspaces/close-project.png",
+      "sha256": "3affbf18c828385add97240fc2cfe95acbd244be9a1452a02176f52e5930164b",
+      "environment": {
+        "macos": "27.2.1",
+        "build": "26B131",
+        "arch": "arm64",
+        "sdk": "26.5"
+      },
+      "revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11",
+      "driver_revision": "e75ce86de0c5d5f1d202c4cb0924e8330e111d11"
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -3661,9 +3710,5 @@
         "sdk": "26.5"
       }
     }
-  ],
-  "pending": {
-    "previews.yaml": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview.",
-    "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
-  }
+  ]
 }
