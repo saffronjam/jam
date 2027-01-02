@@ -2441,7 +2441,7 @@
         "arch": "arm64",
         "sdk": "26.5"
       },
-      "stale": "Check the inline Allow JavaScript checkbox and the separate HTML availability check.\nCheck the compact right-aligned Allow JavaScript checkbox before the HTML availability check."
+      "stale": "Check the compact Allow JavaScript switch on the right of the HTML row, just before the separate availability check."
     },
     {
       "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
@@ -3666,6 +3666,7 @@
   ],
   "pending": {
     "previews.yaml": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview.",
+    "settings.integrations-javascript": "Check the compact Allow JavaScript switch on the right of the HTML row, just before the separate availability check.",
     "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
   }
 }
