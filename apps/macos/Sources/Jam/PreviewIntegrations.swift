@@ -49,13 +49,14 @@ struct PreviewIntegrations: View {
       ForEach(PreviewFeature.allCases, id: \.self) { feature in
         HStack {
           Text(feature.rawValue)
+          Spacer()
           if feature == .html {
             Toggle("Allow JavaScript", isOn: $allowJavaScript).toggleStyle(.checkbox)
+              .controlSize(.small).fixedSize().padding(.trailing, 6)
               .help(
                 "Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files."
               )
           }
-          Spacer()
           ZStack(alignment: .trailing) {
             if let reason = failures?[feature] {
               Text(reason).italic().foregroundStyle(.secondary).lineLimit(1)
@@ -65,8 +66,9 @@ struct PreviewIntegrations: View {
                 .transition(.opacity)
             }
           }
-          .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: failures)
+          .frame(minWidth: 16, alignment: .trailing)
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: failures)
       }
     }
     .task(id: "\(endpoint)/\(refresh)") {

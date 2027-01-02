@@ -78,17 +78,15 @@ fn rows(
         "MOV playback",
         "WebM playback",
     ] {
-        let row = adw::ActionRow::new();
-        if name == "HTML" {
-            // Both belong before the expanding title slot.
-            row.add_prefix(javascript);
-            row.add_prefix(&gtk::Label::new(Some(name)));
-            row.upcast_ref::<gtk::Widget>()
-                .update_property(&[gtk::accessible::Property::Label(name)]);
-        } else {
-            row.set_title(name);
-        }
+        let row = adw::ActionRow::builder().title(name).build();
         let status = Status::new();
+        if name == "HTML" {
+            // Reserve the checkmark slot during the probe and grow it for errors.
+            status.view.set_width_request(16);
+            status.view.set_hhomogeneous(false);
+            status.view.set_interpolate_size(true);
+            row.add_suffix(javascript);
+        }
         row.add_suffix(&status.view);
         group.add(&row);
         statuses.push(status);
@@ -109,6 +107,7 @@ fn refresh_button() -> gtk::Button {
 fn javascript_button() -> gtk::CheckButton {
     gtk::CheckButton::builder()
         .label("Allow JavaScript")
+        .margin_end(6)
         .valign(gtk::Align::Center)
         .tooltip_text("Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files.")
         .build()

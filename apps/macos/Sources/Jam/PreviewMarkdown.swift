@@ -88,7 +88,7 @@ struct PreviewMarkdown: NSViewRepresentable {
       let source = file.loadsWholeDocument ? "source" : "window.jamHtml"
       view.callAsyncJavaScript(
         interactive
-          ? "renderInteractive(\(source)); return true"
+          ? "await renderInteractive(\(source)); return true"
           : "await renderDocument(\(source), dark, path); return true",
         arguments: arguments,
         in: nil, in: .page
