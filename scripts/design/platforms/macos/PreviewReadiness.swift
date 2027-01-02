@@ -4,8 +4,7 @@ import WebKit
 
 extension DesignCapture {
   static func waitForPreview(in window: NSWindow) async throws {
-    guard let mode = scene.actions.contains("changes") ? "diff" : value("preview"),
-      ["text", "raw", "yaml", "expanded", "markdown", "html", "csv", "pdf", "diff", "video"].contains(mode)
+    guard let mode = scene.actions.contains("changes") ? "diff" : value("preview")
     else { return }
     let root = (window.attachedSheet ?? window).contentView
     let deadline = Date().addingTimeInterval(8)
@@ -45,9 +44,19 @@ extension DesignCapture {
           let test = "Boolean(document.querySelector('\(selector)')?.textContent?.trim())"
           ready = (try? await web.evaluateJavaScript(test)) as? Bool == true
         }
-      default:
-        let item = view(AVPlayerView.self, in: root)?.player?.currentItem
-        ready = item?.status == .readyToPlay && (item?.presentationSize.width ?? 0) > 0
+      case "video":
+        // AVKit can report a playable item before it displays the first frame
+        // and finishes laying out the inline playback speed button.
+        if let player = view(AVPlayerView.self, in: root), player.isReadyForDisplay,
+          let item = player.player?.currentItem, item.status == .readyToPlay,
+          item.presentationSize.width > 0
+        {
+          ready = view(NSControl.self, in: player) {
+            $0.accessibilityLabel() == "playback speed" && !$0.isHiddenOrHasHiddenAncestor
+              && !$0.visibleRect.isEmpty
+          } != nil
+        }
+      default: return
       }
       if ready {
         try await Task.sleep(for: .milliseconds(120))
