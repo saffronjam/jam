@@ -8,6 +8,10 @@ Create `docs/design/parity/projects/<review-id>/<platform>.md` for each affected
 - Leave a box open until verified on that platform. For work already present, verify it before marking it complete. Add a short evidence note with the check and relevant commit or gallery case. Record any blocker beside the box.
 - Check in the updated list alongside the implementation and refreshed evidence. Preserve previous decisions. Link superseding decisions from both projects if the requirements change.
 
+## HTML previews · 2 January 2027
+
+[macOS](html-previews/macos.md) · [Linux](html-previews/linux.md)
+
 ## Source previews · 31 December 2026
 
 [macOS](source-guides/macos.md) · [Linux](source-guides/linux.md)

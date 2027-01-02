@@ -50,7 +50,9 @@ def open_file(jam, recipe, remote=False):
         # Keep the heading in the first Raw page. The script and thumbnail
         # require a formatted read beyond 2 MiB, including a split UTF-8 character.
         first = "<h1>Gallery heading</h1>\n<!--"
-        padding = " " * (512 * 1024 - len(first) - 1) + "🌈" + " " * (2 * 1024 * 1024)
+        line = "x" * 63 + "\n"
+        block = line * (512 * 1024 // len(line))
+        padding = block[: -len(first) - 1] + "🌈" + block * 4
         (profile.repo / filename).write_text(
             first + padding + """-->
 <script>

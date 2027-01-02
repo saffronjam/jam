@@ -2471,11 +2471,11 @@
       "position": "center",
       "theme": "midnight",
       "scheme": "dark",
-      "note": "Check that the page uses its inline styling and Raw switches back to source.",
+      "note": "Check inline styling, the Raw switch and the browser icon. Widen the pane to see Open in browser.",
       "title": "Rendered HTML",
       "id": "previews.html",
       "image": "previews/html.png",
-      "sha256": "9ef22e61ba6ea92f4565c627d9400a32ab35fbe1522f1b86567e8b96a8a41518",
+      "sha256": "3c3862d0eb2b96df462a70976b8b2d500ec154c5f2192820b7a84560b92bce6d",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2488,8 +2488,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "e64f625daa7cf971318bfc1f2c1891cdbdec0ac4",
-      "driver_revision": "e64f625daa7cf971318bfc1f2c1891cdbdec0ac4"
+      "revision": "083dcdf66d77e19444d071865498ba20a5f682fc",
+      "driver_revision": "083dcdf66d77e19444d071865498ba20a5f682fc"
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
@@ -2965,8 +2965,6 @@
       }
     },
     {
-      "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
-      "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
       "actions": [
         "settings Integrations"
@@ -2979,11 +2977,11 @@
       "position": "center",
       "theme": "midnight",
       "scheme": "dark",
-      "note": "",
+      "note": "Check that HTML has an unchecked Allow JavaScript option beside its label and a separate availability check.",
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "887330d582b0afdaca8a6fb305561c449f2ac57934f9dd9c4df4e762145230c9",
+      "sha256": "28aab0f087c3afc17e0733e40f7f62e4dcf54c6f9e19ade7f781893a0276564c",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2995,7 +2993,9 @@
           "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
-      }
+      },
+      "revision": "083dcdf66d77e19444d071865498ba20a5f682fc",
+      "driver_revision": "083dcdf66d77e19444d071865498ba20a5f682fc"
     },
     {
       "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",

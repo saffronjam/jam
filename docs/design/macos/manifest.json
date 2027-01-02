@@ -2048,7 +2048,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the browser icon in the narrow pane and Open in browser in a wide pane."
     },
     {
       "revision": "3818110a4ce1dda77cfe1cd36f0c6523988fc236",
@@ -2439,7 +2440,8 @@
         "build": "26B131",
         "arch": "arm64",
         "sdk": "26.5"
-      }
+      },
+      "stale": "Check the inline Allow JavaScript checkbox and the separate HTML availability check."
     },
     {
       "revision": "b21c581fac0f5b50c29a6a426d676fca8a6b47e0",
