@@ -307,6 +307,27 @@ struct FilePreviewView: View {
   }
 }
 
+private struct PreviewSizeMenu: View {
+  let title: String
+  let values: [Int]
+  let suffix: String
+  @Binding var selection: Int
+
+  var body: some View {
+    Menu {
+      Picker(title, selection: $selection) {
+        ForEach(values, id: \.self) { value in Text("\(value)\(suffix)").tag(value) }
+      }.pickerStyle(.inline)
+    } label: {
+      Text("\(selection)\(suffix)").monospacedDigit()
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+    }
+    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+    .accessibilityLabel(title).accessibilityValue("\(selection)\(suffix)").help(title)
+  }
+}
+
 private struct FilePreviewPage: View {
   @ObservedObject var model: FilePreview
   @ObservedObject var store: Store
@@ -320,6 +341,14 @@ private struct FilePreviewPage: View {
   @State private var overlayActualSize = false
   @State private var expandedMode: DocumentMode?
   @State private var expandedTextSize: Int?
+  @State private var expandedPageZoom = 100
+  private var pageZoom: Binding<Int>? {
+    guard case .text = model.content, let file = model.info,
+      file.documentName == "HTML", file.canFormatDocument,
+      documentMode.wrappedValue == .formatted, documentError == nil
+    else { return nil }
+    return expanded ? $expandedPageZoom : $model.drawerPageZoom
+  }
   private var textSize: Binding<Int> {
     expanded
       ? Binding(get: { expandedTextSize ?? model.drawerTextSize }, set: { expandedTextSize = $0 })
@@ -398,17 +427,11 @@ private struct FilePreviewPage: View {
               .help(expanded && showingChanges ? "Show file" : "Show Git changes")
           }
           if showsTextSize {
-            Menu {
-              Picker("Text size", selection: textSize) {
-                ForEach(12...20, id: \.self) { size in Text("\(size) px").tag(size) }
-              }.pickerStyle(.inline)
-            } label: {
-              Text("\(textSize.wrappedValue) px").monospacedDigit()
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
-            }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .accessibilityLabel("Text size").help("Text size")
+            PreviewSizeMenu(
+              title: "Text size", values: Array(12...20), suffix: " px", selection: textSize)
+          } else if let pageZoom {
+            PreviewSizeMenu(
+              title: "Page zoom", values: HTMLZoom.levels, suffix: "%", selection: pageZoom)
           }
           if case .image = model.content {
             Button {
@@ -451,6 +474,7 @@ private struct FilePreviewPage: View {
           reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument
         )
         .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: showsTextSize)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: pageZoom != nil)
       Divider()
       ZStack(alignment: .topTrailing) {
         if let error = model.error {
@@ -482,7 +506,9 @@ private struct FilePreviewPage: View {
                   Color.clear
                 }
               } else if let file = model.info {
-                PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
+                PreviewMarkdown(
+                  page: page, file: file, reader: model.reader, pageZoom: pageZoom, openFile: open
+                ) {
                   documentError = $0
                 }
               } else {

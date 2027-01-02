@@ -1,10 +1,31 @@
 import SwiftUI
 import WebKit
 
+enum HTMLZoom {
+  static let levels = [25, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 300]
+
+  static func shortcut(_ event: NSEvent, flags: NSEvent.ModifierFlags, zoom: Binding<Int>) -> Bool {
+    let key = event.charactersIgnoringModifiers
+    guard flags == .command || (key == "+" && flags == [.command, .shift]) else { return false }
+    let current = zoom.wrappedValue
+    let next: Int?
+    switch key {
+    case "+", "=": next = levels.first { $0 > current }
+    case "-": next = levels.last { $0 < current }
+    case "0": next = 100
+    default: return false
+    }
+    // At either limit the shortcut still belongs to the focused page.
+    if let next { zoom.wrappedValue = next }
+    return true
+  }
+}
+
 struct PreviewMarkdown: NSViewRepresentable {
   let page: PreviewPage
   let file: PreviewInfo
   let reader: PreviewReader
+  let pageZoom: Binding<Int>?
   var openFile: (String) -> Void
   var onError: (String) -> Void
   @Environment(\.colorScheme) private var scheme
@@ -106,7 +127,9 @@ struct PreviewMarkdown: NSViewRepresentable {
     return view
   }
   func updateNSView(_ view: WKWebView, context: Context) {
-    finder?.bind(view)
+    finder?.bind(view, pageZoom: pageZoom)
+    let zoom = CGFloat(pageZoom?.wrappedValue ?? 100) / 100
+    if view.pageZoom != zoom { view.pageZoom = zoom }
     let state = context.coordinator
     state.onError = onError
     state.openFile = openFile

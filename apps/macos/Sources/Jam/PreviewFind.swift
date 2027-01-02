@@ -40,17 +40,20 @@ struct PreviewFocusArea: NSViewRepresentable {
     return area.bounds.contains(area.convert(event.locationInWindow, from: nil))
   }
   private weak var web: WKWebView?
+  private var pageZoom: Binding<Int>?
   private weak var source: FileTextCanvas.Coordinator?
   private var search: Task<Void, Never>?
 
-  func bind(_ view: WKWebView) {
+  func bind(_ view: WKWebView, pageZoom: Binding<Int>? = nil) {
     web = view
+    self.pageZoom = pageZoom
     source = nil
   }
 
   func bind(_ view: FileTextCanvas.Coordinator) {
     source = view
     web = nil
+    pageZoom = nil
   }
 
   func shortcut(_ event: NSEvent, flags: NSEvent.ModifierFlags) -> Bool {
@@ -60,6 +63,7 @@ struct PreviewFocusArea: NSViewRepresentable {
     default: return false
     }
     guard let window = web?.window ?? source?.window, event.window === window else { return false }
+    if let pageZoom, HTMLZoom.shortcut(event, flags: flags, zoom: pageZoom) { return true }
     if flags == .command && event.charactersIgnoringModifiers?.lowercased() == "f" {
       if open {
         close()

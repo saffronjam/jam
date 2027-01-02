@@ -16,7 +16,8 @@ struct FileTextCanvas: NSViewRepresentable {
     let text = SourceTextView(frame: scroll.contentView.bounds)
     text.isVerticallyResizable = true
     text.isHorizontallyResizable = false
-    text.maxSize = NSSize(width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+    text.maxSize = NSSize(
+      width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
     text.autoresizingMask = .width
     text.textContainer?.containerSize = NSSize(
       width: scroll.contentSize.width, height: .greatestFiniteMagnitude)

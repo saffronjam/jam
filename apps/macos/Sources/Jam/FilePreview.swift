@@ -222,6 +222,7 @@ final class FilePreview: ObservableObject, Identifiable {
   @Published var error: String?
   @Published var busy = false
   @Published var drawerTextSize = 15
+  @Published var drawerPageZoom = 100
   var drawerFirstLine: Int?
   var drawerPages: [PreviewPage] = []
   var drawerScroll: NSPoint?

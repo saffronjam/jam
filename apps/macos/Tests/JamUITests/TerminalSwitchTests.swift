@@ -215,6 +215,30 @@ struct WorktreeListFixture: View {
       }
       assert(store.confirmedRemoval == nil && store.workspaceRemovals.isEmpty)
     }
+    // A coordinator without regular tabs still owns a live session. It isn't a worktree.
+    let agent = WorkspaceCoordinator(id: "agent", pane: "session", provider: "codex")
+    let project = Workspace(
+      id: "project", name: "Project", path: "/home/dev/project", tabs: [], coordinator: agent)
+    store.panes[agent.pane] = Pane(
+      id: agent.pane, title: "Codex", cwd: project.path, status: "working", exited: false)
+    var checkout = workspace
+    checkout.parent = project.id
+    for grouped in [false, true] {
+      store.workspaces = grouped ? [project, checkout] : [project]
+      store.closeWorkspace(project, group: true)
+      try wait("close confirmation for live coordinator") { window.attachedSheet != nil }
+      let title = grouped ? "Close project and its open worktrees?" : "Close project?"
+      assert(store.removalConfirmation?.title(hasOpenWorktrees: grouped) == title)
+      try captureDialog(window.attachedSheet, name: grouped ? "close-group" : "close-project")
+      window.attachedSheet?.cancelOperation(nil)
+      try wait("cancel project close") {
+        window.attachedSheet == nil && store.removalConfirmation == nil
+      }
+      assert(store.confirmedRemoval == nil && store.workspaceRemovals.isEmpty)
+      assert(
+        store.panes[agent.pane]?.exited == false
+          && store.workspaces.first?.coordinator?.pane == agent.pane)
+    }
     let projects = URL(fileURLWithPath: ProcessInfo.processInfo.environment["JAM_STATE_DIR"]!)
       .appendingPathComponent("Projects")
     for folder in [
@@ -3707,6 +3731,13 @@ struct WorktreeListFixture: View {
     defer { board.releaseGlobally() }
     store.openPreviewLink(item, pane: pane, copy: true, pasteboard: board)
     try wait("copy resolves the preview URL") { board.string(forType: .string) == url }
+    guard let first = store.quickToast else { throw PreviewFailure("Copy feedback missing") }
+    board.clearContents()
+    store.openPreviewLink(item, pane: pane, copy: true, pasteboard: board)
+    try wait("repeated copy refreshes the same confirmation") {
+      board.string(forType: .string) == url && store.quickToast?.text == first.text
+        && store.quickToast?.id != first.id
+    }
     var opened: URL?
     store.openPreviewLink(
       item, pane: pane, copy: false,
@@ -4798,12 +4829,6 @@ extension TerminalSwitchTests {
   static func checkRichPreviews(store: Store, window: NSWindow, from: (String, String, [String]))
     throws
   {
-    func child<T: NSView>(_ type: T.Type, in root: NSView?) -> T? {
-      guard let root, !root.isHidden else { return nil }
-      if let match = root as? T, (match as? NSTextView)?.isFieldEditor != true { return match }
-      for view in root.subviews { if let match = child(type, in: view) { return match } }
-      return nil
-    }
     let pane = from.2[0]
     store.select(from.0, tab: from.1, pane: pane)
     let savedCapabilities = store.capabilitiesByEndpoint[""]
@@ -4857,12 +4882,15 @@ extension TerminalSwitchTests {
     trackedModel.openShowingChanges = true
     store.expandedPreview = trackedModel
     func comparisonWebView() -> WKWebView? {
-      child(WKWebView.self, in: window.attachedSheet?.contentView)
+      previewView(WKWebView.self, in: window.attachedSheet?.contentView)
     }
     let webNavigationTimeout: TimeInterval = 15
     try wait("WebKit loads the Git comparison document", timeout: webNavigationTimeout) {
       guard let web = comparisonWebView() else { return false }
       return web.url?.lastPathComponent == "diff.html" && !web.isLoading
+    }
+    try wait("split comparison hides the size menu") {
+      previewView(NSPopUpButton.self, in: window.attachedSheet?.contentView) == nil
     }
     var checking = false
     var missingDiff = "waiting for comparison web view"
@@ -4905,7 +4933,7 @@ extension TerminalSwitchTests {
     store.expandedPreview = nil
     try wait("Git comparison dismisses to the original file drawer") {
       window.attachedSheet == nil
-        && child(NSTextView.self, in: window.contentView)?.string.contains("42") == true
+        && previewView(NSTextView.self, in: window.contentView)?.string.contains("42") == true
     }
     store.closePreview()
     print(
@@ -4972,12 +5000,14 @@ extension TerminalSwitchTests {
     let originalOrigin = window.frame.origin
     window.center()
     defer { window.setFrameOrigin(originalOrigin) }
+    try checkServicePreview(store: store, window: window, pane: pane, directory: directory)
+    try checkHTMLZoom(store: store, window: window, pane: pane, directory: directory)
     store.preview(PreviewLocation(path: file.path), from: pane)
     let model = store.filePreviews[from.1]!
     try wait("Markdown WebKit drawer appears") {
-      child(WKWebView.self, in: window.contentView) != nil
+      previewView(WKWebView.self, in: window.contentView) != nil
     }
-    let web = child(WKWebView.self, in: window.contentView)!
+    let web = previewView(WKWebView.self, in: window.contentView)!
     try wait(
       "bundled Markdown document loads", timeout: webNavigationTimeout,
       details: model.error
@@ -5042,24 +5072,45 @@ extension TerminalSwitchTests {
       assert(finder.shortcut(shortcut, flags: .command))
       assert(!finder.open && finder.query.isEmpty && finder.status.isEmpty)
     }
+    try wait("formatted Markdown hides the size menu") {
+      previewView(NSPopUpButton.self, in: window.contentView) == nil
+    }
     model.documentMode = .raw
+    try wait("Markdown source defaults to 15 px") {
+      previewView(SourceTextView.self, in: window.contentView)?.font?.pointSize == 15
+        && previewView(NSPopUpButton.self, in: window.contentView)?.title == "15 px"
+    }
+    try choosePreviewSize("18 px", in: window)
+    try wait("Markdown drawer resizes") {
+      previewView(SourceTextView.self, in: window.contentView)?.font?.pointSize == 18
+    }
     store.expandedPreview = model
     try wait("expanded Markdown keeps the selected raw view") {
-      child(NSTextView.self, in: window.attachedSheet?.contentView)?.string == source
+      previewView(NSTextView.self, in: window.attachedSheet?.contentView)?.string == source
     }
-    guard let picker = child(NSSegmentedControl.self, in: window.attachedSheet?.contentView) else {
+    try wait("expanded Markdown inherits drawer size") {
+      previewView(SourceTextView.self, in: window.attachedSheet?.contentView)?.font?.pointSize == 18
+    }
+    try choosePreviewSize("14 px", in: window.attachedSheet)
+    try wait("expanded size is independent") {
+      previewView(SourceTextView.self, in: window.attachedSheet?.contentView)?.font?.pointSize == 14
+    }
+    guard let picker = previewView(NSSegmentedControl.self, in: window.attachedSheet?.contentView)
+    else {
       throw PreviewFailure("Expanded Markdown picker missing")
     }
     picker.selectedSegment = 1
     picker.sendAction(picker.action, to: picker.target)
     try wait("expanded formatted mode leaves the drawer in raw mode") {
-      child(WKWebView.self, in: window.attachedSheet?.contentView) != nil
+      previewView(WKWebView.self, in: window.attachedSheet?.contentView) != nil
+        && previewView(NSPopUpButton.self, in: window.attachedSheet?.contentView) == nil
         && model.documentMode == .raw
     }
     store.expandedPreview = nil
     try wait("return to the raw Markdown drawer") {
       window.attachedSheet == nil
-        && child(NSTextView.self, in: window.contentView)?.string == source
+        && previewView(NSTextView.self, in: window.contentView)?.string == source
+        && previewView(SourceTextView.self, in: window.contentView)?.font?.pointSize == 18
     }
     try checkEditorTab(store: store, model: model, file: file)
     store.select(from.0, tab: from.1, pane: pane)
@@ -5080,33 +5131,49 @@ extension TerminalSwitchTests {
       let player = movie.player
       try wait("AVFoundation loads " + ext) { player.currentItem?.status != .unknown }
       assert(player.currentItem?.status == .readyToPlay, movie.error ?? "Movie is not ready")
-      guard let controls = child(AVPlayerView.self, in: window.contentView) else {
+      guard let controls = previewView(AVPlayerView.self, in: window.contentView) else {
         throw PreviewFailure("Movie controls missing")
       }
-      assert(controls.speeds.map(\.rate) == [0.25, 0.5, 1, 2])
-      controls.selectSpeed(controls.speeds[1])
-      assert(player.defaultRate == 0.5 && player.rate == 0)
-      var sought = false
-      player.seek(
-        to: CMTime(seconds: 0.8, preferredTimescale: 600), toleranceBefore: .zero,
-        toleranceAfter: .zero
-      ) {
-        succeeded in sought = succeeded
+      func checkSpeeds(_ controls: AVPlayerView) throws {
+        assert(
+          controls.controlsStyle == .inline && controls.speeds.map(\.rate) == [0.25, 0.5, 1, 2])
+        for speed in controls.speeds {
+          controls.selectSpeed(speed)
+          assert(player.defaultRate == speed.rate && player.rate == 0)
+        }
+        controls.selectSpeed(controls.speeds[1])
+        player.play()
+        try wait("movie plays at half speed") { player.rate == 0.5 }
+        player.pause()
+        assert(player.rate == 0)
       }
-      try wait("seeking succeeds") { sought && abs(player.currentTime().seconds - 0.8) < 0.1 }
+      func seek(to seconds: Double) throws {
+        var sought = false
+        player.seek(
+          to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero,
+          toleranceAfter: .zero
+        ) { succeeded in sought = succeeded }
+        try wait("seeking succeeds") { sought && abs(player.currentTime().seconds - seconds) < 0.1 }
+      }
+      try checkSpeeds(controls)
+      try seek(to: 0.8)
       store.expandedPreview = model
       try wait("expanded player retains the same item and playback position") {
-        child(AVPlayerView.self, in: window.attachedSheet?.contentView)?.player === player
+        previewView(AVPlayerView.self, in: window.attachedSheet?.contentView)?.player === player
       }
       assert(abs(player.currentTime().seconds - 0.8) < 0.1)
       player.play()
       try wait("expanded movie plays past seek at the chosen speed") {
         player.rate == 0.5 && player.currentTime().seconds > 1.0
       }
+      player.pause()
+      assert(player.rate == 0)
+      try checkSpeeds(previewView(AVPlayerView.self, in: window.attachedSheet?.contentView)!)
+      try seek(to: 0.3)
       store.expandedPreview = nil
       try wait("player returns to drawer") {
         window.attachedSheet == nil
-          && child(AVPlayerView.self, in: window.contentView)?.player === player
+          && previewView(AVPlayerView.self, in: window.contentView)?.player === player
       }
       store.closePreview()
     }
@@ -5114,7 +5181,8 @@ extension TerminalSwitchTests {
       PreviewLocation(path: fixtures.appendingPathComponent("preview.webm").path), from: pane)
     let webM = store.filePreviews[from.1]!
     try wait("WebM attaches to the pane") {
-      webM.streamView != nil && child(WKWebView.self, in: window.contentView) === webM.streamView
+      webM.streamView != nil
+        && previewView(WKWebView.self, in: window.contentView) === webM.streamView
     }
     guard let video = webM.streamView else { throw PreviewFailure("Missing WebM player") }
     func checkVideo(_ label: String, _ script: String) throws {
@@ -5136,12 +5204,12 @@ extension TerminalSwitchTests {
     try checkVideo("WebM plays past the seek", "video.currentTime > 0.7 && (video.pause(), true)")
     store.expandedPreview = webM
     try wait("WebM keeps its player when expanded") {
-      child(WKWebView.self, in: window.attachedSheet?.contentView) === video
+      previewView(WKWebView.self, in: window.attachedSheet?.contentView) === video
     }
     try checkVideo("WebM keeps the playhead", "video.currentTime > 0.7")
     store.expandedPreview = nil
     try wait("WebM returns to the pane") {
-      window.attachedSheet == nil && child(WKWebView.self, in: window.contentView) === video
+      window.attachedSheet == nil && previewView(WKWebView.self, in: window.contentView) === video
     }
     store.closePreview()
     print("WebM decoded, played, sought and retained its position across expansion.")
