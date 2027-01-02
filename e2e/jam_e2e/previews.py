@@ -48,7 +48,15 @@ def open_file(jam, recipe, remote=False):
     elif recipe == "html":
         Image.new("RGB", (1600, 1000), "#fb00fb").save(profile.repo / "example.png")
         (profile.repo / filename).write_text(
-            "<h1>Gallery heading</h1>\n<script>document.body.remove()</script>\n"
+            """<h1>Gallery heading</h1>
+<script>
+  const heading = document.querySelector("h1");
+  heading.textContent = "Checking sandbox";
+  if (self !== top && self.origin === "null") {
+    fetch("data:text/plain,test").catch(() => heading.textContent = "Interactive gallery");
+  }
+</script>
+"""
             '<a href="example.png"><img alt="Example" width="160" src="example.png"></a>\n'
         )
     elif recipe in {"markdown", "line"}:
@@ -335,6 +343,21 @@ def check_html_modes(jam):
         if ui.platform == "linux":
             ui.expect("125%")
 
+        # A cancelled draft leaves the live preview alone. Saving either way
+        # replaces the already open page, without reopening the file.
+        jam.settings("Integrations")
+        ui.click("Allow JavaScript", "toggle")
+        ui.click("Cancel", "button")
+        ui.expect("Gallery heading")
+        for enabled, heading in [(True, "Interactive gallery"), (False, "Gallery heading")]:
+            jam.settings("Integrations")
+            ui.click("Allow JavaScript", "toggle")
+            jam.save()
+            jam.expect_config("html_preview_javascript", enabled)
+            ui.expect(heading)
+            ui.click("Formatted", "preview_mode")
+            find_preview(ui, heading, "Found" if enabled else "1/1")
+
 
 def click_web_button(ui, name):
     if ui.platform != "macos":
@@ -518,7 +541,7 @@ def check_integrations(ui, expected):
         root = ElementTree.fromstring(ui.tree())
         if needs_fallback:
             expected_rows = dict.fromkeys(PREVIEW_INTEGRATIONS, expected)
-            for name in ("PDF documents", "Formatted Markdown", "Mermaid diagrams"):
+            for name in ("PDF documents", "HTML", "Formatted Markdown", "Mermaid diagrams"):
                 expected_rows[name] = RENDERER_UNAVAILABLE
             visible_rows = [
                 {node.get("name") for node in row.iter()

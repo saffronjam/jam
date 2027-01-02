@@ -1,3 +1,4 @@
 title = "Integrations"
 actions = ["settings Integrations"]
 sheet = true
+note = "Check that HTML has an unchecked Allow JavaScript option beside its label and a separate availability check."

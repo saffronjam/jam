@@ -143,7 +143,7 @@ def verify(profile, process, pane, *, sandbox_unavailable=False):
         click("Settings")
         click("Integrations")
         reason = "Preview renderer unavailable on this desktop"
-        for feature in ("Formatted Markdown", "Mermaid diagrams"):
+        for feature in ("HTML", "Formatted Markdown", "Mermaid diagrams"):
             def unavailable():
                 row = find(lambda n: n.get_name() == feature
                            and n.get_state_set().contains(Atspi.StateType.SHOWING))

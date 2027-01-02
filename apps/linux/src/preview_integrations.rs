@@ -56,6 +56,7 @@ fn rows(
     group: &adw::PreferencesGroup,
     pick: Option<&gtk::MenuButton>,
     again: &gtk::Button,
+    javascript: &gtk::CheckButton,
 ) -> Vec<Status> {
     group.add_css_class("jam-integrations");
     let header = adw::ActionRow::new();
@@ -69,6 +70,7 @@ fn rows(
     for name in [
         "Text",
         "Images",
+        "HTML",
         "Formatted Markdown",
         "Mermaid diagrams",
         "PDF documents",
@@ -76,7 +78,16 @@ fn rows(
         "MOV playback",
         "WebM playback",
     ] {
-        let row = adw::ActionRow::builder().title(name).build();
+        let row = adw::ActionRow::new();
+        if name == "HTML" {
+            // Both belong before the expanding title slot.
+            row.add_prefix(javascript);
+            row.add_prefix(&gtk::Label::new(Some(name)));
+            row.upcast_ref::<gtk::Widget>()
+                .update_property(&[gtk::accessible::Property::Label(name)]);
+        } else {
+            row.set_title(name);
+        }
         let status = Status::new();
         row.add_suffix(&status.view);
         group.add(&row);
@@ -95,15 +106,23 @@ fn refresh_button() -> gtk::Button {
     again
 }
 
+fn javascript_button() -> gtk::CheckButton {
+    gtk::CheckButton::builder()
+        .label("Allow JavaScript")
+        .valign(gtk::Align::Center)
+        .tooltip_text("Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files.")
+        .build()
+}
+
 pub fn sample(group: &adw::PreferencesGroup) {
     let refresh = refresh_button();
     refresh.set_sensitive(false);
-    for status in rows(group, None, &refresh) {
+    for status in rows(group, None, &refresh, &javascript_button()) {
         status.show(None);
     }
 }
 
-pub fn install(group: &adw::PreferencesGroup) {
+pub fn install(group: &adw::PreferencesGroup) -> gtk::CheckButton {
     let machines = jam_core::remote::list().unwrap_or_default();
     let mut targets = vec![("Local".to_owned(), String::new())];
     targets.extend(machines.into_iter().map(|r| (r.name, r.id)));
@@ -115,7 +134,13 @@ pub fn install(group: &adw::PreferencesGroup) {
         .build();
     pick.update_property(&[gtk::accessible::Property::Label("Local")]);
     let again = refresh_button();
-    let statuses = rows(group, (targets.len() > 1).then_some(&pick), &again);
+    let javascript = javascript_button();
+    let statuses = rows(
+        group,
+        (targets.len() > 1).then_some(&pick),
+        &again,
+        &javascript,
+    );
     let selected = Rc::new(RefCell::new(String::new()));
     let generation = Rc::new(Cell::new(0u64));
     let refresh = Rc::new(glib::clone!(
@@ -128,7 +153,7 @@ pub fn install(group: &adw::PreferencesGroup) {
             let generation = generation.clone();
             let statuses = statuses.clone();
             glib::spawn_future_local(async move {
-                let Ok((result, (md, mermaid, pdf))) = gio::spawn_blocking(move || {
+                let Ok((result, (md, mermaid, pdf, html))) = gio::spawn_blocking(move || {
                     (
                         endpoint::call(&id, Request::Capabilities),
                         crate::markdown::availability(crate::preview_renderer::check(recheck)),
@@ -158,7 +183,7 @@ pub fn install(group: &adw::PreferencesGroup) {
                 for (view, status) in
                     statuses
                         .iter()
-                        .zip([Ok(()), image, md, mermaid, pdf, media, media, webm])
+                        .zip([Ok(()), image, html, md, mermaid, pdf, media, media, webm])
                 {
                     view.show(machine_error.or(status.err()));
                 }
@@ -198,4 +223,5 @@ pub fn install(group: &adw::PreferencesGroup) {
         move |_| refresh(true)
     ));
     group.connect_map(move |_| refresh(false));
+    javascript
 }

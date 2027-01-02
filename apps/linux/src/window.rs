@@ -793,8 +793,15 @@ impl Desktop {
         });
         self.updates.configure(config.automatic_check_updates);
         self.usage.configure(config.enabled_agents.clone());
+        let scripts_changed =
+            self.session.config.borrow().html_preview_javascript != config.html_preview_javascript;
         self.session.config.replace(config);
         self.session.theme.set(theme);
+        if scripts_changed {
+            for preview in self.drawers.borrow().values() {
+                preview.navigation.refresh_html();
+            }
+        }
         self.apply_appearance();
         self.config_error.set_revealed(false);
     }

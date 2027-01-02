@@ -12,6 +12,7 @@ from jam_e2e.steps import execute
 @pytest.mark.parametrize("key,incorrect", [
     ("worktrees_directory", "~/wrong"),
     ("copy_on_select", False),
+    ("html_preview_javascript", True),
     ("automatic_check_updates", False),
     ("enabled_agents", ["claude"]),
     ("agent_models", {"codex": {}}),

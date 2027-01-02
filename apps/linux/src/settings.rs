@@ -1066,7 +1066,16 @@ pub fn open(
         }
         "Agents" => agents(&island(&content, "Enabled integrations"), &draft, None),
         "Coordination" => coordination(&content, &draft, desktop),
-        "Integrations" => crate::preview_integrations::install(&island(&content, "File previews")),
+        "Integrations" => {
+            let javascript =
+                crate::preview_integrations::install(&island(&content, "File previews"));
+            javascript.set_active(draft.borrow().html_preview_javascript);
+            javascript.connect_toggled(glib::clone!(
+                #[strong]
+                draft,
+                move |button| draft.borrow_mut().html_preview_javascript = button.is_active()
+            ));
+        }
         "Appearance" => {
             let group = island(&content, "Theme");
             segment(

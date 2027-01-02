@@ -27,6 +27,7 @@ impl AgentModels {
 pub struct Config {
     pub worktrees_directory: String,
     pub copy_on_select: bool,
+    pub html_preview_javascript: bool,
     pub automatic_check_updates: bool,
     pub enabled_agents: Vec<String>,
     #[serde(default)]
@@ -45,6 +46,7 @@ impl Default for Config {
         Self {
             worktrees_directory: crate::worktree_template::DEFAULT.into(),
             copy_on_select: true,
+            html_preview_javascript: false,
             automatic_check_updates: true,
             enabled_agents: vec!["claude".into(), "codex".into()],
             agent_models: BTreeMap::new(),
@@ -411,6 +413,20 @@ pub fn agent_enabled(provider: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn html_preview_scripts_are_opt_in_and_stay_on_the_desktop() {
+        let mut c = decode("appearance = 'dark'").unwrap();
+        assert!(!c.html_preview_javascript);
+        c.html_preview_javascript = true;
+        assert!(
+            decode(&encode(&c).unwrap())
+                .unwrap()
+                .html_preview_javascript
+        );
+        let host = serde_json::to_value(HostSettings::from(c)).unwrap();
+        assert!(host.get("html_preview_javascript").is_none());
+    }
+
     #[test]
     fn model_preferences_round_trip_and_empty_values_keep_provider_defaults() {
         let c = decode("[agent_models.claude]\ncoordinator = 'opus'\nworker = 'sonnet'\nreviewer = 'review-model'\ncomplex_work = ''\n").unwrap();

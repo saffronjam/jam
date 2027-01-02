@@ -40,11 +40,13 @@ struct PreviewFocusArea: NSViewRepresentable {
     return area.bounds.contains(area.convert(event.locationInWindow, from: nil))
   }
   private weak var web: WKWebView?
+  private var interactive = false
   private weak var source: FileTextCanvas.Coordinator?
   private var search: Task<Void, Never>?
 
-  func bind(_ view: WKWebView) {
+  func bind(_ view: WKWebView, interactive: Bool = false) {
     web = view
+    self.interactive = interactive
     source = nil
   }
 
@@ -87,7 +89,11 @@ struct PreviewFocusArea: NSViewRepresentable {
     open = false
     query = ""
     status = ""
-    web?.evaluateJavaScript("findPreview('', 0)")
+    if interactive {
+      web?.find("") { _ in }
+    } else {
+      web?.evaluateJavaScript("findPreview('', 0)")
+    }
     source?.clearFind()
   }
 
@@ -100,7 +106,14 @@ struct PreviewFocusArea: NSViewRepresentable {
         if step == 0 && !query.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         guard let self, !Task.isCancelled else { return }
         let result: String
-        if let web {
+        if let web, interactive {
+          // Use native search across the sandbox boundary.
+          let options = WKFindConfiguration()
+          options.backwards = step < 0
+          options.wraps = true
+          let match = try await web.find(query, configuration: options)
+          result = query.isEmpty ? "" : (match.matchFound ? "Found" : "No match")
+        } else if let web {
           let value = try await web.callAsyncJavaScript(
             "return await findPreview(query, step)", arguments: ["query": query, "step": step],
             contentWorld: .page)

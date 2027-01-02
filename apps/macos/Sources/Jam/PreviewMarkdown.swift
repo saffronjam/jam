@@ -5,6 +5,7 @@ struct PreviewMarkdown: NSViewRepresentable {
   let page: PreviewPage
   let file: PreviewInfo
   let reader: PreviewReader
+  let interactive: Bool
   var openFile: (String) -> Void
   var onError: (String) -> Void
   @Environment(\.colorScheme) private var scheme
@@ -21,7 +22,19 @@ struct PreviewMarkdown: NSViewRepresentable {
     return FileManager.default.fileExists(atPath: file.path) ? file : nil
   }()
 
-  final class Coordinator: NSObject, WKNavigationDelegate {
+  final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    let interactive: Bool
+    let document: URL?
+
+    init(interactive: Bool) {
+      self.interactive = interactive
+      document =
+        interactive
+        ? PreviewMarkdown.document?.deletingLastPathComponent().appendingPathComponent(
+          "interactive.html")
+        : PreviewMarkdown.document
+    }
+
     var ready = false
     var page: PreviewPage?
     var path = ""
@@ -33,7 +46,9 @@ struct PreviewMarkdown: NSViewRepresentable {
     func render(in view: WKWebView) {
       guard ready, let page else { return }
       view.callAsyncJavaScript(
-        "await renderDocument(source, dark, path); return true",
+        interactive
+          ? "document.querySelector('iframe').srcdoc = source; return true"
+          : "await renderDocument(source, dark, path); return true",
         arguments: ["source": page.text, "dark": dark, "path": path],
         in: nil, in: .page
       ) { [weak self] result in
@@ -74,7 +89,7 @@ struct PreviewMarkdown: NSViewRepresentable {
       _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
       decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-      if action.navigationType == .linkActivated, let url = action.request.url {
+      if !interactive, action.navigationType == .linkActivated, let url = action.request.url {
         if let web = TerminalTarget.web(url) {
           NSWorkspace.shared.open(web)
         } else if url.scheme == "jam-file", url.host == "preview", url.path.hasPrefix("/") {
@@ -83,30 +98,44 @@ struct PreviewMarkdown: NSViewRepresentable {
       }
       let initialPage =
         !ready && action.targetFrame?.isMainFrame == true
-        && action.request.url == PreviewMarkdown.document
-      decisionHandler(initialPage ? .allow : .cancel)
+        && action.request.url == document
+      let sandbox =
+        interactive && ready && action.targetFrame?.isMainFrame == false
+        && action.request.url?.absoluteString == "about:srcdoc"
+      decisionHandler(initialPage || sandbox ? .allow : .cancel)
+    }
+
+    func webView(
+      _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+      initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void
+    ) {
+      completionHandler(nil)
     }
   }
 
-  func makeCoordinator() -> Coordinator { Coordinator() }
+  func makeCoordinator() -> Coordinator { Coordinator(interactive: interactive) }
   @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
-    config.setURLSchemeHandler(
-      MarkdownImages(reader: reader, document: file.path), forURLScheme: "jam-image")
+    if !interactive {
+      config.setURLSchemeHandler(
+        MarkdownImages(reader: reader, document: file.path), forURLScheme: "jam-image")
+    }
     let view = WKWebView(frame: .zero, configuration: config)
     view.setValue(false, forKey: "drawsBackground")
     view.navigationDelegate = context.coordinator
-    if let document = Self.document {
-      view.loadFileURL(document, allowingReadAccessTo: document.deletingLastPathComponent())
+    view.uiDelegate = context.coordinator
+    if let document = context.coordinator.document {
+      let access = interactive ? document : document.deletingLastPathComponent()
+      view.loadFileURL(document, allowingReadAccessTo: access)
     } else {
       DispatchQueue.main.async { onError("Document preview resources are missing.") }
     }
     return view
   }
   func updateNSView(_ view: WKWebView, context: Context) {
-    finder?.bind(view)
+    finder?.bind(view, interactive: interactive)
     let state = context.coordinator
     state.onError = onError
     state.openFile = openFile
@@ -117,7 +146,7 @@ struct PreviewMarkdown: NSViewRepresentable {
       state.dark = scheme == .dark
       state.applyColors(in: view)
     }
-    guard state.page?.id != page.id || schemeChanged else { return }
+    guard state.page?.id != page.id || (schemeChanged && !interactive) else { return }
     state.page = page
     state.render(in: view)
   }

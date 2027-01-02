@@ -35,11 +35,13 @@ struct JamConfig: Codable, Equatable {
     case closeEmptyTabs = "close_empty_tabs"
     case allowWorkspaceDeletion = "allow_workspace_deletion"
     case copyOnSelect = "copy_on_select"
+    case htmlPreviewJavaScript = "html_preview_javascript"
     case automaticCheckUpdates = "automatic_check_updates"
   }
   var worktreesDirectory: String
   var bindings: [String: [String]]
   var copyOnSelect: Bool = true
+  var htmlPreviewJavaScript = false
   var automaticCheckUpdates = true
   var enabledAgents = ["claude", "codex"]
   var agentModels: [String: AgentModelSettings] = [:]

@@ -396,13 +396,9 @@ struct AppSettingsView: View {
       modelSettings
     case "Integrations":
       settingsGroup("File previews") {
+        PreviewIntegrations(store: store, allowJavaScript: $draft.config.htmlPreviewJavaScript)
         if let preview = store.uiDebug {
-          ForEach(["Images", "Markdown", "Video"], id: \.self) { name in
-            Toggle(name, isOn: .constant(true)).disabled(true)
-          }
           Button("Agent Integrations…") { preview.dialog = .integrations }
-        } else {
-          PreviewIntegrations(store: store)
         }
       }
     case "Appearance":

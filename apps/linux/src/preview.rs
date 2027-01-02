@@ -297,6 +297,37 @@ impl Navigation {
         }
     }
 
+    pub fn refresh_html(&self) {
+        // Include covered history entries and expanded previews. Discard the
+        // old WebView when switching policy, even if it is currently hidden.
+        for page in self.pages.borrow().iter() {
+            if let Some(child) = page.child.borrow().upgrade() {
+                child.refresh_html();
+            }
+            let Some(content) = page.content.borrow().clone() else {
+                continue;
+            };
+            if matches!(
+                content.as_ref(),
+                Content::Text {
+                    document: Some(Document::Html),
+                    ..
+                }
+            ) {
+                let snapshot = page
+                    .surface
+                    .source
+                    .borrow()
+                    .as_ref()
+                    .and_then(|s| s.snapshot());
+                page.reset_content();
+                if let Err(error) = page.show((*content).clone(), snapshot) {
+                    page.body.append(&error_page(&error.to_string()));
+                }
+            }
+        }
+    }
+
     fn open(&self, path: &str) {
         let current = self.current();
         let Some(desktop) = current.desktop.upgrade() else {
@@ -352,6 +383,7 @@ pub struct Drawer {
     mode: Rc<RefCell<String>>,
     initial_changes: Cell<bool>,
     owner_dialog: glib::WeakRef<adw::Dialog>,
+    browser: gtk::Button,
     edit: gtk::Button,
     resolved: RefCell<Option<String>>,
     expanded: RefCell<Option<adw::Dialog>>,
@@ -438,6 +470,21 @@ impl Drawer {
         let expand = icon("view-fullscreen-symbolic", "Expand preview");
         let close = preview_close("Close preview");
         let actions = gtk::Box::new(Orientation::Horizontal, 4);
+        let browser = icon("web-browser-symbolic", "Open in browser");
+        browser.set_visible(false);
+        let button_content = gtk::Box::new(Orientation::Horizontal, 0);
+        button_content.append(&gtk::Image::from_icon_name("web-browser-symbolic"));
+        let label = gtk::Label::new(Some("Open in browser"));
+        label.set_margin_start(5);
+        let caption = gtk::Revealer::builder()
+            .transition_type(gtk::RevealerTransitionType::SlideRight)
+            .transition_duration(180)
+            .child(&label)
+            .reveal_child(true)
+            .build();
+        button_content.append(&caption);
+        browser.set_child(Some(&button_content));
+        actions.append(&browser);
         actions.append(&edit);
         actions.append(&expand);
         actions.append(&close);
@@ -452,10 +499,15 @@ impl Drawer {
         // filename when it would push the actions outside the drawer.
         let layout = header.layout_manager().unwrap();
         let selector = layout.layout_child(&modes);
-        for width in [324, 190] {
+        for width in [460, 324, 190] {
             let narrow = adw::Breakpoint::new(
                 adw::BreakpointCondition::parse(&format!("max-width: {width}sp")).unwrap(),
             );
+            narrow.add_setter(&caption, "reveal-child", Some(&false.to_value()));
+            if width == 460 {
+                view.add_breakpoint(narrow);
+                continue;
+            }
             narrow.add_setter(&selector, "row", Some(&1i32.to_value()));
             narrow.add_setter(&selector, "column", Some(&0i32.to_value()));
             narrow.add_setter(&selector, "column-span", Some(&3i32.to_value()));
@@ -496,6 +548,7 @@ impl Drawer {
             mode: Default::default(),
             initial_changes: Default::default(),
             owner_dialog: Default::default(),
+            browser: browser.clone(),
             edit: edit.clone(),
             resolved: Default::default(),
             expanded: Default::default(),
@@ -507,6 +560,24 @@ impl Drawer {
             expand_on_load: Default::default(),
             cancel: Default::default(),
         });
+        browser.connect_clicked(glib::clone!(
+            #[weak]
+            drawer,
+            move |button| {
+                let Some(path) = drawer.resolved.borrow().clone() else {
+                    return;
+                };
+                let context = gtk::prelude::WidgetExt::display(button).app_launch_context();
+                let desktop = drawer.desktop.clone();
+                glib::spawn_future_local(async move {
+                    if let Err(error) = open_in_browser(Path::new(&path), context).await
+                        && let Some(desktop) = desktop.upgrade()
+                    {
+                        desktop.error(&format!("Could not open the file in your browser. {error}"));
+                    }
+                });
+            }
+        ));
         close.connect_clicked(glib::clone!(
             #[weak]
             drawer,
@@ -798,6 +869,20 @@ impl Drawer {
             self.body.remove(&c);
         }
     }
+    fn reset_content(&self) {
+        self.clear();
+        if let Some(picker) = self.modes.first_child() {
+            self.modes.remove(&picker);
+        }
+        while let Some(control) = self.browser.prev_sibling() {
+            self.actions.remove(&control);
+        }
+        self.browser.set_visible(false);
+        self.image.take();
+        self.movie.take();
+        self.surface.source.take();
+        self.surface.web.borrow_mut().clear();
+    }
     fn load(self: &Rc<Self>, if_changed: bool) {
         let old = if if_changed {
             self.content.borrow().clone()
@@ -846,17 +931,7 @@ impl Drawer {
                 return;
             };
             d.loading.set(false);
-            d.clear();
-            if let Some(picker) = d.modes.first_child() {
-                d.modes.remove(&picker);
-            }
-            while let Some(control) = d.edit.prev_sibling() {
-                d.actions.remove(&control);
-            }
-            d.image.take();
-            d.movie.take();
-            d.surface.source.take();
-            d.surface.web.borrow_mut().clear();
+            d.reset_content();
             d.content.take();
             d.expand.set_sensitive(false);
             d.edit.set_sensitive(false);
@@ -1100,6 +1175,12 @@ impl Drawer {
                     .unwrap_or_default();
                 self.edit.set_visible(true);
                 self.edit.set_sensitive(true);
+                self.browser.set_visible(
+                    endpoint::of(&self.pane).is_empty()
+                        && path.extension().is_some_and(|ext| {
+                            ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
+                        }),
+                );
                 let has_snapshot = snapshot.is_some();
                 let source_view = crate::source::attach(
                     &view,
@@ -1160,7 +1241,13 @@ impl Drawer {
                 let html = matches!(document, Some(Document::Html));
                 let modes = match document {
                     Some(Document::Html | Document::Markdown) => {
-                        let web = crate::markdown::view(&source, &path, &self.pane, theme);
+                        let interactive = html
+                            && self
+                                .desktop
+                                .upgrade()
+                                .is_some_and(|d| d.session.config.borrow().html_preview_javascript);
+                        let web =
+                            crate::markdown::view(&source, &path, &self.pane, theme, interactive);
                         if html && let Ok(page) = &web {
                             sizes.add_named(&page.zoom_button(), Some("formatted"));
                         }
@@ -1322,6 +1409,17 @@ impl Drop for Drawer {
     fn drop(&mut self) {
         self.cancel.get_mut().store(true, Ordering::Relaxed);
     }
+}
+
+async fn open_in_browser(path: &Path, context: gtk::gdk::AppLaunchContext) -> Result<()> {
+    // The default HTML file handler can be a text editor. Ask for the browser.
+    let browser = gio::AppInfo::default_for_uri_scheme("https")
+        .or_else(|| gio::AppInfo::default_for_uri_scheme("http"))
+        .context("No default web browser is configured.")?;
+    browser
+        .launch_uris_future(&[&gio::File::for_path(path).uri()], Some(&context))
+        .await?;
+    Ok(())
 }
 
 fn preview_close(label: &str) -> gtk::Button {

@@ -330,6 +330,35 @@ private struct FilePreviewPage: View {
   }
   @State private var showingChanges = false
   @State private var documentError: String?
+  @State private var showBrowserLabel = false
+  private var interactive: Bool {
+    model.info?.documentName == "HTML" && store.config?.htmlPreviewJavaScript == true
+  }
+  private var browserFile: String? {
+    guard canEdit, let file = model.info, file.documentName == "HTML",
+      WorkspaceSelection.endpoint(of: model.reader.pane).isEmpty
+    else { return nil }
+    return file.path
+  }
+
+  private func openInBrowser(_ path: String) {
+    // Resolve the default web browser even if an editor owns HTML files.
+    let workspace = NSWorkspace.shared
+    guard let browser = workspace.urlForApplication(toOpen: URL(string: "https://example.invalid")!)
+    else {
+      store.error = "No default web browser is configured."
+      return
+    }
+    Task {
+      do {
+        _ = try await workspace.open(
+          [URL(fileURLWithPath: path)], withApplicationAt: browser, configuration: .init())
+      } catch {
+        store.error = "Could not open the file in your browser. \(error.localizedDescription)"
+      }
+    }
+  }
+
   private var actualSize: Bool { expanded ? overlayActualSize : model.drawerActualSize }
   private var documentMode: Binding<DocumentMode> {
     expanded
@@ -419,6 +448,17 @@ private struct FilePreviewPage: View {
             }
             .help(actualSize ? "Fit image" : "View actual pixels")
           }
+          if let path = browserFile {
+            Button {
+              openInBrowser(path)
+            } label: {
+              HStack(spacing: 5) {
+                Image(systemName: "globe")
+                if showBrowserLabel { Text("Open in browser").font(.caption) }
+              }
+            }
+            .accessibilityLabel("Open in browser").help("Open in browser")
+          }
           if canEdit || !canExpand {
             Button {
               store.editPreview(model)
@@ -451,6 +491,11 @@ private struct FilePreviewPage: View {
           reduceMotion ? nil : WorkspaceFinder.animation, value: model.info?.canFormatDocument
         )
         .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: showsTextSize)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: browserFile)
+        .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: showBrowserLabel)
+        .onGeometryChange(for: Bool.self, of: { $0.size.width > 460 }) {
+          showBrowserLabel = $0
+        }
       Divider()
       ZStack(alignment: .topTrailing) {
         if let error = model.error {
@@ -482,9 +527,12 @@ private struct FilePreviewPage: View {
                   Color.clear
                 }
               } else if let file = model.info {
-                PreviewMarkdown(page: page, file: file, reader: model.reader, openFile: open) {
+                PreviewMarkdown(
+                  page: page, file: file, reader: model.reader, interactive: interactive,
+                  openFile: open
+                ) {
                   documentError = $0
-                }
+                }.id(interactive)
               } else {
                 Color.clear
               }
@@ -546,6 +594,10 @@ private struct FilePreviewPage: View {
     .task(id: gitFile?.version) { if let file = gitFile { await model.inspectGit(file) } }
     .animation(reduceMotion ? nil : WorkspaceFinder.animation, value: finder.open)
     .onChange(of: showingChanges) { _, _ in finder.close() }
+    .onChange(of: interactive) { _, _ in
+      activeFinder?.close()
+      documentError = nil
+    }
     .onChange(of: documentMode.wrappedValue) { _, mode in
       finder.close()
       documentError = nil

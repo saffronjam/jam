@@ -14,6 +14,8 @@ tooltip { opacity: 0; }
 .jam-desktop.warm .jam-pane-header { background-color: mix(@jam_bg, @window_fg_color, .035); }
 .jam-pane-header button.flat { min-height: 20px; min-width: 16px; padding: 0 2px; margin: 0; }
 .jam-pane-header button image { -gtk-icon-size: 12px; }
+.jam-pane-header button.jam-toolbar-icon label { font: 500 11px sans-serif; transition: opacity 100ms ease-out; }
+.jam-pane-header button.jam-toolbar-icon:active label { opacity: .6; transition-duration: 40ms; }
 .jam-pane-header button.jam-preview-close { min-width: 22px; min-height: 26px; }
 .jam-pane-header button.jam-pane-close image,
 .jam-pane-header button.jam-preview-close image { -gtk-icon-size: 16px; }

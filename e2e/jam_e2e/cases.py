@@ -560,6 +560,7 @@ for id, recipe, confirmation, error in (
 DEFAULTS = {
     "worktrees_directory": "~/wt/{{repo}}/{{worktree}}",
     "copy_on_select": True,
+    "html_preview_javascript": False,
     "automatic_check_updates": True,
     "enabled_agents": ["claude", "codex"],
     "agent_models": {},
@@ -2863,9 +2864,11 @@ case(
     "Markdown and HTML offer formatted previews and preserve the source",
     ("resize", 900, 580),
     ("open_file_preview", "markdown"),
+    ("absent", "Open in browser"),
     ("markdown_modes",),
     ("click", "Close preview", "button"),
     ("open_file_preview", "html"),
+    ("enabled", "Open in browser", "button"),
     ("html_modes",),
     ("click", "Close preview", "button"),
     ("run_focused", "printf markdown-shell-alive"),
@@ -2964,7 +2967,7 @@ case(
     fixture="remote-connected",
 )
 PREVIEW_INTEGRATIONS = (
-    "Text", "Images", "Formatted Markdown", "Mermaid diagrams", "PDF documents",
+    "Text", "Images", "HTML", "Formatted Markdown", "Mermaid diagrams", "PDF documents",
     "MP4 playback", "MOV playback", "WebM playback",
 )
 case(
@@ -2973,6 +2976,7 @@ case(
     ("settings", "Integrations"),
     ("visible", "File previews"),
     *(("visible", label) for label in PREVIEW_INTEGRATIONS),
+    ("enabled", "Allow JavaScript", "toggle"),
     ("preview_integrations", "Available"),
     ("click", "Check again", "button"),
     ("preview_integrations", "Available"),

@@ -5,6 +5,7 @@ import SwiftUI
 private enum PreviewFeature: String, CaseIterable {
   case text = "Text"
   case images = "Images"
+  case html = "HTML"
   case markdown = "Formatted Markdown"
   case pdf = "PDF documents"
   case mermaid = "Mermaid diagrams"
@@ -15,6 +16,7 @@ private enum PreviewFeature: String, CaseIterable {
 
 struct PreviewIntegrations: View {
   @ObservedObject var store: Store
+  @Binding var allowJavaScript: Bool
   @State private var endpoint = ""
   @State private var refresh = 0
   @State private var failuresByMachine: [String: [PreviewFeature: String]] = [:]
@@ -41,12 +43,18 @@ struct PreviewIntegrations: View {
           refresh += 1
         } label: {
           Image(systemName: "arrow.clockwise")
-        }.help("Check again").accessibilityLabel("Check again")
+        }.help("Check again").accessibilityLabel("Check again").disabled(store.uiDebug != nil)
       }
       let failures = failuresByMachine[endpoint]
       ForEach(PreviewFeature.allCases, id: \.self) { feature in
         HStack {
           Text(feature.rawValue)
+          if feature == .html {
+            Toggle("Allow JavaScript", isOn: $allowJavaScript).toggleStyle(.checkbox)
+              .help(
+                "Run inline scripts in a sandbox for all HTML previews, including remote files. Enable only for trusted files."
+              )
+          }
           Spacer()
           ZStack(alignment: .trailing) {
             if let reason = failures?[feature] {
@@ -63,6 +71,10 @@ struct PreviewIntegrations: View {
     }
     .task(id: "\(endpoint)/\(refresh)") {
       let machine = endpoint
+      if store.uiDebug != nil {
+        failuresByMachine[machine] = [:]
+        return
+      }
       checking = true
       var failures = await Task.detached(priority: .utility) { Self.check(machine) }.value
       if failures[.webm] == nil, !(await WebMPreview.available()) {
@@ -99,6 +111,7 @@ struct PreviewIntegrations: View {
     let movies = AVURLAsset.audiovisualTypes()
     let reasons: [PreviewFeature: String?] = [
       .images: imageTypes.contains("public.png") ? nil : "Image decoder unavailable",
+      .html: markdown && installed("interactive.html") ? nil : "HTML renderer missing",
       .markdown: markdown ? nil : "Markdown renderer missing",
       .pdf: pdf ? nil : "PDF renderer missing",
       .mermaid: markdown && installed("mermaid.min.js") ? nil : "Diagram renderer missing",

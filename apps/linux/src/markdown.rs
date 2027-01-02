@@ -75,6 +75,10 @@ struct WebKit {
     sandbox_path: unsafe extern "C" fn(*mut c_void, *const c_char, glib::ffi::gboolean),
     to_string: unsafe extern "C" fn(*mut c_void) -> *mut c_char,
     settings: GetPointer,
+    find_controller: GetPointer,
+    search: unsafe extern "C" fn(*mut c_void, *const c_char, u32, u32),
+    search_finish: unsafe extern "C" fn(*mut c_void),
+    cancel_file_chooser: unsafe extern "C" fn(*mut c_void),
     request_view: GetPointer,
     scheme_uri: Uri,
     finish: Finish,
@@ -108,6 +112,10 @@ impl WebKit {
                         sandbox_path: *lib.get(b"webkit_web_context_add_path_to_sandbox\0")?,
                         to_string: *lib.get(b"jsc_value_to_string\0")?,
                         settings: *lib.get(b"webkit_web_view_get_settings\0")?,
+                        find_controller: *lib.get(b"webkit_web_view_get_find_controller\0")?,
+                        search: *lib.get(b"webkit_find_controller_search\0")?,
+                        search_finish: *lib.get(b"webkit_find_controller_search_finish\0")?,
+                        cancel_file_chooser: *lib.get(b"webkit_file_chooser_request_cancel\0")?,
                         request_view: *lib.get(b"webkit_uri_scheme_request_get_web_view\0")?,
                         register: *lib.get(b"webkit_web_context_register_uri_scheme\0")?,
                         scheme_uri: *lib.get(b"webkit_uri_scheme_request_get_uri\0")?,
@@ -146,18 +154,18 @@ pub(super) fn assets() -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn availability(renderer: Status) -> (Status, Status, Status) {
+pub fn availability(renderer: Status) -> (Status, Status, Status, Status) {
     let dir = assets().ok();
     let installed = |name| dir.as_ref().is_some_and(|p| p.join(name).is_file());
-    let markdown = if [
+    let document = [
         "preview.html",
         "preview.css",
         "preview.js",
         "markdown-it.min.js",
     ]
     .into_iter()
-    .all(installed)
-    {
+    .all(installed);
+    let markdown = if document {
         renderer
     } else {
         Err("Markdown renderer missing")
@@ -181,7 +189,12 @@ pub fn availability(renderer: Status) -> (Status, Status, Status) {
     } else {
         Err("PDF renderer missing")
     };
-    (markdown, mermaid, pdf)
+    let html = if document && installed("interactive.html") {
+        renderer
+    } else {
+        Err("HTML renderer missing")
+    };
+    (markdown, mermaid, pdf, html)
 }
 
 type Requests = RefCell<mpsc::Sender<glib::Object>>;
@@ -343,12 +356,64 @@ fn document_context(
     Ok(context)
 }
 
+// The parent page cannot inspect the sandboxed document. Let WebKit search
+// across frames without exposing Jam's search field to document scripts.
+type FindReply = Rc<RefCell<Option<Box<dyn Fn(&str)>>>>;
+
+struct FrameFind {
+    controller: glib::Object,
+    pending: FindReply,
+}
+
+impl FrameFind {
+    fn new(kit: &WebKit, web: &gtk::Widget) -> Self {
+        let controller: glib::Object = unsafe {
+            from_glib_none(
+                (kit.find_controller)(web.as_ptr().cast()).cast::<glib::gobject_ffi::GObject>(),
+            )
+        };
+        let pending: FindReply = Default::default();
+        for (signal, status) in [("found-text", "Found"), ("failed-to-find-text", "No match")] {
+            let pending = pending.clone();
+            controller.connect_local(signal, false, move |_| {
+                if let Some(reply) = pending.take() {
+                    reply(status);
+                }
+                None
+            });
+        }
+        Self {
+            controller,
+            pending,
+        }
+    }
+
+    fn find(&self, kit: &WebKit, query: &str, step: i32, reply: impl Fn(&str) + 'static) {
+        let controller = self.controller.as_ptr().cast();
+        if query.is_empty() {
+            self.pending.take();
+            unsafe { (kit.search_finish)(controller) };
+            return reply("");
+        }
+        let Ok(text) = CString::new(query) else {
+            return reply("No match");
+        };
+        const CASE_INSENSITIVE: u32 = 1;
+        const BACKWARDS: u32 = 8;
+        const WRAP_AROUND: u32 = 16;
+        let flags = CASE_INSENSITIVE | WRAP_AROUND | if step < 0 { BACKWARDS } else { 0 };
+        self.pending.replace(Some(Box::new(reply)));
+        unsafe { (kit.search)(controller, text.as_ptr(), flags, 0) };
+    }
+}
+
 pub struct Document {
     pub view: gtk::Widget,
     web: gtk::Widget,
     ready: Rc<Cell<bool>>,
     theme: Rc<Cell<crate::theme::Theme>>,
     markdown: bool,
+    frame_find: Option<FrameFind>,
     diff: bool,
     dark: Cell<bool>,
     script: Rc<str>,
@@ -452,6 +517,9 @@ impl Document {
 
     pub fn find(&self, query: &str, step: i32, reply: impl Fn(&str) + 'static) {
         let Ok(kit) = WebKit::get() else { return };
+        if let Some(find) = &self.frame_find {
+            return find.find(kit, query, step, reply);
+        }
         let script = format!(
             "findPreview({}, {step})",
             serde_json::to_string(query).unwrap()
@@ -551,7 +619,22 @@ fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, diff: bool) -> Stri
     }
 }
 
-pub fn view(source: &str, path: &Path, pane: &str, theme: crate::theme::Theme) -> Result<Document> {
+pub fn view(
+    source: &str,
+    path: &Path,
+    pane: &str,
+    theme: crate::theme::Theme,
+    interactive: bool,
+) -> Result<Document> {
+    if interactive {
+        // This document has no Jam schemes or script message handlers. Pass only
+        // the source, never the path, to the sandboxed frame.
+        let script = format!(
+            "(document.querySelector('iframe').srcdoc = {}, true)",
+            serde_json::to_string(source)?
+        );
+        return page(path, pane, "interactive.html", script, theme, None);
+    }
     let script = format!(
         "renderDocument({},document.documentElement.style.colorScheme==='dark',{})",
         serde_json::to_string(source)?,
@@ -752,6 +835,7 @@ fn page(
     }
     let url = CString::new(gio::File::for_path(file).uri().as_str())?;
     let markdown = resource == "preview.html";
+    let interactive = resource == "interactive.html";
     let theme = Rc::new(Cell::new(theme));
     let closed = Arc::new(AtomicBool::new(false));
     let diff = resource == "diff.html";
@@ -763,6 +847,15 @@ fn page(
         from_glib_none((kit.settings)(widget.as_ptr().cast()).cast::<glib::gobject_ffi::GObject>())
     };
     settings.set_property("enable-smooth-scrolling", false);
+    if interactive {
+        // A file input can also be created dynamically by a script.
+        widget.connect_local("run-file-chooser", false, move |args| {
+            let request = args[1].get::<glib::Object>().ok()?;
+            unsafe { (kit.cancel_file_chooser)(request.as_ptr().cast()) };
+            Some(true.to_value())
+        });
+        settings.set_property("enable-webrtc", false);
+    }
     if let Some(info) = stream {
         let chunk_size = if is_pdf {
             crate::preview::CHUNK
@@ -858,10 +951,14 @@ fn page(
         let action = unsafe { (kit.action)(policy.as_ptr().cast()) };
         let uri = unsafe { (kit.uri)((kit.request)(action)) };
         let uri = (!uri.is_null()).then(|| unsafe { CStr::from_ptr(uri) }.to_string_lossy());
+        if interactive && loaded.get() && uri.as_deref() == Some("about:srcdoc") {
+            return Some(false.to_value());
+        }
         let block = loaded.get() || uri.as_deref().map(str::as_bytes) != Some(initial.as_bytes());
         if block {
             unsafe { (kit.ignore)(policy.as_ptr().cast()) };
-            if unsafe { (kit.gesture)(action) } != 0
+            if !interactive
+                && unsafe { (kit.gesture)(action) } != 0
                 && let Some(uri) = uri.as_deref()
                 && let Ok(parsed) = glib::Uri::parse(uri, glib::UriFlags::NONE)
                 && let Ok(widget) = args[0].get::<gtk::Widget>()
@@ -903,6 +1000,7 @@ fn page(
     });
     Ok(Document {
         view: body.upcast(),
+        frame_find: interactive.then(|| FrameFind::new(kit, &widget)),
         web: widget,
         ready,
         theme,

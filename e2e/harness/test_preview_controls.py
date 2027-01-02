@@ -43,12 +43,12 @@ def test_webkit_click_requires_a_visible_hover(monkeypatch, highlight):
     ui.element.assert_called_with("Next page", "button", enabled=True)
 
 
-def test_macos_integrations_includes_webm(monkeypatch):
+def test_macos_integrations_includes_html(monkeypatch):
     ui = Mock(platform="macos")
     monkeypatch.setattr(previews, "wait", lambda check, label: wait(check, label, timeout=0))
     available = '<AXImage label="Available" width="11" height="11"/>'
-    ui.tree.return_value = f"<AXSheet>{available * 7}</AXSheet>"
+    ui.tree.return_value = f"<AXSheet>{available * 8}</AXSheet>"
     with pytest.raises(AssertionError, match="all preview integrations"):
         previews.check_integrations(ui, "Available")
-    ui.tree.return_value = f"<AXSheet>{available * 8}</AXSheet>"
+    ui.tree.return_value = f"<AXSheet>{available * 9}</AXSheet>"
     previews.check_integrations(ui, "Available")
