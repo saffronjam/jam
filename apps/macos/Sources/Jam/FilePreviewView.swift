@@ -330,6 +330,7 @@ private struct FilePreviewPage: View {
   }
   @State private var showingChanges = false
   @State private var documentError: String?
+  @State private var dismissedWarning: UUID?
   @State private var showBrowserLabel = false
   private var interactive: Bool {
     model.info?.documentName == "HTML" && store.config?.htmlPreviewJavaScript == true
@@ -548,13 +549,25 @@ private struct FilePreviewPage: View {
                     .vertical, 7)
                 Divider()
               }
-              if let file = model.info, let name = file.documentName, !file.canFormatDocument {
-                Text("\(name) over 2 MiB opens in Raw view.").font(.caption).foregroundStyle(
-                  .secondary)
-              }
               FileTextCanvas(
                 page: page, model: model, expanded: expanded, textSize: textSize.wrappedValue,
-                visible: expanded || store.expandedPreview == nil, theme: store.theme)
+                visible: expanded || store.expandedPreview == nil, theme: store.theme
+              )
+              .overlay(alignment: .top) {
+                if let file = model.info, let name = file.documentName, !file.canFormatDocument,
+                  dismissedWarning != page.id
+                {
+                  let limit = file.formatLimit / 1024 / 1024
+                  WarningToast(
+                    message: "\(name) over \(limit) MiB opens in Raw view.",
+                    retry: nil, dismiss: { dismissedWarning = page.id }, persistent: true
+                  )
+                  .padding(8)
+                  .transition(.move(edge: .top).combined(with: .opacity))
+                }
+              }
+              .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: dismissedWarning)
+              .clipped()
             }
           case .image(let image):
             FileImageCanvas(

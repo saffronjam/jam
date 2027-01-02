@@ -2889,6 +2889,8 @@ case(
     "Large Markdown stays raw and streams source in both scroll directions",
     ("open_file_preview", "large"),
     ("visible", "Markdown over 2 MiB opens in Raw view."),
+    ("click", "Dismiss warning", "button"),
+    ("absent", "Markdown over 2 MiB opens in Raw view."),
     ("visible", "First page"),
     ("scroll_source_to", "Later source marker", "down"),
     ("absent", "First page"),

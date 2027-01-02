@@ -44,6 +44,7 @@ struct PreviewReader {
   static let pageSize = 64 * 1024
   static let chunkSize = 512 * 1024
   static let documentLimit = 2 * 1024 * 1024
+  static let htmlLimit = 100 * 1024 * 1024
 
   static let imageTypes: Set<String> = [
     "public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "public.heic",
@@ -194,7 +195,10 @@ struct PreviewInfo: Equatable {
   var loadsWholeDocument: Bool {
     !isTable && documentName != nil && size <= PreviewReader.documentLimit
   }
-  var canFormatDocument: Bool { isTable || loadsWholeDocument }
+  var formatLimit: Int {
+    documentName == "HTML" ? PreviewReader.htmlLimit : PreviewReader.documentLimit
+  }
+  var canFormatDocument: Bool { isTable || (documentName != nil && size <= formatLimit) }
 }
 struct PreviewPage {
   let text: String

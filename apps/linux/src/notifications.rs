@@ -321,15 +321,7 @@ impl Notifications {
         let slot = &self.warning;
         let plain = plain_diagnostic(message);
         let summary = warning_summary(plain.trim());
-        let card = card(gtk::AccessibleRole::Alert);
-        let heading = gtk::Box::new(Orientation::Horizontal, 10);
-        let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
-        icon.set_valign(Align::Center);
-        icon.add_css_class("warning");
-        heading.append(&icon);
-        heading.append(&label(&summary));
-        heading.append(&slot.dismiss_button("Dismiss warning"));
-        card.append(&heading);
+        let card = warning_card(&label(&summary), &slot.dismiss_button("Dismiss warning"));
         let footer = gtk::Box::new(Orientation::Vertical, 0);
         let actions = buttons();
         if let Some(retry) = retry {
@@ -444,6 +436,19 @@ impl Notifications {
         card.append(&actions);
         slot.show(&card);
     }
+}
+
+pub(super) fn warning_card(summary: &gtk::Label, close: &gtk::Button) -> gtk::Box {
+    let card = card(gtk::AccessibleRole::Alert);
+    let heading = gtk::Box::new(Orientation::Horizontal, 10);
+    let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+    icon.set_valign(Align::Center);
+    icon.add_css_class("warning");
+    heading.append(&icon);
+    heading.append(summary);
+    heading.append(close);
+    card.append(&heading);
+    card
 }
 
 fn label(message: &str) -> gtk::Label {

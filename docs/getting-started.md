@@ -59,9 +59,9 @@ Scroll through long text files in either direction. Jam fetches more text as you
 
 In source previews, use the **15 px** menu to adjust text size from 12 to 20 px. The drawer and expanded view have separate settings. Follow the vertical guides to see which lines belong together. Line numbers stay out of copied text. If Jam opens partway through a large file without a known line number, it leaves the numbers blank.
 
-Markdown opens formatted with tables and Mermaid diagrams. By default, HTML files (`.html` and `.htm`) open as static pages with inline styles and scripts turned off. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines and documents over 2 MiB open in Raw view.
+Markdown opens formatted with tables and Mermaid diagrams. By default, HTML files (`.html` and `.htm`) open as static pages with inline styles and scripts turned off. Both formats can show images from the document’s directory and its subdirectories. Choose **Raw** to read the source. Links to specific lines, HTML over 100 MiB and Markdown over 2 MiB open in Raw view. Dismiss the size warning with **×** to see the lines beneath it.
 
-For trusted, self-contained HTML, go to **Settings → Integrations → File previews**, check **Allow JavaScript** beside **HTML**, and save. This reloads open HTML previews and applies to local and remote files. Scripts run in a sandbox that allows inline JavaScript, styles and embedded images and fonts. It blocks requests for other files and network resources.
+For trusted, self-contained HTML, go to **Settings → Integrations → File previews**, check **Allow JavaScript** beside **HTML**, and save. This reloads open HTML previews and applies to local and remote files. Scripts run in a sandbox that allows inline JavaScript, styles and embedded images and fonts. It blocks requests for other files and network resources. Each page gets temporary storage that clears when you reload or close the preview.
 
 Use **Open in browser** in a local HTML preview to open the original file in your default browser. In a narrow pane, use the browser icon. For a multi-file site on a remote machine, serve the site there and open its loopback URL through a Jam pane preview link. Jam forwards the port over SSH.
 

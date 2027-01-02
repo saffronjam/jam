@@ -26,7 +26,13 @@ struct PreviewMarkdown: NSViewRepresentable {
     let interactive: Bool
     let document: URL?
 
-    init(interactive: Bool) {
+    let reader: PreviewReader
+    var file: PreviewInfo
+    var transfer: Task<Void, Never>?
+
+    init(interactive: Bool, reader: PreviewReader, file: PreviewInfo) {
+      self.reader = reader
+      self.file = file
       self.interactive = interactive
       document =
         interactive
@@ -37,7 +43,6 @@ struct PreviewMarkdown: NSViewRepresentable {
 
     var ready = false
     var page: PreviewPage?
-    var path = ""
     var dark = false
     var theme: JamTheme = .midnight
     var onError: ((String) -> Void)?
@@ -45,11 +50,47 @@ struct PreviewMarkdown: NSViewRepresentable {
 
     func render(in view: WKWebView) {
       guard ready, let page else { return }
+      transfer?.cancel()
+      if !file.loadsWholeDocument {
+        // Keep Raw paged and push only this file's versioned chunks to the
+        // trusted parent. No script message handler is available to the frame.
+        transfer = Task { @MainActor [weak self, reader, file] in
+          do {
+            var start = 0
+            while start < file.size {
+              let range = start..<min(file.size, start + PreviewReader.chunkSize)
+              let part = try await Task.detached(priority: .userInitiated) {
+                try reader.textPage(file, range: range)
+              }.value
+              try Task.checkCancellation()
+              guard part.bytes.lowerBound == start else {
+                throw PreviewFailure("This file is not UTF-8 text.")
+              }
+              _ = try await view.callAsyncJavaScript(
+                "window.jamHtml = first ? text : window.jamHtml + text; return true",
+                arguments: ["first": start == 0, "text": part.text], contentWorld: .page)
+              try Task.checkCancellation()
+              start = part.bytes.upperBound
+            }
+            self?.display(page, in: view)
+          } catch {
+            if !Task.isCancelled { self?.onError?(error.localizedDescription) }
+          }
+        }
+      } else {
+        display(page, in: view)
+      }
+    }
+
+    private func display(_ page: PreviewPage, in view: WKWebView) {
+      var arguments: [String: Any] = interactive ? [:] : ["dark": dark, "path": file.path]
+      if file.loadsWholeDocument { arguments["source"] = page.text }
+      let source = file.loadsWholeDocument ? "source" : "window.jamHtml"
       view.callAsyncJavaScript(
         interactive
-          ? "document.querySelector('iframe').srcdoc = source; return true"
-          : "await renderDocument(source, dark, path); return true",
-        arguments: ["source": page.text, "dark": dark, "path": path],
+          ? "renderInteractive(\(source)); return true"
+          : "await renderDocument(\(source), dark, path); return true",
+        arguments: arguments,
         in: nil, in: .page
       ) { [weak self] result in
         guard self?.page?.id == page.id else { return }
@@ -113,7 +154,9 @@ struct PreviewMarkdown: NSViewRepresentable {
     }
   }
 
-  func makeCoordinator() -> Coordinator { Coordinator(interactive: interactive) }
+  func makeCoordinator() -> Coordinator {
+    Coordinator(interactive: interactive, reader: reader, file: file)
+  }
   @Environment(\.previewFinder) private var finder
   func makeNSView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
@@ -139,7 +182,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     let state = context.coordinator
     state.onError = onError
     state.openFile = openFile
-    state.path = file.path
+    state.file = file
     let schemeChanged = state.dark != (scheme == .dark)
     if state.theme != theme || schemeChanged {
       state.theme = theme
@@ -151,6 +194,7 @@ struct PreviewMarkdown: NSViewRepresentable {
     state.render(in: view)
   }
   static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
+    coordinator.transfer?.cancel()
     coordinator.onError = nil
     coordinator.openFile = nil
     view.navigationDelegate = nil

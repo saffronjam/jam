@@ -1,6 +1,6 @@
 //! Formatted previews using the optional GTK 4 WebKit runtime.
 use crate::preview_renderer::{self, Status};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use futures_channel::mpsc;
 use futures_util::StreamExt;
 use glib::translate::{FromGlib, ToGlibPtr, from_glib_full, from_glib_none};
@@ -48,7 +48,7 @@ type FinishCall = unsafe extern "C" fn(
     *mut gio::ffi::GAsyncResult,
     *mut *mut glib::ffi::GError,
 ) -> *mut glib::gobject_ffi::GObject;
-type ScriptResult = Rc<dyn Fn(Result<glib::Object, glib::Error>)>;
+type ScriptResult = Box<dyn FnOnce(Result<glib::Object, glib::Error>)>;
 type Rendered = Rc<dyn Fn(Result<(), glib::Error>)>;
 type GetPointer = unsafe extern "C" fn(*mut c_void) -> *mut c_void;
 type Uri = unsafe extern "C" fn(*mut c_void) -> *const c_char;
@@ -528,7 +528,7 @@ impl Document {
             kit,
             &self.web,
             &script,
-            Rc::new(move |result| {
+            Box::new(move |result| {
                 let Ok(value) = result else {
                     return reply("Find failed");
                 };
@@ -559,7 +559,7 @@ fn render(kit: &WebKit, web: &gtk::Widget, script: &str, rendered: Rendered) {
         kit,
         web,
         script,
-        Rc::new(move |value| rendered(value.map(drop))),
+        Box::new(move |value| rendered(value.map(drop))),
     );
 }
 
@@ -621,26 +621,74 @@ fn appearance(web: &gtk::Widget, theme: crate::theme::Theme, diff: bool) -> Stri
 
 pub fn view(
     source: &str,
-    path: &Path,
+    info: &PreviewFile,
     pane: &str,
     theme: crate::theme::Theme,
     interactive: bool,
 ) -> Result<Document> {
+    let path = &info.path;
+    let stream = (source.len() as u64 != info.size).then(|| info.clone());
+    let source = if stream.is_some() {
+        "window.jamHtml".to_owned()
+    } else {
+        serde_json::to_string(source)?
+    };
     if interactive {
         // This document has no Jam schemes or script message handlers. Pass only
         // the source, never the path, to the sandboxed frame.
-        let script = format!(
-            "(document.querySelector('iframe').srcdoc = {}, true)",
-            serde_json::to_string(source)?
-        );
-        return page(path, pane, "interactive.html", script, theme, None);
+        let script = format!("renderInteractive({source})");
+        return page(path, pane, "interactive.html", script, theme, stream);
     }
     let script = format!(
-        "renderDocument({},document.documentElement.style.colorScheme==='dark',{})",
-        serde_json::to_string(source)?,
+        "renderDocument({source},document.documentElement.style.colorScheme==='dark',{})",
         serde_json::to_string(path)?
     );
-    page(path, pane, "preview.html", script, theme, None)
+    page(path, pane, "preview.html", script, theme, stream)
+}
+
+// Push large HTML into the trusted top frame one chunk at a time. This keeps
+// IPC messages bounded without exposing a file reader to sandboxed scripts.
+async fn load_html(
+    kit: &WebKit,
+    web: &gtk::Widget,
+    pane: &str,
+    info: &PreviewFile,
+    closed: &AtomicBool,
+) -> Result<()> {
+    let mut offset = 0;
+    while offset < info.size {
+        ensure!(!closed.load(Ordering::Relaxed), "Preview closed");
+        let (pane, info) = (pane.to_owned(), info.clone());
+        let (next, script) = gio::spawn_blocking(move || -> Result<_> {
+            let length = crate::preview::CHUNK.min(info.size - offset);
+            let bytes = crate::preview::chunk(&pane, &info, offset, length)?;
+            // Read any partial UTF-8 character again at the start of the next chunk.
+            let (start, text) = crate::source::decode(offset, &bytes, info.size)?;
+            ensure!(
+                start == offset && !text.is_empty(),
+                "The file is not UTF-8 text."
+            );
+            let part = serde_json::to_string(&text)?;
+            Ok((
+                offset + text.len() as u64,
+                format!("(window.jamHtml = (window.jamHtml ?? '') + {part}, true)"),
+            ))
+        })
+        .await
+        .map_err(|_| anyhow::anyhow!("File reader stopped"))??;
+        let (send, receive) = futures_channel::oneshot::channel();
+        call(
+            kit,
+            web,
+            &script,
+            Box::new(move |result| {
+                let _ = send.send(result.map(drop));
+            }),
+        );
+        receive.await??;
+        offset = next;
+    }
+    Ok(())
 }
 
 pub fn comparison(
@@ -817,7 +865,7 @@ fn page(
     resource: &str,
     script: String,
     theme: crate::theme::Theme,
-    stream: Option<PreviewFile>,
+    mut stream: Option<PreviewFile>,
 ) -> Result<Document> {
     let status = preview_renderer::current();
     if resource == "preview.html" {
@@ -856,6 +904,11 @@ fn page(
         });
         settings.set_property("enable-webrtc", false);
     }
+    let large_html = if markdown || interactive {
+        stream.take()
+    } else {
+        None
+    };
     if let Some(info) = stream {
         let chunk_size = if is_pdf {
             crate::preview::CHUNK
@@ -872,6 +925,7 @@ fn page(
         )?;
     }
     let loaded = Rc::new(Cell::new(false));
+    let ready = Rc::new(Cell::new(false));
     let flag = loaded.clone();
     let colors = theme.clone();
     let body = gtk::Stack::new();
@@ -925,6 +979,9 @@ fn page(
     widget.connect_local("load-changed", false, {
         let script = script.clone();
         let rendered = rendered.clone();
+        let ready = ready.clone();
+        let closed = closed.clone();
+        let pane = pane.to_owned();
         move |args| {
             let finished =
                 glib::EnumValue::from_value(&args[1]).is_some_and(|(_, v)| v.nick() == "finished");
@@ -934,13 +991,34 @@ fn page(
                 if is_pdf {
                     set_pdf_host(kit, &web);
                 }
-                render(kit, &web, &script, rendered.clone());
+                if let Some(info) = large_html.clone() {
+                    let (closed, pane, ready) = (closed.clone(), pane.clone(), ready.clone());
+                    let colors = colors.clone();
+                    let (script, rendered) = (script.clone(), rendered.clone());
+                    glib::spawn_future_local(async move {
+                        let result = load_html(kit, &web, &pane, &info, &closed).await;
+                        if closed.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        if let Err(error) = result {
+                            return rendered(Err(glib::Error::new(
+                                gio::IOErrorEnum::Failed,
+                                &error.to_string(),
+                            )));
+                        }
+                        evaluate(kit, &web, &appearance(&web, colors.get(), false));
+                        ready.set(true);
+                        render(kit, &web, &script, rendered);
+                    });
+                } else {
+                    ready.set(true);
+                    render(kit, &web, &script, rendered.clone());
+                }
             }
             None
         }
     });
     let initial = url.clone();
-    let ready = loaded.clone();
     widget.connect_local("decide-policy", false, move |args| {
         let navigation = glib::EnumValue::from_value(&args[2])
             .is_some_and(|(_, v)| matches!(v.nick(), "navigation-action" | "new-window-action"));

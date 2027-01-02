@@ -25,6 +25,33 @@ use std::{
 pub(super) const PAGE: u64 = 64 * 1024;
 pub(super) const CHUNK: u64 = 512 * 1024;
 const DOCUMENT_LIMIT: u64 = 2 * 1024 * 1024;
+const HTML_LIMIT: u64 = 100 * 1024 * 1024;
+
+fn size_warning_message(ext: &str, size: u64) -> Option<&'static str> {
+    match ext {
+        "htm" | "html" if size > HTML_LIMIT => Some("HTML over 100 MiB opens in Raw view."),
+        "svg" if size > DOCUMENT_LIMIT => Some("SVG over 2 MiB opens in Raw view."),
+        "md" | "markdown" if size > DOCUMENT_LIMIT => {
+            Some("Markdown over 2 MiB opens in Raw view.")
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn formatted_html_has_its_own_inclusive_limit() {
+    for (ext, mib) in [
+        ("html", 100),
+        ("htm", 100),
+        ("md", 2),
+        ("markdown", 2),
+        ("svg", 2),
+    ] {
+        let boundary = mib * 1024 * 1024;
+        assert!(size_warning_message(ext, boundary).is_none());
+        assert!(size_warning_message(ext, boundary + 1).is_some());
+    }
+}
 
 pub(super) fn read(pane: &str, path: &str, op: PreviewRead) -> Result<PreviewFile> {
     match endpoint::call(
@@ -125,6 +152,7 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
         }
     }
     let document = matches!(ext.as_str(), "md" | "markdown" | "htm" | "html" | "svg");
+    // Keep Raw paged for large HTML. Only the formatted view needs the entire file.
     let complete = image || (document && f.size <= DOCUMENT_LIMIT);
     let target = if !image && let Some(line) = location.line {
         read(
@@ -212,12 +240,8 @@ fn fetch(pane: &str, location: &Location, cancel: &AtomicBool) -> Result<(PathBu
         Some(Document::Table(format))
     } else if !document {
         None
-    } else if !complete {
-        Some(Document::TooLarge(match ext.as_str() {
-            "svg" => "SVG over 2 MiB opens in Raw view.",
-            "htm" | "html" => "HTML over 2 MiB opens in Raw view.",
-            _ => "Markdown over 2 MiB opens in Raw view.",
-        }))
+    } else if let Some(message) = size_warning_message(&ext, f.size) {
+        Some(Document::TooLarge(message))
     } else if ext == "svg" {
         // Decode bytes from the owning machine as a static image. No web
         // document, scripts or local base path are needed to view an SVG.
@@ -1247,7 +1271,7 @@ impl Drawer {
                                 .upgrade()
                                 .is_some_and(|d| d.session.config.borrow().html_preview_javascript);
                         let web =
-                            crate::markdown::view(&source, &path, &self.pane, theme, interactive);
+                            crate::markdown::view(&source, &info, &self.pane, theme, interactive);
                         if html && let Ok(page) = &web {
                             sizes.add_named(&page.zoom_button(), Some("formatted"));
                         }
@@ -1266,7 +1290,7 @@ impl Drawer {
                         Some(("SVG view", "Preview", result.err()))
                     }
                     Some(Document::TooLarge(message)) => {
-                        self.body.append(&crate::usage::text(message));
+                        raw.add_overlay(&size_warning(message));
                         None
                     }
                     None => None,
@@ -1420,6 +1444,42 @@ async fn open_in_browser(path: &Path, context: gtk::gdk::AppLaunchContext) -> Re
         .launch_uris_future(&[&gio::File::for_path(path).uri()], Some(&context))
         .await?;
     Ok(())
+}
+
+fn size_warning(message: &str) -> gtk::Revealer {
+    let close = icon("jam-close-symbolic", "Dismiss warning");
+    close.add_css_class("jam-status-close");
+    let summary = crate::usage::text(message);
+    summary.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    let card = crate::notifications::warning_card(&summary, &close);
+    let notice = gtk::Revealer::builder()
+        .child(&card)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Start)
+        .margin_start(8)
+        .margin_end(8)
+        .transition_type(gtk::RevealerTransitionType::SlideDown)
+        .transition_duration(200)
+        .css_classes(["jam-status-transition"])
+        .build();
+    notice.connect_map(|notice| {
+        notice.add_css_class("open");
+        notice.set_reveal_child(true);
+    });
+    close.connect_clicked(glib::clone!(
+        #[weak]
+        notice,
+        move |_| {
+            notice.remove_css_class("open");
+            notice.set_reveal_child(false);
+        }
+    ));
+    notice.connect_child_revealed_notify(|notice| {
+        if !notice.reveals_child() {
+            notice.set_visible(false);
+        }
+    });
+    notice
 }
 
 fn preview_close(label: &str) -> gtk::Button {

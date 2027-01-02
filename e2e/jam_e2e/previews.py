@@ -47,12 +47,18 @@ def open_file(jam, recipe, remote=False):
         (profile.repo / filename.strip('"')).write_text("Private drawer content\n")
     elif recipe == "html":
         Image.new("RGB", (1600, 1000), "#fb00fb").save(profile.repo / "example.png")
+        # Keep the heading in the first Raw page. The script and thumbnail
+        # require a formatted read beyond 2 MiB, including a split UTF-8 character.
+        first = "<h1>Gallery heading</h1>\n<!--"
+        padding = " " * (512 * 1024 - len(first) - 1) + "🌈" + " " * (2 * 1024 * 1024)
         (profile.repo / filename).write_text(
-            """<h1>Gallery heading</h1>
+            first + padding + """-->
 <script>
   const heading = document.querySelector("h1");
   heading.textContent = "Checking sandbox";
-  if (self !== top && self.origin === "null") {
+  const fresh = localStorage.length === 0 && sessionStorage.length === 0;
+  localStorage.setItem("theme", "dark");
+  if (fresh && localStorage.getItem("theme") === "dark" && self !== top && self.origin === "null") {
     fetch("data:text/plain,test").catch(() => heading.textContent = "Interactive gallery");
   }
 </script>
@@ -80,7 +86,7 @@ def open_file(jam, recipe, remote=False):
         first.save(profile.repo / filename, "PDF", save_all=True, append_images=[second])
     elif recipe == "csv":
         # The second page crosses a 64 KiB read boundary and the file exceeds
-        # the size at which Markdown and HTML fall back to Raw.
+        # the size at which Markdown falls back to Raw.
         with (profile.repo / filename).open("w", encoding="utf-8", newline="") as stream:
             stream.write('Station,Code,Notes\r\n"Harbor, ""East""",007,"two\nlines"\r\n')
             stream.write(("North,012," + "a" * 250 + "\r\n") * 248)

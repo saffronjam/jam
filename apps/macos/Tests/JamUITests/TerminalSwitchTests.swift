@@ -4929,8 +4929,8 @@ extension TerminalSwitchTests {
       assert(table.canFormatDocument && table.isTable && !table.loadsWholeDocument)
     }
     for path in ["index.html", "page.HTM"] {
-      let html = PreviewInfo(path: path, size: PreviewReader.documentLimit, version: "v")
-      assert(html.canFormatDocument && html.documentName == "HTML")
+      let html = PreviewInfo(path: path, size: 100 * 1024 * 1024, version: "v")
+      assert(html.canFormatDocument && html.documentName == "HTML" && !html.loadsWholeDocument)
       assert(!PreviewInfo(path: path, size: html.size + 1, version: "v").canFormatDocument)
     }
     assert(

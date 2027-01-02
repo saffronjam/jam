@@ -11,5 +11,31 @@
 </head>
 <body>
   <iframe title="HTML content" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+  <script>
+    // Opaque origins throw even when a page just checks for localStorage.
+    // Give each document its own in-memory stores inside the sandbox.
+    function installPreviewStorage() {
+      for (const name of ["localStorage", "sessionStorage"]) {
+        const entries = new Map();
+        Object.defineProperty(window, name, { configurable: true, value: {
+          get length() { return entries.size; },
+          key(index) { return Array.from(entries.keys())[index] ?? null; },
+          getItem(key) { return entries.get(String(key)) ?? null; },
+          setItem(key, value) { entries.set(String(key), String(value)); },
+          removeItem(key) { entries.delete(String(key)); },
+          clear() { entries.clear(); },
+        } });
+      }
+    }
+
+    function renderInteractive(source) {
+      delete window.jamHtml;
+      // Leave the doctype first so standards mode and CSS layout are preserved.
+      const setup = "<script>(" + installPreviewStorage.toString() + ")()<\/script>";
+      document.querySelector("iframe").srcdoc = source.replace(
+        /^\s*(?:<!doctype\s[^>]*>)?/i, prefix => prefix + setup
+      );
+    }
+  </script>
 </body>
 </html>

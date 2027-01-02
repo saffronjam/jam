@@ -150,6 +150,7 @@ struct WarningToast: View {
   let retry: (() -> Void)?
   let dismiss: () -> Void
   var duration: Duration = ToastDismissal.defaultDuration
+  var persistent = false
   @State private var expanded = false
   @FocusState private var focusedAction: Action?
 
@@ -160,7 +161,7 @@ struct WarningToast: View {
         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
           .accessibilityHidden(true)
         Text(content.summary).font(.callout).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
+        if !persistent { Spacer(minLength: 0) }
         Button(action: dismiss) { Image(systemName: "xmark") }
           .focused($focusedAction, equals: .dismiss)
           .buttonStyle(.plain).help("Dismiss warning").accessibilityLabel("Dismiss warning")
@@ -182,7 +183,7 @@ struct WarningToast: View {
           }
         }.buttonStyle(.bordered).controlSize(.small)
       }
-    }.padding(14).frame(maxWidth: 360, alignment: .leading)
+    }.padding(14).frame(maxWidth: persistent ? nil : 360, alignment: .leading)
       .background(Color(nsColor: theme.menuBackground), in: RoundedRectangle(cornerRadius: 12))
       .overlay {
         RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.12), lineWidth: 1)
@@ -192,7 +193,7 @@ struct WarningToast: View {
       .accessibilityElement(children: .contain).accessibilityLabel("Warning")
       .dismissToast(
         message: message, after: duration,
-        paused: expanded || focusedAction != nil, dismiss: dismiss
+        paused: persistent || expanded || focusedAction != nil, dismiss: dismiss
       )
       .onChange(of: message) { _, _ in
         expanded = false
