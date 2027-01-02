@@ -413,6 +413,9 @@ button.jam-disclosure { min-width: 16px; min-height: 16px; padding: 2px; opacity
   box-shadow: 0 4px 12px alpha(black, .18);
 }
 .jam-status-card { background-color: @jam_menu_bg; padding: 12px; border-radius: 12px; border-color: @jam_popup_edge; }
+/* Keep the close button's accessible bounds aligned with its painted position. */
+.jam-file-preview .jam-status-card { padding: 0; }
+.jam-file-preview .jam-status-card > box { margin: 12px; }
 .jam-status-card button { min-height: 26px; padding: 0 10px; }
 .jam-status-card button.jam-status-close { min-width: 28px; min-height: 28px; padding: 0; }
 .jam-status-close image { -gtk-icon-size: 16px; }

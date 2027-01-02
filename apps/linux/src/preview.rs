@@ -499,6 +499,8 @@ impl Drawer {
         let button_content = gtk::Box::new(Orientation::Horizontal, 0);
         button_content.append(&gtk::Image::from_icon_name("web-browser-symbolic"));
         let label = gtk::Label::new(Some("Open in browser"));
+        // The caption can still be sliding out when the drawer shrinks.
+        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
         label.set_margin_start(5);
         let caption = gtk::Revealer::builder()
             .transition_type(gtk::RevealerTransitionType::SlideRight)
@@ -1450,6 +1452,7 @@ fn size_warning(message: &str) -> gtk::Revealer {
     let close = icon("jam-close-symbolic", "Dismiss warning");
     close.add_css_class("jam-status-close");
     let summary = crate::usage::text(message);
+    summary.set_hexpand(true);
     summary.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     let card = crate::notifications::warning_card(&summary, &close);
     let notice = gtk::Revealer::builder()

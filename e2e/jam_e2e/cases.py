@@ -2888,7 +2888,8 @@ case(
     "PREVIEW-004",
     "Large Markdown stays raw and streams source in both scroll directions",
     ("open_file_preview", "large"),
-    ("visible", "Markdown over 2 MiB opens in Raw view."),
+    # Check that the warning stays up through its entrance before aiming at the X.
+    ("stable_visible", "Markdown over 2 MiB opens in Raw view.", 1, "any"),
     ("click", "Dismiss warning", "button"),
     ("absent", "Markdown over 2 MiB opens in Raw view."),
     ("visible", "First page"),
