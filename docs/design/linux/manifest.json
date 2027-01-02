@@ -1449,6 +1449,39 @@
       }
     },
     {
+      "source": "fixture",
+      "actions": [
+        "warning settings"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": false,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Check that the warning floats over the bottom right of the workspace. Details shows the invalid setting. Dismissal leaves the terminal in place.",
+      "title": "Settings load warning",
+      "id": "feedback.settings-warning",
+      "image": "feedback/settings-warning.png",
+      "sha256": "14692a6e3d47e50703f3d5514a5132f13c9831543bdd2d863bfbfa7ff9bea642",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
+      "driver_revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492"
+    },
+    {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
       "source": "fixture",
@@ -1483,8 +1516,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
+      "driver_revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
       "source": "fixture",
       "actions": [
         "warning"
@@ -1501,7 +1534,7 @@
       "title": "Connection warning",
       "id": "feedback.warning",
       "image": "feedback/warning.png",
-      "sha256": "dc04bb3e0024bc36fb95ee21161ed4ebb3080a4574c6d8f64c0f09f01a3c0b8b",
+      "sha256": "a3df581682841375eb44f69e71a6553e89821a4d61d242fd2f67b94f3b899ed1",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -1516,8 +1549,8 @@
       }
     },
     {
-      "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
-      "driver_revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
+      "revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
+      "driver_revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
       "source": "fixture",
       "actions": [
         "warning",
@@ -1536,7 +1569,7 @@
       "motion": "The warning details view settles its native text selection and scrollbar.",
       "id": "feedback.warning-details",
       "image": "feedback/warning-details.png",
-      "sha256": "516300367e92ddc3f8aaf1fbf4a2565cbf2ccbd677c5e032ea5e27912203d0e9",
+      "sha256": "da8109a01274c4e1ce0aad43fbf19b7f0f8f1808cbe82be964b0f372f4efd0b4",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3264,8 +3297,8 @@
       }
     },
     {
-      "revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
-      "driver_revision": "b94c5b11ba9105fda1e9c3cd1c08d717d01cac1c",
+      "revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
+      "driver_revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
       "source": "fixture",
       "actions": [
         "upgrade interrupted"
@@ -3282,7 +3315,7 @@
       "title": "Jam update / interrupted",
       "id": "upgrades.interrupted",
       "image": "upgrades/interrupted.png",
-      "sha256": "555fbebd42ec9936fec30ed35a4c01a494e1c21117506f182fdad66115767604",
+      "sha256": "dc09a37bbb885a6f784429e4cccab5e7423642d42aecee53dd60e71856f41d22",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -3297,8 +3330,8 @@
       }
     },
     {
-      "revision": "49e1238c14818c8a14d887814cff1a290b31b870",
-      "driver_revision": "49e1238c14818c8a14d887814cff1a290b31b870",
+      "revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
+      "driver_revision": "68a8b34534729f6d4fed28348b1e1c5bcceb7492",
       "source": "fixture",
       "actions": [
         "upgrade notice"
@@ -3315,7 +3348,7 @@
       "title": "Jam update / notice",
       "id": "upgrades.notice",
       "image": "upgrades/notice.png",
-      "sha256": "c774e7b8704c02eae57440d323f8618b576ba671ff7eb848f1bcfa3d3e1a22c3",
+      "sha256": "2c580836fc205d69c3537d7fbcf6e7018f59a19b2f2e9eb9fc3a3bf8095800e5",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",

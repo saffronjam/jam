@@ -3665,6 +3665,7 @@
     }
   ],
   "pending": {
+    "feedback.settings-warning": "Check the settings warning summary, Details, Copy and dismissal after an invalid edit.",
     "previews.yaml": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview.",
     "settings.integrations-javascript": "Check the compact Allow JavaScript switch on the right of the HTML row, just before the separate availability check.",
     "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
