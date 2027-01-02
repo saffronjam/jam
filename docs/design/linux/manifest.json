@@ -2977,11 +2977,11 @@
       "position": "center",
       "theme": "midnight",
       "scheme": "dark",
-      "note": "Check that HTML has an unchecked Allow JavaScript option beside its label and a separate availability check.",
+      "note": "Check the compact, unchecked Allow JavaScript option at the right of the HTML row, just before the availability check.",
       "title": "Integrations",
       "id": "settings.integrations",
       "image": "settings/integrations.png",
-      "sha256": "28aab0f087c3afc17e0733e40f7f62e4dcf54c6f9e19ade7f781893a0276564c",
+      "sha256": "7711bad1c57f1732ec1548f89c284ecda687c827970b8ae385e99da2fd4f0f76",
       "environment": {
         "arch": "x86_64",
         "distribution": "Fedora 42",
@@ -2994,8 +2994,8 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       },
-      "revision": "083dcdf66d77e19444d071865498ba20a5f682fc",
-      "driver_revision": "083dcdf66d77e19444d071865498ba20a5f682fc"
+      "revision": "30117623ed8c1e4a82a27f235e390a42c9d5e8a6",
+      "driver_revision": "30117623ed8c1e4a82a27f235e390a42c9d5e8a6"
     },
     {
       "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
