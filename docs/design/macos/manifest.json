@@ -3667,7 +3667,9 @@
   "pending": {
     "feedback.settings-warning": "Check the settings warning summary, Details, Copy and dismissal after an invalid edit.",
     "previews.yaml": "Check source line numbers, nesting guides and the 15 px size picker in the drawer and expanded preview.",
+    "settings.conflict": "Check the orange external edit warning on the same row, with the draft visible and Save disabled.",
     "settings.integrations-javascript": "Check the compact Allow JavaScript switch on the right of the HTML row, just before the separate availability check.",
+    "settings.save-error": "Check the muted warning beside Cancel and Save with an unsaved change and Save enabled.",
     "workspaces.close-project": "Verify that closing a project without open worktrees shows “Close project?” even with a coordinator."
   }
 }

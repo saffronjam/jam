@@ -2932,6 +2932,40 @@
       }
     },
     {
+      "source": "fixture",
+      "actions": [
+        "settings Integrations",
+        "settings-notice Conflict"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "An orange warning in the footer explains how to recover from an external edit. Keep the draft and both buttons in place. Only Save is disabled.",
+      "title": "Settings changed elsewhere",
+      "id": "settings.conflict",
+      "image": "settings/conflict.png",
+      "sha256": "66bb0313c49fbf67d7cd36abd14175141d5ebbaac952710abd96ce0143f1c2fa",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "d6bd90f2dffaa12205127e3b5f6d36a30aa617cb",
+      "driver_revision": "d6bd90f2dffaa12205127e3b5f6d36a30aa617cb"
+    },
+    {
       "revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "driver_revision": "5d99226dbd99d7e8d06422a1c15217ab4051d979",
       "source": "fixture",
@@ -3096,6 +3130,40 @@
           "xcompmgr-1.1.10-2.fc42.x86_64"
         ]
       }
+    },
+    {
+      "source": "fixture",
+      "actions": [
+        "settings Integrations",
+        "settings-notice Save error"
+      ],
+      "width": 1200,
+      "height": 760,
+      "panels": 0,
+      "sheet": true,
+      "popover": false,
+      "position": "center",
+      "theme": "midnight",
+      "scheme": "dark",
+      "note": "Compare with settings.integrations-javascript. A muted warning sits left of Cancel and Save. The draft stays visible and Save remains available for retry.",
+      "title": "Settings could not be saved",
+      "id": "settings.save-error",
+      "image": "settings/save-error.png",
+      "sha256": "8a77c8adaed14c66c32ddc6fe88474b9c5fa413268556de14b63bcc0b1c9848c",
+      "environment": {
+        "arch": "x86_64",
+        "distribution": "Fedora 42",
+        "display": "Xvfb with xcompmgr",
+        "packages": [
+          "gtk4-4.18.6-1.fc42.x86_64",
+          "libadwaita-1.7.12-1.fc42.x86_64",
+          "webkitgtk6.0-2.52.3-1.fc42.x86_64",
+          "xorg-x11-server-Xvfb-21.1.22-1.fc42.x86_64",
+          "xcompmgr-1.1.10-2.fc42.x86_64"
+        ]
+      },
+      "revision": "d6bd90f2dffaa12205127e3b5f6d36a30aa617cb",
+      "driver_revision": "d6bd90f2dffaa12205127e3b5f6d36a30aa617cb"
     },
     {
       "revision": "8927dde681aaa3b4f40aebc877d7e008fbffaac4",
